@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build outputs
+.next/
+**/.next/
+dist/
+**/dist/
+dist-ssr/
+**/dist-ssr/
+.turbo/
+**/.turbo/
+
+# Local environment files
+.env
+.env.local
+.env.*.local
+**/.env
+**/.env.local
+**/.env.*.local
+!.env.example
+!**/.env.example
+
+# Logs and caches
+*.log
+*.tsbuildinfo
+**/*.tsbuildinfo
+
+# OS/editor files
+.DS_Store
+
+# Nested Git repositories / vendored external source.
+# Add specific local sub-repo folders here so they are not committed as gitlinks.
+subrepos/
+sub-repos/
+external/
+vendor/
+
+# Git metadata from accidentally copied repositories.
+**/.git
+**/.git/**
+**/.gitmodules
