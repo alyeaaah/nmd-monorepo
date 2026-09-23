@@ -1,5 +1,0 @@
-{
-  "extends": "@repo/tsconfig/vite-react.json",
-  "compilerOptions": { "baseUrl": "." },
-  "include": ["src"]
-}

@@ -2,8 +2,8 @@
 
 Monorepo frontend terintegrasi yang memisahkan **Public Site** (Next.js —
 SSR/SEO) dan **Internal Dashboard** (Vite — CSR/SPA), tanpa Micro Frontend /
-Module Federation. Kedua app berbagi Design System, Ant Design theme tokens,
-Tailwind config, dan UI components lewat pnpm workspaces + Turborepo.
+Module Federation. Kedua app berbagi frontend UI/session helpers lewat
+`packages/ui` dan kontrak API lewat `packages/shared-schema`.
 
 ## Struktur
 
@@ -13,34 +13,33 @@ apps/
   internal-dashboard/  Vite + React SPA (CSR)
   backend-api/         Node.js + TypeScript + TypeORM, DB: Supabase Postgres
 packages/
-  ui/                  Presentational components + Ant Design theme tokens
-  auth/                Framework-agnostic (browser) session/cookie helpers
-  config-tailwind/     Shared Tailwind preset
-  tsconfig/            Shared TypeScript configs
+  ui/                  Frontend shared UI, Ant Design theme, session helpers
+  shared-schema/       Shared Zod/Zodios API schemas and DTO types
 ```
 
 ## Boundary rules (WAJIB dipatuhi)
 
-1. **`packages/ui`** hanya berisi Presentational Components (stateless /
-   fully controlled via props) dan Ant Design theme config
-   (`src/theme/antdTheme.ts`). **Dilarang** ada business logic, API calls,
-   routing library imports (`next/link`, `react-router-dom`), atau env vars
-   di package ini. Contoh: `TopNavbar` menerima `renderLink`, `user`,
-   `onSignIn`/`onSignOut` sebagai props — app yang menyuntikkan router dan
-   data session-nya sendiri.
+1. **`packages/ui`** berisi shared frontend-only code: presentational
+   components, Ant Design theme config, dan browser session/cookie helpers.
+   **Dilarang** ada app-specific routing imports (`next/link`,
+   `react-router-dom`), API endpoint hardcoding, atau env vars di package ini.
+   Contoh: `TopNavbar` menerima `renderLink`, `user`, `onSignIn`/`onSignOut`
+   sebagai props — app yang menyuntikkan router dan data session-nya sendiri.
 2. **`apps/*`** menangani routing, data fetching (`@tanstack/react-query`),
    state management (`zustand`/query cache), dan sesi/otentikasi konkret
-   (memanggil endpoint `/me`, menyimpan token). `@repo/auth` hanya
-   menyediakan *shape* hook (`useSession`) dan util cookie generik — app
-   yang mengisi `fetchCurrentUser`.
+   (memanggil endpoint `/me`, menyimpan token). `@repo/ui` hanya menyediakan
+   *shape* hook (`useSession`) dan util cookie generik — app yang mengisi
+   `fetchCurrentUser`.
 3. Seluruh inter-package dependency memakai `"workspace:*"` di
    `package.json` (lihat `apps/*/package.json` dan `packages/*/package.json`).
-4. **`apps/backend-api`** tidak mengonsumsi `@repo/ui` (tidak ada UI di
-   backend) dan tidak mengonsumsi `@repo/auth` (helper di sana pakai
-   `document.cookie`, khusus browser). Backend hanya pakai `@repo/tsconfig`
-   untuk konsistensi compiler options. Kontrak sesi antara backend dan
-   frontend cukup lewat REST API biasa (`Authorization: Bearer <token>`),
-   bukan lewat shared package.
+4. **`apps/backend-api`** tidak mengonsumsi `@repo/ui` karena package itu
+   frontend-only. Backend boleh mengonsumsi `@repo/shared-schema` untuk schema
+   dan DTO contract. Kontrak sesi antara backend dan frontend tetap lewat REST
+   API biasa (`Authorization: Bearer <token>`).
+5. **`packages/shared-schema`** adalah sumber kebenaran untuk request schema,
+   response DTO, dan Zodios endpoint contract. Backend memakai schema ini untuk
+   validasi request dan mapping response DTO; frontend memakai package yang
+   sama untuk client typing/validasi.
 
 ## `apps/backend-api` — Node.js + TypeScript + TypeORM + Supabase
 
@@ -52,7 +51,7 @@ apps/backend-api/
     config/data-source.ts   # TypeORM DataSource (baca DATABASE_URL dari .env)
     entities/User.ts        # Contoh entity
     migrations/             # Migration files (schema-first, synchronize: false)
-    modules/users/          # router -> service -> repository, per-modul
+    modules/v1/users/       # router -> service -> repository, versioned per module
     middlewares/error-handler.ts
     app.ts                  # Express app assembly (routes, cors, helmet)
     server.ts                # Bootstrap: connect DB lalu listen()
@@ -75,7 +74,17 @@ apps/backend-api/
    pnpm dev:backend        # http://localhost:4000
    ```
 5. Test: `curl http://localhost:4000/health`,
-   `curl http://localhost:4000/api/users`.
+   `curl http://localhost:4000/api/v1/users`.
+
+### Backend module conventions
+
+- Semua route backend dipasang dengan prefix versi API, saat ini `/api/v1`.
+- Setiap module menyimpan implementasi di dalam folder versi, contoh
+  `src/modules/v1/auth/auth.router.ts`.
+- Setiap route yang dibuat wajib punya file request `.http` di folder versi
+  module yang sama, contoh `src/modules/v1/auth/auth.http`.
+- Setiap route backend wajib punya request schema dan response DTO di
+  `packages/shared-schema` supaya contract bisa dipakai ulang frontend.
 
 ### Menambah entity/migration baru
 
@@ -97,7 +106,7 @@ dipakai bersama.
 (`VITE_API_URL`) sudah di-set default ke `https://api.example.com` di
 `.env.example` masing-masing — ganti ke `http://localhost:4000` saat dev
 lokal. `CORS_ORIGINS` di `apps/backend-api/.env.example` sudah mengizinkan
-origin dev tersebut (`5174`).
+origin dev tersebut (`5173`).
 
 ## Menjalankan
 
@@ -105,8 +114,8 @@ origin dev tersebut (`5174`).
 pnpm install
 
 pnpm dev              # jalankan semua app via Turborepo
-pnpm dev:public       # public-site di http://localhost:5174
-pnpm dev:dashboard    # dashboard dev server internal di http://localhost:5175/dashboard
+pnpm dev:public       # public-site di http://localhost:5173
+pnpm dev:dashboard    # dashboard dev server internal di http://localhost:5173/dashboard
 
 pnpm build            # build semua app (artifact terpisah: .next/ dan dist/)
 pnpm type-check
@@ -120,12 +129,10 @@ sebelum menjalankan dev server.
 
 Kedua app di-*build* dan di-*deploy* sebagai artifact terpisah sepenuhnya
 (`.next/` vs `dist/`) — tidak ada runtime sharing/remote loading. Konsistensi
-visual & kode dicapai lewat **shared source packages** yang di-*bundle* ulang
-oleh masing-masing build tool (Next.js `transpilePackages`, Vite resolve),
-bukan lewat federated runtime module. Ini menghindari kompleksitas versi
-runtime, shared dependency mismatch, dan orchestration tambahan yang datang
-dengan Module Federation — cocok untuk 2 app yang tidak perlu saling
-compose di satu halaman yang sama.
+visual & kode dicapai lewat package kecil yang benar-benar dipakai bersama
+(`ui` dan `shared-schema`), bukan lewat federated runtime module. Ini
+menghindari kompleksitas versi runtime, shared dependency mismatch, dan
+orchestration tambahan yang datang dengan Module Federation.
 
 ## Menambah UI component baru yang dipakai kedua app
 

@@ -1,0 +1,13 @@
+@baseUrl = http://localhost:4000
+
+### List roles
+GET {{baseUrl}}/api/v1/roles
+
+### Create role
+POST {{baseUrl}}/api/v1/roles
+Content-Type: application/json
+
+{
+  "name": "editor",
+  "label": "Editor"
+}

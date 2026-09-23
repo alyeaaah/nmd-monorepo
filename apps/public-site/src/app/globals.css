@@ -1,3 +1,63 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+body {
+  margin: 0;
+  background: #f7f8fa;
+}
+
+.public-auth-shell {
+  min-height: calc(100vh - 160px);
+  display: grid;
+  place-items: center;
+  padding: 24px 0;
+}
+
+.public-auth-panel {
+  width: min(100%, 420px);
+  display: grid;
+  gap: 16px;
+}
+
+.public-auth-card {
+  border-radius: 8px;
+  box-shadow: 0 20px 60px rgba(15, 23, 42, 0.1);
+}
+
+.public-auth-card .ant-card-body {
+  padding: 32px;
+}
+
+.public-auth-form {
+  display: grid;
+  gap: 20px;
+  margin-top: 24px;
+}
+
+.public-auth-form .ant-form {
+  display: grid;
+  gap: 16px;
+}
+
+.public-auth-form .ant-form-item {
+  margin-bottom: 0;
+}
+
+.public-auth-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -6px;
+}
+
+.public-auth-reset-token {
+  max-width: 100%;
+  margin: 8px 0 0;
+  word-break: break-all;
+}
+
+@media (max-width: 480px) {
+  .public-auth-card .ant-card-body {
+    padding: 24px;
+  }
+}

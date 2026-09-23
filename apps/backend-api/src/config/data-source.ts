@@ -1,18 +1,11 @@
 import "reflect-metadata";
 import { DataSource } from "typeorm";
-import * as dotenv from "dotenv";
+import { Role } from "../entities/Role";
 import { User } from "../entities/User";
+import { env } from "./env";
 
-dotenv.config();
-
-const useSsl = process.env.DB_SSL !== "false"; // Supabase requires SSL — default ON
-const usePooler = process.env.DB_USE_POOLER === "true";
-
-if (!process.env.DATABASE_URL) {
-  throw new Error(
-    "DATABASE_URL is not set. Copy .env.example to .env and fill in your Supabase connection string."
-  );
-}
+const useSsl = env.DB_SSL; // Supabase requires SSL — default ON
+const usePooler = env.DB_USE_POOLER;
 
 /**
  * Single TypeORM DataSource, shared by both the running server (src/server.ts)
@@ -23,14 +16,14 @@ if (!process.env.DATABASE_URL) {
  */
 export const AppDataSource = new DataSource({
   type: "postgres",
-  url: process.env.DATABASE_URL,
+  url: env.DATABASE_URL,
   ssl: useSsl ? { rejectUnauthorized: false } : false,
   // pgbouncer in transaction-pooling mode (Supabase's port 6543) does not
   // support prepared statements, which TypeORM's pg driver uses by default.
   extra: usePooler ? { statement_cache_size: 0 } : undefined,
   synchronize: false,
-  logging: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
-  entities: [User],
+  logging: env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
+  entities: [User, Role],
   migrations: ["src/migrations/*.ts"],
   migrationsTableName: "typeorm_migrations"
 });

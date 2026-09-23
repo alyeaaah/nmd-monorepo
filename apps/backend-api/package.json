@@ -4,7 +4,7 @@
   "private": true,
   "type": "commonjs",
   "scripts": {
-    "dev": "tsx watch src/server.ts",
+    "dev": "pnpm --filter @repo/shared-schema build && tsx watch src/server.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
     "type-check": "tsc --noEmit",
@@ -17,21 +17,27 @@
     "migration:revert": "pnpm typeorm migration:revert"
   },
   "dependencies": {
-    "typeorm": "^0.3.20",
+    "@repo/shared-schema": "workspace:*",
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.0",
+    "google-auth-library": "^9.15.1",
+    "helmet": "^7.1.0",
+    "jsonwebtoken": "^9.0.3",
     "pg": "^8.13.0",
     "reflect-metadata": "^0.2.2",
-    "express": "^4.21.0",
-    "cors": "^2.8.5",
-    "helmet": "^7.1.0",
-    "dotenv": "^16.4.5",
+    "typeorm": "^0.3.20",
     "zod": "^3.23.8"
   },
   "devDependencies": {
-    "@repo/tsconfig": "workspace:*",
-    "@types/express": "^4.17.21",
+    "@types/bcryptjs": "^2.4.6",
     "@types/cors": "^2.8.17",
+    "@types/express": "^4.17.21",
+    "@types/jsonwebtoken": "^9.0.7",
     "@types/node": "^22.7.4",
-    "typescript": "^5.6.2",
-    "tsx": "^4.19.1"
+    "ts-node": "^10.9.2",
+    "tsx": "^4.19.1",
+    "typescript": "^5.6.2"
   }
 }

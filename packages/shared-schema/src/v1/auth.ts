@@ -1,0 +1,87 @@
+import { makeApi } from "@zodios/core";
+import { z } from "zod";
+import { dataResponseSchema, isoDateStringSchema } from "../common";
+
+export const registerRequestSchema = z.object({
+  email: z.string().email().transform((value) => value.toLowerCase()),
+  name: z.string().trim().min(1).max(255),
+  password: z.string().min(8).max(128)
+});
+
+export const loginRequestSchema = z.object({
+  email: z.string().email().transform((value) => value.toLowerCase()),
+  password: z.string().min(1)
+});
+
+export const forgotPasswordRequestSchema = z.object({
+  email: z.string().email().transform((value) => value.toLowerCase())
+});
+
+export const googleAuthRequestSchema = z.object({
+  idToken: z.string().min(1)
+});
+
+export const authUserDtoSchema = z.object({
+  id: z.string().uuid(),
+  email: z.string().email(),
+  name: z.string(),
+  avatarUrl: z.string().url().nullable(),
+  authProvider: z.enum(["credentials", "google"]),
+  roles: z.array(z.string()),
+  emailVerifiedAt: isoDateStringSchema.nullable()
+});
+
+export const authResponseDtoSchema = z.object({
+  user: authUserDtoSchema,
+  token: z.string()
+});
+
+export const forgotPasswordResponseDtoSchema = z.object({
+  message: z.string(),
+  resetToken: z.string().optional()
+});
+
+export const authApi = makeApi([
+  {
+    method: "post",
+    path: "/api/v1/auth/register",
+    alias: "register",
+    parameters: [{ name: "body", type: "Body", schema: registerRequestSchema }],
+    response: dataResponseSchema(authResponseDtoSchema)
+  },
+  {
+    method: "post",
+    path: "/api/v1/auth/login",
+    alias: "login",
+    parameters: [{ name: "body", type: "Body", schema: loginRequestSchema }],
+    response: dataResponseSchema(authResponseDtoSchema)
+  },
+  {
+    method: "post",
+    path: "/api/v1/auth/forgot-password",
+    alias: "forgotPassword",
+    parameters: [{ name: "body", type: "Body", schema: forgotPasswordRequestSchema }],
+    response: dataResponseSchema(forgotPasswordResponseDtoSchema)
+  },
+  {
+    method: "post",
+    path: "/api/v1/auth/google-auth",
+    alias: "googleAuth",
+    parameters: [{ name: "body", type: "Body", schema: googleAuthRequestSchema }],
+    response: dataResponseSchema(authResponseDtoSchema)
+  },
+  {
+    method: "get",
+    path: "/api/v1/auth/me",
+    alias: "me",
+    response: dataResponseSchema(authUserDtoSchema)
+  }
+]);
+
+export type RegisterRequest = z.infer<typeof registerRequestSchema>;
+export type LoginRequest = z.infer<typeof loginRequestSchema>;
+export type ForgotPasswordRequest = z.infer<typeof forgotPasswordRequestSchema>;
+export type GoogleAuthRequest = z.infer<typeof googleAuthRequestSchema>;
+export type AuthUserDto = z.infer<typeof authUserDtoSchema>;
+export type AuthResponseDto = z.infer<typeof authResponseDtoSchema>;
+export type ForgotPasswordResponseDto = z.infer<typeof forgotPasswordResponseDtoSchema>;

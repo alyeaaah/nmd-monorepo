@@ -8,11 +8,22 @@ export default defineConfig({
   base: "/dashboard/",
   plugins: [react()],
   server: {
-    port: 5175
+    host: "0.0.0.0",
+    port: 5174,
+    strictPort: true,
+  },
+  preview: {
+    port: 4174,
+    strictPort: true,
   },
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "./src")
+      "@": path.resolve(__dirname, "./src"),
+      "@repo/shared-schema/v1/auth": path.resolve(
+        __dirname,
+        "../../packages/shared-schema/src/v1/auth.ts"
+      ),
+      "@repo/shared-schema": path.resolve(__dirname, "../../packages/shared-schema/src/index.ts")
     }
   }
 });

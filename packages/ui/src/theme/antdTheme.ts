@@ -7,9 +7,8 @@ import type { ThemeConfig } from "antd";
  * (colors, radius, spacing, typography). It must never import
  * anything app-specific (routers, stores, API clients, env vars).
  *
- * Keep the `colorPrimary` etc. below in sync with the `brand` palette
- * in packages/config-tailwind/tailwind.config.js so Tailwind utility
- * classes and Ant Design components render with the same brand colors.
+ * Keep the `colorPrimary` etc. below in sync with each app's Tailwind
+ * `brand` palette so Tailwind utilities and Ant Design components match.
  */
 export const antdTheme: ThemeConfig = {
   token: {

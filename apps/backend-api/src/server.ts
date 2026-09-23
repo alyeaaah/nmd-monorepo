@@ -1,11 +1,7 @@
 import "reflect-metadata";
-import * as dotenv from "dotenv";
-dotenv.config();
-
 import { AppDataSource } from "./config/data-source";
+import { env } from "./config/env";
 import { createApp } from "./app";
-
-const PORT = Number(process.env.PORT ?? 4000);
 
 async function bootstrap() {
   try {
@@ -13,8 +9,8 @@ async function bootstrap() {
     console.log("[backend-api] Connected to Supabase Postgres via TypeORM");
 
     const app = createApp();
-    app.listen(PORT, () => {
-      console.log(`[backend-api] Listening on http://localhost:${PORT}`);
+    app.listen(env.PORT, () => {
+      console.log(`[backend-api] Listening on http://localhost:${env.PORT}`);
     });
   } catch (err) {
     console.error("[backend-api] Failed to start:", err);

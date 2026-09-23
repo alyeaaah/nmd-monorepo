@@ -1,0 +1,10 @@
+import { Router } from "express";
+import { authController } from "./auth.controller";
+
+export const authRouter = Router();
+
+authRouter.post("/register", authController.register);
+authRouter.post("/login", authController.login);
+authRouter.post("/forgot-password", authController.forgotPassword);
+authRouter.post("/google-auth", authController.googleAuth);
+authRouter.get("/me", authController.me);
