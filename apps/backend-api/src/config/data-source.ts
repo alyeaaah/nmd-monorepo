@@ -3,6 +3,9 @@ import { DataSource } from "typeorm";
 import { Role } from "../entities/Role";
 import { User } from "../entities/User";
 import { ProductCategory } from "../entities/ProductCategory";
+import { Product } from "../entities/Product";
+import { ProductImage } from "../entities/ProductImage";
+import { ProductWarning } from "../entities/ProductWarning";
 import { env } from "./env";
 
 const useSsl = env.DB_SSL; // Supabase requires SSL — default ON
@@ -24,7 +27,7 @@ export const AppDataSource = new DataSource({
   extra: usePooler ? { statement_cache_size: 0 } : undefined,
   synchronize: false,
   logging: env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
-  entities: [User, Role, ProductCategory],
+  entities: [User, Role, ProductCategory, Product, ProductImage, ProductWarning],
   migrations: ["src/migrations/*.ts"],
   migrationsTableName: "typeorm_migrations"
 });

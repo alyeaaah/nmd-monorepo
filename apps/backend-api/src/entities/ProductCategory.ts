@@ -4,9 +4,11 @@ import {
   DeleteDateColumn,
   Entity,
   Index,
+  OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn
 } from "typeorm";
+import { Product } from "./Product";
 
 @Entity({ name: "product_categories" })
 export class ProductCategory {
@@ -21,6 +23,9 @@ export class ProductCategory {
 
   @Column({ type: "boolean", default: true })
   status!: boolean;
+
+  @OneToMany(() => Product, (product) => product.category)
+  products!: Product[];
 
   @CreateDateColumn({ name: "created_at", type: "timestamptz" })
   createdAt!: Date;

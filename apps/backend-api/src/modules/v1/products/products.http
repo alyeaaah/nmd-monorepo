@@ -1,0 +1,88 @@
+@baseUrl = http://localhost:4000
+@authToken =
+@productId =
+@categoryId =
+
+### List products
+GET {{baseUrl}}/api/v1/admin/products
+Authorization: Bearer {{authToken}}
+
+### Get product by id
+GET {{baseUrl}}/api/v1/admin/products/{{productId}}
+Authorization: Bearer {{authToken}}
+
+### Create product
+POST {{baseUrl}}/api/v1/admin/products
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "categoryId": "{{categoryId}}",
+  "name": "Boska",
+  "dosageForm": "tablet",
+  "isActive": true,
+  "indication": "For effective and fast relief of headache, migraine and other pain.",
+  "composition": "Paracetamol 500 mg, Caffeine 30 mg",
+  "package": "2 strips of 10 tablets",
+  "flavour": null,
+  "atcClassification": "N02B",
+  "dosages": [
+    {
+      "labelTitle": "0 to 12 Years Old",
+      "description": "Not for use in children under 12 years."
+    },
+    {
+      "labelTitle": "18 Years Old and Above",
+      "description": "1-2 tablets every 4-6 hours while symptoms persist."
+    }
+  ],
+  "images": [
+    {
+      "imageUrl": "https://example.com/products/boska.png",
+      "isPrimary": true,
+      "sortOrder": 0
+    }
+  ],
+  "warnings": [
+    {
+      "labelTitle": "Alcohol",
+      "status": "CONSULT_DOCTOR",
+      "description": "Please consult your doctor.",
+      "sortOrder": 0
+    }
+  ]
+}
+
+### Update product
+PUT {{baseUrl}}/api/v1/admin/products/{{productId}}
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "name": "Boska Tablet",
+  "isActive": true
+}
+
+### Replace product images
+PUT {{baseUrl}}/api/v1/admin/products/{{productId}}
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "images": [
+    {
+      "imageUrl": "https://example.com/products/boska-front.png",
+      "isPrimary": true,
+      "sortOrder": 0
+    },
+    {
+      "imageUrl": "https://example.com/products/boska-back.png",
+      "isPrimary": false,
+      "sortOrder": 1
+    }
+  ]
+}
+
+### Delete product
+DELETE {{baseUrl}}/api/v1/admin/products/{{productId}}
+Authorization: Bearer {{authToken}}
