@@ -8,8 +8,13 @@
     ".": "./src/index.ts",
     "./auth": "./src/auth/index.ts",
     "./not-found": "./src/components/NotFoundPage.tsx",
+    "./news-card": "./src/components/NewsCard.tsx",
+    "./placeholder-image": "./src/components/PlaceholderImage.tsx",
+    "./product-card": "./src/components/ProductCard.tsx",
     "./theme": "./src/theme/antdTheme.ts",
-    "./styles.css": "./src/styles/globals.css"
+    "./styles.css": "./src/styles/globals.css",
+    "./assets/icons": "./src/assets/icons/index.tsx",
+    "./assets/icons-vite": "./src/assets/icons/icons.vite.tsx"
   },
   "scripts": {
     "lint": "eslint src --ext .ts,.tsx",

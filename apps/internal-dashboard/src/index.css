@@ -1,10 +1,18 @@
+@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800;900&family=Raleway:wght@400;500;600;700;800;900&display=swap");
+
+:root {
+  --font-poppins: "Poppins", sans-serif;
+  --font-raleway: "Raleway", sans-serif;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-body {
+html, body {
   margin: 0;
   background: #f4f6f8;
+  font-family: var(--font-poppins), sans-serif;
 }
 
 .route-loader {
@@ -72,5 +80,142 @@ body {
 @media (max-width: 480px) {
   .auth-card .ant-card-body {
     padding: 24px;
+  }
+}
+
+@layer base {
+  h1 {
+    @apply font-display text-heading-1 tracking-normal;
+  }
+
+  h2 {
+    @apply font-display text-heading-2 tracking-normal;
+  }
+
+  h3 {
+    @apply font-display text-heading-3 tracking-normal;
+  }
+
+  h4 {
+    @apply font-display text-heading-4 tracking-normal;
+  }
+
+  h5 {
+    @apply font-display text-heading-5 tracking-normal;
+  }
+
+  h6 {
+    @apply font-display text-heading-6 tracking-normal;
+  }
+
+  p,
+  li,
+  input,
+  textarea,
+  select,
+  button {
+    @apply font-sans tracking-normal;
+  }
+}
+
+@layer components {
+  .ds-heading-1 {
+    @apply font-display text-heading-1 tracking-normal;
+  }
+
+  .ds-heading-2 {
+    @apply font-display text-heading-2 tracking-normal;
+  }
+
+  .ds-heading-3 {
+    @apply font-display text-heading-3 tracking-normal;
+  }
+
+  .ds-heading-4 {
+    @apply font-display text-heading-4 tracking-normal;
+  }
+
+  .ds-heading-5 {
+    @apply font-display text-heading-5 tracking-normal;
+  }
+
+  .ds-heading-6 {
+    @apply font-display text-heading-6 tracking-normal;
+  }
+
+  .ds-body-lg {
+    @apply font-sans text-body-lg tracking-normal;
+  }
+
+  .ds-body-md {
+    @apply font-sans text-body-md tracking-normal;
+  }
+
+  .ds-body-sm {
+    @apply font-sans text-body-sm tracking-normal;
+  }
+
+  .ds-body-xs {
+    @apply font-sans text-body-xs tracking-normal;
+  }
+
+  .ds-overline {
+    @apply font-sans text-overline font-bold uppercase tracking-normal;
+  }
+
+  .ds-btn {
+    @apply inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border font-sans font-bold tracking-normal transition-colors disabled:pointer-events-none disabled:opacity-50;
+  }
+
+  .ds-btn-lg {
+    @apply h-[60px] px-7 text-body-md;
+  }
+
+  .ds-btn-md {
+    @apply h-12 px-6 text-body-sm;
+  }
+
+  .ds-btn-sm {
+    @apply h-9 px-5 text-caption;
+  }
+
+  .ds-btn-xs {
+    @apply h-8 px-4 text-caption;
+  }
+
+  .ds-btn-icon-lg {
+    @apply h-[60px] w-[60px] p-0;
+  }
+
+  .ds-btn-icon-md {
+    @apply h-12 w-12 p-0;
+  }
+
+  .ds-btn-icon-sm {
+    @apply h-9 w-9 p-0;
+  }
+
+  .ds-btn-icon-xs {
+    @apply h-8 w-8 p-0;
+  }
+
+  .ds-btn-primary {
+    @apply border-[#b92b26] bg-[#b92b26] text-white hover:border-[#9f221e] hover:bg-[#9f221e];
+  }
+
+  .ds-btn-navy {
+    @apply border-[#062f5d] bg-[#062f5d] text-white hover:border-[#041f3f] hover:bg-[#041f3f];
+  }
+
+  .ds-btn-outline {
+    @apply border-[#b92b26] bg-white text-[#b92b26] hover:bg-[#fff0f0];
+  }
+
+  .ds-btn-white {
+    @apply border-white bg-white text-[#b92b26] hover:bg-[#fff7f7];
+  }
+
+  .ds-btn-link {
+    @apply inline-flex items-center justify-center gap-2 font-sans text-caption font-bold text-[#b92b26];
   }
 }

@@ -1,0 +1,160 @@
+import type { Metadata } from "next";
+import {
+  ArrowRightOutlined,
+  BankOutlined,
+  ExperimentOutlined,
+  FileProtectOutlined,
+  SafetyCertificateOutlined
+} from "@ant-design/icons";
+import { PlaceholderImage } from "@repo/ui/placeholder-image";
+import { PageCta } from "@/components/landing/PageCta";
+import { SiteFooter } from "@/components/landing/SiteFooter";
+
+export const metadata: Metadata = {
+  title: "Science & Quality | Dexa Nigeria",
+  description: "The research, standards, and quality process behind Dexa products in Nigeria."
+};
+
+const timeline = ["Discovery", "Development", "Production", "Quality checks", "Ongoing monitoring"];
+
+const disciplines = [
+  {
+    title: "In-House Research",
+    body: "Formulations originate from Dexa Group's own research organisation, including DLBS, our biomolecular and natural-product sciences laboratory.",
+    icon: <ExperimentOutlined />
+  },
+  {
+    title: "GMP-Certified Manufacturing",
+    body: "Every product is manufactured under Good Manufacturing Practice, the international benchmark for pharmaceutical production.",
+    icon: <BankOutlined />
+  },
+  {
+    title: "Batch-Level Quality Control",
+    body: "No batch leaves the facility without passing documented quality checks and formal release procedures.",
+    icon: <FileProtectOutlined />
+  },
+  {
+    title: "Regulatory Clearance",
+    body: "Products entering Nigeria meet all applicable registration and import requirements before reaching the market.",
+    icon: <SafetyCertificateOutlined />
+  }
+];
+
+const processSteps = [
+  {
+    title: "Research and formulation",
+    body: "Scientists develop and refine formulations within Dexa Group's research organisation before clinical validation."
+  },
+  {
+    title: "GMP production",
+    body: "Approved formulations move into manufacturing under strict Good Manufacturing Practice protocols."
+  },
+  {
+    title: "Quality verification and release",
+    body: "Each batch undergoes independent quality testing. Only cleared batches proceed to distribution."
+  },
+  {
+    title: "Registration, import, and delivery",
+    body: "Products complete Nigeria's registration and import process before entering authorized distribution channels."
+  }
+];
+
+const pageWidth = "mx-auto w-[min(calc(100%_-_56px),1180px)] max-[720px]:w-[min(calc(100%_-_40px),1180px)]";
+const kicker = "m-0 mb-3 text-[11px] font-black uppercase tracking-normal text-[#8b9bb0]";
+const h1 = "m-0 font-display text-[clamp(42px,5vw,64px)] font-extrabold leading-tight text-white";
+const h2 = "m-0 font-display text-[clamp(32px,4vw,48px)] font-extrabold leading-tight text-[#c8322b]";
+const paragraph = "m-0 text-[15px] font-semibold leading-normal text-[#5c6876]";
+const primaryPill = "ds-btn ds-btn-md ds-btn-primary max-[720px]:w-full";
+const secondaryPill = "ds-btn ds-btn-md ds-btn-white max-[720px]:w-full";
+
+export default function ScienceQualityPage() {
+  return (
+    <div className="overflow-hidden bg-[#f4f8fb]">
+      <section className="grid grid-cols-[minmax(0,1.1fr)_minmax(360px,0.9fr)] gap-[70px] bg-[#061f35] bg-[radial-gradient(circle_at_18%_20%,rgba(31,73,103,0.42),transparent_28%)] px-[max(40px,calc((100vw_-_1180px)/2))] pt-[120px] pb-[76px] text-white max-[1080px]:grid-cols-1 max-[1080px]:px-8 max-[720px]:gap-9 max-[720px]:px-5 max-[720px]:py-[62px]">
+        <div>
+          <p className={`${kicker} text-white/80`}>Science & Quality</p>
+          <h1 className={h1}>The science and standards behind every product.</h1>
+        </div>
+        <div>
+          <p className="m-0 text-[17px] font-semibold leading-relaxed text-white/70">
+            Every medicine we bring to Nigeria is shaped by Dexa Group's research,
+            manufactured to international standards, and released only after rigorous
+            quality checks.
+          </p>
+          <div className="mt-[34px] flex flex-wrap gap-4 max-[720px]:grid">
+            <a className={primaryPill} href="#process">
+              See How It Works <ArrowRightOutlined />
+            </a>
+            <a className={secondaryPill} href="/#safety">
+              Safety Reporting
+            </a>
+          </div>
+        </div>
+        <div className="relative col-span-full mt-[38px] grid grid-cols-5 gap-0 before:absolute before:left-0 before:top-2.5 before:h-0.5 before:w-full before:bg-[linear-gradient(90deg,#11a8c7,rgba(17,168,199,0.24))] max-[1080px]:grid-cols-3 max-[1080px]:gap-y-7 max-[720px]:grid-cols-1 max-[720px]:before:hidden">
+          {timeline.map((item, index) => (
+            <div className="relative grid gap-2.5 pt-[34px] text-white/75" key={item}>
+              <span className={`absolute left-0 top-1 h-3.5 w-3.5 rounded-full ${index === timeline.length - 1 ? "bg-[#16a285]" : "bg-[#12b3d4]"}`} />
+              <small className="text-[11px] font-black uppercase text-[#18a9c6]">Step {index + 1}</small>
+              <strong className="text-[13px] font-extrabold">{item}</strong>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className={`${pageWidth} py-[88px]`}>
+        <div className="border-b border-[#15314e1f] pb-[34px]">
+          <p className={kicker}>What underpins our products</p>
+          <h2 className={h2}>Four disciplines. One standard.</h2>
+        </div>
+        <div className="grid grid-cols-4 gap-6 pt-[34px] max-[1080px]:grid-cols-2 max-[720px]:grid-cols-1">
+          {disciplines.map((item) => (
+            <article className="min-h-[204px] rounded-[18px] border border-[#15314e1c] bg-white/85 p-7 shadow-[0_16px_38px_rgba(21,49,78,0.05)]" key={item.title}>
+              <div className="grid h-[42px] w-[42px] place-items-center rounded-full bg-[#edf4f7] text-xl text-[#607386]">{item.icon}</div>
+              <h3 className="mt-[22px] mb-2.5 text-lg font-black leading-tight text-[#243548]">{item.title}</h3>
+              <p className={paragraph}>{item.body}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className={`${pageWidth} grid grid-cols-[minmax(360px,1fr)_minmax(0,1fr)] items-center gap-[70px] py-[72px] pb-24 max-[1080px]:grid-cols-1`}>
+        <PlaceholderImage label="Laboratory image placeholder" />
+        <div>
+          <p className={kicker}>Our research arm</p>
+          <h2 className={h2}>Where biomolecular science meets pharmaceutical innovation.</h2>
+          <p className={`${paragraph} mt-5`}>
+            Dexa Laboratories of Biomolecular Sciences leads our natural-product and
+            biomolecular research, translating discovery into therapy.
+          </p>
+          <p className={`${paragraph} mt-5`}>
+            With GMP-certified production and established export channels, these
+            innovations reach patients across multiple international markets, including
+            Nigeria.
+          </p>
+        </div>
+      </section>
+
+      <section className={`${pageWidth} py-[88px]`} id="process">
+        <div className="border-b border-[#15314e1f] pb-[34px]">
+          <p className={kicker}>From lab to patient</p>
+          <h2 className={h2}>How a product reaches Nigeria</h2>
+        </div>
+        <div className="grid grid-cols-4 gap-6 pt-[34px] max-[1080px]:grid-cols-2 max-[720px]:grid-cols-1">
+          {processSteps.map((step, index) => (
+            <article className="min-h-[204px] rounded-[18px] border border-[#15314e1c] bg-white/85 p-7 shadow-[0_16px_38px_rgba(21,49,78,0.05)]" key={step.title}>
+              <span className="text-[11px] font-black uppercase text-[#18a9c6]">Step {index + 1}</span>
+              <h3 className="mt-[22px] mb-2.5 text-lg font-black leading-tight text-[#243548]">{step.title}</h3>
+              <p className={paragraph}>{step.body}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <PageCta
+        title="Quality you can trace, standards you can trust."
+        body="Explore our full product portfolio or reach out for medical and safety information."
+      />
+      <SiteFooter />
+    </div>
+  );
+}

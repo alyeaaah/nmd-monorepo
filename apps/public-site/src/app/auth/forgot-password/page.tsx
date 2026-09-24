@@ -51,7 +51,7 @@ export default function ForgotPasswordPage() {
             message={forgotPasswordData.data.message}
             description={
               forgotPasswordData.data.resetToken ? (
-                <Paragraph copyable className="public-auth-reset-token">
+                <Paragraph copyable className="mt-2 mb-0 max-w-full break-all">
                   {forgotPasswordData.data.resetToken}
                 </Paragraph>
               ) : undefined
@@ -89,4 +89,3 @@ export default function ForgotPasswordPage() {
     </AuthShell>
   );
 }
-

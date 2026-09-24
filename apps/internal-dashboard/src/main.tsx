@@ -4,6 +4,7 @@ import { BrowserRouter } from "react-router-dom";
 import { ConfigProvider } from "antd";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { antdTheme } from "@repo/ui/theme";
+import "@repo/ui/styles.css";
 import "./index.css";
 import App from "./App";
 

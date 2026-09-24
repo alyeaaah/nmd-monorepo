@@ -1,0 +1,213 @@
+import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import Link from "next/link";
+import {
+  ArrowRightOutlined,
+  BookOutlined,
+  LockOutlined,
+  LoginOutlined
+} from "@ant-design/icons";
+import { PlaceholderImage } from "@repo/ui/placeholder-image";
+import { SiteFooter } from "@/components/landing/SiteFooter";
+
+export const metadata: Metadata = {
+  title: "HCP Access | Dexa Nigeria",
+  description:
+    "Access professional healthcare resources and premium content for verified healthcare professionals in Nigeria."
+};
+
+const journalCards = [
+  {
+    tag: "Pharmaceutical Quality",
+    title: "Advanced quality control measures in high-throughput liquid dosage forms f...",
+    body: "Overview of automated filling lines, temperature-stable transport logs, and sterile verification processes employed at Dexa Group..."
+  },
+  {
+    tag: "Respiratory",
+    title: "Cough in adults: a structured approach to assessment and pharmacological o...",
+    body: "A multicenter Nigerian observational study exploring patient recovery timeframes and symptom control scores using modern natural..."
+  },
+  {
+    tag: "Immunology",
+    title: "Immunomodulation and host defence: reading the evidence critically",
+    body: "Phytopharmacological audit of Phyllanthus niruri active extract verifying support for immune system response without side effect incidence i..."
+  }
+];
+
+const premiumCards = [
+  {
+    title: "Case-based learning: ambulatory cough presentations",
+    body: "The cases in this module are illustrative teaching constructions, not real patients. Each case presents assessment findings, asks for a r...",
+    meta: "Case-based learning • Respiratory • 20 min",
+    label: "Clinical consultation image placeholder"
+  },
+  {
+    title: "Quality assurance in practice: an e-detailer for pharmacists",
+    body: "Sections: 1) Receiving stock - packaging and documentation checks. 2) Storage conditions and excursions. 3) Identifying suspected qualit...",
+    meta: "E-detailer • Pharmaceutical Quality • 15 min",
+    label: "Pharmacy shelves image placeholder"
+  },
+  {
+    title: "Herbacough: product monograph and prescribing information summary",
+    body: "Structured professional summary of the approved product information for Herbacough for healthcare...",
+    meta: "Product monograph • Respiratory • 20 min",
+    label: "Product image placeholder"
+  }
+];
+
+const pageWidth = "mx-auto w-[min(calc(100%_-_56px),1180px)] max-[720px]:w-[min(calc(100%_-_40px),1180px)]";
+const primaryPill = "ds-btn ds-btn-lg ds-btn-primary max-[720px]:w-full";
+const navyPill = "ds-btn ds-btn-lg ds-btn-navy";
+const outlinePill = "ds-btn ds-btn-md ds-btn-outline max-[720px]:w-full";
+
+function SectionHeader({ eyebrow, title }: { eyebrow: string; title: string }) {
+  return (
+    <div className="text-center">
+      <p className="m-0 text-[10px] font-black uppercase tracking-normal text-[#c8322b]">{eyebrow}</p>
+      <h2 className="m-0 mt-4 font-display text-[clamp(30px,4vw,42px)] font-extrabold leading-tight text-[#07315f]">
+        {title}
+      </h2>
+    </div>
+  );
+}
+
+function LockedNotice({ tone, children }: { tone: "red" | "blue"; children: ReactNode }) {
+  return (
+    <div
+      className={`mx-auto inline-flex max-w-full items-center justify-center gap-2 rounded-md px-4 py-2 text-[14px] font-semibold ${
+        tone === "red"
+          ? "bg-[#fff0ed] text-[#b92b26]"
+          : "bg-[#eaf3ff] text-[#07315f]"
+      }`}
+    >
+      <LockOutlined />
+      <span>{children}</span>
+    </div>
+  );
+}
+
+function JournalCard({ tag, title, body }: (typeof journalCards)[number]) {
+  return (
+    <article className="relative min-h-[190px] overflow-hidden rounded-[12px] border border-[#c8322b] bg-white p-6 shadow-[0_16px_40px_rgba(21,49,78,0.04)] before:absolute before:inset-0 before:bg-[repeating-linear-gradient(135deg,rgba(200,50,43,0.08)_0,rgba(200,50,43,0.08)_1px,transparent_1px,transparent_7px)]">
+      <div className="relative z-[1]">
+        <div className="mb-6 flex items-center justify-between gap-4">
+          <span className="rounded-full border border-[#c8322b] px-4 py-1 text-[10px] font-black uppercase text-[#c8322b]">
+            {tag}
+          </span>
+          <BookOutlined className="text-lg text-[#c8322b]" />
+        </div>
+        <h3 className="m-0 text-lg font-black leading-snug text-[#c8322b]">{title}</h3>
+        <p className="mt-4 mb-0 text-[13px] font-semibold leading-normal text-[#8b9bb0]">{body}</p>
+        <p className="mt-5 text-[11px] font-bold text-[#c7ced8]">Dexa Nigeria Medical Affairs</p>
+      </div>
+    </article>
+  );
+}
+
+function PremiumCard({ title, body, meta, label }: (typeof premiumCards)[number]) {
+  return (
+    <article className="overflow-hidden rounded-[12px] border-2 border-[#07315f] bg-white shadow-[0_20px_44px_rgba(21,49,78,0.06)]">
+      <div className="relative">
+        <PlaceholderImage label={label} variant="news" />
+        <span className="absolute right-4 top-4 grid h-11 w-11 place-items-center rounded-full bg-white text-lg text-[#07315f] shadow-[0_8px_20px_rgba(21,49,78,0.12)]">
+          <BookOutlined />
+        </span>
+      </div>
+      <div className="min-h-[215px] p-6">
+        <h3 className="m-0 text-lg font-black leading-snug text-[#07315f]">{title}</h3>
+        <p className="mt-4 mb-0 text-[13px] font-semibold leading-normal text-[#6d7b8c]">{body}</p>
+        <p className="mt-5 text-[11px] font-bold text-[#9ba8b7]">{meta}</p>
+      </div>
+    </article>
+  );
+}
+
+export default function HcpAccessPage() {
+  return (
+    <div className="overflow-hidden bg-white">
+      <section className="relative min-h-[515px] overflow-hidden bg-[#0b2245] text-white">
+        <div className="absolute inset-y-0 right-0 w-[56%] max-[900px]:w-full">
+          <PlaceholderImage label="Healthcare professionals image placeholder" variant="hero" />
+        </div>
+        <div className="absolute inset-0 bg-[linear-gradient(90deg,#414c79_0%,rgba(19,31,72,0.94)_36%,rgba(19,31,72,0.68)_64%,rgba(19,31,72,0.16)_100%)]" />
+        <div className={`${pageWidth} relative z-[1] py-[82px] max-[720px]:py-16`}>
+          <p className="m-0 mb-7 inline-flex items-center gap-4 text-[11px] font-black uppercase text-white/90 before:block before:h-px before:w-8 before:bg-white/80">
+            Healthcare Professionals
+          </p>
+          <h1 className="m-0 max-w-[680px] font-display text-[clamp(44px,6vw,74px)] font-extrabold leading-[0.98] text-white">
+            Access for healthcare professionals in Nigeria.
+          </h1>
+          <p className="mt-8 max-w-[600px] text-lg font-semibold leading-relaxed text-white/88">
+            Some product information is intended only for healthcare professionals.
+            Access is granted after Dexa verifies your professional registration - it
+            is never granted automatically on sign-up.
+          </p>
+          <Link className={`${primaryPill} mt-10`} href="/auth/login?next=/hcp-access">
+            Sign In Or Create Account <ArrowRightOutlined />
+          </Link>
+        </div>
+      </section>
+
+      <section className="bg-[#f3f7fb] py-[64px] pb-[78px]">
+        <div className={pageWidth}>
+          <SectionHeader eyebrow="Exclusive HCP Resource" title="Explore Our Journal Library" />
+          <div className="mt-9 grid grid-cols-3 gap-6 max-[1080px]:grid-cols-2 max-[720px]:grid-cols-1">
+            {journalCards.map((card) => (
+              <JournalCard key={card.title} {...card} />
+            ))}
+          </div>
+          <div className="-mt-7 text-center max-[720px]:mt-6">
+            <LockedNotice tone="red">Full access to clinical journals is available to verified HCPs</LockedNotice>
+            <div className="mt-5">
+              <Link className={navyPill} href="/auth/register?next=/hcp-access">
+                Register For Full Access
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="bg-white py-[78px] pb-[88px]">
+        <div className={pageWidth}>
+          <SectionHeader eyebrow="Premium HCP Content" title="Access Premium Content" />
+          <div className="mt-9 grid grid-cols-3 gap-6 max-[1080px]:grid-cols-2 max-[720px]:grid-cols-1">
+            {premiumCards.map((card) => (
+              <PremiumCard key={card.title} {...card} />
+            ))}
+          </div>
+          <div className="-mt-7 text-center max-[720px]:mt-6">
+            <LockedNotice tone="blue">Full access to all premium content is available to verified HCPs</LockedNotice>
+            <div className="mt-5">
+              <Link className={navyPill} href="/auth/register?next=/hcp-access">
+                Register For Full Access
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="bg-[#fff0f0]">
+        <div className={`${pageWidth} grid grid-cols-[minmax(0,1fr)_420px] items-center gap-12 py-[72px] max-[1080px]:grid-cols-1`}>
+          <div>
+            <h2 className="m-0 max-w-[420px] font-display text-[clamp(34px,4vw,48px)] font-extrabold leading-tight text-[#b92b26]">
+              Questions about professional access?
+            </h2>
+            <p className="mt-5 mb-0 text-[15px] font-semibold leading-normal text-[#4d5662]">
+              Our team can help with account, verification and medical information enquiries.
+            </p>
+          </div>
+          <div className="grid gap-4">
+            <Link className={`${navyPill} w-full`} href="/contact">
+              Contact Us <ArrowRightOutlined />
+            </Link>
+            <Link className={`${outlinePill} w-full`} href="/contact">
+              Request Medical Information <ArrowRightOutlined />
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      <SiteFooter />
+    </div>
+  );
+}

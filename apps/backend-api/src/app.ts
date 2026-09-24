@@ -4,6 +4,7 @@ import helmet from "helmet";
 import { authRouter } from "./modules/v1/auth/auth.router";
 import { rolesRouter } from "./modules/v1/roles/roles.router";
 import { usersRouter } from "./modules/v1/users/users.router";
+import { productCategoriesRouter } from "./modules/v1/product-categories/product-categories.router";
 import { errorHandler } from "./middlewares/error-handler";
 import { env } from "./config/env";
 
@@ -28,6 +29,7 @@ export function createApp() {
   app.use("/api/v1/auth", authRouter);
   app.use("/api/v1/roles", rolesRouter);
   app.use("/api/v1/users", usersRouter);
+  app.use("/api/v1/admin/product-categories", productCategoriesRouter);
 
   app.use(errorHandler);
 

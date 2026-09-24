@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Alert, Button, Form, Input, Typography } from "antd";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { loginRequestSchema, type LoginRequest } from "@repo/shared-schema/v1/auth";
 import { AuthApiHooks } from "@/hooks/auth";
@@ -15,6 +16,14 @@ import { setCookie, setSessionToken } from "@repo/ui";
 const { Text } = Typography;
 
 export default function LoginPage() {
+  return (
+    <Suspense>
+      <LoginForm />
+    </Suspense>
+  );
+}
+
+function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const {
@@ -81,7 +90,7 @@ export default function LoginPage() {
           )}
         />
 
-        <div className="public-auth-row">
+        <div className="-mt-1.5 flex justify-end">
           <Link href="/auth/forgot-password">Forgot password?</Link>
         </div>
         <Button type="primary" htmlType="submit" size="large" block loading={loginIsPending || isSubmitting}>
@@ -94,4 +103,3 @@ export default function LoginPage() {
     </AuthShell>
   );
 }
-

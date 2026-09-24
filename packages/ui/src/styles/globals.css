@@ -1,7 +1,5 @@
 /**
- * Minimal shared base styles. Both apps import this AFTER their own
- * Tailwind entry so component-level Ant Design styles are not overridden
- * by Tailwind's preflight resets in unexpected ways.
+ * Minimal shared base styles. Apps import this before their app-level CSS.
  */
 :root {
   color-scheme: light;
@@ -9,5 +7,5 @@
 
 body {
   margin: 0;
-  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-poppins), Poppins, sans-serif;
 }

@@ -1,63 +1,163 @@
+:root {
+  --font-poppins: "Poppins", sans-serif;
+  --font-raleway: "Raleway", sans-serif;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+html,
 body {
   margin: 0;
-  background: #f7f8fa;
+  background: #f4f8fb;
+  color: #17304d;
+  font-family: var(--font-poppins), sans-serif;
+  scroll-behavior: smooth;
 }
 
-.public-auth-shell {
-  min-height: calc(100vh - 160px);
-  display: grid;
-  place-items: center;
-  padding: 24px 0;
+* {
+  box-sizing: border-box;
 }
 
-.public-auth-panel {
-  width: min(100%, 420px);
-  display: grid;
-  gap: 16px;
+a {
+  color: inherit;
+  text-decoration: none;
 }
 
-.public-auth-card {
-  border-radius: 8px;
-  box-shadow: 0 20px 60px rgba(15, 23, 42, 0.1);
+@layer base {
+  h1 {
+    @apply font-display text-heading-1 tracking-normal;
+  }
+
+  h2 {
+    @apply font-display text-heading-2 tracking-normal;
+  }
+
+  h3 {
+    @apply font-display text-heading-3 tracking-normal;
+  }
+
+  h4 {
+    @apply font-display text-heading-4 tracking-normal;
+  }
+
+  h5 {
+    @apply font-display text-heading-5 tracking-normal;
+  }
+
+  h6 {
+    @apply font-display text-heading-6 tracking-normal;
+  }
+
+  p,
+  li,
+  input,
+  textarea,
+  select,
+  button {
+    @apply font-sans tracking-normal;
+  }
 }
 
-.public-auth-card .ant-card-body {
-  padding: 32px;
-}
+@layer components {
+  .ds-heading-1 {
+    @apply font-display text-heading-1 tracking-normal;
+  }
 
-.public-auth-form {
-  display: grid;
-  gap: 20px;
-  margin-top: 24px;
-}
+  .ds-heading-2 {
+    @apply font-display text-heading-2 tracking-normal;
+  }
 
-.public-auth-form .ant-form {
-  display: grid;
-  gap: 16px;
-}
+  .ds-heading-3 {
+    @apply font-display text-heading-3 tracking-normal;
+  }
 
-.public-auth-form .ant-form-item {
-  margin-bottom: 0;
-}
+  .ds-heading-4 {
+    @apply font-display text-heading-4 tracking-normal;
+  }
 
-.public-auth-row {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: -6px;
-}
+  .ds-heading-5 {
+    @apply font-display text-heading-5 tracking-normal;
+  }
 
-.public-auth-reset-token {
-  max-width: 100%;
-  margin: 8px 0 0;
-  word-break: break-all;
-}
+  .ds-heading-6 {
+    @apply font-display text-heading-6 tracking-normal;
+  }
 
-@media (max-width: 480px) {
-  .public-auth-card .ant-card-body {
-    padding: 24px;
+  .ds-body-lg {
+    @apply font-sans text-body-lg tracking-normal;
+  }
+
+  .ds-body-md {
+    @apply font-sans text-body-md tracking-normal;
+  }
+
+  .ds-body-sm {
+    @apply font-sans text-body-sm tracking-normal;
+  }
+
+  .ds-body-xs {
+    @apply font-sans text-body-xs tracking-normal;
+  }
+
+  .ds-overline {
+    @apply font-sans text-overline font-bold uppercase tracking-normal;
+  }
+
+  .ds-btn {
+    @apply inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border font-sans font-bold tracking-normal transition-colors disabled:pointer-events-none disabled:opacity-50;
+  }
+
+  .ds-btn-lg {
+    @apply h-[60px] px-7 text-body-md;
+  }
+
+  .ds-btn-md {
+    @apply h-12 px-6 text-body-sm;
+  }
+
+  .ds-btn-sm {
+    @apply h-9 px-5 text-caption;
+  }
+
+  .ds-btn-xs {
+    @apply h-8 px-4 text-caption;
+  }
+
+  .ds-btn-icon-lg {
+    @apply h-[60px] w-[60px] p-0;
+  }
+
+  .ds-btn-icon-md {
+    @apply h-12 w-12 p-0;
+  }
+
+  .ds-btn-icon-sm {
+    @apply h-9 w-9 p-0;
+  }
+
+  .ds-btn-icon-xs {
+    @apply h-8 w-8 p-0;
+  }
+
+  .ds-btn-primary {
+    @apply border-[#b92b26] bg-[#b92b26] text-white hover:border-[#9f221e] hover:bg-[#9f221e];
+  }
+
+  .ds-btn-navy {
+    @apply border-[#062f5d] bg-[#062f5d] text-white hover:border-[#041f3f] hover:bg-[#041f3f];
+  }
+
+  .ds-btn-outline {
+    @apply border-[#b92b26] bg-white text-[#b92b26] hover:bg-[#fff0f0];
+  }
+
+  .ds-btn-white {
+    @apply border-white bg-white text-[#b92b26] hover:bg-[#fff7f7];
+  }
+
+  .ds-btn-link {
+    @apply inline-flex items-center justify-center gap-2 font-sans text-caption font-bold text-[#b92b26];
   }
 }

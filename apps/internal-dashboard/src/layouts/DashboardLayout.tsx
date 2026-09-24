@@ -1,7 +1,8 @@
 import React from "react";
 import { Layout } from "antd";
 import { Link, Outlet, useLocation } from "react-router-dom";
-import { DEFAULT_TOP_NAV_ITEMS, TopNavbar } from "@repo/ui";
+import { TopNavbar } from "@repo/ui";
+import { ViteIconLogo } from "@repo/ui/assets/icons-vite";
 import { SideMenuNavbar } from "../components/SideMenuNavbar";
 import { useAuthSession } from "../hooks/useAuth";
 
@@ -19,8 +20,11 @@ export function DashboardLayout() {
   return (
     <Layout style={{ minHeight: "100vh" }}>
       <TopNavbar
-        logo={<Link to="/">MyCompany</Link>}
-        items={DEFAULT_TOP_NAV_ITEMS}
+        logo={
+          <Link to="/" style={{ display: "inline-flex", alignItems: "center" }} className="flex w-auto" aria-label="Dexa Nigeria home">
+            <ViteIconLogo className="!max-h-12 w-auto object-contain" height={"100%"} />
+          </Link>
+        }
         activeKey={location.pathname}
         renderLink={(item, children) => <Link to={item.url ?? item.href ?? item.key}>{children}</Link>}
         user={user ? { name: user.name, avatarUrl: user.avatarUrl ?? undefined } : undefined}

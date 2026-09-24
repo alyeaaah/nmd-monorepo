@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { DataSource } from "typeorm";
 import { Role } from "../entities/Role";
 import { User } from "../entities/User";
+import { ProductCategory } from "../entities/ProductCategory";
 import { env } from "./env";
 
 const useSsl = env.DB_SSL; // Supabase requires SSL — default ON
@@ -23,7 +24,7 @@ export const AppDataSource = new DataSource({
   extra: usePooler ? { statement_cache_size: 0 } : undefined,
   synchronize: false,
   logging: env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
-  entities: [User, Role],
+  entities: [User, Role, ProductCategory],
   migrations: ["src/migrations/*.ts"],
   migrationsTableName: "typeorm_migrations"
 });
