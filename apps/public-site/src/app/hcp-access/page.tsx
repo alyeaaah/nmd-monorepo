@@ -8,6 +8,7 @@ import {
   LoginOutlined
 } from "@ant-design/icons";
 import { PlaceholderImage } from "@repo/ui/placeholder-image";
+import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 
 export const metadata: Metadata = {
@@ -55,7 +56,6 @@ const premiumCards = [
   }
 ];
 
-const pageWidth = "mx-auto w-[min(calc(100%_-_56px),1180px)] max-[720px]:w-[min(calc(100%_-_40px),1180px)]";
 const primaryPill = "ds-btn ds-btn-lg ds-btn-primary max-[720px]:w-full";
 const navyPill = "ds-btn ds-btn-lg ds-btn-navy";
 const outlinePill = "ds-btn ds-btn-md ds-btn-outline max-[720px]:w-full";
@@ -130,7 +130,7 @@ export default function HcpAccessPage() {
           <PlaceholderImage label="Healthcare professionals image placeholder" variant="hero" />
         </div>
         <div className="absolute inset-0 bg-[linear-gradient(90deg,#414c79_0%,rgba(19,31,72,0.94)_36%,rgba(19,31,72,0.68)_64%,rgba(19,31,72,0.16)_100%)]" />
-        <div className={`${pageWidth} relative z-[1] py-[82px] max-[720px]:py-16`}>
+        <LayoutWrapper className="relative z-[1] py-[82px] max-[720px]:py-16">
           <p className="m-0 mb-7 inline-flex items-center gap-4 text-[11px] font-black uppercase text-white/90 before:block before:h-px before:w-8 before:bg-white/80">
             Healthcare Professionals
           </p>
@@ -145,11 +145,11 @@ export default function HcpAccessPage() {
           <Link className={`${primaryPill} mt-10`} href="/auth/login?next=/hcp-access">
             Sign In Or Create Account <ArrowRightOutlined />
           </Link>
-        </div>
+        </LayoutWrapper>
       </section>
 
       <section className="bg-[#f3f7fb] py-[64px] pb-[78px]">
-        <div className={pageWidth}>
+        <LayoutWrapper>
           <SectionHeader eyebrow="Exclusive HCP Resource" title="Explore Our Journal Library" />
           <div className="mt-9 grid grid-cols-3 gap-6 max-[1080px]:grid-cols-2 max-[720px]:grid-cols-1">
             {journalCards.map((card) => (
@@ -164,11 +164,11 @@ export default function HcpAccessPage() {
               </Link>
             </div>
           </div>
-        </div>
+        </LayoutWrapper>
       </section>
 
       <section className="bg-white py-[78px] pb-[88px]">
-        <div className={pageWidth}>
+        <LayoutWrapper>
           <SectionHeader eyebrow="Premium HCP Content" title="Access Premium Content" />
           <div className="mt-9 grid grid-cols-3 gap-6 max-[1080px]:grid-cols-2 max-[720px]:grid-cols-1">
             {premiumCards.map((card) => (
@@ -183,11 +183,11 @@ export default function HcpAccessPage() {
               </Link>
             </div>
           </div>
-        </div>
+        </LayoutWrapper>
       </section>
 
       <section className="bg-[#fff0f0]">
-        <div className={`${pageWidth} grid grid-cols-[minmax(0,1fr)_420px] items-center gap-12 py-[72px] max-[1080px]:grid-cols-1`}>
+        <LayoutWrapper className="grid grid-cols-[minmax(0,1fr)_420px] items-center gap-12 py-[72px] max-[1080px]:grid-cols-1">
           <div>
             <h2 className="m-0 max-w-[420px] font-display text-[clamp(34px,4vw,48px)] font-extrabold leading-tight text-[#b92b26]">
               Questions about professional access?
@@ -204,7 +204,7 @@ export default function HcpAccessPage() {
               Request Medical Information <ArrowRightOutlined />
             </Link>
           </div>
-        </div>
+        </LayoutWrapper>
       </section>
 
       <SiteFooter />

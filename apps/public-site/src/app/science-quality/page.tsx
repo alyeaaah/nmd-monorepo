@@ -7,6 +7,7 @@ import {
   SafetyCertificateOutlined
 } from "@ant-design/icons";
 import { PlaceholderImage } from "@repo/ui/placeholder-image";
+import LayoutWrapper from "@/components/LayoutWrapper";
 import { PageCta } from "@/components/landing/PageCta";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 
@@ -59,7 +60,6 @@ const processSteps = [
   }
 ];
 
-const pageWidth = "mx-auto w-[min(calc(100%_-_56px),1180px)] max-[720px]:w-[min(calc(100%_-_40px),1180px)]";
 const kicker = "m-0 mb-3 text-[11px] font-black uppercase tracking-normal text-[#8b9bb0]";
 const h1 = "m-0 font-display text-[clamp(42px,5vw,64px)] font-extrabold leading-tight text-white";
 const h2 = "m-0 font-display text-[clamp(32px,4vw,48px)] font-extrabold leading-tight text-[#c8322b]";
@@ -70,7 +70,8 @@ const secondaryPill = "ds-btn ds-btn-md ds-btn-white max-[720px]:w-full";
 export default function ScienceQualityPage() {
   return (
     <div className="overflow-hidden bg-[#f4f8fb]">
-      <section className="grid grid-cols-[minmax(0,1.1fr)_minmax(360px,0.9fr)] gap-[70px] bg-[#061f35] bg-[radial-gradient(circle_at_18%_20%,rgba(31,73,103,0.42),transparent_28%)] px-[max(40px,calc((100vw_-_1180px)/2))] pt-[120px] pb-[76px] text-white max-[1080px]:grid-cols-1 max-[1080px]:px-8 max-[720px]:gap-9 max-[720px]:px-5 max-[720px]:py-[62px]">
+      <section className="bg-[#061f35] bg-[radial-gradient(circle_at_18%_20%,rgba(31,73,103,0.42),transparent_28%)] text-white">
+        <LayoutWrapper className="grid grid-cols-[minmax(0,1.1fr)_minmax(360px,0.9fr)] gap-[70px] pt-[120px] pb-[76px] max-[1080px]:grid-cols-1 max-[720px]:gap-9 max-[720px]:py-[62px]">
         <div>
           <p className={`${kicker} text-white/80`}>Science & Quality</p>
           <h1 className={h1}>The science and standards behind every product.</h1>
@@ -99,9 +100,11 @@ export default function ScienceQualityPage() {
             </div>
           ))}
         </div>
+        </LayoutWrapper>
       </section>
 
-      <section className={`${pageWidth} py-[88px]`}>
+      <section>
+        <LayoutWrapper className="py-[88px]">
         <div className="border-b border-[#15314e1f] pb-[34px]">
           <p className={kicker}>What underpins our products</p>
           <h2 className={h2}>Four disciplines. One standard.</h2>
@@ -115,9 +118,11 @@ export default function ScienceQualityPage() {
             </article>
           ))}
         </div>
+        </LayoutWrapper>
       </section>
 
-      <section className={`${pageWidth} grid grid-cols-[minmax(360px,1fr)_minmax(0,1fr)] items-center gap-[70px] py-[72px] pb-24 max-[1080px]:grid-cols-1`}>
+      <section>
+        <LayoutWrapper className="grid grid-cols-[minmax(360px,1fr)_minmax(0,1fr)] items-center gap-[70px] py-[72px] pb-24 max-[1080px]:grid-cols-1">
         <PlaceholderImage label="Laboratory image placeholder" />
         <div>
           <p className={kicker}>Our research arm</p>
@@ -132,9 +137,11 @@ export default function ScienceQualityPage() {
             Nigeria.
           </p>
         </div>
+        </LayoutWrapper>
       </section>
 
-      <section className={`${pageWidth} py-[88px]`} id="process">
+      <section id="process">
+        <LayoutWrapper className="py-[88px]">
         <div className="border-b border-[#15314e1f] pb-[34px]">
           <p className={kicker}>From lab to patient</p>
           <h2 className={h2}>How a product reaches Nigeria</h2>
@@ -148,6 +155,7 @@ export default function ScienceQualityPage() {
             </article>
           ))}
         </div>
+        </LayoutWrapper>
       </section>
 
       <PageCta

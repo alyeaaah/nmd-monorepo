@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRightOutlined, InfoCircleOutlined } from "@ant-design/icons";
 import { PlaceholderImage } from "@repo/ui/placeholder-image";
 import { ProductCard } from "@repo/ui/product-card";
+import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { productHref, products } from "@/data/products";
 
@@ -11,7 +12,6 @@ export const metadata: Metadata = {
   description: "Explore medicines and health products supplied to the Nigerian market by Dexa."
 };
 
-const pageWidth = "mx-auto w-[min(calc(100%_-_56px),1180px)] max-[720px]:w-[min(calc(100%_-_40px),1180px)]";
 const primaryPill = "ds-btn ds-btn-md ds-btn-primary max-[720px]:w-full";
 const secondaryPill = "ds-btn ds-btn-md ds-btn-white max-[720px]:w-full";
 
@@ -25,7 +25,7 @@ export default function ProductsPage() {
           <PlaceholderImage label="Product hero image placeholder" variant="hero" />
         </div>
         <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(74,74,74,0.78)_0%,rgba(74,74,74,0.56)_42%,rgba(74,74,74,0.12)_100%)]" />
-        <div className={`${pageWidth} relative z-[1] py-[82px] max-[720px]:py-16`}>
+        <LayoutWrapper className="relative z-[1] py-[82px] max-[720px]:py-16">
           <p className="m-0 mb-7 inline-flex items-center gap-4 text-[11px] font-black uppercase text-white/88 before:block before:h-px before:w-8 before:bg-white/80">
             Products in Nigeria
           </p>
@@ -51,10 +51,11 @@ export default function ProductsPage() {
               Product Safety Information
             </Link>
           </div>
-        </div>
+        </LayoutWrapper>
       </section>
 
-      <section className={`${pageWidth} py-[48px] pb-[82px]`} id="portfolio">
+      <section id="portfolio">
+        <LayoutWrapper className="py-[48px] pb-[82px]">
         <p className="m-0 mb-3 text-[11px] font-black uppercase text-[#6e7d8e]">Published Portfolio</p>
         <h2 className="m-0 font-display text-[clamp(30px,4vw,42px)] font-extrabold leading-tight text-[#c8322b]">
           Our Product Category
@@ -90,6 +91,7 @@ export default function ProductsPage() {
             />
           ))}
         </div>
+        </LayoutWrapper>
       </section>
 
       <SiteFooter />

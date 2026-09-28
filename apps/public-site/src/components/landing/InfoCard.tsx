@@ -8,10 +8,10 @@ export type InfoCardProps = {
 
 export function InfoCard({ title, body, icon }: InfoCardProps) {
   return (
-    <article className="min-h-[138px] rounded-lg border border-[#17304d1a] bg-white/90 p-5 shadow-[0_16px_36px_rgba(23,48,77,0.06)]">
-      <div className="mb-3 grid h-[30px] w-[30px] place-items-center rounded-lg bg-[#fde9e8] text-[#c8322b]">{icon}</div>
-      <h3 className="m-0 text-[15px] font-black leading-tight text-[#15314e]">{title}</h3>
-      <p className="mt-2 mb-0 text-xs font-semibold leading-normal text-[#617186]">{body}</p>
+    <article className="min-h-[138px] relative rounded-lg border border-[#17304d1a] bg-white/90 p-5">
+      <div className="absolute mb-3 grid h-11 w-11 -top-5 place-items-center rounded-lg bg-brand-100 text-brand-500 text-xl">{icon}</div>
+      <h3 className="mt-4 text-heading-7 text-[#15314e]">{title}</h3>
+      <p className="mt-2 mb-0 font-sans text-body-md text-gray-captionGray">{body}</p>
     </article>
   );
 }

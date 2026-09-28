@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Poppins, Raleway } from "next/font/google";
+import { Inter, Manrope, Poppins, Raleway } from "next/font/google";
 import "@repo/ui/styles.css";
 import "./globals.css";
 import { Providers } from "./providers";
@@ -17,6 +17,18 @@ const raleway = Raleway({
   variable: "--font-raleway"
 });
 
+const manrope = Manrope({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-manrope"
+});
+
+const inter = Inter({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-inter"
+});
+
 export const metadata: Metadata = {
   title: "Dexa Nigeria | Trusted Medicines",
   description:
@@ -29,7 +41,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${poppins.variable} ${raleway.variable}`}>
+    <html
+      lang="en"
+      className={`${poppins.variable} ${raleway.variable} ${manrope.variable} ${inter.variable}`}
+    >
       <head>
         <link rel="icon" type="image/png" href="/favicon-96x96.png" sizes="96x96" />
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />

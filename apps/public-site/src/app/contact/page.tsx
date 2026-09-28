@@ -5,6 +5,7 @@ import {
   SafetyCertificateOutlined,
   WarningOutlined
 } from "@ant-design/icons";
+import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 
 export const metadata: Metadata = {
@@ -42,7 +43,7 @@ export default function ContactPage() {
   return (
     <div className="overflow-hidden bg-[#f4f8fb]">
       <section className="bg-[#061f35] text-white">
-        <div className="mx-auto w-[min(calc(100%_-_56px),1180px)] py-[92px] pb-[82px] max-[720px]:w-[min(calc(100%_-_40px),1180px)] max-[720px]:py-16">
+        <LayoutWrapper className="py-[92px] pb-[82px] max-[720px]:py-16">
           <p className="m-0 mb-3 text-[11px] font-black uppercase tracking-normal text-white/80">Contact</p>
           <h1 className="m-0 font-display text-[clamp(42px,5vw,66px)] font-extrabold leading-tight text-white">
             Get in touch with Dexa in Nigeria.
@@ -64,10 +65,11 @@ export default function ContactPage() {
               </article>
             ))}
           </div>
-        </div>
+        </LayoutWrapper>
       </section>
 
-      <section className="grid min-h-[760px] place-items-center bg-[#f4f8fb] px-5 py-[108px] max-[720px]:min-h-0 max-[720px]:py-[60px]">
+      <section className="bg-[#f4f8fb]">
+        <LayoutWrapper className="grid min-h-[760px] place-items-center py-[108px] max-[720px]:min-h-0 max-[720px]:py-[60px]">
         <form className="w-[min(100%,600px)] rounded-[18px] border border-[#15314e1f] bg-white px-[42px] py-10 shadow-[0_18px_42px_rgba(21,49,78,0.05)] max-[720px]:px-[22px] max-[720px]:py-[30px]">
           <h2 className="m-0 font-display text-[28px] font-extrabold text-[#c8322b]">Send us a message</h2>
           <p className="mt-[22px] mb-[30px] text-sm font-semibold leading-normal text-[#414b57]">
@@ -114,6 +116,7 @@ export default function ContactPage() {
 
           <button className="ds-btn ds-btn-md ds-btn-primary mt-6 w-full" type="submit">Submit</button>
         </form>
+        </LayoutWrapper>
       </section>
 
       <SiteFooter />

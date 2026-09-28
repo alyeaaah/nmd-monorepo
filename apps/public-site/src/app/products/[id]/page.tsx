@@ -10,6 +10,7 @@ import {
   ToolOutlined
 } from "@ant-design/icons";
 import { PlaceholderImage } from "@repo/ui/placeholder-image";
+import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { getProductById, products } from "@/data/products";
 
@@ -36,7 +37,6 @@ export function generateMetadata({ params }: ProductDetailPageProps): Metadata {
   };
 }
 
-const pageWidth = "mx-auto w-[min(calc(100%_-_56px),1180px)] max-[720px]:w-[min(calc(100%_-_40px),1180px)]";
 const labelClass = "m-0 mb-2 text-[15px] font-semibold text-[#c8322b]";
 const bodyClass = "m-0 text-[14px] font-semibold leading-normal text-[#333b45]";
 
@@ -49,7 +49,8 @@ export default function ProductDetailPage({ params }: ProductDetailPageProps) {
 
   return (
     <div className="overflow-hidden bg-white">
-      <main className={`${pageWidth} py-10 pb-[72px]`}>
+      <main>
+        <LayoutWrapper className="py-10 pb-[72px]">
         <nav className="mb-9 flex flex-wrap items-center gap-2 text-[12px] font-bold text-[#8b9bb0]">
           <Link href="/">Home</Link>
           <span>/</span>
@@ -170,6 +171,7 @@ export default function ProductDetailPage({ params }: ProductDetailPageProps) {
             Back To Products
           </Link>
         </div>
+        </LayoutWrapper>
       </main>
 
       <SiteFooter />

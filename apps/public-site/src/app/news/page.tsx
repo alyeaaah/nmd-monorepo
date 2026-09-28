@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { LeftOutlined, RightOutlined, SearchOutlined } from "@ant-design/icons";
 import { NewsCard } from "@repo/ui/news-card";
+import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { newsHref, newsList } from "@/data/news";
 
@@ -10,14 +11,13 @@ export const metadata: Metadata = {
     "Verified corporate announcements, product information, and health updates from Dexa in Nigeria."
 };
 
-const pageWidth = "mx-auto w-[min(calc(100%_-_56px),1180px)] max-[720px]:w-[min(calc(100%_-_40px),1180px)]";
 const filters = ["All", "Clinical Science", "Community Impact", "Healthcare Delivery"];
 
 export default function NewsPage() {
   return (
     <div className="overflow-hidden bg-[#f4f8fb]">
       <section className="bg-[#061f35] text-white">
-        <div className={`${pageWidth} py-[70px] pb-[76px]`}>
+        <LayoutWrapper className="py-[70px] pb-[76px]">
           <p className="m-0 mb-6 inline-flex items-center gap-4 text-[11px] font-black uppercase text-white/72 before:block before:h-px before:w-10 before:bg-[#19a9c7]">
             News & Insight
           </p>
@@ -28,10 +28,11 @@ export default function NewsPage() {
             A record of verified corporate announcements, product and health information
             from Dexa in Nigeria, published as it is reviewed and approved.
           </p>
-        </div>
+        </LayoutWrapper>
       </section>
 
-      <section className={`${pageWidth} py-[74px] pb-[94px]`}>
+      <section>
+        <LayoutWrapper className="py-[74px] pb-[94px]">
         <div className="mb-8 flex flex-wrap items-center justify-between gap-5 border-b border-[#15314e17] pb-5">
           <label className="relative block w-[260px] max-w-full">
             <SearchOutlined className="absolute left-4 top-1/2 -translate-y-1/2 text-[#8b9bb0]" />
@@ -92,6 +93,7 @@ export default function NewsPage() {
             </button>
           </div>
         </div>
+        </LayoutWrapper>
       </section>
 
       <SiteFooter />

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import {
   ArrowRightOutlined,
   BankOutlined,
@@ -18,11 +17,15 @@ import {
 } from "@repo/ui";
 import { InfoCard } from "@/components/landing/InfoCard";
 import { newsArticles, newsHref } from "@/data/news";
+import LayoutWrapper from "@/components/LayoutWrapper";
+import { Button } from "@/components/Button";
+import { IMAGES } from "@/utils/constants";
+import { SiteFooter } from "@/components/landing/SiteFooter";
+import { PageCta } from "@/components/landing/PageCta";
 
-const pageWidth = "mx-auto w-[min(calc(100%_-_56px),1180px)] max-[720px]:w-[min(calc(100%_-_40px),1180px)]";
-const kicker = "m-0 mb-3 text-[11px] font-black uppercase tracking-normal text-[#8b9bb0]";
-const h2 = "m-0 font-display text-[clamp(30px,4vw,43px)] font-extrabold leading-tight text-[#cc3b37]";
-const bodyText = "mt-3.5 max-w-[600px] text-sm font-semibold leading-relaxed text-[#4e6075]";
+const kicker = "m-0 mb-3 text-body-xs font-medium uppercase tracking-normal text-gray-darkCharcoal";
+const h2 = "text-heading-3 font-semibold text-brand-500 mt-2";
+const bodyText = "text-body-md text-gray-bodyText mt-4";
 const primaryPill = "ds-btn ds-btn-md ds-btn-primary max-[720px]:w-full";
 const secondaryPill = "ds-btn ds-btn-md ds-btn-white max-[720px]:w-full";
 const outlinePill = "ds-btn ds-btn-md ds-btn-outline max-[720px]:w-full";
@@ -86,183 +89,195 @@ const newsItems: NewsCardProps[] = newsArticles.map((article) => ({
 
 export function HomeHero() {
   return (
-    <div className="overflow-hidden bg-[#f4f8fb] bg-[radial-gradient(circle_at_98%_22%,rgba(219,45,45,0.11),transparent_20%),radial-gradient(circle_at_0_48%,rgba(39,139,210,0.11),transparent_18%)]">
-      <section className="relative grid min-h-[585px] grid-cols-[minmax(0,0.98fr)_minmax(420px,1.02fr)] items-stretch bg-[#dfe8eb] before:absolute before:inset-0 before:z-[1] before:bg-[linear-gradient(90deg,rgba(23,48,77,0.66),rgba(23,48,77,0.28)_48%,rgba(23,48,77,0))] max-[1080px]:grid-cols-1 max-[720px]:min-h-0" id="home">
-        <div className="relative z-[2] max-w-[650px] self-center py-[70px] pr-0 pl-[max(40px,calc((100vw_-_1180px)/2))] text-white max-[1080px]:pr-8 max-[720px]:px-[22px] max-[720px]:py-[52px]">
-          <p className={`${kicker} text-white/80`}>Dexa in Nigeria</p>
-          <h1 className="m-0 font-display text-[clamp(44px,6.8vw,76px)] font-extrabold leading-none tracking-normal">
-            Trusted medicines. Better healthcare for Nigeria.
-          </h1>
-          <p className="mt-6 max-w-[560px] text-base font-medium leading-relaxed text-white/85">
-            We bring quality-assured medicines and health products from Dexa Group to
-            patients, healthcare professionals, and pharmacies across Nigeria.
-          </p>
-          <div className="mt-[30px] flex flex-wrap gap-3.5 max-[720px]:grid">
-            <Link className={primaryPill} href="#products">
-              View Our Products <ArrowRightOutlined />
-            </Link>
-            <Link className={secondaryPill} href="#about">
-              About Us
-            </Link>
-          </div>
-        </div>
-        <PlaceholderImage label="Hero image placeholder" variant="hero" />
-      </section>
-
-      <section className={`${pageWidth} grid grid-cols-4 gap-4 py-[34px] pb-[74px] max-[1080px]:grid-cols-2 max-[720px]:grid-cols-1`} aria-label="Company assurances">
-        {infoCards.map((card) => (
-          <InfoCard key={card.title} {...card} />
-        ))}
-      </section>
-
-      <section className={`${pageWidth} pt-2 pb-[104px] max-[720px]:pb-[74px]`} id="products">
-        <div className="mb-[34px] flex items-end justify-between gap-8 max-[720px]:flex-col max-[720px]:items-start">
-          <div>
-            <p className={kicker}>Products</p>
-            <h2 className={h2}>Our portfolio in Nigeria</h2>
-            <p className={bodyText}>
-              A curated range of Dexa Group medicines and health products, available
-              through authorized channels across the country.
+    <div className="overflow-hidden bg-white relative">
+      <div className="absolute top-[22%] rounded-full right-0 w-56 h-56 bg-brand-300 blur-[314px]"></div>
+      <div className="absolute top-[33%] rounded-full left-0 w-56 h-56 bg-navy-300 blur-[314px]"></div>
+      <section className="relative min-h-[720px] overflow-hidden bg-[#dfe8eb]
+        before:absolute before:inset-0 before:z-[1] before:bg-[linear-gradient(90deg,rgba(14,25,30,0.58),rgba(14,25,30,0.34)_43%,rgba(14,25,30,0.08)_66%,rgba(14,25,30,0))]
+        after:absolute after:inset-y-0 after:left-0 after:z-[1] after:w-[66%] after:bg-white/10 after:backdrop-blur-[9px] after:[mask-image:linear-gradient(90deg,#000_0%,#000_72%,transparent_100%)]
+        lg:min-h-[820px] 2xl:min-h-[930px] max-[1080px]:min-h-[680px] max-[720px]:min-h-[680px] max-[720px]:after:w-full max-[720px]:before:bg-[linear-gradient(90deg,rgba(14,25,30,0.66),rgba(14,25,30,0.36))]" id="home">
+        <img
+          className="absolute inset-0 h-full w-full object-cover object-center"
+          src={IMAGES.homeHero}
+          alt="Illustration of a pharmacist handing a box of medicine to a patient"
+        />
+        <LayoutWrapper className="relative z-[2] flex min-h-[720px] items-center py-[110px] text-white max-[720px]:items-start">
+          <div className="max-w-[60%]">
+            <p className="m-0 mb-[46px] flex items-center gap-[18px] align-middle font-sans text-[12px] font-medium uppercase leading-[16px] tracking-[0.4px] text-white/85 before:block before:h-1 before:w-[46px] before:bg-white before:content-[''] max-[720px]:mb-8 max-[720px]:before:w-9">
+              Dexa in Nigeria
             </p>
+            <div className="max-w-[760px]">
+              <h1 className="m-0 font-display !text-[64px] leading-[76px] font-bold  tracking-normal">
+                Trusted medicines. Better healthcare for Nigeria.
+              </h1>
+            </div>
+            <p className="mt-[48px] max-w-[990px] align-middle font-sans text-[18px] font-normal leading-[29.25px] tracking-normal text-white/80 max-[1080px]:max-w-[720px] max-[720px]:mt-8">
+              We bring quality-assured medicines and health products from Dexa Group to
+              patients, healthcare professionals, and pharmacies across Nigeria.
+            </p>
+            <div className="mt-[54px] flex flex-wrap gap-[22px] max-[720px]:mt-9 max-[720px]:grid">
+              <Button className="max-[720px]:w-full" href="#products" size="xl">
+                View Our Products <ArrowRightOutlined />
+              </Button>
+              <Button className="max-[720px]:w-full" href="#about" size="xl" variant="white">
+                About Us
+              </Button>
+            </div>
           </div>
-          <a className="inline-flex items-center gap-2 whitespace-nowrap text-[13px] font-black text-[#c8322b]" href="/products">
-            All Products <ArrowRightOutlined />
-          </a>
-        </div>
-        <div className="grid grid-cols-4 gap-[18px] max-[1080px]:grid-cols-2 max-[720px]:grid-cols-1">
-          {products.map((product) => (
-            <ProductCard key={product.name} {...product} />
+        </LayoutWrapper>
+      </section>
+
+      <section aria-label="Company assurances" className="bg-white pt-10">
+        <LayoutWrapper className="grid grid-cols-4 gap-4 py-[34px] pb-[74px] max-[1080px]:grid-cols-2 max-[720px]:grid-cols-1">
+          {infoCards.map((card) => (
+            <InfoCard key={card.title} {...card} />
           ))}
-        </div>
+        </LayoutWrapper>
       </section>
 
-      <section className={`${pageWidth} grid grid-cols-[minmax(0,0.88fr)_minmax(340px,1fr)] items-center gap-[72px] py-[42px] pb-24 max-[1080px]:grid-cols-1 max-[720px]:gap-[30px] max-[720px]:pb-[68px]`} id="quality">
-        <div className="max-w-[520px]">
-          <p className={kicker}>Science & Quality</p>
-          <h2 className={h2}>Research and quality you can verify</h2>
-          <p className={bodyText}>
-            Every product we distribute undergoes documented quality control,
-            batch-level testing, and formal release, all within Dexa Group's
-            GMP-certified facilities before export.
-          </p>
-          <a className={`${outlinePill} mt-6`} href="/science-quality">
-            How We Assure Quality
-          </a>
-        </div>
-        <PlaceholderImage label="Laboratory image placeholder" />
+      <section id="products" className="bg-white">
+        <LayoutWrapper className="pt-2 pb-[104px] max-[720px]:pb-[74px]">
+          <div className="mb-[34px] flex items-end justify-between gap-8 max-[720px]:flex-col max-[720px]:items-start">
+            <div className="max-w-[50%] max-[720px]:max-w-full">
+              <p className={kicker}>Products</p>
+              <h2 className={h2}>Our portfolio in Nigeria</h2>
+              <p className={bodyText}>
+                A curated range of Dexa Group medicines and health products, available
+                through authorized channels across the country.
+              </p>
+            </div>
+            <a className="inline-flex items-center gap-2 whitespace-nowrap text-body-md font-medium text-brand-500 hover:text-brand-600" href="/products">
+              All Products <ArrowRightOutlined />
+            </a>
+          </div>
+          <div className="grid grid-cols-4 gap-[18px] max-[1080px]:grid-cols-2 max-[720px]:grid-cols-1">
+            {products.map((product) => (
+              <ProductCard key={product.name} {...product} />
+            ))}
+          </div>
+        </LayoutWrapper>
       </section>
 
-      <section className={`${pageWidth} grid grid-cols-[minmax(340px,1fr)_minmax(0,0.9fr)] items-center gap-[72px] py-[42px] pb-24 max-[1080px]:grid-cols-1 max-[720px]:gap-[30px] max-[720px]:pb-[68px]`} id="impact">
-        <div className="max-[720px]:order-2">
-          <PlaceholderImage label="Healthcare consultation image placeholder" />
-        </div>
-        <div className="max-w-[520px]">
-          <p className={kicker}>Our Impact</p>
-          <h2 className={h2}>What we stand for in Nigeria</h2>
-          <p className={bodyText}>
-            We hold ourselves to clear principles: accessible medicines, informed
-            healthcare professionals, proactive safety culture, and transparent
-            communication.
-          </p>
-          <a className={`${outlinePill} mt-6`} href="/our-impact">
-            See Our Commitments
-          </a>
-        </div>
+      <section id="quality">
+        <LayoutWrapper className="grid grid-cols-[minmax(0,0.88fr)_minmax(340px,1fr)] items-center gap-[72px] py-[42px] pb-24 max-[1080px]:grid-cols-1 max-[720px]:gap-[30px] max-[720px]:pb-[68px]">
+          <div className="max-w-[520px]">
+            <p className={kicker}>Science & Quality</p>
+            <h2 className={h2}>Research and quality you can verify</h2>
+            <p className={bodyText}>
+              Every product we distribute undergoes documented quality control,
+              batch-level testing, and formal release, all within Dexa Group's
+              GMP-certified facilities before export.
+            </p>
+            <a className={`${outlinePill} mt-6`} href="/science-quality">
+              How We Assure Quality
+            </a>
+          </div>
+          <PlaceholderImage label="Laboratory image placeholder" />
+        </LayoutWrapper>
       </section>
 
-      <section className="mt-2.5 bg-[linear-gradient(110deg,rgba(200,50,43,0.92),rgba(44,19,36,0.98))] text-white" id="safety">
-        <div className={`${pageWidth} py-[70px]`}>
-          <p className={`${kicker} text-white/80`}>Safety</p>
-          <h2 className="m-0 font-display text-[clamp(30px,4vw,43px)] font-extrabold leading-tight text-white">
+      <section id="impact">
+        <LayoutWrapper className="grid grid-cols-[minmax(340px,1fr)_minmax(0,0.9fr)] items-center gap-[72px] py-[42px] pb-24 max-[1080px]:grid-cols-1 max-[720px]:gap-[30px] max-[720px]:pb-[68px]">
+          <div className="max-[720px]:order-2">
+            <PlaceholderImage label="Healthcare consultation image placeholder" />
+          </div>
+          <div className="max-w-[520px]">
+            <p className={kicker}>Our Impact</p>
+            <h2 className={h2}>What we stand for in Nigeria</h2>
+            <p className={bodyText}>
+              We hold ourselves to clear principles: accessible medicines, informed
+              healthcare professionals, proactive safety culture, and transparent
+              communication.
+            </p>
+            <a className={`${outlinePill} mt-6`} href="/our-impact">
+              See Our Commitments
+            </a>
+          </div>
+        </LayoutWrapper>
+      </section>
+
+      <section className="mt-2.5 bg-[linear-gradient(110deg,rgba(200,50,43,0.92),rgba(44,19,36,0.98))] text-white relative" id="safety">
+        <img src={IMAGES.sirine} alt="sirine" className="absolute top-0 right-0 w-fit h-full object-cover " />
+        <LayoutWrapper className="py-[70px]">
+          <p className={`${kicker} !text-white/80`}>Safety</p>
+          <h2 className={`${h2} !text-white`}>
             Report a concern or request information
           </h2>
-          <p className="mt-3.5 max-w-[600px] text-sm font-semibold leading-relaxed text-white">
+          <p className={`${bodyText} !text-white/80 max-w-[50%] max-[720px]:max-w-full`}>
             Experiencing a side effect, spotted a product issue, or need medical data?
             Use the channels below.
           </p>
           <div className="mt-9 grid grid-cols-3 gap-[18px] max-[720px]:grid-cols-1">
             {safetyActions.map((item) => (
-              <article className="min-h-[150px] rounded-xl bg-white p-[22px] text-[#15314e]" key={item.title}>
+              <article className="min-h-[150px] rounded-xl bg-white p-[25px] text-[#15314e] flex flex-col relative" key={item.title}>
                 <MedicineBoxOutlined className="text-xl text-[#c8322b]" />
-                <h3 className="m-0 mt-[22px] text-[15px] font-black leading-tight text-[#15314e]">{item.title}</h3>
-                <p className="mt-2 mb-3.5 text-xs leading-normal text-[#617186]">{item.body}</p>
-                <a className="inline-flex items-center gap-2 text-xs font-black text-[#c8322b]" href="/contact">
+                <h3 className="text-heading-7 mt-2">{item.title}</h3>
+                <p className="my-2 text-body-sm text-gray-captionGray h-full">{item.body}</p>
+                <a className="inline-flex items-center gap-2 text-heading-7 text-brand-500 !text-[16px] font-[raleway]" href="/contact">
                   {item.cta} <ArrowRightOutlined />
                 </a>
               </article>
             ))}
           </div>
-        </div>
+        </LayoutWrapper>
       </section>
 
-      <section className={`${pageWidth} pt-2 pb-[104px] max-[720px]:pb-[74px]`} id="news">
-        <div className="mb-[34px] flex items-end justify-between gap-8 max-[720px]:flex-col max-[720px]:items-start">
+      <section id="news">
+        <LayoutWrapper className="pt-16 pb-[104px] max-[720px]:pb-[74px]">
+          <div className="mb-[16px] flex items-end justify-between gap-8 max-[720px]:flex-col max-[720px]:items-start">
+            <div>
+              <p className={kicker}>News & Insights</p>
+              <h2 className={h2}>Latest from Dexa in Nigeria</h2>
+              <p className={bodyText}>
+                Announcements, health insights, and updates, all reviewed and verified
+                for the Nigerian market.
+              </p>
+            </div>
+            <a className="inline-flex items-center gap-2 whitespace-nowrap text-body-md font-medium text-brand-500 hover:text-brand-600" href="/products">
+              All Updates <ArrowRightOutlined />
+            </a>
+          </div>
+          <div className="grid grid-cols-3 gap-[22px] max-[720px]:grid-cols-1">
+            {newsItems.map((item) => (
+              <NewsCard key={item.title} {...item} />
+            ))}
+          </div>
+        </LayoutWrapper>
+      </section>
+
+      <section id="about" className="bg-navy-100">
+        <LayoutWrapper className="grid grid-cols-[minmax(0,1.1fr)_minmax(300px,0.9fr)] items-center gap-20 py-[78px] max-[1080px]:grid-cols-1">
           <div>
-            <p className={kicker}>News & Insights</p>
-            <h2 className={h2}>Latest from Dexa in Nigeria</h2>
-            <p className={bodyText}>
-              Announcements, health insights, and updates, all reviewed and verified
-              for the Nigerian market.
+            <p className={kicker}>Part Of Dexa Group</p>
+            <h2 className="text-heading-3 font-semibold ">
+              Five decades of pharmaceutical expertise. One mission.
+            </h2>
+            <p className={`${bodyText} text-gray-darkCharcoal`}>
+              Our work in Nigeria is powered by Dexa Group's research, development,
+              manufacturing, and quality systems, built over more than 50 years since
+              our founding in Indonesia in 1969.
             </p>
           </div>
-          <a className="inline-flex items-center gap-2 whitespace-nowrap text-[13px] font-black text-[#c8322b]" href="/news">
-            All Updates <ArrowRightOutlined />
-          </a>
-        </div>
-        <div className="grid grid-cols-3 gap-[22px] max-[720px]:grid-cols-1">
-          {newsItems.map((item) => (
-            <NewsCard key={item.title} {...item} />
-          ))}
-        </div>
+          <dl className="m-0">
+            <div>
+              <dt className="text-[11px] uppercase text-navy-500 font-bold tracking-[1.84px] font-[raleway]">Established</dt>
+              <dd className="mt-2 mb-6 border-b border-navy-500 pb-6 text-body-md font-[inter]">Indonesia, 1969</dd>
+            </div>
+            <div>
+              <dt className="text-[11px] uppercase text-navy-500 font-bold tracking-[1.84px] font-[raleway]">Scope</dt>
+              <dd className="mt-2 pb-6 text-body-md font-[inter]">Research, manufacturing, and global distribution</dd>
+            </div>
+            <a className={darkPill} href="#about">
+              Learn About Dexa Group <ArrowRightOutlined />
+            </a>
+          </dl>
+        </LayoutWrapper>
       </section>
-
-      <section className={`${pageWidth} grid grid-cols-[minmax(0,1.1fr)_minmax(300px,0.9fr)] items-center gap-20 py-[78px] max-[1080px]:grid-cols-1`} id="about">
-        <div>
-          <p className={kicker}>Part Of Dexa Group</p>
-          <h2 className="m-0 font-display text-[clamp(30px,4vw,43px)] font-extrabold leading-tight text-[#15314e]">
-            Five decades of pharmaceutical expertise. One mission.
-          </h2>
-          <p className={bodyText}>
-            Our work in Nigeria is powered by Dexa Group's research, development,
-            manufacturing, and quality systems, built over more than 50 years since
-            our founding in Indonesia in 1969.
-          </p>
-        </div>
-        <dl className="m-0">
-          <div>
-            <dt className="text-[11px] font-black uppercase text-[#55708c]">Established</dt>
-            <dd className="mt-2 mb-7 border-b border-[#15314e52] pb-6 text-[15px] font-extrabold text-[#15314e]">Indonesia, 1969</dd>
-          </div>
-          <div>
-            <dt className="text-[11px] font-black uppercase text-[#55708c]">Scope</dt>
-            <dd className="mt-2 mb-7 border-b border-[#15314e52] pb-6 text-[15px] font-extrabold text-[#15314e]">Research, manufacturing, and global distribution</dd>
-          </div>
-          <a className={darkPill} href="#about">
-            Learn About Dexa Group <ArrowRightOutlined />
-          </a>
-        </dl>
-      </section>
-
-      <section className={`${pageWidth} grid grid-cols-[minmax(0,1fr)_auto] items-center gap-12 border-t border-[#c8322b33] py-[62px] max-[1080px]:grid-cols-1`} id="contact">
-        <div>
-          <h2 className={h2}>Need product details or want to get in touch?</h2>
-          <p className={bodyText}>
-            Browse our product range, explore our quality standards, or contact the
-            right team directly.
-          </p>
-        </div>
-        <div className="flex max-w-[430px] flex-wrap justify-end gap-3.5 max-[1080px]:justify-start max-[720px]:grid">
-          <a className={primaryPill} href="#products">
-            View Products <ArrowRightOutlined />
-          </a>
-          <a className={outlinePill} href="/contact">
-            Get In Touch
-          </a>
-          <a className="inline-flex basis-full items-center justify-end gap-2 text-xs font-black text-[#c8322b] max-[1080px]:justify-start" href="#safety">
-            Report A Safety Concern <ArrowRightOutlined />
-          </a>
-        </div>
-      </section>
+      <PageCta
+        title="Need product details or want to get in touch?"
+        body="Browse our product range, explore our quality standards, or contact the right team directly."
+      />
+      <SiteFooter />
     </div>
   );
 }

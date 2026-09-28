@@ -8,6 +8,7 @@ import {
 } from "@ant-design/icons";
 import { NewsCard } from "@repo/ui/news-card";
 import { PlaceholderImage } from "@repo/ui/placeholder-image";
+import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { getNewsArticle, newsArticles, newsHref, newsList } from "@/data/news";
 
@@ -32,8 +33,6 @@ export function generateMetadata({ params }: NewsDetailPageProps): Metadata {
   };
 }
 
-const pageWidth = "mx-auto w-[min(calc(100%_-_56px),1180px)] max-[720px]:w-[min(calc(100%_-_40px),1180px)]";
-
 export default function NewsDetailPage({ params }: NewsDetailPageProps) {
   const article = getNewsArticle(params.slug);
 
@@ -45,7 +44,8 @@ export default function NewsDetailPage({ params }: NewsDetailPageProps) {
 
   return (
     <div className="overflow-hidden bg-white">
-      <main className={`${pageWidth} py-9 pb-[80px]`}>
+      <main>
+        <LayoutWrapper className="py-9 pb-[80px]">
         <nav className="mb-7 flex flex-wrap items-center gap-2 text-[12px] font-bold text-[#8b9bb0]">
           <Link href="/">Home</Link>
           <span>&gt;</span>
@@ -127,6 +127,7 @@ export default function NewsDetailPage({ params }: NewsDetailPageProps) {
             ))}
           </div>
         </section>
+        </LayoutWrapper>
       </main>
 
       <SiteFooter />

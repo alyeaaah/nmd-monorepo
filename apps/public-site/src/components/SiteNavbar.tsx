@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { IconLogo, TopNavbar } from "@repo/ui";
+import LayoutWrapper from "@/components/LayoutWrapper";
 
 export function SiteNavbar() {
   const router = useRouter();
@@ -18,6 +19,11 @@ export function SiteNavbar() {
       activeKey={pathname ?? "/"}
       renderLink={(item, children) => <Link href={item.url ?? item.href ?? item.key}>{children}</Link>}
       onSignIn={() => router.push("/hcp-access")}
+      renderContentWrapper={(children) => (
+        <LayoutWrapper className="flex min-h-16 items-center justify-between gap-6 py-0 max-[1080px]:h-auto max-[1080px]:flex-wrap max-[1080px]:py-3.5">
+          {children}
+        </LayoutWrapper>
+      )}
     />
   );
 }

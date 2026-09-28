@@ -1,4 +1,5 @@
 import { ArrowRightOutlined } from "@ant-design/icons";
+import LayoutWrapper from "@/components/LayoutWrapper";
 
 type PageCtaProps = {
   title: string;
@@ -10,25 +11,30 @@ const outlinePill = "ds-btn ds-btn-md ds-btn-outline max-[720px]:w-full";
 
 export function PageCta({ title, body }: PageCtaProps) {
   return (
-    <section
-      className="mx-auto grid w-[min(calc(100%_-_56px),1180px)] grid-cols-[minmax(0,1fr)_auto] items-center gap-12 border-t border-[#c8322b38] py-[68px] max-[1080px]:grid-cols-1 max-[720px]:w-[min(calc(100%_-_40px),1180px)]"
-      id="contact"
-    >
-      <div>
-        <h2 className="m-0 font-display text-[clamp(32px,4vw,48px)] font-extrabold leading-tight text-[#c8322b]">{title}</h2>
-        <p className="m-0 mt-3.5 text-[15px] font-semibold leading-normal text-[#5c6876]">{body}</p>
-      </div>
-      <div className="flex max-w-[430px] flex-wrap justify-end gap-3.5 max-[1080px]:justify-start max-[720px]:grid max-[720px]:max-w-none">
-        <a className={primaryPill} href="/products">
-          View Products <ArrowRightOutlined />
-        </a>
-        <a className={outlinePill} href="mailto:info@dexagroup.com">
-          Get In Touch
-        </a>
-        <a className="ds-btn-link basis-full justify-start" href="/#safety">
-          Report A Safety Concern <ArrowRightOutlined />
-        </a>
-      </div>
+    <section className="border-t border-[#c8322b33]" id="contact">
+      <LayoutWrapper className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-12 py-[62px] max-[1080px]:grid-cols-1">
+        <div className="col-span-1 max-w-[520px] max-[720px]:max-w-full">
+          <h2 className={`text-heading-3 font-semibold text-brand-500 mt-2`}>{title}</h2>
+          <p className={'text-body-md text-gray-bodyText mt-4'}>
+            {body}
+          </p>
+        </div>
+        <div className="flex flex-wrap justify-end gap-4 max-[1080px]:justify-start max-[720px]:grid">
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap gap-4 ">
+              <a className={`${primaryPill} min-[720px]:px-12`} href="/products">
+                View Products <ArrowRightOutlined />
+              </a>
+              <a className={outlinePill} href="/contact">
+                Get In Touch
+              </a>
+            </div>
+            <a className="inline-flex justify-start text-body-md font-[raleway] font-bold text-brand-500" href="#safety">
+              Report A Safety Concern &nbsp;<ArrowRightOutlined />
+            </a>
+          </div>
+        </div>
+      </LayoutWrapper>
     </section>
   );
 }

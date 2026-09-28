@@ -13,16 +13,17 @@ export function ProductCard({ name, category, form, href = "#contact" }: Product
     <article className="overflow-hidden rounded-lg border border-[#c8322b24] bg-[#fff7f7] shadow-[0_18px_38px_rgba(200,50,43,0.09)]">
       <PlaceholderImage label={name} variant="product" />
       <div className="p-4">
-        <p className="m-0 text-base font-black text-[#c8322b]">{name}</p>
-        <p className="mt-1 mb-0 text-xs font-bold text-[#617186]">{category}</p>
-        <p className="mt-1 mb-0 text-xs font-bold text-[#617186] before:mr-1.5 before:inline-block before:h-[7px] before:w-[7px] before:rounded-full before:bg-[#e66b67] before:content-['']">
+        <p className="text-heading-6 font-[raleway] font-[700] text-brand-500">{name}</p>
+        <p className="mt-1 text-body-md text-gray-captionGray">{category}</p>
+        <p className="mt-1 text-body-md text-brand-600 font-semibold">
           {form}
         </p>
         <a
-          className="ds-btn ds-btn-xs ds-btn-primary mt-4 w-full"
+          className="ds-btn ds-btn-md ds-btn-primary mt-4 w-full !max-h-[36px]"
           href={href}
         >
-          View Product Information <ArrowRightOutlined />
+          View Product Information
+          {/* <ArrowRightOutlined /> */}
         </a>
       </div>
     </article>

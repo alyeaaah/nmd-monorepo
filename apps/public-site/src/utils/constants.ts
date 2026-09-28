@@ -12,5 +12,9 @@ const IMAGES = {
   companyFonko: "https://res.cloudinary.com/k5kkwsbd/image/upload/v1790206653/company-fonko.jpg",
   companyBeta: "https://res.cloudinary.com/k5kkwsbd/image/upload/v1790206654/company-beta-pharm.jpg",
   distribution: "https://res.cloudinary.com/k5kkwsbd/image/upload/v1790206653/global-distribution.jpg",
-  foundation:"https://res.cloudinary.com/k5kkwsbd/image/upload/v1790206653/scientific-foundation.jpg"
+  foundation: "https://res.cloudinary.com/k5kkwsbd/image/upload/v1790206653/scientific-foundation.jpg",
+  sirine:"https://res.cloudinary.com/k5kkwsbd/image/upload/v1790536489/sirine.webp"
+}
+export {
+  IMAGES
 }

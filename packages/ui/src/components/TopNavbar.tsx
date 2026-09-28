@@ -55,6 +55,8 @@ export interface TopNavbarProps {
   onSignIn?: () => void;
   /** Extra content rendered at the far right instead of the default HCP button. */
   extra?: React.ReactNode;
+  /** Optional app-specific content wrapper, for apps that own their page gutters. */
+  renderContentWrapper?: (children: React.ReactNode) => React.ReactNode;
 }
 
 export function TopNavbar({
@@ -65,7 +67,8 @@ export function TopNavbar({
   user,
   onSignOut,
   onSignIn,
-  extra
+  extra,
+  renderContentWrapper
 }: TopNavbarProps) {
   const renderNavItem = (item: TopNavbarItem) => {
     const isActive = activeKey === item.key || activeKey === item.url || activeKey === item.href;
@@ -133,12 +136,12 @@ export function TopNavbar({
     { key: "sign-out", label: "Sign out", onClick: onSignOut }
   ];
 
-  return (
-    <header className="sticky top-0 z-20 flex min-h-16 items-center justify-between gap-6 border-b border-[#17304d14] bg-white/95 px-[max(28px,calc((100vw_-_1180px)/2))] py-0 backdrop-blur-md max-[1080px]:h-auto max-[1080px]:flex-wrap max-[1080px]:py-3.5 max-[720px]:px-5">
+  const content = (
+    <>
       <div className="inline-flex shrink-0 items-center [&_img]:h-auto [&_img]:w-[74px]">{logo}</div>
 
       <nav
-        className="flex flex-1 items-center justify-center gap-6 text-[#15314e] [&_svg]:text-[9px] max-[1080px]:order-3 max-[1080px]:basis-full max-[1080px]:justify-start max-[1080px]:overflow-x-auto max-[1080px]:pb-1"
+        className="flex flex-1 items-center justify-center gap-8 text-[#15314e] [&_svg]:text-[9px] max-[1080px]:order-3 max-[1080px]:basis-full max-[1080px]:justify-start max-[1080px]:overflow-x-auto max-[1080px]:pb-1"
         aria-label="Primary navigation"
       >
         {items.map(renderNavItem)}
@@ -165,6 +168,18 @@ export function TopNavbar({
           </Dropdown>
         ) : null}
       </div>
+    </>
+  );
+
+  return (
+    <header className="sticky top-0 z-20 border-b border-[#17304d14] bg-white/85 backdrop-blur-sm">
+      {renderContentWrapper ? (
+        renderContentWrapper(content)
+      ) : (
+        <div className="flex min-h-16 items-center justify-between gap-6 px-[max(28px,calc((100vw_-_1180px)/2))] py-0 max-[1080px]:h-auto max-[1080px]:flex-wrap max-[1080px]:py-3.5 max-[720px]:px-5">
+          {content}
+        </div>
+      )}
     </header>
   );
 }

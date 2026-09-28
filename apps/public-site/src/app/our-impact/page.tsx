@@ -6,6 +6,7 @@ import {
   SafetyCertificateOutlined
 } from "@ant-design/icons";
 import { PlaceholderImage } from "@repo/ui/placeholder-image";
+import LayoutWrapper from "@/components/LayoutWrapper";
 import { PageCta } from "@/components/landing/PageCta";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 
@@ -56,7 +57,6 @@ const actions = [
   }
 ];
 
-const pageWidth = "mx-auto w-[min(calc(100%_-_56px),1180px)] max-[720px]:w-[min(calc(100%_-_40px),1180px)]";
 const kicker = "m-0 mb-3 text-[11px] font-black uppercase tracking-normal text-[#8b9bb0]";
 const h2 = "m-0 font-display text-[clamp(32px,4vw,48px)] font-extrabold leading-tight text-[#c8322b]";
 const paragraph = "m-0 text-[15px] font-semibold leading-normal text-[#5c6876]";
@@ -65,7 +65,8 @@ const primaryPill = "ds-btn ds-btn-md ds-btn-primary max-[720px]:w-full";
 export default function OurImpactPage() {
   return (
     <div className="overflow-hidden bg-[#f4f8fb]">
-      <section className="grid grid-cols-[minmax(0,0.95fr)_minmax(430px,1.05fr)] items-center gap-[88px] bg-[#061f35] bg-[radial-gradient(circle_at_18%_20%,rgba(31,73,103,0.42),transparent_28%)] px-[max(40px,calc((100vw_-_1180px)/2))] py-[84px] pb-[86px] text-white max-[1080px]:grid-cols-1 max-[1080px]:px-8 max-[720px]:px-5 max-[720px]:py-[62px]">
+      <section className="bg-[#061f35] bg-[radial-gradient(circle_at_18%_20%,rgba(31,73,103,0.42),transparent_28%)] text-white">
+        <LayoutWrapper className="grid grid-cols-[minmax(0,0.95fr)_minmax(430px,1.05fr)] items-center gap-[88px] py-[84px] pb-[86px] max-[1080px]:grid-cols-1 max-[720px]:py-[62px]">
         <div className="max-w-[560px]">
           <p className={`${kicker} text-white/80`}>Our Impact</p>
           <h1 className="m-0 font-display text-[clamp(42px,5vw,64px)] font-extrabold leading-tight text-white">
@@ -83,9 +84,11 @@ export default function OurImpactPage() {
         <div className="[&>div]:min-h-[460px] [&>div]:rounded-[18px] [&>div]:border-0 max-[720px]:[&>div]:min-h-[300px]">
           <PlaceholderImage label="Healthcare professionals image placeholder" />
         </div>
+        </LayoutWrapper>
       </section>
 
-      <section className={`${pageWidth} py-[88px]`} id="principles">
+      <section id="principles">
+        <LayoutWrapper className="py-[88px]">
         <div className="border-b border-[#15314e1f] pb-[34px]">
           <p className={kicker}>Our principles</p>
           <h2 className={h2}>What drives us</h2>
@@ -99,9 +102,11 @@ export default function OurImpactPage() {
             </article>
           ))}
         </div>
+        </LayoutWrapper>
       </section>
 
-      <section className={`${pageWidth} pt-5 pb-[84px]`}>
+      <section>
+        <LayoutWrapper className="pt-5 pb-[84px]">
         <div className="border-b border-[#15314e1f] pb-[34px]">
           <p className={kicker}>How this looks in practice</p>
           <h2 className={h2}>How we put it into action</h2>
@@ -137,6 +142,7 @@ export default function OurImpactPage() {
             here. We only publish what we can stand behind.
           </p>
         </div>
+        </LayoutWrapper>
       </section>
 
       <PageCta

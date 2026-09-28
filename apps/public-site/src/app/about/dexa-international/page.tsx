@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ArrowRightOutlined, ExportOutlined, TrophyOutlined } from "@ant-design/icons";
 import { PlaceholderImage } from "@repo/ui/placeholder-image";
+import LayoutWrapper from "@/components/LayoutWrapper";
 import { DexaInternationalMap } from "@/components/landing/DexaInternationalMap";
 import { PageCta } from "@/components/landing/PageCta";
 import { SiteFooter } from "@/components/landing/SiteFooter";
@@ -11,7 +12,6 @@ export const metadata: Metadata = {
     "Explore Dexa Group's international research, manufacturing, recognition, and global pharmaceutical companies."
 };
 
-const pageWidth = "mx-auto w-[min(calc(100%_-_56px),1180px)] max-[720px]:w-[min(calc(100%_-_40px),1180px)]";
 const kicker = "m-0 mb-3 text-[11px] font-black uppercase tracking-normal text-[#6e7d8e]";
 const redHeading = "m-0 font-display text-[clamp(32px,4vw,46px)] font-extrabold leading-tight text-[#c8322b]";
 const blueHeading = "m-0 font-display text-[clamp(34px,4vw,48px)] font-extrabold leading-tight text-[#07315f]";
@@ -79,7 +79,7 @@ export default function DexaInternationalPage() {
   return (
     <div className="overflow-hidden bg-white">
       <section className="bg-[#06213a] text-white">
-        <div className={`${pageWidth} grid grid-cols-[minmax(260px,0.42fr)_minmax(0,0.9fr)] gap-[54px] py-[54px] pb-[72px] max-[1080px]:grid-cols-1`}>
+        <LayoutWrapper className="grid grid-cols-[minmax(260px,0.42fr)_minmax(0,0.9fr)] gap-[54px] py-[54px] pb-[72px] max-[1080px]:grid-cols-1">
           <div className="pt-8">
             <p className="m-0 mb-6 text-[11px] font-black uppercase text-white/56">Dexa International</p>
             <h1 className="m-0 font-display text-[clamp(34px,4.5vw,52px)] font-extrabold leading-tight text-white">
@@ -111,11 +111,11 @@ export default function DexaInternationalPage() {
           </div>
 
           <DexaInternationalMap />
-        </div>
+        </LayoutWrapper>
       </section>
 
       <section className="bg-[#fff7f7]">
-        <div className={`${pageWidth} grid grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)] gap-14 py-[70px] max-[900px]:grid-cols-1`}>
+        <LayoutWrapper className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)] gap-14 py-[70px] max-[900px]:grid-cols-1">
           <div>
             <p className={kicker}>Our parent company</p>
             <h2 className={redHeading}>Built on research. Driven by quality. Delivered worldwide.</h2>
@@ -124,10 +124,11 @@ export default function DexaInternationalPage() {
             Dexa Group spans prescription medicines, consumer health, and pioneering
             natural-product science.
           </p>
-        </div>
+        </LayoutWrapper>
       </section>
 
-      <section className={`${pageWidth} py-[78px]`}>
+      <section>
+        <LayoutWrapper className="py-[78px]">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-8 max-[720px]:grid-cols-1">
           <div>
             <p className={kicker}>Recognition</p>
@@ -143,10 +144,11 @@ export default function DexaInternationalPage() {
             <AwardItem item={award} key={award[1]} />
           ))}
         </div>
+        </LayoutWrapper>
       </section>
 
       <section className="bg-[#f4f8fb] py-[72px]">
-        <div className={`${pageWidth} grid grid-cols-[minmax(360px,1fr)_minmax(0,0.95fr)] items-center gap-[76px] max-[900px]:grid-cols-1`}>
+        <LayoutWrapper className="grid grid-cols-[minmax(360px,1fr)_minmax(0,0.95fr)] items-center gap-[76px] max-[900px]:grid-cols-1">
           <PlaceholderImage label="Research laboratory image placeholder" />
           <div>
             <p className="m-0 mb-3 text-[11px] font-black uppercase text-[#17a9c5]">Research</p>
@@ -157,10 +159,11 @@ export default function DexaInternationalPage() {
               solutions.
             </p>
           </div>
-        </div>
+        </LayoutWrapper>
       </section>
 
-      <section className={`${pageWidth} py-[76px]`}>
+      <section>
+        <LayoutWrapper className="py-[76px]">
         <p className={kicker}>How we operate</p>
         <h2 className={`${redHeading} max-w-[520px]`}>From production floor to patient — every step held to standard.</h2>
         <div className="mt-10 grid grid-cols-[minmax(360px,0.95fr)_minmax(0,0.85fr)] gap-10 max-[900px]:grid-cols-1">
@@ -185,10 +188,11 @@ export default function DexaInternationalPage() {
             </p>
           </div>
         </div>
+        </LayoutWrapper>
       </section>
 
       <section className="bg-[#e8f4ff] py-[78px]">
-        <div className={pageWidth}>
+        <LayoutWrapper>
           <p className={kicker}>Our companies</p>
           <h2 className={`${blueHeading} max-w-[480px]`}>The group behind Dexa in Nigeria.</h2>
           <p className="mt-4 max-w-[560px] text-[15px] font-semibold leading-normal text-[#334256]">
@@ -202,7 +206,7 @@ export default function DexaInternationalPage() {
               </div>
             ))}
           </div>
-        </div>
+        </LayoutWrapper>
       </section>
 
       <div className="bg-[#fff0f0]">

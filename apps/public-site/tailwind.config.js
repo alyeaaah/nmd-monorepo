@@ -50,6 +50,8 @@ module.exports = {
       fontFamily: {
         sans: ["var(--font-poppins)", "Poppins", "sans-serif"],
         display: ["var(--font-raleway)", "Raleway", "sans-serif"],
+        manrope: ["var(--font-manrope)", "Manrope", "sans-serif"],
+        inter: ["var(--font-inter)", "Inter", "sans-serif"],
       },
       fontSize: {
         "heading-1": ["64px", { lineHeight: "76px", fontWeight: "800" }],
@@ -58,6 +60,7 @@ module.exports = {
         "heading-4": ["28px", { lineHeight: "36px", fontWeight: "800" }],
         "heading-5": ["24px", { lineHeight: "32px", fontWeight: "800" }],
         "heading-6": ["20px", { lineHeight: "28px", fontWeight: "800" }],
+        "heading-7": ["18px", { lineHeight: "22px", fontWeight: "700" }],
         "body-lg": ["18px", { lineHeight: "28px", fontWeight: "400" }],
         "body-md": ["16px", { lineHeight: "24px", fontWeight: "400" }],
         "body-sm": ["14px", { lineHeight: "20px", fontWeight: "400" }],
