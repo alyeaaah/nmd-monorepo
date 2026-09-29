@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
-import { requireAdmin } from "../../../middlewares/require-admin";
+import { requirePermissions } from "../../../middlewares/require-auth";
 import {
   createProductSchema,
   productIdParamSchema,
@@ -9,8 +9,6 @@ import {
 import { productsService, toProductDto } from "./products.service";
 
 export const productsRouter = Router();
-
-productsRouter.use(requireAdmin);
 
 function validationError(res: Response, issues: unknown) {
   return res.status(400).json({ error: "Validation failed", issues });
@@ -40,7 +38,7 @@ function handleProductError(err: unknown, res: Response, next: NextFunction) {
   return next(err);
 }
 
-productsRouter.get("/", async (_req: Request, res: Response, next: NextFunction) => {
+productsRouter.get("/", requirePermissions("products.view"), async (_req: Request, res: Response, next: NextFunction) => {
   try {
     const products = await productsService.findAll();
     return res.json({ data: products.map(toProductDto) });
@@ -49,7 +47,7 @@ productsRouter.get("/", async (_req: Request, res: Response, next: NextFunction)
   }
 });
 
-productsRouter.get("/:id", async (req: Request, res: Response, next: NextFunction) => {
+productsRouter.get("/:id", requirePermissions("products.view"), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const product = await findProductOr404(req.params.id, res);
     if (!product) return;
@@ -60,7 +58,7 @@ productsRouter.get("/:id", async (req: Request, res: Response, next: NextFunctio
   }
 });
 
-productsRouter.post("/", async (req: Request, res: Response, next: NextFunction) => {
+productsRouter.post("/", requirePermissions("products.create"), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const parsed = createProductSchema.safeParse(req.body);
     if (!parsed.success) return validationError(res, parsed.error.issues);
@@ -72,7 +70,7 @@ productsRouter.post("/", async (req: Request, res: Response, next: NextFunction)
   }
 });
 
-productsRouter.put("/:id", async (req: Request, res: Response, next: NextFunction) => {
+productsRouter.put("/:id", requirePermissions("products.update"), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const product = await findProductOr404(req.params.id, res);
     if (!product) return;
@@ -87,7 +85,7 @@ productsRouter.put("/:id", async (req: Request, res: Response, next: NextFunctio
   }
 });
 
-productsRouter.delete("/:id", async (req: Request, res: Response, next: NextFunction) => {
+productsRouter.delete("/:id", requirePermissions("products.delete"), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const product = await findProductOr404(req.params.id, res);
     if (!product) return;

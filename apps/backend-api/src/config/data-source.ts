@@ -1,7 +1,9 @@
 import "reflect-metadata";
 import { DataSource } from "typeorm";
 import { Role } from "../entities/Role";
+import { Permission } from "../entities/Permission";
 import { User } from "../entities/User";
+import { RolePermission } from "../entities/RolePermission";
 import { ProductCategory } from "../entities/ProductCategory";
 import { Product } from "../entities/Product";
 import { ProductImage } from "../entities/ProductImage";
@@ -27,7 +29,16 @@ export const AppDataSource = new DataSource({
   extra: usePooler ? { statement_cache_size: 0 } : undefined,
   synchronize: false,
   logging: env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
-  entities: [User, Role, ProductCategory, Product, ProductImage, ProductWarning],
+  entities: [
+    User,
+    Role,
+    Permission,
+    RolePermission,
+    ProductCategory,
+    Product,
+    ProductImage,
+    ProductWarning
+  ],
   migrations: ["src/migrations/*.ts"],
   migrationsTableName: "typeorm_migrations"
 });

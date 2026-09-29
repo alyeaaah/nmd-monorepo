@@ -1,5 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { authService, AuthError } from "./auth.service";
+import { resolveAuthContext } from "../../../middlewares/require-auth";
+import { toAuthUser } from "./auth.models";
 import {
   forgotPasswordSchema,
   googleAuthSchema,
@@ -17,12 +19,6 @@ function handleAuthError(err: unknown, next: NextFunction, res: Response) {
   }
 
   return next(err);
-}
-
-function bearerToken(req: Request) {
-  const header = req.headers.authorization;
-  if (!header?.startsWith("Bearer ")) return null;
-  return header.slice("Bearer ".length);
 }
 
 export const authController = {
@@ -76,13 +72,10 @@ export const authController = {
 
   async me(req: Request, res: Response, next: NextFunction) {
     try {
-      const token = bearerToken(req);
-      if (!token) return res.status(401).json({ error: "Missing bearer token" });
+      const context = await resolveAuthContext(req);
+      if (!context) return res.status(401).json({ error: "Invalid or missing bearer token" });
 
-      const user = await authService.findUserFromToken(token);
-      if (!user) return res.status(401).json({ error: "Invalid bearer token" });
-
-      return res.json({ data: user });
+      return res.json({ data: toAuthUser(context.user) });
     } catch (err) {
       return handleAuthError(err, next, res);
     }

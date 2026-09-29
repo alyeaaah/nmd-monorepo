@@ -12,6 +12,7 @@ import { AuthShell } from "../../(auth)/AuthShell";
 import { getAuthErrorMessage } from "../../(auth)/authErrors";
 import { clientEnv } from "@/config/env";
 import { setCookie, setSessionToken } from "@repo/ui";
+import { dashboardUrlForReturnPath } from "./returnPath";
 
 const { Text } = Typography;
 
@@ -40,7 +41,7 @@ function LoginForm() {
   });
 
   const { mutateAsync: login, isError: loginIsError, error: loginError, isPending: loginIsPending } = AuthApiHooks.useLogin();
-  const next = searchParams.get("next") ?? "/";
+  const next = searchParams.get("next");
 
   const onSubmit = async (values: LoginRequest) => {
     await login(values).then((res) => {
@@ -49,7 +50,7 @@ function LoginForm() {
       setSessionToken(res.data.token);
       setCookie("auth_user", JSON.stringify(res.data.user));
       reset();
-      router.replace(next.startsWith("/") ? (next.includes("dashboard/") ? clientEnv.DASHBOARD_URL + next : clientEnv.DASHBOARD_URL + '/dashboard' + next) : clientEnv.DASHBOARD_URL);
+      router.replace(dashboardUrlForReturnPath(next, clientEnv.DASHBOARD_URL));
     }).catch((error) => {
       console.error("Login failed:", error);
     });

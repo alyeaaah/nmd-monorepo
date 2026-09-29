@@ -1,5 +1,6 @@
 @baseUrl = http://localhost:4000
 @authToken =
+@testPassword =
 
 ### Register
 POST {{baseUrl}}/api/v1/auth/register
@@ -8,7 +9,7 @@ Content-Type: application/json
 {
   "name": "Demo User",
   "email": "demo@example.com",
-  "password": "password123"
+  "password": "{{testPassword}}"
 }
 
 ### Login
@@ -17,7 +18,7 @@ Content-Type: application/json
 
 {
   "email": "demo@example.com",
-  "password": "password123"
+  "password": "{{testPassword}}"
 }
 
 ### Forgot password

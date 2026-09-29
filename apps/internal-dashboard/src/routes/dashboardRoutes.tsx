@@ -1,0 +1,383 @@
+import React, { type ReactNode } from "react";
+import {
+  AppstoreOutlined,
+  BookOutlined,
+  DashboardOutlined,
+  FileProtectOutlined,
+  FolderOpenOutlined,
+  MedicineBoxOutlined,
+  ProductOutlined,
+  ReadOutlined,
+  RobotOutlined,
+  SafetyCertificateOutlined,
+  SolutionOutlined,
+  TeamOutlined,
+  UserSwitchOutlined,
+  WarningOutlined
+} from "@ant-design/icons";
+import type { PermissionCode } from "@repo/shared-schema/v1/permissions";
+import { BlankDashboardPage } from "../pages/BlankDashboardPage";
+import { RoleCreatePage } from "../pages/roles/RoleCreatePage";
+import { RoleEditPage } from "../pages/roles/RoleEditPage";
+import { RoleListPage } from "../pages/roles/RoleListPage";
+
+export type DashboardRouteGroup =
+  | "Admin Management"
+  | "HCP Access Request"
+  | "Safety Report"
+  | "Spaces"
+  | "AI Assistant"
+  | "Product Management"
+  | "News & Insight Management"
+  | "Journal Management"
+  | "Premium Content Management";
+
+export type DashboardRouteDefinition = {
+  path: `/${string}`;
+  label: string;
+  title: string;
+  permission: PermissionCode;
+  icon: ReactNode;
+  group: DashboardRouteGroup;
+  element: ReactNode;
+};
+
+export type DashboardChildRouteDefinition = {
+  path: `/${string}`;
+  parentPath: (typeof dashboardRoutes)[number]["path"];
+  title: string;
+  permissions: readonly PermissionCode[];
+  element: ReactNode;
+};
+
+export type SidebarLeaf = {
+  type: "leaf";
+  path: (typeof dashboardRoutes)[number]["path"];
+};
+
+export type SidebarParent = {
+  type: "parent";
+  key: string;
+  label: string;
+  icon: ReactNode;
+  children: SidebarLeaf[];
+};
+
+export type SidebarNode = SidebarLeaf | SidebarParent;
+
+export type SidebarSection = {
+  title: "Admin Management" | "Content Management";
+  nodes: SidebarNode[];
+};
+
+function blankPage(title: string, description?: string) {
+  return <BlankDashboardPage title={title} description={description} />;
+}
+
+export const dashboardRoutes = [
+  {
+    path: "/overview",
+    label: "Dashboard",
+    title: "Dashboard",
+    permission: "dashboard.view",
+    icon: <DashboardOutlined />,
+    group: "Admin Management",
+    element: blankPage("Dashboard", "A snapshot of operational activity will appear here.")
+  },
+  {
+    path: "/users",
+    label: "CMS Staff",
+    title: "CMS Staff",
+    permission: "cms_staff.view",
+    icon: <TeamOutlined />,
+    group: "Admin Management",
+    element: blankPage("CMS Staff", "Manage dashboard staff access and account visibility.")
+  },
+  {
+    path: "/roles",
+    label: "Role Management",
+    title: "Role Management",
+    permission: "roles.view",
+    icon: <UserSwitchOutlined />,
+    group: "Admin Management",
+    element: <RoleListPage />
+  },
+  {
+    path: "/hcp-requests",
+    label: "HCP Access Request",
+    title: "HCP Access Request",
+    permission: "hcp_requests.view",
+    icon: <SolutionOutlined />,
+    group: "HCP Access Request",
+    element: blankPage("HCP Access Request", "Review healthcare professional access requests.")
+  },
+  {
+    path: "/safety/side-effects",
+    label: "Side Effect",
+    title: "Side Effect Reports",
+    permission: "safety_side_effects.view",
+    icon: <WarningOutlined />,
+    group: "Safety Report",
+    element: blankPage("Side Effect Reports", "Review and triage submitted side effect reports.")
+  },
+  {
+    path: "/safety/quality-issues",
+    label: "Quality Issue",
+    title: "Quality Issue Reports",
+    permission: "safety_quality_issues.view",
+    icon: <SafetyCertificateOutlined />,
+    group: "Safety Report",
+    element: blankPage("Quality Issue Reports", "Review product quality issue submissions.")
+  },
+  {
+    path: "/safety/medical-information",
+    label: "Request Medical Information",
+    title: "Medical Information Requests",
+    permission: "safety_medical_information.view",
+    icon: <MedicineBoxOutlined />,
+    group: "Safety Report",
+    element: blankPage("Medical Information Requests", "Track requests for medical information.")
+  },
+  {
+    path: "/spaces",
+    label: "Spaces",
+    title: "Spaces",
+    permission: "spaces.view",
+    icon: <AppstoreOutlined />,
+    group: "Spaces",
+    element: blankPage("Spaces", "Workspace and community management will appear here.")
+  },
+  {
+    path: "/ai-assistant",
+    label: "AI Assistant",
+    title: "AI Assistant",
+    permission: "ai_assistant.view",
+    icon: <RobotOutlined />,
+    group: "AI Assistant",
+    element: blankPage("AI Assistant", "Assistant configuration and review tools will appear here.")
+  },
+  {
+    path: "/products",
+    label: "Product",
+    title: "Products",
+    permission: "products.view",
+    icon: <ProductOutlined />,
+    group: "Product Management",
+    element: blankPage("Products", "Product catalogue management will appear here.")
+  },
+  {
+    path: "/product-categories",
+    label: "Category",
+    title: "Product Categories",
+    permission: "product_categories.view",
+    icon: <FolderOpenOutlined />,
+    group: "Product Management",
+    element: blankPage("Product Categories", "Manage product catalogue categories.")
+  },
+  {
+    path: "/news",
+    label: "News & Insight",
+    title: "News & Insights",
+    permission: "news.view",
+    icon: <ReadOutlined />,
+    group: "News & Insight Management",
+    element: blankPage("News & Insights", "News and insight content management will appear here.")
+  },
+  {
+    path: "/news-categories",
+    label: "Category",
+    title: "News & Insight Categories",
+    permission: "news_categories.view",
+    icon: <FolderOpenOutlined />,
+    group: "News & Insight Management",
+    element: blankPage("News & Insight Categories", "Manage categories for news and insights.")
+  },
+  {
+    path: "/journals",
+    label: "Journal",
+    title: "Journals",
+    permission: "journals.view",
+    icon: <BookOutlined />,
+    group: "Journal Management",
+    element: blankPage("Journals", "Journal library management will appear here.")
+  },
+  {
+    path: "/journal-categories",
+    label: "Category",
+    title: "Journal Categories",
+    permission: "journal_categories.view",
+    icon: <FolderOpenOutlined />,
+    group: "Journal Management",
+    element: blankPage("Journal Categories", "Manage journals library categories.")
+  },
+  {
+    path: "/premium-content",
+    label: "Premium Content",
+    title: "Premium Content",
+    permission: "premium_content.view",
+    icon: <FileProtectOutlined />,
+    group: "Premium Content Management",
+    element: blankPage("Premium Content", "Premium content management will appear here.")
+  },
+  {
+    path: "/premium-content-categories",
+    label: "Category",
+    title: "Premium Content Categories",
+    permission: "premium_content_categories.view",
+    icon: <FolderOpenOutlined />,
+    group: "Premium Content Management",
+    element: blankPage("Premium Content Categories", "Manage premium content categories.")
+  }
+] as const satisfies readonly DashboardRouteDefinition[];
+
+export const dashboardChildRoutes = [
+  {
+    path: "/roles/create",
+    parentPath: "/roles",
+    title: "Add Role",
+    permissions: ["roles.view", "roles.create"],
+    element: <RoleCreatePage />
+  },
+  {
+    path: "/roles/:id/edit",
+    parentPath: "/roles",
+    title: "Edit Role",
+    permissions: ["roles.view", "roles.update"],
+    element: <RoleEditPage />
+  }
+] as const satisfies readonly DashboardChildRouteDefinition[];
+
+export const defaultDashboardPath = "/overview";
+
+const routeByPath = new Map(dashboardRoutes.map((route) => [route.path, route]));
+
+function matchesRoutePattern(pattern: string, pathname: string) {
+  const patternParts = pattern.split("/").filter(Boolean);
+  const pathParts = pathname.split("/").filter(Boolean);
+  if (patternParts.length !== pathParts.length) return false;
+
+  return patternParts.every((part, index) => part.startsWith(":") || part === pathParts[index]);
+}
+
+export function sidebarPathForLocation(pathname: string) {
+  if (routeByPath.has(pathname as (typeof dashboardRoutes)[number]["path"])) return pathname;
+
+  const childRoute = dashboardChildRoutes.find((route) => matchesRoutePattern(route.path, pathname));
+  return childRoute?.parentPath ?? pathname;
+}
+
+export const dashboardSidebarSections: SidebarSection[] = [
+  {
+    title: "Admin Management",
+    nodes: [
+      { type: "leaf", path: "/overview" },
+      {
+        type: "parent",
+        key: "admin-management",
+        label: "Admin Management",
+        icon: routeByPath.get("/users")?.icon,
+        children: [{ type: "leaf", path: "/users" }, { type: "leaf", path: "/roles" }]
+      },
+      { type: "leaf", path: "/hcp-requests" },
+      {
+        type: "parent",
+        key: "safety-report",
+        label: "Safety Report",
+        icon: routeByPath.get("/safety/side-effects")?.icon,
+        children: [
+          { type: "leaf", path: "/safety/side-effects" },
+          { type: "leaf", path: "/safety/quality-issues" },
+          { type: "leaf", path: "/safety/medical-information" }
+        ]
+      },
+      { type: "leaf", path: "/spaces" },
+      { type: "leaf", path: "/ai-assistant" }
+    ]
+  },
+  {
+    title: "Content Management",
+    nodes: [
+      {
+        type: "parent",
+        key: "product-management",
+        label: "Product Management",
+        icon: routeByPath.get("/products")?.icon,
+        children: [{ type: "leaf", path: "/products" }, { type: "leaf", path: "/product-categories" }]
+      },
+      {
+        type: "parent",
+        key: "news-insight-management",
+        label: "News & Insight Management",
+        icon: routeByPath.get("/news")?.icon,
+        children: [
+          { type: "leaf", path: "/news" },
+          { type: "leaf", path: "/news-categories" }
+        ]
+      },
+      {
+        type: "parent",
+        key: "journals-management",
+        label: "Journal Management",
+        icon: routeByPath.get("/journals")?.icon,
+        children: [{ type: "leaf", path: "/journals" }, { type: "leaf", path: "/journal-categories" }]
+      },
+      {
+        type: "parent",
+        key: "premium-content-management",
+        label: "Premium content Management",
+        icon: routeByPath.get("/premium-content")?.icon,
+        children: [
+          { type: "leaf", path: "/premium-content" },
+          { type: "leaf", path: "/premium-content-categories" }
+        ]
+      }
+    ]
+  }
+];
+
+export function visibleDashboardSidebarSections(
+  canAccess: (permission: PermissionCode) => boolean
+): SidebarSection[] {
+  return dashboardSidebarSections.flatMap((section) => {
+    const nodes = section.nodes.flatMap((node): SidebarNode[] => {
+      if (node.type === "leaf") {
+        const route = routeByPath.get(node.path);
+        return route && canAccess(route.permission) ? [node] : [];
+      }
+
+      const children = node.children.filter((child) => {
+        const route = routeByPath.get(child.path);
+        return route && canAccess(route.permission);
+      });
+      return children.length > 0 ? [{ ...node, children }] : [];
+    });
+
+    return nodes.length > 0 ? [{ ...section, nodes }] : [];
+  });
+}
+
+export function firstAccessibleDashboardPath(canAccess: (permission: PermissionCode) => boolean) {
+  for (const section of visibleDashboardSidebarSections(canAccess)) {
+    for (const node of section.nodes) {
+      const leaves = node.type === "leaf" ? [node] : node.children;
+      for (const leaf of leaves) {
+        const route = routeByPath.get(leaf.path);
+        if (route && canAccess(route.permission)) return route.path;
+      }
+    }
+  }
+
+  return null;
+}
+
+export const dashboardRouteGroups = [
+  "Admin Management",
+  "HCP Access Request",
+  "Safety Report",
+  "Spaces",
+  "AI Assistant",
+  "Product Management",
+  "News & Insight Management",
+  "Journal Management",
+  "Premium Content Management"
+] as const satisfies readonly DashboardRouteGroup[];

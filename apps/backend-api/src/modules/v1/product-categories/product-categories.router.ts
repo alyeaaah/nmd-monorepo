@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
-import { requireAdmin } from "../../../middlewares/require-admin";
+import { requirePermissions } from "../../../middlewares/require-auth";
 import {
   createProductCategorySchema,
   productCategoryIdParamSchema,
@@ -12,8 +12,6 @@ import {
 } from "./product-categories.service";
 
 export const productCategoriesRouter = Router();
-
-productCategoriesRouter.use(requireAdmin);
 
 function validationError(res: Response, issues: unknown) {
   return res.status(400).json({ error: "Validation failed", issues });
@@ -35,7 +33,7 @@ async function findCategoryOr404(id: string, res: Response) {
   return category;
 }
 
-productCategoriesRouter.get("/", async (_req: Request, res: Response, next: NextFunction) => {
+productCategoriesRouter.get("/", requirePermissions("product_categories.view"), async (_req: Request, res: Response, next: NextFunction) => {
   try {
     const categories = await productCategoriesService.findAll();
     return res.json({ data: categories.map(toProductCategoryDto) });
@@ -44,7 +42,7 @@ productCategoriesRouter.get("/", async (_req: Request, res: Response, next: Next
   }
 });
 
-productCategoriesRouter.get("/:id", async (req: Request, res: Response, next: NextFunction) => {
+productCategoriesRouter.get("/:id", requirePermissions("product_categories.view"), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const category = await findCategoryOr404(req.params.id, res);
     if (!category) return;
@@ -55,7 +53,7 @@ productCategoriesRouter.get("/:id", async (req: Request, res: Response, next: Ne
   }
 });
 
-productCategoriesRouter.post("/", async (req: Request, res: Response, next: NextFunction) => {
+productCategoriesRouter.post("/", requirePermissions("product_categories.create"), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const parsed = createProductCategorySchema.safeParse(req.body);
     if (!parsed.success) return validationError(res, parsed.error.issues);
@@ -67,7 +65,7 @@ productCategoriesRouter.post("/", async (req: Request, res: Response, next: Next
   }
 });
 
-productCategoriesRouter.put("/:id", async (req: Request, res: Response, next: NextFunction) => {
+productCategoriesRouter.put("/:id", requirePermissions("product_categories.update"), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const category = await findCategoryOr404(req.params.id, res);
     if (!category) return;
@@ -82,7 +80,7 @@ productCategoriesRouter.put("/:id", async (req: Request, res: Response, next: Ne
   }
 });
 
-productCategoriesRouter.delete("/:id", async (req: Request, res: Response, next: NextFunction) => {
+productCategoriesRouter.delete("/:id", requirePermissions("product_categories.delete"), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const category = await findCategoryOr404(req.params.id, res);
     if (!category) return;

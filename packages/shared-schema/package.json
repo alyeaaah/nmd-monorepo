@@ -17,6 +17,10 @@
       "types": "./src/v1/auth.ts",
       "default": "./dist/v1/auth.js"
     },
+    "./v1/permissions": {
+      "types": "./src/v1/permissions.ts",
+      "default": "./dist/v1/permissions.js"
+    },
     "./v1/roles": {
       "types": "./src/v1/roles.ts",
       "default": "./dist/v1/roles.js"

@@ -14,6 +14,7 @@ import type {
 import { toAuthUser, type AuthResponse } from "./auth.models";
 import { rolesService } from "../roles/roles.service";
 import { env } from "../../../config/env";
+import { resolveAuthContextForUserId } from "../../../middlewares/require-auth";
 
 const PASSWORD_RESET_TTL_MS = 1000 * 60 * 30;
 
@@ -44,9 +45,14 @@ function signToken(user: User) {
   );
 }
 
-function createAuthResponse(user: User): AuthResponse {
+async function createAuthResponse(user: User): Promise<AuthResponse> {
+  const context = await resolveAuthContextForUserId(user.id);
+  if (!context) {
+    throw new AuthError(401, "Invalid user");
+  }
+
   return {
-    user: toAuthUser(user),
+    user: toAuthUser(context.user),
     token: signToken(user)
   };
 }
@@ -94,10 +100,10 @@ export const authService = {
   async login(input: LoginInput): Promise<AuthResponse> {
     let user = await userRepository().findOne({
       where: { email: input.email },
-      relations: { roles: true }
+      relations: { roles: { rolePermissions: true } }
     });
     if (!user?.passwordHash) {
-      throw new AuthError(401, "Invalid email or password");
+      throw new AuthError(401, "1Invalid email or password");
     }
 
     const passwordMatches = await bcrypt.compare(input.password, user.passwordHash);
@@ -152,9 +158,12 @@ export const authService = {
     let user =
       (await userRepository().findOne({
         where: { googleId: payload.sub },
-        relations: { roles: true }
+        relations: { roles: { rolePermissions: true } }
       })) ??
-      (await userRepository().findOne({ where: { email }, relations: { roles: true } }));
+      (await userRepository().findOne({
+        where: { email },
+        relations: { roles: { rolePermissions: true } }
+      }));
 
     if (user) {
       user.googleId = payload.sub;
@@ -185,11 +194,8 @@ export const authService = {
         return null;
       }
 
-      const user = await userRepository().findOne({
-        where: { id: String(decoded.sub) },
-        relations: { roles: true }
-      });
-      return user ? toAuthUser(user) : null;
+      const context = await resolveAuthContextForUserId(String(decoded.sub));
+      return context ? toAuthUser(context.user) : null;
     } catch {
       return null;
     }

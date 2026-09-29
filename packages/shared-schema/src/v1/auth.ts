@@ -1,6 +1,7 @@
 import { makeApi } from "@zodios/core";
 import { z } from "zod";
 import { dataResponseSchema, isoDateStringSchema } from "../common";
+import { permissionCodeSchema } from "./permissions";
 
 export const registerRequestSchema = z.object({
   email: z.string().email().transform((value) => value.toLowerCase()),
@@ -28,6 +29,7 @@ export const authUserDtoSchema = z.object({
   avatarUrl: z.string().url().nullable(),
   authProvider: z.enum(["credentials", "google"]),
   roles: z.array(z.string()),
+  permissions: z.array(permissionCodeSchema).default([]),
   emailVerifiedAt: isoDateStringSchema.nullable()
 });
 
