@@ -4,8 +4,14 @@ import {
   dosageFormSchema,
   productCategoryIdParamSchema,
   updateProductRequestSchema,
+  warningStatusSchema,
 } from "@repo/shared-schema/v1";
 import type { ProductDto } from "@repo/shared-schema/v1";
+
+export const MAX_DOSAGES = 5;
+export const MAX_WARNINGS = 6;
+export const INITIAL_DOSAGE_CARDS = 2;
+export const INITIAL_WARNING_CARDS = 4;
 
 /**
  * Friendly display labels for the dosage form contract values.
@@ -40,6 +46,39 @@ function nullishText(value: unknown) {
   return value;
 }
 
+/**
+ * A client-side stable key is attached to every dosage/warning card so React
+ * can key each field-array row without reusing another card's value or error
+ * state. The backend `id` is preserved when present (round-trip), otherwise a
+ * fresh uuid is generated at hydration time.
+ */
+export function newCardKey(): string {
+  return crypto.randomUUID();
+}
+
+const dosageCardSchema = z.object({
+  key: z.string().min(1),
+  id: z.string().uuid().nullable().optional(),
+  labelTitle: z
+    .preprocess(nullishText, z.string().trim().max(100).nullable().optional())
+    .transform((value) => value ?? null),
+  description: z
+    .preprocess(nullishText, z.string().trim().nullable().optional())
+    .transform((value) => value ?? null),
+});
+
+const warningCardSchema = z.object({
+  key: z.string().min(1),
+  id: z.string().uuid().nullable().optional(),
+  labelTitle: z
+    .preprocess(nullishText, z.string().trim().max(100).nullable().optional())
+    .transform((value) => value ?? null),
+  status: warningStatusSchema.nullable().optional(),
+  description: z
+    .preprocess(nullishText, z.string().trim().nullable().optional())
+    .transform((value) => value ?? null),
+});
+
 export const productFormSchema = z.object({
   name: z.string().trim().min(1, "Product Name is required.").max(255),
   categoryId: productCategoryIdParamSchema
@@ -63,9 +102,27 @@ export const productFormSchema = z.object({
   atcClassification: z
     .preprocess(nullishText, z.string().trim().max(50).nullable().optional())
     .transform((value) => value ?? null),
+  dosages: z.array(dosageCardSchema).max(MAX_DOSAGES),
+  warnings: z.array(warningCardSchema).max(MAX_WARNINGS),
 });
 
 export type ProductFormValues = z.infer<typeof productFormSchema>;
+export type DosageCard = ProductFormValues["dosages"][number];
+export type WarningCard = ProductFormValues["warnings"][number];
+
+export function emptyDosageCard(): DosageCard {
+  return { key: newCardKey(), id: null, labelTitle: null, description: null };
+}
+
+export function emptyWarningCard(): WarningCard {
+  return {
+    key: newCardKey(),
+    id: null,
+    labelTitle: null,
+    status: null,
+    description: null,
+  };
+}
 
 export const defaultProductFormValues: ProductFormValues = {
   name: "",
@@ -77,7 +134,30 @@ export const defaultProductFormValues: ProductFormValues = {
   package: null,
   flavour: null,
   atcClassification: null,
+  dosages: Array.from({ length: INITIAL_DOSAGE_CARDS }, emptyDosageCard),
+  warnings: Array.from({ length: INITIAL_WARNING_CARDS }, emptyWarningCard),
 };
+
+function dosageCardFromDto(dosage: ProductDto["dosages"][number]): DosageCard {
+  return {
+    key: dosage.id,
+    id: dosage.id,
+    labelTitle: dosage.labelTitle,
+    description: dosage.description,
+  };
+}
+
+function warningCardFromDto(
+  warning: ProductDto["warnings"][number],
+): WarningCard {
+  return {
+    key: warning.id,
+    id: warning.id,
+    labelTitle: warning.labelTitle,
+    status: warning.status,
+    description: warning.description,
+  };
+}
 
 export function valuesFromProduct(product?: ProductDto): ProductFormValues {
   if (!product) return defaultProductFormValues;
@@ -92,6 +172,8 @@ export function valuesFromProduct(product?: ProductDto): ProductFormValues {
     package: product.package ?? null,
     flavour: product.flavour ?? null,
     atcClassification: product.atcClassification ?? null,
+    dosages: product.dosages.map(dosageCardFromDto),
+    warnings: product.warnings.map(warningCardFromDto),
   };
 }
 
@@ -107,6 +189,16 @@ export function toCreateProductRequest(values: ProductFormValues) {
     package: normalized.package ?? undefined,
     flavour: normalized.flavour ?? undefined,
     atcClassification: normalized.atcClassification ?? undefined,
+    dosages: normalized.dosages.map((dosage) => ({
+      id: dosage.id ?? undefined,
+      labelTitle: dosage.labelTitle ?? undefined,
+      description: dosage.description ?? undefined,
+    })),
+    warnings: normalized.warnings.map((warning) => ({
+      labelTitle: warning.labelTitle ?? undefined,
+      status: warning.status ?? undefined,
+      description: warning.description ?? undefined,
+    })),
   });
 }
 
@@ -122,5 +214,15 @@ export function toUpdateProductRequest(values: ProductFormValues) {
     package: normalized.package ?? undefined,
     flavour: normalized.flavour ?? undefined,
     atcClassification: normalized.atcClassification ?? undefined,
+    dosages: normalized.dosages.map((dosage) => ({
+      id: dosage.id ?? undefined,
+      labelTitle: dosage.labelTitle ?? undefined,
+      description: dosage.description ?? undefined,
+    })),
+    warnings: normalized.warnings.map((warning) => ({
+      labelTitle: warning.labelTitle ?? undefined,
+      status: warning.status ?? undefined,
+      description: warning.description ?? undefined,
+    })),
   });
 }

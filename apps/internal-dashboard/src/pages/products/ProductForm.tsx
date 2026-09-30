@@ -1,4 +1,9 @@
-import { ArrowLeftOutlined, SaveOutlined } from "@ant-design/icons";
+import {
+  ArrowLeftOutlined,
+  DeleteOutlined,
+  PlusOutlined,
+  SaveOutlined,
+} from "@ant-design/icons";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   Alert,
@@ -6,13 +11,14 @@ import {
   Card,
   Form,
   Input,
+  Radio,
   Select,
   Space,
   Switch,
   Typography,
 } from "antd";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Controller, type Path, useForm } from "react-hook-form";
+import { Controller, useFieldArray, useForm, type Path } from "react-hook-form";
 import type {
   ProductCategoryOptionDto,
   ProductDto,
@@ -22,6 +28,10 @@ import { useProductCategoryOptions } from "../../hooks/products";
 import {
   defaultProductFormValues,
   dosageFormOptions,
+  emptyDosageCard,
+  emptyWarningCard,
+  MAX_DOSAGES,
+  MAX_WARNINGS,
   productFormSchema,
   valuesFromProduct,
   type ProductFormValues,
@@ -68,6 +78,8 @@ export function ProductForm({
     shouldFocusError: true,
   });
   const { control, formState, handleSubmit, reset, setError } = form;
+  const dosages = useFieldArray({ control, name: "dosages" });
+  const warnings = useFieldArray({ control, name: "warnings" });
   const hydratedProductId = useRef<string | null>(null);
   const hydratedProductVersion = useRef<string | null>(null);
   const [newerDataAvailable, setNewerDataAvailable] = useState(false);
@@ -407,6 +419,181 @@ export function ProductForm({
               )}
             />
           </div>
+
+          <SectionHeader title="Dosage" />
+
+          <div className="grid gap-4">
+            {dosages.fields.map((field, index) => (
+              <Card
+                key={field.key}
+                size="small"
+                title={`Dosage ${index + 1}`}
+                extra={
+                  <Button
+                    type="text"
+                    danger
+                    icon={<DeleteOutlined />}
+                    aria-label={`Remove dosage ${index + 1}`}
+                    onClick={() => dosages.remove(index)}
+                  />
+                }
+              >
+                <div className="grid gap-x-5 md:grid-cols-2">
+                  <Controller
+                    control={control}
+                    name={`dosages.${index}.labelTitle`}
+                    render={({ field: labelField, fieldState }) => (
+                      <Form.Item
+                        label="Label Title"
+                        validateStatus={fieldState.error ? "error" : undefined}
+                        help={fieldState.error?.message}
+                      >
+                        <Input
+                          {...labelField}
+                          value={labelField.value ?? ""}
+                          placeholder="Input dosage label title"
+                          disabled={formDisabled}
+                        />
+                      </Form.Item>
+                    )}
+                  />
+                  <Controller
+                    control={control}
+                    name={`dosages.${index}.description`}
+                    render={({ field: descriptionField, fieldState }) => (
+                      <Form.Item
+                        label="Description"
+                        className="col-span-full"
+                        validateStatus={fieldState.error ? "error" : undefined}
+                        help={fieldState.error?.message}
+                      >
+                        <Input.TextArea
+                          {...descriptionField}
+                          value={descriptionField.value ?? ""}
+                          rows={2}
+                          placeholder="Input dosage description"
+                          disabled={formDisabled}
+                        />
+                      </Form.Item>
+                    )}
+                  />
+                </div>
+              </Card>
+            ))}
+            <div>
+              <Button
+                type="dashed"
+                block
+                icon={<PlusOutlined />}
+                disabled={formDisabled || dosages.fields.length >= MAX_DOSAGES}
+                onClick={() => dosages.append(emptyDosageCard())}
+              >
+                Add Dosage
+              </Button>
+            </div>
+          </div>
+
+          <SectionHeader title="Warning" />
+
+          <div className="grid gap-4">
+            {warnings.fields.map((field, index) => (
+              <Card
+                key={field.key}
+                size="small"
+                title={`Warning ${index + 1}`}
+                extra={
+                  <Button
+                    type="text"
+                    danger
+                    icon={<DeleteOutlined />}
+                    aria-label={`Remove warning ${index + 1}`}
+                    onClick={() => warnings.remove(index)}
+                  />
+                }
+              >
+                <div className="grid gap-x-5 md:grid-cols-2">
+                  <Controller
+                    control={control}
+                    name={`warnings.${index}.labelTitle`}
+                    render={({ field: labelField, fieldState }) => (
+                      <Form.Item
+                        label="Label Title"
+                        validateStatus={fieldState.error ? "error" : undefined}
+                        help={fieldState.error?.message}
+                      >
+                        <Input
+                          {...labelField}
+                          value={labelField.value ?? ""}
+                          placeholder="Input warning label title"
+                          disabled={formDisabled}
+                        />
+                      </Form.Item>
+                    )}
+                  />
+                  <Controller
+                    control={control}
+                    name={`warnings.${index}.status`}
+                    render={({ field: statusField, fieldState }) => (
+                      <Form.Item
+                        label="Status"
+                        validateStatus={fieldState.error ? "error" : undefined}
+                        help={fieldState.error?.message}
+                      >
+                        <Radio.Group
+                          value={statusField.value ?? undefined}
+                          onChange={statusField.onChange}
+                          disabled={formDisabled}
+                          options={[
+                            {
+                              value: "CONSULT_DOCTOR",
+                              label: "Consult Doctor",
+                            },
+                            {
+                              value: "NOT_RECOMMENDED",
+                              label: "Not Recommended",
+                            },
+                          ]}
+                        />
+                      </Form.Item>
+                    )}
+                  />
+                  <Controller
+                    control={control}
+                    name={`warnings.${index}.description`}
+                    render={({ field: descriptionField, fieldState }) => (
+                      <Form.Item
+                        label="Description"
+                        className="col-span-full"
+                        validateStatus={fieldState.error ? "error" : undefined}
+                        help={fieldState.error?.message}
+                      >
+                        <Input.TextArea
+                          {...descriptionField}
+                          value={descriptionField.value ?? ""}
+                          rows={2}
+                          placeholder="Input warning description"
+                          disabled={formDisabled}
+                        />
+                      </Form.Item>
+                    )}
+                  />
+                </div>
+              </Card>
+            ))}
+            <div>
+              <Button
+                type="dashed"
+                block
+                icon={<PlusOutlined />}
+                disabled={
+                  formDisabled || warnings.fields.length >= MAX_WARNINGS
+                }
+                onClick={() => warnings.append(emptyWarningCard())}
+              >
+                Add Warning
+              </Button>
+            </div>
+          </div>
         </Form>
 
         <Paragraph className="!mb-0 text-slate-500">
@@ -428,12 +615,21 @@ function applyServerValidationErrors(
   issues.forEach((issue) => {
     if (!issue || typeof issue !== "object") return;
     const candidate = issue as { path?: unknown[]; message?: unknown };
-    const firstPath = candidate.path?.[0];
+    const path = candidate.path ?? [];
+    const firstPath = path[0];
     const message =
       typeof candidate.message === "string"
         ? candidate.message
         : "Invalid value.";
-    const fieldName =
+
+    const isFieldArrayEntry =
+      (firstPath === "dosages" || firstPath === "warnings") &&
+      typeof path[1] === "number" &&
+      (path[2] === "labelTitle" ||
+        path[2] === "description" ||
+        path[2] === "status");
+
+    const isScalarField =
       firstPath === "name" ||
       firstPath === "categoryId" ||
       firstPath === "dosageForm" ||
@@ -442,13 +638,14 @@ function applyServerValidationErrors(
       firstPath === "composition" ||
       firstPath === "package" ||
       firstPath === "flavour" ||
-      firstPath === "atcClassification"
-        ? firstPath
-        : undefined;
+      firstPath === "atcClassification";
 
-    if (!fieldName) return;
+    if (!isFieldArrayEntry && !isScalarField) return;
+
     setError(
-      fieldName as Path<ProductFormValues>,
+      (isFieldArrayEntry
+        ? path
+        : [firstPath]) as unknown as Path<ProductFormValues>,
       { type: "server", message },
       { shouldFocus: true },
     );

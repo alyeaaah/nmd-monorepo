@@ -4,6 +4,12 @@ import type { ProductDto } from "@repo/shared-schema/v1";
 import {
   defaultProductFormValues,
   dosageFormLabels,
+  emptyDosageCard,
+  emptyWarningCard,
+  INITIAL_DOSAGE_CARDS,
+  INITIAL_WARNING_CARDS,
+  MAX_DOSAGES,
+  MAX_WARNINGS,
   productFormSchema,
   toCreateProductRequest,
   toUpdateProductRequest,
@@ -33,9 +39,37 @@ const product: ProductDto = {
   package: "Box of 10 strips",
   flavour: null,
   atcClassification: "N02BE01",
-  dosages: [],
+  dosages: [
+    {
+      id: "10000000-0000-0000-0000-000000000001",
+      labelTitle: "Adults",
+      description: "1 tablet every 6 hours",
+    },
+    {
+      id: "10000000-0000-0000-0000-000000000002",
+      labelTitle: "Children",
+      description: "Half a tablet every 6 hours",
+    },
+  ],
   images: [],
-  warnings: [],
+  warnings: [
+    {
+      id: "20000000-0000-0000-0000-000000000001",
+      labelTitle: "Pregnancy",
+      status: "CONSULT_DOCTOR",
+      description: "Consult a doctor before use.",
+      sortOrder: 0,
+      createdAt: "2026-09-30T00:00:00.000Z",
+    },
+    {
+      id: "20000000-0000-0000-0000-000000000002",
+      labelTitle: "Lactation",
+      status: "NOT_RECOMMENDED",
+      description: "Not recommended while breastfeeding.",
+      sortOrder: 1,
+      createdAt: "2026-09-30T00:00:00.000Z",
+    },
+  ],
   createdAt: "2026-09-30T00:00:00.000Z",
   updatedAt: "2026-09-30T01:00:00.000Z",
   deletedAt: null,
@@ -122,6 +156,83 @@ test("update payload maps form values and drops undefined optional fields", () =
   assert.equal(payload.name, "Paracetamol 500mg");
   assert.equal(payload.atcClassification, "N02BE01");
   assert.equal("expectedUpdatedAt" in payload, false);
+});
+
+test("default form state seeds two empty dosage and four empty warning cards", () => {
+  const values = valuesFromProduct();
+  assert.equal(values.dosages.length, INITIAL_DOSAGE_CARDS);
+  assert.equal(values.warnings.length, INITIAL_WARNING_CARDS);
+
+  for (const dosage of values.dosages) {
+    assert.equal(dosage.labelTitle, null);
+    assert.equal(dosage.description, null);
+  }
+  for (const warning of values.warnings) {
+    assert.equal(warning.labelTitle, null);
+    assert.equal(warning.status, null);
+    assert.equal(warning.description, null);
+  }
+});
+
+test("empty dosage and warning cards get unique stable keys", () => {
+  const a = emptyDosageCard();
+  const b = emptyDosageCard();
+  const c = emptyWarningCard();
+  const d = emptyWarningCard();
+  assert.notEqual(a.key, b.key);
+  assert.notEqual(c.key, d.key);
+});
+
+test("valuesFromProduct round-trips dosages and warnings preserving order", () => {
+  const values = valuesFromProduct(product);
+  assert.equal(values.dosages.length, 2);
+  assert.equal(values.dosages[0].labelTitle, "Adults");
+  assert.equal(values.dosages[1].labelTitle, "Children");
+  assert.equal(values.dosages[0].id, "10000000-0000-0000-0000-000000000001");
+
+  assert.equal(values.warnings.length, 2);
+  assert.equal(values.warnings[0].labelTitle, "Pregnancy");
+  assert.equal(values.warnings[0].status, "CONSULT_DOCTOR");
+  assert.equal(values.warnings[1].status, "NOT_RECOMMENDED");
+  assert.equal(values.warnings[0].id, "20000000-0000-0000-0000-000000000001");
+});
+
+test("create payload maps dosage and warning cards to DTO contract", () => {
+  const payload = toCreateProductRequest(valuesFromProduct(product));
+  assert.equal(payload.dosages?.length, 2);
+  assert.equal(payload.dosages?.[0].labelTitle, "Adults");
+  assert.equal(payload.dosages?.[0].id, "10000000-0000-0000-0000-000000000001");
+
+  assert.equal(payload.warnings?.length, 2);
+  assert.equal(payload.warnings?.[0].labelTitle, "Pregnancy");
+  assert.equal(payload.warnings?.[0].status, "CONSULT_DOCTOR");
+  assert.equal(payload.warnings?.[1].status, "NOT_RECOMMENDED");
+});
+
+test("schema rejects dosage and warning arrays over their limits", () => {
+  const manyDosages = Array.from({ length: MAX_DOSAGES + 1 }, emptyDosageCard);
+  const manyWarnings = Array.from(
+    { length: MAX_WARNINGS + 1 },
+    emptyWarningCard,
+  );
+
+  assert.equal(
+    productFormSchema.safeParse({
+      ...defaultProductFormValues,
+      name: "Test",
+      dosages: manyDosages,
+    }).success,
+    false,
+  );
+
+  assert.equal(
+    productFormSchema.safeParse({
+      ...defaultProductFormValues,
+      name: "Test",
+      warnings: manyWarnings,
+    }).success,
+    false,
+  );
 });
 
 test("product return path preserves product-list context and rejects external paths", () => {
