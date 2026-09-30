@@ -12,11 +12,13 @@ import {
   productsKeys,
   refreshAfterProductMutation,
   useProductDetail,
+  usePublishProduct,
   useUpdateProduct,
 } from "../../hooks/products";
-import { ProductForm } from "./ProductForm";
+import { ProductForm, type ProductSubmitIntent } from "./ProductForm";
 import { productListReturnPath } from "./productNavigation";
 import {
+  toPublishProductRequest,
   toUpdateProductRequest,
   type ProductFormValues,
 } from "./productFormSchema";
@@ -31,6 +33,9 @@ export function ProductEditPage() {
   const queryClient = useQueryClient();
   const product = useProductDetail(id);
   const updateProduct = useUpdateProduct(
+    id ?? "00000000-0000-0000-0000-000000000000",
+  );
+  const publishProduct = usePublishProduct(
     id ?? "00000000-0000-0000-0000-000000000000",
   );
   const isSubmittingRef = useRef(false);
@@ -84,20 +89,36 @@ export function ProductEditPage() {
 
   const productData = product.data.data;
 
-  const handleSubmit = async (values: ProductFormValues) => {
+  const handleSubmit = async (
+    values: ProductFormValues,
+    intent: ProductSubmitIntent,
+  ) => {
     if (!id || isSubmittingRef.current) return;
     isSubmittingRef.current = true;
 
     try {
-      const response = await updateProduct.mutateAsync(
-        toUpdateProductRequest(values),
-      );
+      const response =
+        intent === "publish"
+          ? await publishProduct.mutateAsync(
+              toPublishProductRequest(values, {
+                expectedUpdatedAt: productData.updatedAt ?? undefined,
+              }),
+            )
+          : await updateProduct.mutateAsync(
+              toUpdateProductRequest(values, {
+                expectedUpdatedAt: productData.updatedAt ?? undefined,
+              }),
+            );
       queryClient.setQueryData(productsKeys.detail(id), response);
-      message.success(`${response.data.name} updated.`);
+      message.success(
+        intent === "publish"
+          ? `${response.data.name} published.`
+          : `${response.data.name} updated.`,
+      );
       void refreshAfterProductMutation(queryClient, { productId: id }).catch(
         () => {
           message.warning(
-            "Product updated. Refresh if the changes are not visible yet.",
+            "Product saved. Refresh if the changes are not visible yet.",
           );
         },
       );
@@ -124,7 +145,8 @@ export function ProductEditPage() {
         title="Edit Product"
         initialProduct={productData}
         isSubmitting={updateProduct.isLoading}
-        submitError={updateProduct.error}
+        isPublishing={publishProduct.isLoading}
+        submitError={updateProduct.error ?? publishProduct.error}
         onBack={goBack}
         onCancel={goBack}
         onSubmit={handleSubmit}

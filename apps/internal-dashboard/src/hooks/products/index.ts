@@ -78,6 +78,10 @@ export function useUpdateProduct(id: string) {
   return ProductsApiHooks.useUpdateProduct({ params: { id } });
 }
 
+export function usePublishProduct(id: string) {
+  return ProductsApiHooks.usePublishProduct({ params: { id } });
+}
+
 export function useDeleteProduct(id: string) {
   return ProductsApiHooks.useDeleteProduct({ params: { id } });
 }

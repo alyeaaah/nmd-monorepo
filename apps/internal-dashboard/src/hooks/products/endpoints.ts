@@ -7,6 +7,7 @@ import {
   productDtoSchema,
   productListQuerySchema,
   productListResponseSchema,
+  publishProductRequestSchema,
   updateProductRequestSchema,
 } from "@repo/shared-schema";
 
@@ -55,6 +56,17 @@ const UpdateProductApi = makeEndpoint({
   response: dataResponseSchema(productDtoSchema),
 });
 
+const PublishProductApi = makeEndpoint({
+  method: "post",
+  path: "/api/v1/admin/products/:id/publish",
+  alias: "publishProduct",
+  parameters: parametersBuilder()
+    .addPath("id", productIdSchema)
+    .addBody(publishProductRequestSchema)
+    .build(),
+  response: dataResponseSchema(productDtoSchema),
+});
+
 const DeleteProductApi = makeEndpoint({
   method: "delete",
   path: "/api/v1/admin/products/:id",
@@ -78,6 +90,7 @@ export const ProductsApiEndpoints = [
   GetProductApi,
   CreateProductApi,
   UpdateProductApi,
+  PublishProductApi,
   DeleteProductApi,
   ListProductCategoryOptionsApi,
 ] satisfies [
@@ -85,6 +98,7 @@ export const ProductsApiEndpoints = [
   typeof GetProductApi,
   typeof CreateProductApi,
   typeof UpdateProductApi,
+  typeof PublishProductApi,
   typeof DeleteProductApi,
   typeof ListProductCategoryOptionsApi,
 ];

@@ -3,6 +3,7 @@ import {
   createProductRequestSchema,
   dosageFormSchema,
   productCategoryIdParamSchema,
+  publishProductRequestSchema,
   updateProductRequestSchema,
   warningStatusSchema,
   type ProductDto,
@@ -122,6 +123,85 @@ export const productFormSchema = z.object({
   images: z.array(imageCardSchema).max(MAX_IMAGES),
 });
 
+/**
+ * Publish-intent variant of the form schema. The backend independently
+ * validates persisted publish state (`publishProductRequestSchema`), but the
+ * client mirrors it so "Save & Publish" is gated before submission and the
+ * button can be disabled while the form is incomplete.
+ */
+export const productPublishFormSchema = productFormSchema.extend({
+  categoryId: productCategoryIdParamSchema
+    .refine((value) => Boolean(value), "Category is required to publish.")
+    .transform((value) => value ?? null),
+  dosageForm: dosageFormSchema.refine(
+    (value) => Boolean(value),
+    "Dosage Form is required to publish.",
+  ),
+  indication: z
+    .string()
+    .trim()
+    .min(1, "Indication is required to publish.")
+    .max(10000),
+  composition: z
+    .string()
+    .trim()
+    .min(1, "Composition is required to publish.")
+    .max(10000),
+  package: z.string().trim().min(1, "Package is required to publish.").max(255),
+  atcClassification: z
+    .string()
+    .trim()
+    .min(1, "ATC Classification is required to publish.")
+    .max(50),
+  dosages: z
+    .array(
+      dosageCardSchema.extend({
+        labelTitle: z
+          .string()
+          .trim()
+          .min(1, "Label Title is required to publish.")
+          .max(100),
+        description: z
+          .string()
+          .trim()
+          .min(1, "Description is required to publish."),
+      }),
+    )
+    .min(1, "At least one dosage is required to publish.")
+    .max(MAX_DOSAGES),
+  images: z
+    .array(
+      imageCardSchema.extend({
+        imageUrl: z.string().trim().min(1, "Image URL is required to publish."),
+      }),
+    )
+    .min(1, "At least one image is required to publish.")
+    .max(MAX_IMAGES)
+    .refine(
+      (images) => images.some((image) => image.isPrimary),
+      "Published products require a primary image.",
+    ),
+  warnings: z.array(
+    warningCardSchema.extend({
+      labelTitle: z
+        .string()
+        .trim()
+        .min(1, "Label Title is required to publish.")
+        .max(100),
+      status: warningStatusSchema.refine(
+        (value) => Boolean(value),
+        "Status is required to publish.",
+      ),
+      description: z
+        .string()
+        .trim()
+        .min(1, "Description is required to publish."),
+    }),
+  ),
+});
+
+export type ProductPublishFormValues = z.infer<typeof productPublishFormSchema>;
+
 export type ProductFormValues = z.infer<typeof productFormSchema>;
 export type DosageCard = ProductFormValues["dosages"][number];
 export type WarningCard = ProductFormValues["warnings"][number];
@@ -216,13 +296,17 @@ export function valuesFromProduct(product?: ProductDto): ProductFormValues {
   };
 }
 
-export function toCreateProductRequest(values: ProductFormValues) {
+export function toCreateProductRequest(
+  values: ProductFormValues,
+  publicationStatus: "DRAFT" | "PUBLISHED" = "DRAFT",
+) {
   const normalized = productFormSchema.parse(values);
   return createProductRequestSchema.parse({
     name: normalized.name,
     categoryId: normalized.categoryId ?? undefined,
     dosageForm: normalized.dosageForm ?? undefined,
     isActive: normalized.isActive,
+    publicationStatus,
     indication: normalized.indication ?? undefined,
     composition: normalized.composition ?? undefined,
     package: normalized.package ?? undefined,
@@ -246,7 +330,10 @@ export function toCreateProductRequest(values: ProductFormValues) {
   });
 }
 
-export function toUpdateProductRequest(values: ProductFormValues) {
+export function toUpdateProductRequest(
+  values: ProductFormValues,
+  options: { expectedUpdatedAt?: string } = {},
+) {
   const normalized = productFormSchema.parse(values);
   return updateProductRequestSchema.parse({
     name: normalized.name,
@@ -273,5 +360,76 @@ export function toUpdateProductRequest(values: ProductFormValues) {
       isPrimary: image.isPrimary,
       sortOrder: image.sortOrder,
     })),
+    ...(options.expectedUpdatedAt
+      ? { expectedUpdatedAt: options.expectedUpdatedAt }
+      : {}),
   });
+}
+
+/**
+ * Map the form into the strict publish contract (`POST /:id/publish`).
+ * The publish schema requires complete category/dosage/details and at least
+ * one primary image, so the caller must confirm `isPublishReady` first.
+ */
+export function toPublishProductRequest(
+  values: ProductFormValues,
+  options: { expectedUpdatedAt?: string } = {},
+) {
+  const normalized = productPublishFormSchema.parse(values);
+  return publishProductRequestSchema.parse({
+    name: normalized.name,
+    categoryId: normalized.categoryId ?? undefined,
+    dosageForm: normalized.dosageForm,
+    isActive: normalized.isActive,
+    indication: normalized.indication,
+    composition: normalized.composition,
+    package: normalized.package,
+    flavour: normalized.flavour ?? undefined,
+    atcClassification: normalized.atcClassification,
+    dosages: normalized.dosages.map((dosage) => ({
+      id: dosage.id ?? undefined,
+      labelTitle: dosage.labelTitle,
+      description: dosage.description,
+    })),
+    warnings: normalized.warnings.map((warning) => ({
+      labelTitle: warning.labelTitle,
+      status: warning.status,
+      description: warning.description,
+    })),
+    images: normalized.images.map((image) => ({
+      imageUrl: image.imageUrl,
+      isPrimary: image.isPrimary,
+      sortOrder: image.sortOrder,
+    })),
+    ...(options.expectedUpdatedAt
+      ? { expectedUpdatedAt: options.expectedUpdatedAt }
+      : {}),
+  });
+}
+
+export type PublishReadiness = {
+  ready: boolean;
+  missing: string[];
+};
+
+/**
+ * Assess whether the current form values satisfy the publish contract without
+ * throwing. Used to gate the "Save & Publish" button (disabled while
+ * incomplete) and to summarize what is missing for the user. Mirrors the
+ * server-side publish validation; the server remains authoritative.
+ */
+export function assessPublishReadiness(
+  values: ProductFormValues,
+): PublishReadiness {
+  const result = productPublishFormSchema.safeParse(values);
+  if (result.success) return { ready: true, missing: [] };
+
+  const missing = result.error.issues
+    .map((issue) => {
+      const path = issue.path.join(".");
+      return path ? `${path}: ${issue.message}` : issue.message;
+    })
+    .slice(0, 8);
+
+  return { ready: false, missing };
 }
