@@ -1,93 +1,151 @@
 import { makeApi } from "@zodios/core";
 import { z } from "zod";
 import { dataResponseSchema, isoDateStringSchema } from "../common";
-import { productCategoryDtoSchema, productCategoryIdParamSchema } from "./product-categories";
+import {
+  productCategoryDtoSchema,
+  productCategoryIdParamSchema,
+} from "./product-categories";
 
-export const productIdParamSchema = z.string().regex(/^\d+$/, "Expected numeric id");
+export const productIdParamSchema = z
+  .string()
+  .regex(/^\d+$/, "Expected numeric id");
 export const dosageFormSchema = z.enum(["tablet", "syrup"]);
-export const warningStatusSchema = z.enum(["CONSULT_DOCTOR", "NOT_RECOMMENDED"]);
+export const warningStatusSchema = z.enum([
+  "CONSULT_DOCTOR",
+  "NOT_RECOMMENDED",
+]);
+export const publicationStatusSchema = z.enum(["DRAFT", "PUBLISHED"]);
 
 export const productDosageSchema = z.object({
   id: z.string().uuid().optional(),
-  labelTitle: z.string().trim().min(1).max(100),
-  description: z.string().trim().min(1)
+  labelTitle: z.string().trim().min(1).max(100).nullable().optional(),
+  description: z.string().trim().min(1).nullable().optional(),
 });
 
 export const productImagePayloadSchema = z.object({
-  imageUrl: z.string().trim().min(1),
+  imageUrl: z.string().trim().min(1).nullable().optional(),
   isPrimary: z.boolean().optional(),
-  sortOrder: z.number().int().min(0).optional()
+  sortOrder: z.number().int().min(0).optional(),
 });
 
 export const productWarningPayloadSchema = z.object({
-  labelTitle: z.string().trim().min(1).max(100),
-  status: warningStatusSchema,
-  description: z.string().trim().min(1),
-  sortOrder: z.number().int().min(0).optional()
+  labelTitle: z.string().trim().min(1).max(100).nullable().optional(),
+  status: warningStatusSchema.nullable().optional(),
+  description: z.string().trim().min(1).nullable().optional(),
+  sortOrder: z.number().int().min(0).optional(),
 });
 
-export const productPayloadSchema = z.object({
-  categoryId: productCategoryIdParamSchema,
+const productBasePayloadSchema = z.object({
+  categoryId: productCategoryIdParamSchema.nullable().optional(),
   name: z.string().trim().min(1).max(255),
-  dosageForm: dosageFormSchema,
+  dosageForm: dosageFormSchema.nullable().optional(),
   isActive: z.boolean().optional(),
-  indication: z.string().trim().min(1),
-  composition: z.string().trim().min(1),
-  package: z.string().trim().min(1).max(255),
+  publicationStatus: publicationStatusSchema.optional(),
+  indication: z.string().trim().min(1).nullable().optional(),
+  composition: z.string().trim().min(1).nullable().optional(),
+  package: z.string().trim().min(1).max(255).nullable().optional(),
   flavour: z.string().trim().max(100).nullable().optional(),
-  atcClassification: z.string().trim().min(1).max(50),
-  dosages: z.array(productDosageSchema).optional(),
+  atcClassification: z.string().trim().min(1).max(50).nullable().optional(),
+  dosages: z.array(productDosageSchema).max(5).optional(),
   images: z.array(productImagePayloadSchema).max(5).optional(),
-  warnings: z.array(productWarningPayloadSchema).max(6).optional()
+  warnings: z.array(productWarningPayloadSchema).max(6).optional(),
 });
 
-export const createProductRequestSchema = productPayloadSchema;
-export const updateProductRequestSchema = productPayloadSchema.partial().refine(
-  (value) => Object.keys(value).length > 0,
-  "At least one field is required"
-);
+export const createProductRequestSchema = productBasePayloadSchema;
+export const updateProductRequestSchema = productBasePayloadSchema
+  .partial()
+  .refine(
+    (value) => Object.keys(value).length > 0,
+    "At least one field is required",
+  );
+
+export const publishProductRequestSchema = productBasePayloadSchema
+  .pick({
+    categoryId: true,
+    name: true,
+    dosageForm: true,
+    indication: true,
+    composition: true,
+    package: true,
+    atcClassification: true,
+  })
+  .required({
+    categoryId: true,
+    name: true,
+    dosageForm: true,
+    indication: true,
+    composition: true,
+    package: true,
+    atcClassification: true,
+  })
+  .merge(
+    z.object({
+      images: z
+        .array(productImagePayloadSchema.required({ imageUrl: true }))
+        .min(1)
+        .max(5),
+      dosages: z
+        .array(
+          productDosageSchema.required({ labelTitle: true, description: true }),
+        )
+        .min(1)
+        .max(5),
+      warnings: z
+        .array(
+          productWarningPayloadSchema.required({
+            labelTitle: true,
+            status: true,
+            description: true,
+          }),
+        )
+        .max(6)
+        .optional(),
+    }),
+  );
 
 export const productDosageDtoSchema = z.object({
   id: z.string().uuid(),
-  labelTitle: z.string(),
-  description: z.string()
+  labelTitle: z.string().nullable(),
+  description: z.string().nullable(),
 });
 
 export const productImageDtoSchema = z.object({
   id: z.string(),
-  imageUrl: z.string(),
+  imageUrl: z.string().nullable(),
   isPrimary: z.boolean(),
   sortOrder: z.number(),
-  createdAt: isoDateStringSchema
+  createdAt: isoDateStringSchema,
 });
 
 export const productWarningDtoSchema = z.object({
   id: z.string(),
-  labelTitle: z.string(),
-  status: warningStatusSchema,
-  description: z.string(),
+  labelTitle: z.string().nullable(),
+  status: warningStatusSchema.nullable(),
+  description: z.string().nullable(),
   sortOrder: z.number(),
-  createdAt: isoDateStringSchema
+  createdAt: isoDateStringSchema,
 });
 
 export const productDtoSchema = z.object({
   id: z.string(),
-  categoryId: z.string(),
+  categoryId: z.string().nullable(),
   category: productCategoryDtoSchema.nullable(),
   name: z.string(),
-  dosageForm: dosageFormSchema,
+  dosageForm: dosageFormSchema.nullable(),
   isActive: z.boolean(),
-  indication: z.string(),
-  composition: z.string(),
-  package: z.string(),
+  publicationStatus: publicationStatusSchema,
+  publishedAt: isoDateStringSchema.nullable(),
+  indication: z.string().nullable(),
+  composition: z.string().nullable(),
+  package: z.string().nullable(),
   flavour: z.string().nullable(),
-  atcClassification: z.string(),
+  atcClassification: z.string().nullable(),
   dosages: z.array(productDosageDtoSchema),
   images: z.array(productImageDtoSchema),
   warnings: z.array(productWarningDtoSchema),
   createdAt: isoDateStringSchema,
   updatedAt: isoDateStringSchema,
-  deletedAt: isoDateStringSchema.nullable()
+  deletedAt: isoDateStringSchema.nullable(),
 });
 
 export const productsApi = makeApi([
@@ -95,38 +153,43 @@ export const productsApi = makeApi([
     method: "get",
     path: "/api/v1/admin/products",
     alias: "listProducts",
-    response: dataResponseSchema(z.array(productDtoSchema))
+    response: dataResponseSchema(z.array(productDtoSchema)),
   },
   {
     method: "get",
     path: "/api/v1/admin/products/:id",
     alias: "getProduct",
-    response: dataResponseSchema(productDtoSchema)
+    response: dataResponseSchema(productDtoSchema),
   },
   {
     method: "post",
     path: "/api/v1/admin/products",
     alias: "createProduct",
-    parameters: [{ name: "body", type: "Body", schema: createProductRequestSchema }],
-    response: dataResponseSchema(productDtoSchema)
+    parameters: [
+      { name: "body", type: "Body", schema: createProductRequestSchema },
+    ],
+    response: dataResponseSchema(productDtoSchema),
   },
   {
     method: "put",
     path: "/api/v1/admin/products/:id",
     alias: "updateProduct",
-    parameters: [{ name: "body", type: "Body", schema: updateProductRequestSchema }],
-    response: dataResponseSchema(productDtoSchema)
+    parameters: [
+      { name: "body", type: "Body", schema: updateProductRequestSchema },
+    ],
+    response: dataResponseSchema(productDtoSchema),
   },
   {
     method: "delete",
     path: "/api/v1/admin/products/:id",
     alias: "deleteProduct",
-    response: dataResponseSchema(productDtoSchema)
-  }
+    response: dataResponseSchema(productDtoSchema),
+  },
 ]);
 
 export type CreateProductRequest = z.infer<typeof createProductRequestSchema>;
 export type UpdateProductRequest = z.infer<typeof updateProductRequestSchema>;
+export type PublishProductRequest = z.infer<typeof publishProductRequestSchema>;
 export type ProductDto = z.infer<typeof productDtoSchema>;
 export type ProductDosageDto = z.infer<typeof productDosageDtoSchema>;
 export type ProductImageDto = z.infer<typeof productImageDtoSchema>;

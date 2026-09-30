@@ -5,7 +5,7 @@ import {
   Index,
   JoinColumn,
   ManyToOne,
-  PrimaryGeneratedColumn
+  PrimaryGeneratedColumn,
 } from "typeorm";
 import { Product } from "./Product";
 
@@ -20,22 +20,25 @@ export class ProductWarning {
   @Column({ name: "product_id", type: "bigint" })
   productId!: string;
 
-  @ManyToOne(() => Product, (product) => product.warnings, { onDelete: "CASCADE" })
+  @ManyToOne(() => Product, (product) => product.warnings, {
+    onDelete: "CASCADE",
+  })
   @JoinColumn({ name: "product_id" })
   product!: Product;
 
-  @Column({ name: "label_title", type: "varchar", length: 100 })
-  labelTitle!: string;
+  @Column({ name: "label_title", type: "varchar", length: 100, nullable: true })
+  labelTitle?: string | null;
 
   @Column({
     type: "enum",
     enumName: "warning_status_enum",
-    enum: ["CONSULT_DOCTOR", "NOT_RECOMMENDED"]
+    enum: ["CONSULT_DOCTOR", "NOT_RECOMMENDED"],
+    nullable: true,
   })
-  status!: WarningStatus;
+  status?: WarningStatus | null;
 
-  @Column({ type: "text" })
-  description!: string;
+  @Column({ type: "text", nullable: true })
+  description?: string | null;
 
   @Column({ name: "sort_order", type: "int", default: 0 })
   sortOrder!: number;

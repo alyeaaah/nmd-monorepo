@@ -8,18 +8,19 @@ import {
   ManyToOne,
   OneToMany,
   PrimaryGeneratedColumn,
-  UpdateDateColumn
+  UpdateDateColumn,
 } from "typeorm";
 import { ProductCategory } from "./ProductCategory";
 import { ProductImage } from "./ProductImage";
 import { ProductWarning } from "./ProductWarning";
 
 export type DosageForm = "tablet" | "syrup";
+export type PublicationStatus = "DRAFT" | "PUBLISHED";
 
 export type ProductDosage = {
   id: string;
-  label_title: string;
-  description: string;
+  label_title?: string | null;
+  description?: string | null;
 };
 
 @Entity({ name: "products" })
@@ -28,47 +29,73 @@ export class Product {
   id!: string;
 
   @Index("idx_products_category")
-  @Column({ name: "category_id", type: "bigint" })
-  categoryId!: string;
+  @Column({ name: "category_id", type: "bigint", nullable: true })
+  categoryId?: string | null;
 
-  @ManyToOne(() => ProductCategory, (category) => category.products, { onDelete: "RESTRICT" })
+  @ManyToOne(() => ProductCategory, (category) => category.products, {
+    onDelete: "SET NULL",
+    nullable: true,
+  })
   @JoinColumn({ name: "category_id" })
-  category!: ProductCategory;
+  category?: ProductCategory | null;
 
   @Column({ type: "varchar", length: 255 })
   name!: string;
 
-  @Column({ name: "dosage_form", type: "enum", enumName: "dosage_form_enum", enum: ["tablet", "syrup"] })
-  dosageForm!: DosageForm;
+  @Column({
+    name: "dosage_form",
+    type: "enum",
+    enumName: "dosage_form_enum",
+    enum: ["tablet", "syrup"],
+    nullable: true,
+  })
+  dosageForm?: DosageForm | null;
 
   @Column({ name: "is_active", type: "boolean", default: true })
   isActive!: boolean;
 
-  @Column({ type: "text" })
-  indication!: string;
+  @Column({
+    name: "publication_status",
+    type: "enum",
+    enumName: "publication_status_enum",
+    enum: ["DRAFT", "PUBLISHED"],
+    default: "DRAFT",
+  })
+  publicationStatus!: PublicationStatus;
 
-  @Column({ type: "text" })
-  composition!: string;
+  @Column({ name: "published_at", type: "timestamptz", nullable: true })
+  publishedAt?: Date | null;
 
-  @Column({ type: "varchar", length: 255 })
-  package!: string;
+  @Column({ type: "text", nullable: true })
+  indication?: string | null;
+
+  @Column({ type: "text", nullable: true })
+  composition?: string | null;
+
+  @Column({ type: "varchar", length: 255, nullable: true })
+  package?: string | null;
 
   @Column({ type: "varchar", length: 100, nullable: true })
   flavour?: string | null;
 
-  @Column({ name: "atc_classification", type: "varchar", length: 50 })
-  atcClassification!: string;
+  @Column({
+    name: "atc_classification",
+    type: "varchar",
+    length: 50,
+    nullable: true,
+  })
+  atcClassification?: string | null;
 
   @Column({ type: "jsonb", default: () => "'[]'::jsonb" })
   dosages!: ProductDosage[];
 
   @OneToMany(() => ProductImage, (image) => image.product, {
-    cascade: ["insert", "update"]
+    cascade: ["insert", "update"],
   })
   images!: ProductImage[];
 
   @OneToMany(() => ProductWarning, (warning) => warning.product, {
-    cascade: ["insert", "update"]
+    cascade: ["insert", "update"],
   })
   warnings!: ProductWarning[];
 
