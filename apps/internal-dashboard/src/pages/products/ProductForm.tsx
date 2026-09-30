@@ -1,5 +1,6 @@
 import {
   ArrowLeftOutlined,
+  CheckCircleOutlined,
   DeleteOutlined,
   PlusOutlined,
   SaveOutlined,
@@ -17,6 +18,7 @@ import {
   Select,
   Space,
   Switch,
+  Tag,
   Typography,
   Upload,
 } from "antd";
@@ -52,18 +54,25 @@ import {
   MAX_WARNINGS,
   productFormSchema,
   valuesFromProduct,
+  assessPublishReadiness,
   type ProductFormValues,
 } from "./productFormSchema";
+
+export type ProductSubmitIntent = "draft" | "publish";
 
 type ProductFormProps = {
   mode: "create" | "edit";
   title: string;
   initialProduct?: ProductDto;
   isSubmitting: boolean;
+  isPublishing?: boolean;
   submitError?: unknown;
   onBack: () => void;
   onCancel: () => void;
-  onSubmit: (values: ProductFormValues) => Promise<void> | void;
+  onSubmit: (
+    values: ProductFormValues,
+    intent: ProductSubmitIntent,
+  ) => Promise<void> | void;
 };
 
 const { Paragraph, Text } = Typography;
@@ -92,6 +101,7 @@ export function ProductForm({
   title,
   initialProduct,
   isSubmitting,
+  isPublishing = false,
   submitError,
   onBack,
   onCancel,
@@ -104,11 +114,12 @@ export function ProductForm({
     mode: "onBlur",
     shouldFocusError: true,
   });
-  const { control, formState, handleSubmit, reset, setError } = form;
+  const { control, formState, handleSubmit, reset, setError, watch } = form;
   const dosages = useFieldArray({ control, name: "dosages" });
   const warnings = useFieldArray({ control, name: "warnings" });
   const images = useFieldArray({ control, name: "images" });
   const imageValues = useWatch({ control, name: "images" });
+  const watchedValues = watch();
   const hydratedProductId = useRef<string | null>(null);
   const hydratedProductVersion = useRef<string | null>(null);
   const [newerDataAvailable, setNewerDataAvailable] = useState(false);
@@ -144,6 +155,15 @@ export function ProductForm({
     isAnyImageUploading ||
     categoryOptions.isLoading ||
     hasUnsafeCategoryState;
+  const publishReadiness = assessPublishReadiness(watchedValues);
+  const publishDisabled =
+    isSubmitting ||
+    isPublishing ||
+    isAnyImageUploading ||
+    categoryOptions.isLoading ||
+    categoryOptions.isError ||
+    hasUnsafeCategoryState ||
+    !publishReadiness.ready;
 
   // Keep a ref in sync so async upload callbacks always read the latest list
   // and never close over a stale `pendingUploads` snapshot.
@@ -215,16 +235,31 @@ export function ProductForm({
     }
   };
 
-  const submit = handleSubmit(async (values) => {
-    try {
-      await onSubmit(values);
-    } catch (error) {
-      const mappedError = toDashboardApiError(error);
-      if (mappedError.kind === "validation") {
-        applyServerValidationErrors(mappedError.issues, setError);
-      }
+  const confirmUnpublish = (): boolean => {
+    if (
+      mode === "edit" &&
+      initialProduct?.publicationStatus === "PUBLISHED" &&
+      !window.confirm(
+        "This product is currently published. Saving as a draft will unpublish it. Continue?",
+      )
+    ) {
+      return false;
     }
-  });
+    return true;
+  };
+
+  const submit = (intent: ProductSubmitIntent) =>
+    handleSubmit(async (values) => {
+      if (intent === "draft" && !confirmUnpublish()) return;
+      try {
+        await onSubmit(values, intent);
+      } catch (error) {
+        const mappedError = toDashboardApiError(error);
+        if (mappedError.kind === "validation") {
+          applyServerValidationErrors(mappedError.issues, setError);
+        }
+      }
+    })();
 
   const categorySelectOptions = categoryItems.map((category) => ({
     value: category.id,
@@ -366,19 +401,41 @@ export function ProductForm({
             onClick={() => confirmIfDirty(onBack)}
           />
           <span>{title}</span>
+          {mode === "edit" && initialProduct ? (
+            <Tag
+              color={
+                initialProduct.publicationStatus === "PUBLISHED"
+                  ? "green"
+                  : "default"
+              }
+            >
+              {initialProduct.publicationStatus === "PUBLISHED"
+                ? "Published"
+                : "Draft"}
+            </Tag>
+          ) : null}
         </Space>
       }
       extra={
-        <Space>
+        <Space wrap>
           <Button onClick={() => confirmIfDirty(onCancel)}>Cancel</Button>
           <Button
-            type="primary"
+            type="default"
             icon={<SaveOutlined />}
             loading={isSubmitting}
             disabled={saveDisabled}
-            onClick={() => void submit()}
+            onClick={() => void submit("draft")}
           >
-            Save
+            Save As Draft
+          </Button>
+          <Button
+            type="primary"
+            icon={<CheckCircleOutlined />}
+            loading={isPublishing}
+            disabled={publishDisabled}
+            onClick={() => void submit("publish")}
+          >
+            Save &amp; Publish
           </Button>
         </Space>
       }
@@ -894,8 +951,23 @@ export function ProductForm({
         <Paragraph className="!mb-0 text-slate-500">
           Drafts may omit category, dosage form, and detail fields. Published
           products require category, dosage form, indication, composition,
-          package, and ATC classification.
+          package, ATC classification, at least one dosage and one primary
+          image.
         </Paragraph>
+        {!publishReadiness.ready ? (
+          <Alert
+            type="info"
+            showIcon
+            message="Complete these fields to enable Save & Publish"
+            description={
+              <ul className="!mb-0 list-inside list-disc">
+                {publishReadiness.missing.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            }
+          />
+        ) : null}
       </div>
     </Card>
   );

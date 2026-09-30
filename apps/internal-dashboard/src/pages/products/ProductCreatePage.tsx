@@ -6,7 +6,7 @@ import {
   refreshAfterProductMutation,
   useCreateProduct,
 } from "../../hooks/products";
-import { ProductForm } from "./ProductForm";
+import { ProductForm, type ProductSubmitIntent } from "./ProductForm";
 import { productListReturnPath } from "./productNavigation";
 import {
   toCreateProductRequest,
@@ -24,15 +24,25 @@ export function ProductCreatePage() {
   const isSubmittingRef = useRef(false);
   const goBack = () => navigate(returnPath);
 
-  const handleSubmit = async (values: ProductFormValues) => {
+  const handleSubmit = async (
+    values: ProductFormValues,
+    intent: ProductSubmitIntent,
+  ) => {
     if (isSubmittingRef.current) return;
     isSubmittingRef.current = true;
 
     try {
       const response = await createProduct.mutateAsync(
-        toCreateProductRequest(values),
+        toCreateProductRequest(
+          values,
+          intent === "publish" ? "PUBLISHED" : "DRAFT",
+        ),
       );
-      message.success("Data Added Successfully");
+      message.success(
+        intent === "publish"
+          ? "Data Added Successfully"
+          : "Draft saved successfully",
+      );
       void refreshAfterProductMutation(queryClient, {
         productId: response.data.id,
       }).catch(() => {

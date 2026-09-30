@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ProductDto } from "@repo/shared-schema/v1";
 import {
+  assessPublishReadiness,
   defaultProductFormValues,
   dosageFormLabels,
   emptyDosageCard,
@@ -14,6 +15,7 @@ import {
   MAX_WARNINGS,
   productFormSchema,
   toCreateProductRequest,
+  toPublishProductRequest,
   toUpdateProductRequest,
   valuesFromProduct,
 } from "../src/pages/products/productFormSchema";
@@ -173,6 +175,57 @@ test("update payload maps form values and drops undefined optional fields", () =
   assert.equal(payload.name, "Paracetamol 500mg");
   assert.equal(payload.atcClassification, "N02BE01");
   assert.equal("expectedUpdatedAt" in payload, false);
+});
+
+test("create payload defaults to draft and supports publish intent", () => {
+  const draft = toCreateProductRequest(valuesFromProduct(product));
+  assert.equal(draft.publicationStatus, "DRAFT");
+
+  const published = toCreateProductRequest(
+    valuesFromProduct(product),
+    "PUBLISHED",
+  );
+  assert.equal(published.publicationStatus, "PUBLISHED");
+});
+
+test("publish payload requires a primary image and complete details", () => {
+  const values = valuesFromProduct(product);
+  const payload = toPublishProductRequest(values, {
+    expectedUpdatedAt: "2026-09-30T01:00:00.000Z",
+  });
+
+  assert.equal(payload.name, "Paracetamol 500mg");
+  assert.equal(payload.dosageForm, "tablet");
+  assert.equal(payload.indication, "Fever and mild pain relief.");
+  assert.equal(payload.atcClassification, "N02BE01");
+  assert.equal(payload.expectedUpdatedAt, "2026-09-30T01:00:00.000Z");
+  assert.equal(payload.dosages?.length, 2);
+  assert.equal(payload.images?.length, 2);
+});
+
+test("publish payload throws when a required publish field is missing", () => {
+  const incomplete = {
+    ...valuesFromProduct(product),
+    categoryId: null,
+    dosageForm: null,
+  };
+  assert.throws(() => toPublishProductRequest(incomplete));
+});
+
+test("assessPublishReadiness reports ready for a complete product", () => {
+  const readiness = assessPublishReadiness(valuesFromProduct(product));
+  assert.equal(readiness.ready, true);
+  assert.deepEqual(readiness.missing, []);
+});
+
+test("assessPublishReadiness lists missing requirements without throwing", () => {
+  const readiness = assessPublishReadiness(defaultProductFormValues);
+  assert.equal(readiness.ready, false);
+  assert.ok(readiness.missing.length > 0);
+  assert.ok(
+    readiness.missing.some((item) => item.includes("name")),
+    "missing items reference the name field",
+  );
 });
 
 test("default form state seeds two empty dosage and four empty warning cards", () => {
