@@ -1,5 +1,5 @@
 import { Zodios, type ZodiosEndpointDefinitions, type ZodiosInstance } from "@zodios/core";
-import { getSessionToken } from "@repo/ui";
+import { getSessionToken } from "@repo/ui/auth";
 import { env } from "../config/env";
 import { clearProtectedQueryCaches, queryClient } from "./queryClient";
 
