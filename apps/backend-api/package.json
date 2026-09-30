@@ -23,6 +23,9 @@
     "prisma:introspect": "prisma db pull",
     "prisma:migrate:dev": "prisma migrate dev",
     "prisma:migrate:deploy": "prisma migrate deploy",
+    "prisma:migrate:resolve:baseline": "prisma migrate resolve --applied 20261001000000_baseline_existing_schema",
+    "prisma:preflight": "tsx prisma/preflight.ts",
+    "prisma:seed": "tsx prisma/seed.ts",
     "prisma:studio": "prisma studio"
   },
   "dependencies": {
