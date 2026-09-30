@@ -60,6 +60,21 @@ export function useStaffRoleOptions(query: Partial<StaffRoleOptionsQuery> = {}) 
   );
 }
 
+export function useStaffDetail(id?: string) {
+  return StaffApiHooks.useGetStaff(
+    { params: { id: id ?? "00000000-0000-0000-0000-000000000000" } },
+    { enabled: Boolean(id) }
+  );
+}
+
+export function useCreateStaff() {
+  return StaffApiHooks.useCreateStaff();
+}
+
+export function useUpdateStaff(id: string) {
+  return StaffApiHooks.useUpdateStaff({ params: { id } });
+}
+
 export function useRemoveStaff(id: string) {
   return StaffApiHooks.useRemoveStaff({ params: { id } });
 }

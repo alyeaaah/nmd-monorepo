@@ -1,13 +1,15 @@
 import { makeEndpoint, parametersBuilder } from "@zodios/core";
 import { z } from "zod";
 import {
+  createUserRequestSchema,
   dataResponseSchema,
   removeStaffRequestSchema,
   staffListQuerySchema,
   staffListResponseSchema,
   staffRoleOptionDtoSchema,
   staffRoleOptionsQuerySchema,
-  staffUserDtoSchema
+  staffUserDtoSchema,
+  updateStaffRequestSchema
 } from "@repo/shared-schema";
 
 const staffIdSchema = z.string().uuid();
@@ -33,6 +35,25 @@ const GetStaffApi = makeEndpoint({
   path: "/api/v1/admin/staff/:id",
   alias: "getStaff",
   parameters: parametersBuilder().addPath("id", staffIdSchema).build(),
+  response: dataResponseSchema(staffUserDtoSchema)
+});
+
+const CreateStaffApi = makeEndpoint({
+  method: "post",
+  path: "/api/v1/admin/staff",
+  alias: "createStaff",
+  parameters: parametersBuilder().addBody(createUserRequestSchema).build(),
+  response: dataResponseSchema(staffUserDtoSchema)
+});
+
+const UpdateStaffApi = makeEndpoint({
+  method: "patch",
+  path: "/api/v1/admin/staff/:id",
+  alias: "updateStaff",
+  parameters: parametersBuilder()
+    .addPath("id", staffIdSchema)
+    .addBody(updateStaffRequestSchema)
+    .build(),
   response: dataResponseSchema(staffUserDtoSchema)
 });
 
@@ -62,11 +83,15 @@ const ListStaffRoleOptionsApi = makeEndpoint({
 export const StaffApiEndpoints = [
   ListStaffApi,
   GetStaffApi,
+  CreateStaffApi,
+  UpdateStaffApi,
   RemoveStaffApi,
   ListStaffRoleOptionsApi
 ] satisfies [
   typeof ListStaffApi,
   typeof GetStaffApi,
+  typeof CreateStaffApi,
+  typeof UpdateStaffApi,
   typeof RemoveStaffApi,
   typeof ListStaffRoleOptionsApi
 ];
