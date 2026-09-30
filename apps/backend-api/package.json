@@ -8,6 +8,8 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
     "type-check": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "test:integration": "RBAC_TEST_DATABASE=1 tsx --test tests/rbac.integration.test.ts",
     "lint": "eslint src --ext .ts",
     "clean": "rm -rf dist node_modules",
     "typeorm": "typeorm-ts-node-commonjs -d src/config/data-source.ts",

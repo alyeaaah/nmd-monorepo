@@ -12,33 +12,41 @@ import {
   permissionCodes,
 } from "@repo/shared-schema";
 
-test("RBAC API integration on disposable PostgreSQL", async (t) => {
-  assert.ok(
-    ["127.0.0.1", "localhost"].includes(
-      new URL(process.env.DATABASE_URL ?? "").hostname,
-    ),
-  );
-  assert.equal(process.env.RBAC_TEST_DATABASE, "1");
-  await AppDataSource.initialize();
-  const server = createApp().listen(0, "127.0.0.1");
-  await new Promise<void>((resolve) => server.once("listening", resolve));
-  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const request = async (
-    path: string,
-    token?: string,
-    method = "GET",
-    body?: unknown,
-  ) => {
-    const response = await fetch(`${base}${path}`, {
-      method,
-      headers: {
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...(body ? { "Content-Type": "application/json" } : {}),
-      },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    return { status: response.status, body: (await response.json()) as any };
-  };
+test(
+  "RBAC API integration on disposable PostgreSQL",
+  {
+    skip:
+      process.env.RBAC_TEST_DATABASE === "1"
+        ? false
+        : "Set RBAC_TEST_DATABASE=1 with a localhost database to run this suite.",
+  },
+  async (t) => {
+    assert.ok(
+      ["127.0.0.1", "localhost"].includes(
+        new URL(process.env.DATABASE_URL ?? "").hostname,
+      ),
+    );
+    assert.equal(process.env.RBAC_TEST_DATABASE, "1");
+    await AppDataSource.initialize();
+    const server = createApp().listen(0, "127.0.0.1");
+    await new Promise<void>((resolve) => server.once("listening", resolve));
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const request = async (
+      path: string,
+      token?: string,
+      method = "GET",
+      body?: unknown,
+    ) => {
+      const response = await fetch(`${base}${path}`, {
+        method,
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...(body ? { "Content-Type": "application/json" } : {}),
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      return { status: response.status, body: (await response.json()) as any };
+    };
 
   try {
     const suffix = randomUUID().slice(0, 8);
@@ -652,4 +660,5 @@ test("RBAC API integration on disposable PostgreSQL", async (t) => {
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await AppDataSource.destroy();
   }
-});
+  },
+);
