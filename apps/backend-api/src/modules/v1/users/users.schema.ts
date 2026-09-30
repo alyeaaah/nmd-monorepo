@@ -3,6 +3,7 @@ export { setUserRolesRequestSchema as setUserRolesSchema } from "@repo/shared-sc
 export {
   removeStaffRequestSchema,
   staffListQuerySchema,
+  staffInvitationResponseDtoSchema,
   staffRoleOptionsQuerySchema,
   updateStaffRequestSchema,
 } from "@repo/shared-schema";

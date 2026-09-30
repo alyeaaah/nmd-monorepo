@@ -4,8 +4,10 @@ import jwt from "jsonwebtoken";
 import type { SignOptions } from "jsonwebtoken";
 import { OAuth2Client } from "google-auth-library";
 import { AppDataSource } from "../../../config/data-source";
+import { StaffProfile } from "../../../entities/StaffProfile";
 import { User } from "../../../entities/User";
 import type {
+  AcceptStaffInvitationInput,
   ForgotPasswordInput,
   GoogleAuthInput,
   LoginInput,
@@ -77,6 +79,10 @@ function hashResetToken(token: string) {
   return crypto.createHash("sha256").update(token).digest("hex");
 }
 
+function hashOpaqueToken(token: string) {
+  return crypto.createHash("sha256").update(token).digest("hex");
+}
+
 export const authService = {
   async register(input: RegisterInput): Promise<AuthResponse> {
     const existing = await userRepository().findOne({
@@ -144,6 +150,62 @@ export const authService = {
     }
 
     return response;
+  },
+
+  async acceptStaffInvitation(
+    input: AcceptStaffInvitationInput,
+  ): Promise<AuthResponse> {
+    const tokenHash = hashOpaqueToken(input.token);
+
+    const user = await AppDataSource.transaction(async (manager) => {
+      const profile = await manager.getRepository(StaffProfile).findOne({
+        where: { invitationTokenHash: tokenHash },
+        relations: { user: { roles: { rolePermissions: true } } },
+        lock: { mode: "pessimistic_write" },
+      });
+
+      if (
+        !profile ||
+        !profile.user ||
+        profile.invitationConsumedAt ||
+        !profile.invitationExpiresAt ||
+        profile.invitationExpiresAt.getTime() <= Date.now()
+      ) {
+        throw new AuthError(400, "Invalid or expired invitation");
+      }
+
+      if (
+        !profile.isEnabled ||
+        profile.removedAt ||
+        profile.onboardingState !== "waiting"
+      ) {
+        throw new AuthError(409, "Invitation is no longer available");
+      }
+
+      const invitedUser = profile.user;
+      if (!invitedUser.passwordHash) {
+        if (!input.password) {
+          throw new AuthError(
+            400,
+            "Password is required to accept this invitation",
+          );
+        }
+        invitedUser.passwordHash = await bcrypt.hash(input.password, 12);
+      }
+
+      profile.onboardingState = "active";
+      profile.acceptedAt = new Date();
+      profile.invitationConsumedAt = profile.acceptedAt;
+      profile.invitationTokenHash = null;
+      profile.invitationExpiresAt = null;
+      invitedUser.emailVerifiedAt = invitedUser.emailVerifiedAt ?? new Date();
+
+      await manager.getRepository(User).save(invitedUser);
+      await manager.getRepository(StaffProfile).save(profile);
+      return invitedUser;
+    });
+
+    return createAuthResponse(user);
   },
 
   async googleAuth(input: GoogleAuthInput): Promise<AuthResponse> {

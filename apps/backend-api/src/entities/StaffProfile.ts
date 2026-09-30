@@ -42,6 +42,20 @@ export class StaffProfile {
   @Column({ name: "invited_at", type: "timestamp", nullable: true })
   invitedAt?: Date | null;
 
+  @Column({
+    name: "invitation_token_hash",
+    type: "varchar",
+    length: 64,
+    nullable: true,
+  })
+  invitationTokenHash?: string | null;
+
+  @Column({ name: "invitation_expires_at", type: "timestamp", nullable: true })
+  invitationExpiresAt?: Date | null;
+
+  @Column({ name: "invitation_consumed_at", type: "timestamp", nullable: true })
+  invitationConsumedAt?: Date | null;
+
   @Column({ name: "accepted_at", type: "timestamp", nullable: true })
   acceptedAt?: Date | null;
 

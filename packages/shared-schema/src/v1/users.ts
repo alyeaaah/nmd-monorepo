@@ -2,6 +2,7 @@ import { makeApi } from "@zodios/core";
 import { z } from "zod";
 import { dataResponseSchema, isoDateStringSchema } from "../common";
 import { roleNameSchema } from "./roles";
+import { staffInvitationResponseDtoSchema } from "./auth";
 
 export const staffPhoneSchema = z
   .string()
@@ -192,6 +193,12 @@ export const usersApi = makeApi([
       { name: "body", type: "Body", schema: setUserRolesRequestSchema },
     ],
     response: dataResponseSchema(staffUserDtoSchema),
+  },
+  {
+    method: "post",
+    path: "/api/v1/admin/staff/:id/invitation",
+    alias: "retryStaffInvitation",
+    response: dataResponseSchema(staffInvitationResponseDtoSchema),
   },
   {
     method: "get",

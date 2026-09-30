@@ -78,6 +78,22 @@ usersRouter.get(
   },
 );
 
+usersRouter.post(
+  "/:id/invitation",
+  requirePermissions("cms_staff.create"),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsedId = userIdSchema.safeParse(req.params.id);
+      if (!parsedId.success) return validationError(res, parsedId.error.issues);
+
+      const invitation = await usersService.retryStaffInvitation(parsedId.data);
+      return res.json({ data: invitation });
+    } catch (err) {
+      return handleUserServiceError(err, res, next);
+    }
+  },
+);
+
 usersRouter.get(
   "/:id",
   requirePermissions("cms_staff.view"),
