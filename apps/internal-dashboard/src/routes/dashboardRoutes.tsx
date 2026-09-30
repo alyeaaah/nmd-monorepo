@@ -24,6 +24,8 @@ import { StaffCreatePage } from "../pages/staff/StaffCreatePage";
 import { StaffEditPage } from "../pages/staff/StaffEditPage";
 import { StaffListPage } from "../pages/staff/StaffListPage";
 import { ProductListPage } from "../pages/products/ProductListPage";
+import { ProductCreatePage } from "../pages/products/ProductCreatePage";
+import { ProductEditPage } from "../pages/products/ProductEditPage";
 import { dashboardChildRouteItems } from "./dashboardRouteRegistry";
 
 export type DashboardRouteGroup =
@@ -293,14 +295,8 @@ const childRouteElements: Record<
     "Edit Product Category",
     "Category editing will be available here.",
   ),
-  "/products/create": blankPage(
-    "Add Product",
-    "Product creation will be available here.",
-  ),
-  "/products/:id/edit": blankPage(
-    "Edit Product",
-    "Product editing will be available here.",
-  ),
+  "/products/create": <ProductCreatePage />,
+  "/products/:id/edit": <ProductEditPage />,
 };
 
 export const dashboardChildRoutes = dashboardChildRouteItems.map((route) => ({
