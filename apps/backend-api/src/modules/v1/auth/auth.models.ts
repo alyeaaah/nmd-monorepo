@@ -1,17 +1,22 @@
-import type { User } from "../../../entities/User";
 import {
   permissionCodeSchema,
   type AuthResponseDto,
   type AuthUserDto,
   type PermissionCode,
 } from "@repo/shared-schema";
+import type { UserWithAuth } from "../rbac/prisma-rbac";
+import { userRoles } from "../rbac/prisma-rbac";
 
 export type AuthUser = AuthUserDto;
 export type AuthResponse = AuthResponseDto;
 
-function collectPermissions(user: User): PermissionCode[] {
+function authProvider(value: string): AuthUserDto["authProvider"] {
+  return value === "google" ? "google" : "credentials";
+}
+
+function collectPermissions(user: UserWithAuth): PermissionCode[] {
   const grantedPermissions = new Set<PermissionCode>();
-  const permissions = user.roles
+  const permissions = userRoles(user)
     ?.filter((role) => role.isActive)
     .flatMap(
       (role) =>
@@ -37,7 +42,7 @@ function collectPermissions(user: User): PermissionCode[] {
 }
 
 export function toAuthUser(
-  user: User,
+  user: UserWithAuth,
   permissions?: PermissionCode[],
 ): AuthUser {
   return {
@@ -45,8 +50,8 @@ export function toAuthUser(
     email: user.email,
     name: user.name,
     avatarUrl: user.avatarUrl ?? null,
-    authProvider: user.authProvider,
-    roles: user.roles?.map((role) => role.name).sort() ?? [],
+    authProvider: authProvider(user.authProvider),
+    roles: userRoles(user).map((role) => role.name).sort(),
     permissions: permissions ?? collectPermissions(user),
     emailVerifiedAt: user.emailVerifiedAt?.toISOString() ?? null,
   };

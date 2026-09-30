@@ -3,9 +3,8 @@ import crypto from "node:crypto";
 import jwt from "jsonwebtoken";
 import type { SignOptions } from "jsonwebtoken";
 import { OAuth2Client } from "google-auth-library";
-import { AppDataSource } from "../../../config/data-source";
-import { StaffProfile } from "../../../entities/StaffProfile";
-import { User } from "../../../entities/User";
+import { Prisma } from "../../../generated/prisma/client";
+import { prisma } from "../../../config/prisma";
 import type {
   AcceptStaffInvitationInput,
   ForgotPasswordInput,
@@ -17,10 +16,13 @@ import { toAuthUser, type AuthResponse } from "./auth.models";
 import { rolesService } from "../roles/roles.service";
 import { env } from "../../../config/env";
 import { resolveAuthContextForUserId } from "../../../middlewares/require-auth";
+import {
+  userAuthInclude,
+  userRoles,
+  type UserWithAuth,
+} from "../rbac/prisma-rbac";
 
 const PASSWORD_RESET_TTL_MS = 1000 * 60 * 30;
-
-const userRepository = () => AppDataSource.getRepository(User);
 
 export class AuthError extends Error {
   constructor(
@@ -31,7 +33,7 @@ export class AuthError extends Error {
   }
 }
 
-function signToken(user: User) {
+function signToken(user: Pick<UserWithAuth, "id" | "email" | "name">) {
   const options: SignOptions = {
     subject: user.id,
     expiresIn: env.JWT_EXPIRES_IN as SignOptions["expiresIn"],
@@ -47,7 +49,9 @@ function signToken(user: User) {
   );
 }
 
-async function createAuthResponse(user: User): Promise<AuthResponse> {
+async function createAuthResponse(
+  user: Pick<UserWithAuth, "id" | "email" | "name">,
+): Promise<AuthResponse> {
   const context = await resolveAuthContextForUserId(user.id);
   if (!context) {
     throw new AuthError(401, "Invalid user");
@@ -59,8 +63,8 @@ async function createAuthResponse(user: User): Promise<AuthResponse> {
   };
 }
 
-async function ensureUserHasRole(user: User, roleName = "user") {
-  if (user.roles?.some((role) => role.name === roleName)) {
+async function ensureUserHasRole(user: UserWithAuth, roleName = "user") {
+  if (userRoles(user).some((role) => role.name === roleName)) {
     return user;
   }
 
@@ -71,8 +75,13 @@ async function ensureUserHasRole(user: User, roleName = "user") {
 
   if (!role) return user;
 
-  user.roles = [...(user.roles ?? []), role];
-  return userRepository().save(user);
+  await prisma.userRole.create({
+    data: { userId: user.id, roleId: role.id },
+  });
+  return prisma.user.findUniqueOrThrow({
+    where: { id: user.id },
+    include: userAuthInclude,
+  });
 }
 
 function hashResetToken(token: string) {
@@ -85,7 +94,7 @@ function hashOpaqueToken(token: string) {
 
 export const authService = {
   async register(input: RegisterInput): Promise<AuthResponse> {
-    const existing = await userRepository().findOne({
+    const existing = await prisma.user.findUnique({
       where: { email: input.email },
     });
     if (existing) {
@@ -94,21 +103,24 @@ export const authService = {
 
     const passwordHash = await bcrypt.hash(input.password, 12);
     const defaultRole = await rolesService.getDefaultRole();
-    const user = userRepository().create({
-      email: input.email,
-      name: input.name,
-      passwordHash,
-      authProvider: "credentials",
-      roles: [defaultRole],
+    const user = await prisma.user.create({
+      data: {
+        email: input.email,
+        name: input.name,
+        passwordHash,
+        authProvider: "credentials",
+        roles: { create: { roleId: defaultRole.id } },
+      },
+      include: userAuthInclude,
     });
 
-    return createAuthResponse(await userRepository().save(user));
+    return createAuthResponse(user);
   },
 
   async login(input: LoginInput): Promise<AuthResponse> {
-    let user = await userRepository().findOne({
+    let user = await prisma.user.findUnique({
       where: { email: input.email },
-      relations: { roles: { rolePermissions: true } },
+      include: userAuthInclude,
     });
     if (!user?.passwordHash) {
       throw new AuthError(401, "1Invalid email or password");
@@ -127,7 +139,7 @@ export const authService = {
   },
 
   async forgotPassword(input: ForgotPasswordInput) {
-    const user = await userRepository().findOne({
+    const user = await prisma.user.findUnique({
       where: { email: input.email },
     });
     const response: { message: string; resetToken?: string } = {
@@ -140,9 +152,13 @@ export const authService = {
     }
 
     const resetToken = crypto.randomBytes(32).toString("hex");
-    user.passwordResetTokenHash = hashResetToken(resetToken);
-    user.passwordResetExpiresAt = new Date(Date.now() + PASSWORD_RESET_TTL_MS);
-    await userRepository().save(user);
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        passwordResetTokenHash: hashResetToken(resetToken),
+        passwordResetExpiresAt: new Date(Date.now() + PASSWORD_RESET_TTL_MS),
+      },
+    });
 
     // There is no mailer module yet; expose this only in non-production for local testing.
     if (env.NODE_ENV !== "production") {
@@ -157,53 +173,75 @@ export const authService = {
   ): Promise<AuthResponse> {
     const tokenHash = hashOpaqueToken(input.token);
 
-    const user = await AppDataSource.transaction(async (manager) => {
-      const profile = await manager.getRepository(StaffProfile).findOne({
-        where: { invitationTokenHash: tokenHash },
-        relations: { user: { roles: { rolePermissions: true } } },
-        lock: { mode: "pessimistic_write" },
-      });
+    const user = await prisma.$transaction(
+      async (tx) => {
+        const [lockedProfile] = await tx.$queryRaw<{ id: string }[]>`
+          SELECT "id"
+          FROM "staff_profiles"
+          WHERE "invitation_token_hash" = ${tokenHash}
+          FOR UPDATE
+        `;
+        const profile = lockedProfile
+          ? await tx.staffProfile.findUnique({
+              where: { id: lockedProfile.id },
+              include: { user: { include: userAuthInclude } },
+            })
+          : null;
 
-      if (
-        !profile ||
-        !profile.user ||
-        profile.invitationConsumedAt ||
-        !profile.invitationExpiresAt ||
-        profile.invitationExpiresAt.getTime() <= Date.now()
-      ) {
-        throw new AuthError(400, "Invalid or expired invitation");
-      }
-
-      if (
-        !profile.isEnabled ||
-        profile.removedAt ||
-        profile.onboardingState !== "waiting"
-      ) {
-        throw new AuthError(409, "Invitation is no longer available");
-      }
-
-      const invitedUser = profile.user;
-      if (!invitedUser.passwordHash) {
-        if (!input.password) {
-          throw new AuthError(
-            400,
-            "Password is required to accept this invitation",
-          );
+        if (
+          !profile ||
+          !profile.user ||
+          profile.invitationConsumedAt ||
+          !profile.invitationExpiresAt ||
+          profile.invitationExpiresAt.getTime() <= Date.now()
+        ) {
+          throw new AuthError(400, "Invalid or expired invitation");
         }
-        invitedUser.passwordHash = await bcrypt.hash(input.password, 12);
-      }
 
-      profile.onboardingState = "active";
-      profile.acceptedAt = new Date();
-      profile.invitationConsumedAt = profile.acceptedAt;
-      profile.invitationTokenHash = null;
-      profile.invitationExpiresAt = null;
-      invitedUser.emailVerifiedAt = invitedUser.emailVerifiedAt ?? new Date();
+        if (
+          !profile.isEnabled ||
+          profile.removedAt ||
+          profile.onboardingState !== "waiting"
+        ) {
+          throw new AuthError(409, "Invitation is no longer available");
+        }
 
-      await manager.getRepository(User).save(invitedUser);
-      await manager.getRepository(StaffProfile).save(profile);
-      return invitedUser;
-    });
+        let passwordHash = profile.user.passwordHash;
+        if (!passwordHash) {
+          if (!input.password) {
+            throw new AuthError(
+              400,
+              "Password is required to accept this invitation",
+            );
+          }
+          passwordHash = await bcrypt.hash(input.password, 12);
+        }
+
+        const acceptedAt = new Date();
+        await tx.user.update({
+          where: { id: profile.userId },
+          data: {
+            passwordHash,
+            emailVerifiedAt: profile.user.emailVerifiedAt ?? new Date(),
+          },
+        });
+        await tx.staffProfile.update({
+          where: { id: profile.id },
+          data: {
+            onboardingState: "active",
+            acceptedAt,
+            invitationConsumedAt: acceptedAt,
+            invitationTokenHash: null,
+            invitationExpiresAt: null,
+          },
+        });
+        return tx.user.findUniqueOrThrow({
+          where: { id: profile.userId },
+          include: userAuthInclude,
+        });
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
 
     return createAuthResponse(user);
   },
@@ -226,37 +264,45 @@ export const authService = {
 
     const email = payload.email.toLowerCase();
     let user =
-      (await userRepository().findOne({
+      (await prisma.user.findFirst({
         where: { googleId: payload.sub },
-        relations: { roles: { rolePermissions: true } },
+        include: userAuthInclude,
       })) ??
-      (await userRepository().findOne({
+      (await prisma.user.findUnique({
         where: { email },
-        relations: { roles: { rolePermissions: true } },
+        include: userAuthInclude,
       }));
 
     if (user) {
-      user.googleId = payload.sub;
-      user.authProvider = user.passwordHash ? user.authProvider : "google";
-      user.avatarUrl = payload.picture ?? user.avatarUrl ?? null;
-      user.emailVerifiedAt = payload.email_verified
-        ? (user.emailVerifiedAt ?? new Date())
-        : user.emailVerifiedAt;
+      user = await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          googleId: payload.sub,
+          authProvider: user.passwordHash ? user.authProvider : "google",
+          avatarUrl: payload.picture ?? user.avatarUrl ?? null,
+          emailVerifiedAt: payload.email_verified
+            ? (user.emailVerifiedAt ?? new Date())
+            : user.emailVerifiedAt,
+        },
+        include: userAuthInclude,
+      });
     } else {
-      user = userRepository().create({
-        email,
-        name: payload.name ?? email.split("@")[0],
-        avatarUrl: payload.picture ?? null,
-        authProvider: "google",
-        googleId: payload.sub,
-        emailVerifiedAt: payload.email_verified ? new Date() : null,
-        roles: [await rolesService.getDefaultRole()],
+      const defaultRole = await rolesService.getDefaultRole();
+      user = await prisma.user.create({
+        data: {
+          email,
+          name: payload.name ?? email.split("@")[0],
+          avatarUrl: payload.picture ?? null,
+          authProvider: "google",
+          googleId: payload.sub,
+          emailVerifiedAt: payload.email_verified ? new Date() : null,
+          roles: { create: { roleId: defaultRole.id } },
+        },
+        include: userAuthInclude,
       });
     }
 
-    return createAuthResponse(
-      await ensureUserHasRole(await userRepository().save(user)),
-    );
+    return createAuthResponse(await ensureUserHasRole(user));
   },
 
   async findUserFromToken(token: string) {
