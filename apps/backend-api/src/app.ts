@@ -17,8 +17,8 @@ export function createApp() {
   app.use(
     cors({
       origin: env.CORS_ORIGINS.length > 0 ? env.CORS_ORIGINS : true,
-      credentials: true
-    })
+      credentials: true,
+    }),
   );
   app.use(express.json());
 
@@ -32,6 +32,7 @@ export function createApp() {
   app.use("/api/v1/permissions", permissionsRouter);
   app.use("/api/v1/roles", rolesRouter);
   app.use("/api/v1/users", usersRouter);
+  app.use("/api/v1/admin/staff", usersRouter);
   app.use("/api/v1/admin/product-categories", productCategoriesRouter);
   app.use("/api/v1/admin/products", productsRouter);
 

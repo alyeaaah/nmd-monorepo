@@ -42,10 +42,58 @@ export const createUserRequestSchema = z.object({
   avatarUrl: z.string().url().optional(),
   roles: z.array(roleNameSchema).min(1).optional(),
   phone: staffPhoneSchema,
+  staffStatus: staffStatusSchema.optional(),
 });
 
 export const setUserRolesRequestSchema = z.object({
   roles: z.array(roleNameSchema).min(1),
+});
+
+export const staffListQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+  q: z.string().trim().min(1).max(128).optional(),
+  status: staffStatusSchema.optional(),
+  role: roleNameSchema.optional(),
+});
+
+export const updateStaffRequestSchema = z
+  .object({
+    email: z
+      .string()
+      .email()
+      .transform((value) => value.toLowerCase())
+      .optional(),
+    name: z.string().trim().min(1).max(255).optional(),
+    phone: staffPhoneSchema,
+    roles: z.array(roleNameSchema).min(1).optional(),
+    staffStatus: staffStatusSchema.optional(),
+  })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, {
+    message: "At least one field must be provided",
+  });
+
+export const removeStaffRequestSchema = z
+  .object({
+    reason: z.string().trim().max(500).nullable().optional(),
+  })
+  .strict()
+  .optional()
+  .default({});
+
+export const staffRoleOptionsQuerySchema = z.object({
+  q: z.string().trim().min(1).max(128).optional(),
+  includeInactive: z
+    .preprocess((value) => {
+      if (typeof value === "boolean") return value;
+      if (value === "true") return true;
+      if (value === "false") return false;
+      return value;
+    }, z.boolean())
+    .optional()
+    .default(false),
+  pageSize: z.coerce.number().int().min(1).max(100).default(50),
 });
 
 export const userDtoSchema = z.object({
@@ -76,22 +124,42 @@ export const staffUserDtoSchema = userDtoSchema.extend({
   }),
 });
 
+export const staffListResponseSchema = z.object({
+  data: z.array(staffUserDtoSchema),
+  meta: z.object({
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+    total: z.number().int().min(0),
+  }),
+});
+
+export const staffRoleOptionDtoSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  label: z.string(),
+  isActive: z.boolean(),
+  isSystem: z.boolean(),
+});
+
 export const usersApi = makeApi([
   {
     method: "get",
-    path: "/api/v1/users",
+    path: "/api/v1/admin/staff",
     alias: "listUsers",
-    response: dataResponseSchema(z.array(staffUserDtoSchema)),
+    parameters: [
+      { name: "query", type: "Query", schema: staffListQuerySchema },
+    ],
+    response: staffListResponseSchema,
   },
   {
     method: "get",
-    path: "/api/v1/users/:id",
+    path: "/api/v1/admin/staff/:id",
     alias: "getUser",
     response: dataResponseSchema(staffUserDtoSchema),
   },
   {
     method: "post",
-    path: "/api/v1/users",
+    path: "/api/v1/admin/staff",
     alias: "createUser",
     parameters: [
       { name: "body", type: "Body", schema: createUserRequestSchema },
@@ -99,18 +167,51 @@ export const usersApi = makeApi([
     response: dataResponseSchema(staffUserDtoSchema),
   },
   {
+    method: "patch",
+    path: "/api/v1/admin/staff/:id",
+    alias: "updateUser",
+    parameters: [
+      { name: "body", type: "Body", schema: updateStaffRequestSchema },
+    ],
+    response: dataResponseSchema(staffUserDtoSchema),
+  },
+  {
+    method: "delete",
+    path: "/api/v1/admin/staff/:id",
+    alias: "removeUser",
+    parameters: [
+      { name: "body", type: "Body", schema: removeStaffRequestSchema },
+    ],
+    response: dataResponseSchema(staffUserDtoSchema),
+  },
+  {
     method: "put",
-    path: "/api/v1/users/:id/roles",
+    path: "/api/v1/admin/staff/:id/roles",
     alias: "setUserRoles",
     parameters: [
       { name: "body", type: "Body", schema: setUserRolesRequestSchema },
     ],
     response: dataResponseSchema(staffUserDtoSchema),
   },
+  {
+    method: "get",
+    path: "/api/v1/admin/staff/roles/options",
+    alias: "listUserRoleOptions",
+    parameters: [
+      { name: "query", type: "Query", schema: staffRoleOptionsQuerySchema },
+    ],
+    response: dataResponseSchema(z.array(staffRoleOptionDtoSchema)),
+  },
 ]);
 
 export type CreateUserRequest = z.infer<typeof createUserRequestSchema>;
+export type StaffListQuery = z.infer<typeof staffListQuerySchema>;
+export type UpdateStaffRequest = z.infer<typeof updateStaffRequestSchema>;
+export type RemoveStaffRequest = z.infer<typeof removeStaffRequestSchema>;
+export type StaffRoleOptionsQuery = z.infer<typeof staffRoleOptionsQuerySchema>;
 export type SetUserRolesRequest = z.infer<typeof setUserRolesRequestSchema>;
 export type UserDto = z.infer<typeof userDtoSchema>;
 export type StaffProfileDto = z.infer<typeof staffProfileDtoSchema>;
 export type StaffUserDto = z.infer<typeof staffUserDtoSchema>;
+export type StaffListResponse = z.infer<typeof staffListResponseSchema>;
+export type StaffRoleOptionDto = z.infer<typeof staffRoleOptionDtoSchema>;
