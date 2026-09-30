@@ -389,4 +389,48 @@ export const productsService = {
     await productRepository().softRemove(product);
     return product;
   },
+
+  /**
+   * Attach a Cloudinary-hosted image URL to a product as a product image.
+   * Enforces the 5-image cap and single-primary rule. The image has already
+   * been uploaded to Cloudinary (see the media module), so only the secure
+   * delivery URL is stored here.
+   */
+  async attachImage(
+    product: Product,
+    input: {
+      imageUrl: string;
+      isPrimary?: boolean;
+      sortOrder?: number;
+    },
+  ): Promise<Product> {
+    return AppDataSource.transaction(async (manager) => {
+      const imageRepo = manager.getRepository(ProductImage);
+      const currentImages = await imageRepo.find({
+        where: { productId: product.id },
+      });
+
+      if (currentImages.length >= 5) {
+        throw new ProductServiceError(
+          400,
+          "A product can have at most 5 images",
+        );
+      }
+
+      const isPrimary = input.isPrimary ?? false;
+      if (isPrimary && currentImages.some((image) => image.isPrimary)) {
+        throw new ProductServiceError(400, "Only one image can be primary");
+      }
+
+      const image = imageRepo.create({
+        productId: product.id,
+        imageUrl: input.imageUrl,
+        isPrimary,
+        sortOrder: input.sortOrder ?? currentImages.length,
+      });
+
+      await imageRepo.save(image);
+      return reloadProduct(product.id, manager);
+    });
+  },
 };

@@ -45,6 +45,14 @@ export const productImagePayloadSchema = z.object({
   sortOrder: z.number().int().min(0).optional(),
 });
 
+export const attachProductImageRequestSchema = z
+  .object({
+    imageUrl: z.string().trim().min(1),
+    isPrimary: z.boolean().optional(),
+    sortOrder: z.number().int().min(0).optional(),
+  })
+  .strict();
+
 export const productWarningPayloadSchema = z.object({
   labelTitle: z.string().trim().min(1).max(100).nullable().optional(),
   status: warningStatusSchema.nullable().optional(),
@@ -227,6 +235,17 @@ export const productsApi = makeApi([
     response: dataResponseSchema(productDtoSchema),
   },
   {
+    method: "post",
+    path: "/api/v1/admin/products/:id/images",
+    alias: "attachProductImage",
+    description:
+      "Attach an uploaded media asset (by opaque id) to a product as an image.",
+    parameters: [
+      { name: "body", type: "Body", schema: attachProductImageRequestSchema },
+    ],
+    response: dataResponseSchema(productDtoSchema),
+  },
+  {
     method: "delete",
     path: "/api/v1/admin/products/:id",
     alias: "deleteProduct",
@@ -237,6 +256,9 @@ export const productsApi = makeApi([
 export type CreateProductRequest = z.infer<typeof createProductRequestSchema>;
 export type UpdateProductRequest = z.infer<typeof updateProductRequestSchema>;
 export type PublishProductRequest = z.infer<typeof publishProductRequestSchema>;
+export type AttachProductImageRequest = z.infer<
+  typeof attachProductImageRequestSchema
+>;
 export type ProductDto = z.infer<typeof productDtoSchema>;
 export type ProductListItemDto = z.infer<typeof productListItemDtoSchema>;
 export type ProductListQuery = z.infer<typeof productListQuerySchema>;

@@ -7,6 +7,7 @@ import { rolesRouter } from "./modules/v1/roles/roles.router";
 import { usersRouter } from "./modules/v1/users/users.router";
 import { productCategoriesRouter } from "./modules/v1/product-categories/product-categories.router";
 import { productsRouter } from "./modules/v1/products/products.router";
+import { mediaRouter } from "./modules/v1/media/media.router";
 import { errorHandler } from "./middlewares/error-handler";
 import { env } from "./config/env";
 
@@ -35,6 +36,7 @@ export function createApp() {
   app.use("/api/v1/admin/staff", usersRouter);
   app.use("/api/v1/admin/product-categories", productCategoriesRouter);
   app.use("/api/v1/admin/products", productsRouter);
+  app.use("/api/v1/admin/media", mediaRouter);
 
   app.use(errorHandler);
 

@@ -1,4 +1,5 @@
 export {
+  attachProductImageRequestSchema,
   createProductRequestSchema as createProductSchema,
   publishProductRequestSchema as publishProductSchema,
   productIdParamSchema,
@@ -6,6 +7,7 @@ export {
   updateProductRequestSchema as updateProductSchema,
 } from "@repo/shared-schema";
 export type {
+  AttachProductImageRequest,
   CreateProductRequest as CreateProductDto,
   PublishProductRequest as PublishProductDto,
   ProductListQuery,
