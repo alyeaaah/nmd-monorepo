@@ -3,6 +3,7 @@ import {
   DeleteOutlined,
   PlusOutlined,
   SaveOutlined,
+  UploadOutlined,
 } from "@ant-design/icons";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -11,25 +12,42 @@ import {
   Card,
   Form,
   Input,
+  Progress,
   Radio,
   Select,
   Space,
   Switch,
   Typography,
+  Upload,
 } from "antd";
+import type { UploadProps } from "antd";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Controller, useFieldArray, useForm, type Path } from "react-hook-form";
+import {
+  Controller,
+  useFieldArray,
+  useForm,
+  useWatch,
+  type Path,
+} from "react-hook-form";
 import type {
   ProductCategoryOptionDto,
   ProductDto,
 } from "@repo/shared-schema/v1";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
+import {
+  toUploadImageError,
+  uploadProductImage,
+  validateImageFile,
+  type UploadImageError,
+} from "../../hooks/media";
 import { useProductCategoryOptions } from "../../hooks/products";
 import {
   defaultProductFormValues,
   dosageFormOptions,
   emptyDosageCard,
+  emptyImageCard,
   emptyWarningCard,
+  MAX_IMAGES,
   MAX_DOSAGES,
   MAX_WARNINGS,
   productFormSchema,
@@ -49,6 +67,15 @@ type ProductFormProps = {
 };
 
 const { Paragraph, Text } = Typography;
+
+type PendingUpload = {
+  id: string;
+  file: File;
+  objectUrl: string;
+  status: "uploading" | "error";
+  progress: number;
+  error: UploadImageError | null;
+};
 
 function SectionHeader({ title }: { title: string }) {
   return (
@@ -80,9 +107,14 @@ export function ProductForm({
   const { control, formState, handleSubmit, reset, setError } = form;
   const dosages = useFieldArray({ control, name: "dosages" });
   const warnings = useFieldArray({ control, name: "warnings" });
+  const images = useFieldArray({ control, name: "images" });
+  const imageValues = useWatch({ control, name: "images" });
   const hydratedProductId = useRef<string | null>(null);
   const hydratedProductVersion = useRef<string | null>(null);
   const [newerDataAvailable, setNewerDataAvailable] = useState(false);
+  const [pendingUploads, setPendingUploads] = useState<PendingUpload[]>([]);
+  const pendingUploadsRef = useRef<PendingUpload[]>([]);
+  const reservedSlotsRef = useRef(0);
   const apiError = submitError ? toDashboardApiError(submitError) : null;
   const categoryApiError = categoryOptions.error
     ? toDashboardApiError(categoryOptions.error)
@@ -104,8 +136,30 @@ export function ProductForm({
     categoryOptions.isLoading ||
     categoryOptions.isError ||
     hasUnsafeCategoryState;
+  const isAnyImageUploading = pendingUploads.some(
+    (pending) => pending.status === "uploading",
+  );
   const formDisabled =
-    isSubmitting || categoryOptions.isLoading || hasUnsafeCategoryState;
+    isSubmitting ||
+    isAnyImageUploading ||
+    categoryOptions.isLoading ||
+    hasUnsafeCategoryState;
+
+  // Keep a ref in sync so async upload callbacks always read the latest list
+  // and never close over a stale `pendingUploads` snapshot.
+  useEffect(() => {
+    pendingUploadsRef.current = pendingUploads;
+  }, [pendingUploads]);
+
+  // Revoke any lingering object URLs when the component unmounts so no stale
+  // previews or browser-held blobs leak.
+  useEffect(() => {
+    return () => {
+      pendingUploadsRef.current.forEach((pending) =>
+        URL.revokeObjectURL(pending.objectUrl),
+      );
+    };
+  }, []);
 
   useEffect(() => {
     if (!initialProduct) return;
@@ -177,6 +231,131 @@ export function ProductForm({
     label: category.status ? category.name : `${category.name} (Inactive)`,
     disabled: !category.status && category.id !== currentCategoryId,
   }));
+  const startUpload = (file: File) => {
+    // Reserve a slot synchronously so a multi-file drop cannot exceed the cap.
+    if (images.fields.length + reservedSlotsRef.current >= MAX_IMAGES) return;
+
+    const validationError = validateImageFile(file);
+    if (validationError) {
+      const rejected: PendingUpload = {
+        id: crypto.randomUUID(),
+        file,
+        objectUrl: URL.createObjectURL(file),
+        status: "error",
+        progress: 0,
+        error: validationError,
+      };
+      reservedSlotsRef.current += 1;
+      setPendingUploads((current) => [...current, rejected]);
+      return;
+    }
+
+    const id = crypto.randomUUID();
+    const pending: PendingUpload = {
+      id,
+      file,
+      objectUrl: URL.createObjectURL(file),
+      status: "uploading",
+      progress: 0,
+      error: null,
+    };
+    reservedSlotsRef.current += 1;
+    setPendingUploads((current) => [...current, pending]);
+
+    uploadProductImage(file, (percent) => {
+      setPendingUploads((current) =>
+        current.map((item) =>
+          item.id === id ? { ...item, progress: percent } : item,
+        ),
+      );
+    })
+      .then((response) => {
+        URL.revokeObjectURL(pending.objectUrl);
+        reservedSlotsRef.current -= 1;
+        setPendingUploads((current) =>
+          current.filter((item) => item.id !== id),
+        );
+        images.append({
+          ...emptyImageCard(response.data.url, images.fields.length),
+          isPrimary: images.fields.length === 0,
+        });
+      })
+      .catch((error) => {
+        setPendingUploads((current) =>
+          current.map((item) =>
+            item.id === id
+              ? {
+                  ...item,
+                  status: "error",
+                  error: toUploadImageError(error),
+                }
+              : item,
+          ),
+        );
+      });
+  };
+
+  const retryUpload = (id: string) => {
+    const target = pendingUploadsRef.current.find((item) => item.id === id);
+    if (!target) return;
+
+    URL.revokeObjectURL(target.objectUrl);
+    reservedSlotsRef.current -= 1;
+    setPendingUploads((current) => current.filter((item) => item.id !== id));
+    startUpload(target.file);
+  };
+
+  const removePendingUpload = (id: string) => {
+    const pending = pendingUploadsRef.current.find((item) => item.id === id);
+    if (pending) {
+      URL.revokeObjectURL(pending.objectUrl);
+      reservedSlotsRef.current -= 1;
+    }
+    setPendingUploads((current) => current.filter((item) => item.id !== id));
+  };
+
+  const imageUploadProps: UploadProps = {
+    accept: "image/png,image/jpeg",
+    multiple: true,
+    disabled: formDisabled || images.fields.length >= MAX_IMAGES,
+    fileList: [],
+    showUploadList: false,
+    beforeUpload: (file) => {
+      startUpload(file);
+      return Upload.LIST_IGNORE;
+    },
+  };
+
+  const removeImage = (index: number) => {
+    const nextImages = form
+      .getValues("images")
+      .filter((_, candidateIndex) => candidateIndex !== index)
+      .map((image, candidateIndex) => ({
+        ...image,
+        sortOrder: candidateIndex,
+      }));
+
+    if (nextImages.length > 0 && !nextImages.some((image) => image.isPrimary)) {
+      nextImages[0] = { ...nextImages[0], isPrimary: true };
+    }
+
+    form.setValue("images", nextImages, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+  };
+
+  const markPrimaryImage = (index: number) => {
+    form.setValue(
+      "images",
+      form.getValues("images").map((image, candidateIndex) => ({
+        ...image,
+        isPrimary: candidateIndex === index,
+        sortOrder: candidateIndex,
+      })),
+      { shouldDirty: true, shouldValidate: true },
+    );
+  };
 
   return (
     <Card
@@ -593,6 +772,122 @@ export function ProductForm({
                 Add Warning
               </Button>
             </div>
+          </div>
+
+          <SectionHeader title="Product Images" />
+
+          <div className="grid gap-4">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {images.fields.map((field, index) => {
+                const image = imageValues[index] ?? field;
+                return (
+                  <Card
+                    key={field.key}
+                    size="small"
+                    cover={
+                      <div className="flex aspect-[4/3] items-center justify-center overflow-hidden bg-slate-100">
+                        <img
+                          src={image.imageUrl}
+                          alt={`Product image ${index + 1}`}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                    }
+                    actions={[
+                      <Button
+                        key="primary"
+                        type={image.isPrimary ? "primary" : "text"}
+                        size="small"
+                        disabled={formDisabled || image.isPrimary}
+                        onClick={() => markPrimaryImage(index)}
+                      >
+                        {image.isPrimary ? "Primary" : "Make Primary"}
+                      </Button>,
+                      <Button
+                        key="remove"
+                        type="text"
+                        danger
+                        size="small"
+                        icon={<DeleteOutlined />}
+                        aria-label={`Remove image ${index + 1}`}
+                        disabled={formDisabled}
+                        onClick={() => removeImage(index)}
+                      />,
+                    ]}
+                  >
+                    <Text type="secondary">Image {index + 1}</Text>
+                  </Card>
+                );
+              })}
+
+              {pendingUploads.map((pending) => (
+                <Card
+                  key={pending.id}
+                  size="small"
+                  cover={
+                    <div className="flex aspect-[4/3] items-center justify-center overflow-hidden bg-slate-100">
+                      <img
+                        src={pending.objectUrl}
+                        alt="Pending upload"
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                  }
+                  actions={[
+                    pending.status === "uploading" ? (
+                      <Text key="status" type="secondary">
+                        Uploading…
+                      </Text>
+                    ) : (
+                      <Button
+                        key="retry"
+                        type="primary"
+                        size="small"
+                        onClick={() => retryUpload(pending.id)}
+                      >
+                        Retry
+                      </Button>
+                    ),
+                    <Button
+                      key="remove"
+                      type="text"
+                      danger
+                      size="small"
+                      icon={<DeleteOutlined />}
+                      aria-label="Remove pending upload"
+                      disabled={pending.status === "uploading"}
+                      onClick={() => removePendingUpload(pending.id)}
+                    />,
+                  ]}
+                >
+                  {pending.status === "uploading" ? (
+                    <Progress percent={pending.progress} size="small" />
+                  ) : (
+                    <Text type="danger">{pending.error?.message}</Text>
+                  )}
+                </Card>
+              ))}
+            </div>
+
+            <Upload.Dragger
+              {...imageUploadProps}
+              className="!rounded-md"
+              disabled={
+                formDisabled ||
+                isAnyImageUploading ||
+                images.fields.length >= MAX_IMAGES
+              }
+            >
+              <p className="ant-upload-drag-icon">
+                <UploadOutlined />
+              </p>
+              <p className="ant-upload-text">
+                Click or drag images to this area to upload
+              </p>
+              <p className="ant-upload-hint">
+                PNG or JPEG only, up to 5 files, 5MB each.
+              </p>
+            </Upload.Dragger>
           </div>
         </Form>
 
