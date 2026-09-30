@@ -20,6 +20,8 @@ import { BlankDashboardPage } from "../pages/BlankDashboardPage";
 import { RoleCreatePage } from "../pages/roles/RoleCreatePage";
 import { RoleEditPage } from "../pages/roles/RoleEditPage";
 import { RoleListPage } from "../pages/roles/RoleListPage";
+import { StaffCreatePage } from "../pages/staff/StaffCreatePage";
+import { StaffEditPage } from "../pages/staff/StaffEditPage";
 import { StaffListPage } from "../pages/staff/StaffListPage";
 import { dashboardChildRouteItems } from "./dashboardRouteRegistry";
 
@@ -281,14 +283,8 @@ const childRouteElements: Record<
   (typeof dashboardChildRouteItems)[number]["path"],
   ReactNode
 > = {
-  "/users/create": blankPage(
-    "Add CMS Staff",
-    "Staff creation will be available here.",
-  ),
-  "/users/:id/edit": blankPage(
-    "Edit CMS Staff",
-    "Staff editing will be available here.",
-  ),
+  "/users/create": <StaffCreatePage />,
+  "/users/:id/edit": <StaffEditPage />,
   "/roles/create": <RoleCreatePage />,
   "/roles/:id/edit": <RoleEditPage />,
   "/product-categories/create": blankPage(
