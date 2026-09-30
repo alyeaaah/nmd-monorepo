@@ -6,9 +6,11 @@ import {
   UpdateDateColumn,
   Index,
   JoinTable,
-  ManyToMany
+  ManyToMany,
+  OneToOne,
 } from "typeorm";
 import { Role } from "./Role";
+import { StaffProfile } from "./StaffProfile";
 
 export type AuthProvider = "credentials" | "google";
 
@@ -50,9 +52,12 @@ export class User {
   @JoinTable({
     name: "user_roles",
     joinColumn: { name: "user_id", referencedColumnName: "id" },
-    inverseJoinColumn: { name: "role_id", referencedColumnName: "id" }
+    inverseJoinColumn: { name: "role_id", referencedColumnName: "id" },
   })
   roles!: Role[];
+
+  @OneToOne(() => StaffProfile, (staffProfile) => staffProfile.user)
+  staffProfile?: StaffProfile | null;
 
   @CreateDateColumn({ name: "created_at" })
   createdAt!: Date;

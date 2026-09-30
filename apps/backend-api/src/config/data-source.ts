@@ -4,6 +4,7 @@ import { Role } from "../entities/Role";
 import { Permission } from "../entities/Permission";
 import { User } from "../entities/User";
 import { RolePermission } from "../entities/RolePermission";
+import { StaffProfile } from "../entities/StaffProfile";
 import { ProductCategory } from "../entities/ProductCategory";
 import { Product } from "../entities/Product";
 import { ProductImage } from "../entities/ProductImage";
@@ -31,14 +32,15 @@ export const AppDataSource = new DataSource({
   logging: env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
   entities: [
     User,
+    StaffProfile,
     Role,
     Permission,
     RolePermission,
     ProductCategory,
     Product,
     ProductImage,
-    ProductWarning
+    ProductWarning,
   ],
   migrations: ["src/migrations/*.ts"],
-  migrationsTableName: "typeorm_migrations"
+  migrationsTableName: "typeorm_migrations",
 });
