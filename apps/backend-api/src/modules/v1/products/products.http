@@ -4,7 +4,11 @@
 @categoryId =
 
 ### List products
-GET {{baseUrl}}/api/v1/admin/products
+GET {{baseUrl}}/api/v1/admin/products?page=1&pageSize=20
+Authorization: Bearer {{authToken}}
+
+### List products (filtered)
+GET {{baseUrl}}/api/v1/admin/products?q=Boska&publicationStatus=DRAFT&isActive=true&page=1&pageSize=20
 Authorization: Bearer {{authToken}}
 
 ### Get product by id
@@ -60,7 +64,8 @@ Content-Type: application/json
 
 {
   "name": "Boska Tablet",
-  "isActive": true
+  "isActive": true,
+  "expectedUpdatedAt": "2026-09-30T06:00:00.000Z"
 }
 
 ### Replace product images

@@ -4,6 +4,7 @@ import { dataResponseSchema, isoDateStringSchema } from "../common";
 import {
   productCategoryDtoSchema,
   productCategoryIdParamSchema,
+  productCategoryOptionDtoSchema,
 } from "./product-categories";
 
 export const productIdParamSchema = z
@@ -15,6 +16,22 @@ export const warningStatusSchema = z.enum([
   "NOT_RECOMMENDED",
 ]);
 export const publicationStatusSchema = z.enum(["DRAFT", "PUBLISHED"]);
+
+export const productListQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+  q: z.string().trim().min(1).max(128).optional(),
+  categoryId: productCategoryIdParamSchema.optional(),
+  publicationStatus: publicationStatusSchema.optional(),
+  isActive: z
+    .preprocess((value) => {
+      if (typeof value === "boolean") return value;
+      if (value === "true") return true;
+      if (value === "false") return false;
+      return value;
+    }, z.boolean())
+    .optional(),
+});
 
 export const productDosageSchema = z.object({
   id: z.string().uuid().optional(),
@@ -54,6 +71,9 @@ const productBasePayloadSchema = z.object({
 export const createProductRequestSchema = productBasePayloadSchema;
 export const updateProductRequestSchema = productBasePayloadSchema
   .partial()
+  .extend({
+    expectedUpdatedAt: isoDateStringSchema.optional(),
+  })
   .refine(
     (value) => Object.keys(value).length > 0,
     "At least one field is required",
@@ -100,6 +120,7 @@ export const publishProductRequestSchema = productBasePayloadSchema
         )
         .max(6)
         .optional(),
+      expectedUpdatedAt: isoDateStringSchema.optional(),
     }),
   );
 
@@ -148,12 +169,38 @@ export const productDtoSchema = z.object({
   deletedAt: isoDateStringSchema.nullable(),
 });
 
+export const productListItemDtoSchema = z.object({
+  id: z.string(),
+  categoryId: z.string().nullable(),
+  category: productCategoryOptionDtoSchema.nullable(),
+  name: z.string(),
+  dosageForm: dosageFormSchema.nullable(),
+  publicationStatus: publicationStatusSchema,
+  isActive: z.boolean(),
+  primaryImageUrl: z.string().nullable(),
+  createdAt: isoDateStringSchema,
+  updatedAt: isoDateStringSchema,
+  deletedAt: isoDateStringSchema.nullable(),
+});
+
+export const productListResponseSchema = z.object({
+  data: z.array(productListItemDtoSchema),
+  meta: z.object({
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+    total: z.number().int().min(0),
+  }),
+});
+
 export const productsApi = makeApi([
   {
     method: "get",
     path: "/api/v1/admin/products",
     alias: "listProducts",
-    response: dataResponseSchema(z.array(productDtoSchema)),
+    parameters: [
+      { name: "query", type: "Query", schema: productListQuerySchema },
+    ],
+    response: productListResponseSchema,
   },
   {
     method: "get",
@@ -191,6 +238,8 @@ export type CreateProductRequest = z.infer<typeof createProductRequestSchema>;
 export type UpdateProductRequest = z.infer<typeof updateProductRequestSchema>;
 export type PublishProductRequest = z.infer<typeof publishProductRequestSchema>;
 export type ProductDto = z.infer<typeof productDtoSchema>;
+export type ProductListItemDto = z.infer<typeof productListItemDtoSchema>;
+export type ProductListQuery = z.infer<typeof productListQuerySchema>;
 export type ProductDosageDto = z.infer<typeof productDosageDtoSchema>;
 export type ProductImageDto = z.infer<typeof productImageDtoSchema>;
 export type ProductWarningDto = z.infer<typeof productWarningDtoSchema>;

@@ -4,10 +4,16 @@ import { requirePermissions } from "../../../middlewares/require-auth";
 import {
   createProductSchema,
   productIdParamSchema,
+  productListQuerySchema,
   publishProductSchema,
   updateProductSchema,
 } from "./products.schema";
-import { productsService, toProductDto } from "./products.service";
+import {
+  ProductServiceError,
+  productsService,
+  toProductDto,
+  toProductListItemDto,
+} from "./products.service";
 
 export const productsRouter = Router();
 
@@ -32,8 +38,8 @@ async function findProductOr404(id: string, res: Response) {
 }
 
 function handleProductError(err: unknown, res: Response, next: NextFunction) {
-  if (err instanceof Error && err.message === "Product category not found") {
-    return res.status(400).json({ error: err.message });
+  if (err instanceof ProductServiceError) {
+    return res.status(err.status).json({ error: err.message });
   }
 
   return next(err);
@@ -42,10 +48,20 @@ function handleProductError(err: unknown, res: Response, next: NextFunction) {
 productsRouter.get(
   "/",
   requirePermissions("products.view"),
-  async (_req: Request, res: Response, next: NextFunction) => {
+  async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const products = await productsService.findAll();
-      return res.json({ data: products.map(toProductDto) });
+      const parsed = productListQuerySchema.safeParse(req.query);
+      if (!parsed.success) return validationError(res, parsed.error.issues);
+
+      const { products, total } = await productsService.findPage(parsed.data);
+      return res.json({
+        data: products.map(toProductListItemDto),
+        meta: {
+          page: parsed.data.page,
+          pageSize: parsed.data.pageSize,
+          total,
+        },
+      });
     } catch (err) {
       return next(err);
     }
