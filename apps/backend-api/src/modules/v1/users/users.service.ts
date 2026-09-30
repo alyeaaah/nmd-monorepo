@@ -169,6 +169,88 @@ async function ensureEmailAvailable(
   }
 }
 
+function isEligibleStaffProfile(profile?: StaffProfile | null) {
+  return (
+    !!profile &&
+    profile.isEnabled &&
+    profile.onboardingState === "active" &&
+    !profile.removedAt
+  );
+}
+
+async function lockReservedRoleRows(manager: EntityManager) {
+  await manager
+    .getRepository(Role)
+    .createQueryBuilder("role")
+    .setLock("pessimistic_write")
+    .where("role.name IN (:...names)", {
+      names: [ADMIN_ROLE_NAME, SUPER_ADMIN_ROLE_NAME],
+    })
+    .orderBy("role.name", "ASC")
+    .getMany();
+}
+
+async function countEligibleStaffAssignments(
+  manager: EntityManager,
+  roleName: string,
+) {
+  return manager
+    .getRepository(User)
+    .createQueryBuilder("user")
+    .innerJoin("user.roles", "role", "role.name = :roleName", { roleName })
+    .innerJoin("user.staffProfile", "staffProfile")
+    .where("staffProfile.isEnabled = TRUE")
+    .andWhere("staffProfile.onboardingState = 'active'")
+    .andWhere("staffProfile.removedAt IS NULL")
+    .getCount();
+}
+
+async function assertReservedEligibilityRemains(
+  manager: EntityManager,
+  currentRoles: Role[],
+  currentEligible: boolean,
+  nextRoleNames: string[],
+  nextProfile: StaffProfile,
+) {
+  const checks = [
+    { roleName: ADMIN_ROLE_NAME, label: "admin" },
+    { roleName: SUPER_ADMIN_ROLE_NAME, label: "superadmin" },
+  ];
+  const currentRoleNames = new Set(currentRoles.map((role) => role.name));
+  const nextEligible = isEligibleStaffProfile(nextProfile);
+
+  for (const check of checks) {
+    if (
+      currentEligible &&
+      currentRoleNames.has(check.roleName) &&
+      (!nextRoleNames.includes(check.roleName) || !nextEligible)
+    ) {
+      const eligibleAssignments = await countEligibleStaffAssignments(
+        manager,
+        check.roleName,
+      );
+      if (eligibleAssignments <= 1) {
+        throw new UserServiceError(
+          409,
+          `At least one eligible ${check.label} must remain`,
+        );
+      }
+    }
+  }
+}
+
+function assertNotSelfEligibilityMutation(
+  userId: string,
+  actor: Pick<AuthContext, "user">,
+) {
+  if (actor.user.id === userId) {
+    throw new UserServiceError(
+      409,
+      "You cannot change your own staff access eligibility",
+    );
+  }
+}
+
 export function staffStatus(
   profile: StaffProfile,
 ): StaffUserDto["staffStatus"] {
@@ -370,13 +452,7 @@ export const usersService = {
     try {
       return await AppDataSource.transaction(async (manager) => {
         await ensureEmailAvailable(manager, input.email);
-
-        const adminRole = await manager.getRepository(Role).findOne({
-          where: { name: ADMIN_ROLE_NAME },
-          lock: { mode: "pessimistic_write" },
-        });
-        if (!adminRole)
-          throw new UserServiceError(400, "One or more roles do not exist");
+        await lockReservedRoleRows(manager);
 
         const roleNames = input.roles ?? [DEFAULT_ROLE_NAME];
         const roles = await loadAssignableRoles(manager, roleNames);
@@ -418,10 +494,12 @@ export const usersService = {
   async updateStaff(
     userId: string,
     input: UpdateStaffRequest,
-    actor: Pick<AuthContext, "permissions" | "roleNames">,
+    actor: Pick<AuthContext, "permissions" | "roleNames" | "user">,
   ): Promise<User> {
     try {
       return await AppDataSource.transaction(async (manager) => {
+        await lockReservedRoleRows(manager);
+
         const repo = manager.getRepository(User);
         const lockedUser = await repo.findOne({
           where: { id: userId },
@@ -435,6 +513,14 @@ export const usersService = {
         });
         if (!user.staffProfile || user.staffProfile.removedAt) {
           throw new UserServiceError(404, "User not found");
+        }
+
+        const originalRoles = [...(user.roles ?? [])];
+        const wasEligibleStaff = isEligibleStaffProfile(user.staffProfile);
+        const changesEligibility =
+          input.roles !== undefined || input.staffStatus !== undefined;
+        if (changesEligibility) {
+          assertNotSelfEligibilityMutation(userId, actor);
         }
 
         if (input.email !== undefined) {
@@ -474,6 +560,20 @@ export const usersService = {
           user.roles = roles;
         }
 
+        if (
+          wasEligibleStaff &&
+          !isEligibleStaffProfile(user.staffProfile) &&
+          actor.user.id === userId
+        ) {
+          assertNotSelfEligibilityMutation(userId, actor);
+        }
+        await assertReservedEligibilityRemains(
+          manager,
+          originalRoles,
+          wasEligibleStaff,
+          user.roles?.map((role) => role.name) ?? [],
+          user.staffProfile,
+        );
         await manager.getRepository(StaffProfile).save(user.staffProfile);
         return repo.save(user);
       });
@@ -488,9 +588,11 @@ export const usersService = {
   async removeStaff(
     userId: string,
     reason: string | null | undefined,
-    actor: Pick<AuthContext, "permissions" | "roleNames">,
+    actor: Pick<AuthContext, "permissions" | "roleNames" | "user">,
   ): Promise<User> {
     return AppDataSource.transaction(async (manager) => {
+      await lockReservedRoleRows(manager);
+
       const repo = manager.getRepository(User);
       const lockedUser = await repo.findOne({
         where: { id: userId },
@@ -506,57 +608,23 @@ export const usersService = {
         throw new UserServiceError(404, "User not found");
       }
 
+      assertNotSelfEligibilityMutation(userId, actor);
       const currentRoleNames = user.roles?.map((role) => role.name) ?? [];
       assertReservedRoleChangeAllowed(currentRoleNames, [], actor);
       assertActorCanCoverGrants(user.roles ?? [], actor);
-
-      const adminRole = user.roles?.find(
-        (role) => role.name === ADMIN_ROLE_NAME,
-      );
-      if (adminRole) {
-        const adminAssignments = await manager
-          .getRepository(User)
-          .createQueryBuilder("user")
-          .innerJoin("user.roles", "role", "role.id = :roleId", {
-            roleId: adminRole.id,
-          })
-          .innerJoin("user.staffProfile", "staffProfile")
-          .where("staffProfile.removedAt IS NULL")
-          .getCount();
-        if (adminAssignments <= 1) {
-          throw new UserServiceError(
-            409,
-            "At least one admin assignment must remain",
-          );
-        }
-      }
-
-      const superAdminRole = user.roles?.find(
-        (role) => role.name === SUPER_ADMIN_ROLE_NAME,
-      );
-      if (superAdminRole) {
-        const superAdminAssignments = await manager
-          .getRepository(User)
-          .createQueryBuilder("user")
-          .innerJoin("user.roles", "role", "role.id = :roleId", {
-            roleId: superAdminRole.id,
-          })
-          .innerJoin("user.staffProfile", "staffProfile")
-          .where("staffProfile.removedAt IS NULL")
-          .getCount();
-        if (superAdminAssignments <= 1) {
-          throw new UserServiceError(
-            409,
-            "At least one superadmin assignment must remain",
-          );
-        }
-      }
 
       user.staffProfile.isEnabled = false;
       user.staffProfile.onboardingState = "inactive";
       user.staffProfile.disabledAt = user.staffProfile.disabledAt ?? new Date();
       user.staffProfile.removedAt = new Date();
       user.staffProfile.removalReason = reason ?? null;
+      await assertReservedEligibilityRemains(
+        manager,
+        user.roles ?? [],
+        isEligibleStaffProfile(user.staffProfile),
+        currentRoleNames,
+        user.staffProfile,
+      );
       await manager.getRepository(StaffProfile).save(user.staffProfile);
       return user;
     });
@@ -565,15 +633,10 @@ export const usersService = {
   async setRoles(
     user: User,
     roleNames: string[],
-    actor: Pick<AuthContext, "permissions" | "roleNames">,
+    actor: Pick<AuthContext, "permissions" | "roleNames" | "user">,
   ): Promise<User> {
     return AppDataSource.transaction(async (manager) => {
-      const adminRole = await manager.getRepository(Role).findOne({
-        where: { name: ADMIN_ROLE_NAME },
-        lock: { mode: "pessimistic_write" },
-      });
-      if (!adminRole)
-        throw new UserServiceError(400, "One or more roles do not exist");
+      await lockReservedRoleRows(manager);
 
       const uniqueRoleNames = [...new Set(roleNames)];
       const roles = await loadAssignableRoles(manager, uniqueRoleNames);
@@ -591,55 +654,19 @@ export const usersService = {
         throw new UserServiceError(404, "User not found");
       }
 
-      const currentlyAdmin =
-        persistedUser.roles?.some((role) => role.name === ADMIN_ROLE_NAME) ??
-        false;
-      const remainsAdmin = uniqueRoleNames.includes(ADMIN_ROLE_NAME);
+      assertNotSelfEligibilityMutation(persistedUser.id, actor);
       const currentRoleNames =
         persistedUser.roles?.map((role) => role.name) ?? [];
       assertReservedRoleChangeAllowed(currentRoleNames, uniqueRoleNames, actor);
       assertActorCanCoverGrants(persistedUser.roles ?? [], actor);
       assertActorCanCoverGrants(roles, actor);
-
-      if (currentlyAdmin && !remainsAdmin) {
-        const adminAssignments = await manager
-          .getRepository(User)
-          .createQueryBuilder("user")
-          .innerJoin("user.roles", "role", "role.id = :roleId", {
-            roleId: adminRole.id,
-          })
-          .getCount();
-
-        if (adminAssignments <= 1) {
-          throw new UserServiceError(
-            409,
-            "At least one admin assignment must remain",
-          );
-        }
-      }
-
-      const currentSuperAdminRole = persistedUser.roles?.find(
-        (role) => role.name === SUPER_ADMIN_ROLE_NAME,
+      await assertReservedEligibilityRemains(
+        manager,
+        persistedUser.roles ?? [],
+        isEligibleStaffProfile(persistedUser.staffProfile),
+        uniqueRoleNames,
+        persistedUser.staffProfile,
       );
-      if (
-        currentSuperAdminRole &&
-        !uniqueRoleNames.includes(SUPER_ADMIN_ROLE_NAME)
-      ) {
-        const superAdminAssignments = await manager
-          .getRepository(User)
-          .createQueryBuilder("user")
-          .innerJoin("user.roles", "role", "role.id = :roleId", {
-            roleId: currentSuperAdminRole.id,
-          })
-          .getCount();
-
-        if (superAdminAssignments <= 1) {
-          throw new UserServiceError(
-            409,
-            "At least one superadmin assignment must remain",
-          );
-        }
-      }
 
       persistedUser.roles = roles;
       return manager.getRepository(User).save(persistedUser);

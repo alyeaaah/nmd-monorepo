@@ -2,11 +2,9 @@ import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
 import { AppDataSource } from "../config/data-source";
 import { env } from "../config/env";
+import type { StaffProfile } from "../entities/StaffProfile";
 import { User } from "../entities/User";
-import {
-  permissionCodeSchema,
-  type PermissionCode
-} from "@repo/shared-schema";
+import { permissionCodeSchema, type PermissionCode } from "@repo/shared-schema";
 
 export type AuthContext = {
   user: User;
@@ -23,6 +21,15 @@ declare global {
 }
 
 const userRepository = () => AppDataSource.getRepository(User);
+
+function hasEligibleStaffProfile(profile?: StaffProfile | null) {
+  return (
+    !!profile &&
+    profile.isEnabled &&
+    profile.onboardingState === "active" &&
+    !profile.removedAt
+  );
+}
 
 function bearerToken(req: Request) {
   const header = req.headers.authorization;
@@ -58,33 +65,44 @@ function knownPermissionCodes(permissions: string[]) {
   return [...knownPermissions]
     .filter((permission) => {
       const [resource, action] = permission.split(".");
-      return action === "view" || knownPermissions.has(`${resource}.view` as PermissionCode);
+      return (
+        action === "view" ||
+        knownPermissions.has(`${resource}.view` as PermissionCode)
+      );
     })
     .sort();
 }
 
-export async function resolveAuthContextForUserId(userId: string): Promise<AuthContext | null> {
+export async function resolveAuthContextForUserId(
+  userId: string,
+): Promise<AuthContext | null> {
   const user = await userRepository().findOne({
     where: { id: userId },
-    relations: { roles: { rolePermissions: true } }
+    relations: { roles: { rolePermissions: true }, staffProfile: true },
   });
   if (!user) return null;
 
-  const activeRoles = user.roles?.filter((role) => role.isActive) ?? [];
+  const eligibleForStaffGrants = hasEligibleStaffProfile(user.staffProfile);
+  const activeRoles = eligibleForStaffGrants
+    ? (user.roles?.filter((role) => role.isActive) ?? [])
+    : [];
   const permissions = knownPermissionCodes(
-    activeRoles.flatMap((role) =>
-      role.rolePermissions?.map((grant) => grant.permissionCode) ?? []
-    )
+    activeRoles.flatMap(
+      (role) =>
+        role.rolePermissions?.map((grant) => grant.permissionCode) ?? [],
+    ),
   );
 
   return {
     user,
     roleNames: activeRoles.map((role) => role.name).sort(),
-    permissions
+    permissions,
   };
 }
 
-export async function resolveAuthContext(req: Request): Promise<AuthContext | null> {
+export async function resolveAuthContext(
+  req: Request,
+): Promise<AuthContext | null> {
   if (req.authContext) return req.authContext;
 
   const token = bearerToken(req);
@@ -106,10 +124,15 @@ export async function resolveAuthContext(req: Request): Promise<AuthContext | nu
   return req.authContext;
 }
 
-export async function requireAuth(req: Request, res: Response, next: NextFunction) {
+export async function requireAuth(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
   try {
     const context = await resolveAuthContext(req);
-    if (!context) return res.status(401).json({ error: "Invalid or missing bearer token" });
+    if (!context)
+      return res.status(401).json({ error: "Invalid or missing bearer token" });
 
     return next();
   } catch (err) {
@@ -123,15 +146,18 @@ export function requirePermissions(...permissions: PermissionCode[]) {
   return async function permissionsMiddleware(
     req: Request,
     res: Response,
-    next: NextFunction
+    next: NextFunction,
   ) {
     try {
       const context = await resolveAuthContext(req);
-      if (!context) return res.status(401).json({ error: "Invalid or missing bearer token" });
+      if (!context)
+        return res
+          .status(401)
+          .json({ error: "Invalid or missing bearer token" });
 
       const grantedPermissions = new Set(context.permissions);
       const hasAllPermissions = requiredPermissions.every((permission) =>
-        grantedPermissions.has(permission)
+        grantedPermissions.has(permission),
       );
 
       if (!hasAllPermissions) {

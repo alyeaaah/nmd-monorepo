@@ -9,7 +9,7 @@ import type {
   ForgotPasswordInput,
   GoogleAuthInput,
   LoginInput,
-  RegisterInput
+  RegisterInput,
 } from "./auth.schema";
 import { toAuthUser, type AuthResponse } from "./auth.models";
 import { rolesService } from "../roles/roles.service";
@@ -23,7 +23,7 @@ const userRepository = () => AppDataSource.getRepository(User);
 export class AuthError extends Error {
   constructor(
     public readonly statusCode: number,
-    message: string
+    message: string,
   ) {
     super(message);
   }
@@ -32,16 +32,16 @@ export class AuthError extends Error {
 function signToken(user: User) {
   const options: SignOptions = {
     subject: user.id,
-    expiresIn: env.JWT_EXPIRES_IN as SignOptions["expiresIn"]
+    expiresIn: env.JWT_EXPIRES_IN as SignOptions["expiresIn"],
   };
 
   return jwt.sign(
     {
       email: user.email,
-      name: user.name
+      name: user.name,
     },
     env.JWT_SECRET,
-    options
+    options,
   );
 }
 
@@ -52,8 +52,8 @@ async function createAuthResponse(user: User): Promise<AuthResponse> {
   }
 
   return {
-    user: toAuthUser(context.user),
-    token: signToken(user)
+    user: toAuthUser(context.user, context.permissions),
+    token: signToken(user),
   };
 }
 
@@ -79,7 +79,9 @@ function hashResetToken(token: string) {
 
 export const authService = {
   async register(input: RegisterInput): Promise<AuthResponse> {
-    const existing = await userRepository().findOne({ where: { email: input.email } });
+    const existing = await userRepository().findOne({
+      where: { email: input.email },
+    });
     if (existing) {
       throw new AuthError(409, "Email already registered");
     }
@@ -91,7 +93,7 @@ export const authService = {
       name: input.name,
       passwordHash,
       authProvider: "credentials",
-      roles: [defaultRole]
+      roles: [defaultRole],
     });
 
     return createAuthResponse(await userRepository().save(user));
@@ -100,13 +102,16 @@ export const authService = {
   async login(input: LoginInput): Promise<AuthResponse> {
     let user = await userRepository().findOne({
       where: { email: input.email },
-      relations: { roles: { rolePermissions: true } }
+      relations: { roles: { rolePermissions: true } },
     });
     if (!user?.passwordHash) {
       throw new AuthError(401, "1Invalid email or password");
     }
 
-    const passwordMatches = await bcrypt.compare(input.password, user.passwordHash);
+    const passwordMatches = await bcrypt.compare(
+      input.password,
+      user.passwordHash,
+    );
     if (!passwordMatches) {
       throw new AuthError(401, "Invalid email or password");
     }
@@ -116,9 +121,12 @@ export const authService = {
   },
 
   async forgotPassword(input: ForgotPasswordInput) {
-    const user = await userRepository().findOne({ where: { email: input.email } });
+    const user = await userRepository().findOne({
+      where: { email: input.email },
+    });
     const response: { message: string; resetToken?: string } = {
-      message: "If that email is registered, a password reset link will be sent."
+      message:
+        "If that email is registered, a password reset link will be sent.",
     };
 
     if (!user) {
@@ -146,7 +154,7 @@ export const authService = {
 
     const ticket = await new OAuth2Client(googleClientId).verifyIdToken({
       idToken: input.idToken,
-      audience: googleClientId
+      audience: googleClientId,
     });
     const payload = ticket.getPayload();
 
@@ -158,11 +166,11 @@ export const authService = {
     let user =
       (await userRepository().findOne({
         where: { googleId: payload.sub },
-        relations: { roles: { rolePermissions: true } }
+        relations: { roles: { rolePermissions: true } },
       })) ??
       (await userRepository().findOne({
         where: { email },
-        relations: { roles: { rolePermissions: true } }
+        relations: { roles: { rolePermissions: true } },
       }));
 
     if (user) {
@@ -180,11 +188,13 @@ export const authService = {
         authProvider: "google",
         googleId: payload.sub,
         emailVerifiedAt: payload.email_verified ? new Date() : null,
-        roles: [await rolesService.getDefaultRole()]
+        roles: [await rolesService.getDefaultRole()],
       });
     }
 
-    return createAuthResponse(await ensureUserHasRole(await userRepository().save(user)));
+    return createAuthResponse(
+      await ensureUserHasRole(await userRepository().save(user)),
+    );
   },
 
   async findUserFromToken(token: string) {
@@ -195,9 +205,9 @@ export const authService = {
       }
 
       const context = await resolveAuthContextForUserId(String(decoded.sub));
-      return context ? toAuthUser(context.user) : null;
+      return context ? toAuthUser(context.user, context.permissions) : null;
     } catch {
       return null;
     }
-  }
+  },
 };

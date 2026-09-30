@@ -6,7 +6,7 @@ import {
   forgotPasswordSchema,
   googleAuthSchema,
   loginSchema,
-  registerSchema
+  registerSchema,
 } from "./auth.schema";
 
 function validationError(res: Response, issues: unknown) {
@@ -73,11 +73,14 @@ export const authController = {
   async me(req: Request, res: Response, next: NextFunction) {
     try {
       const context = await resolveAuthContext(req);
-      if (!context) return res.status(401).json({ error: "Invalid or missing bearer token" });
+      if (!context)
+        return res
+          .status(401)
+          .json({ error: "Invalid or missing bearer token" });
 
-      return res.json({ data: toAuthUser(context.user) });
+      return res.json({ data: toAuthUser(context.user, context.permissions) });
     } catch (err) {
       return handleAuthError(err, next, res);
     }
-  }
+  },
 };

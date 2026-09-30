@@ -7,247 +7,647 @@ import { createApp } from "../src/app";
 import { Role } from "../src/entities/Role";
 import { RolePermission } from "../src/entities/RolePermission";
 import { fixtureRole, fixtureUser } from "./rbac.fixtures";
-import { permissionAssignmentSchema, permissionCodes } from "@repo/shared-schema";
+import {
+  permissionAssignmentSchema,
+  permissionCodes,
+} from "@repo/shared-schema";
 
 test("RBAC API integration on disposable PostgreSQL", async (t) => {
-  assert.ok(["127.0.0.1", "localhost"].includes(new URL(process.env.DATABASE_URL ?? "").hostname));
+  assert.ok(
+    ["127.0.0.1", "localhost"].includes(
+      new URL(process.env.DATABASE_URL ?? "").hostname,
+    ),
+  );
   assert.equal(process.env.RBAC_TEST_DATABASE, "1");
   await AppDataSource.initialize();
   const server = createApp().listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => server.once("listening", resolve));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const request = async (path: string, token?: string, method = "GET", body?: unknown) => {
+  const request = async (
+    path: string,
+    token?: string,
+    method = "GET",
+    body?: unknown,
+  ) => {
     const response = await fetch(`${base}${path}`, {
       method,
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...(body ? { "Content-Type": "application/json" } : {})
+        ...(body ? { "Content-Type": "application/json" } : {}),
       },
-      body: body ? JSON.stringify(body) : undefined
+      body: body ? JSON.stringify(body) : undefined,
     });
-    return { status: response.status, body: await response.json() as any };
+    return { status: response.status, body: (await response.json()) as any };
   };
 
   try {
     const suffix = randomUUID().slice(0, 8);
-    const adminRole = await AppDataSource.getRepository(Role).findOneByOrFail({ name: "admin" });
-    const superAdminRole = await AppDataSource.getRepository(Role).findOneOrFail({
-      where: { name: "superadmin" },
-      relations: { rolePermissions: true }
+    const adminRole = await AppDataSource.getRepository(Role).findOneByOrFail({
+      name: "admin",
     });
-    const defaultRole = await AppDataSource.getRepository(Role).findOneByOrFail({ name: "user" });
+    const superAdminRole = await AppDataSource.getRepository(
+      Role,
+    ).findOneOrFail({
+      where: { name: "superadmin" },
+      relations: { rolePermissions: true },
+    });
+    const defaultRole = await AppDataSource.getRepository(Role).findOneByOrFail(
+      { name: "user" },
+    );
     const viewerRole = await fixtureRole(`viewer_${suffix}`, ["products.view"]);
-    const editorRole = await fixtureRole(`editor_${suffix}`, ["products.view", "products.update"]);
-    const categoryRole = await fixtureRole(`category_${suffix}`, ["product_categories.view"]);
-    const inactiveRole = await fixtureRole(`inactive_${suffix}`, ["products.view"], false);
+    const editorRole = await fixtureRole(`editor_${suffix}`, [
+      "products.view",
+      "products.update",
+    ]);
+    const categoryRole = await fixtureRole(`category_${suffix}`, [
+      "product_categories.view",
+    ]);
+    const inactiveRole = await fixtureRole(
+      `inactive_${suffix}`,
+      ["products.view"],
+      false,
+    );
     const { user: adminA, token: adminTokenA } = await fixtureUser([adminRole]);
-    const { user: adminB, token: adminTokenB } = await fixtureUser([adminRole]);
+    const { user: adminB } = await fixtureUser([adminRole]);
+    const { user: superAdminActor, token: superAdminActorToken } =
+      await fixtureUser([superAdminRole]);
     const { token: viewerToken } = await fixtureUser([viewerRole]);
     const { token: editorToken } = await fixtureUser([editorRole]);
     const { token: multiToken } = await fixtureUser([viewerRole, categoryRole]);
     const { token: inactiveToken } = await fixtureUser([inactiveRole]);
+    const { token: waitingStaffToken } = await fixtureUser(
+      [viewerRole],
+      "waiting",
+    );
+    const { token: disabledStaffToken } = await fixtureUser(
+      [viewerRole],
+      "inactive",
+    );
     const { token: noGrantToken } = await fixtureUser([defaultRole]);
 
-    await t.test("database catalogue equals shared keys and rejects invalid assignments", async () => {
-      const rows: { code: string }[] = await AppDataSource.query(
-        `SELECT code FROM permissions ORDER BY code`
-      );
-      assert.deepEqual(rows.map((row) => row.code), [...permissionCodes].sort());
-      assert.equal(permissionCodes.length, 53);
-      assert.equal(superAdminRole.isSystem, true);
-      assert.equal(superAdminRole.isActive, true);
-      assert.deepEqual(
-        superAdminRole.rolePermissions.map((grant) => grant.permissionCode).sort(),
-        [...permissionCodes].sort()
-      );
-      assert.equal(permissionAssignmentSchema.safeParse(["products.update"]).success, false);
-      assert.equal(permissionAssignmentSchema.safeParse(["hcp_requests.create"]).success, false);
-      assert.equal(permissionAssignmentSchema.safeParse(["products.all"]).success, false);
-      const loadedRole = await AppDataSource.getRepository(Role).findOneOrFail({
-        where: { id: editorRole.id },
-        relations: { rolePermissions: true }
-      });
-      assert.deepEqual(
-        loadedRole.rolePermissions.map((grant) => grant.permissionCode).sort(),
-        ["products.update", "products.view"]
-      );
-      await assert.rejects(() => AppDataSource.query(
-        `INSERT INTO role_permissions (role_id, permission_code) VALUES ($1, $2)`,
-        [editorRole.id, "products.view"]
-      ));
-      await assert.rejects(() => AppDataSource.query(
-        `INSERT INTO role_permissions (role_id, permission_code) VALUES ($1, $2)`,
-        [randomUUID(), "products.view"]
-      ));
-      await assert.rejects(() => AppDataSource.query(
-        `INSERT INTO role_permissions (role_id, permission_code) VALUES ($1, $2)`,
-        [editorRole.id, "unknown.view"]
-      ));
-    });
+    await t.test(
+      "database catalogue equals shared keys and rejects invalid assignments",
+      async () => {
+        const rows: { code: string }[] = await AppDataSource.query(
+          `SELECT code FROM permissions ORDER BY code`,
+        );
+        assert.deepEqual(
+          rows.map((row) => row.code),
+          [...permissionCodes].sort(),
+        );
+        assert.equal(permissionCodes.length, 53);
+        assert.equal(superAdminRole.isSystem, true);
+        assert.equal(superAdminRole.isActive, true);
+        assert.deepEqual(
+          superAdminRole.rolePermissions
+            .map((grant) => grant.permissionCode)
+            .sort(),
+          [...permissionCodes].sort(),
+        );
+        assert.equal(
+          permissionAssignmentSchema.safeParse(["products.update"]).success,
+          false,
+        );
+        assert.equal(
+          permissionAssignmentSchema.safeParse(["hcp_requests.create"]).success,
+          false,
+        );
+        assert.equal(
+          permissionAssignmentSchema.safeParse(["products.all"]).success,
+          false,
+        );
+        const loadedRole = await AppDataSource.getRepository(
+          Role,
+        ).findOneOrFail({
+          where: { id: editorRole.id },
+          relations: { rolePermissions: true },
+        });
+        assert.deepEqual(
+          loadedRole.rolePermissions
+            .map((grant) => grant.permissionCode)
+            .sort(),
+          ["products.update", "products.view"],
+        );
+        await assert.rejects(() =>
+          AppDataSource.query(
+            `INSERT INTO role_permissions (role_id, permission_code) VALUES ($1, $2)`,
+            [editorRole.id, "products.view"],
+          ),
+        );
+        await assert.rejects(() =>
+          AppDataSource.query(
+            `INSERT INTO role_permissions (role_id, permission_code) VALUES ($1, $2)`,
+            [randomUUID(), "products.view"],
+          ),
+        );
+        await assert.rejects(() =>
+          AppDataSource.query(
+            `INSERT INTO role_permissions (role_id, permission_code) VALUES ($1, $2)`,
+            [editorRole.id, "unknown.view"],
+          ),
+        );
+      },
+    );
 
-    await t.test("missing/invalid identities fail closed; public registration has no grants", async () => {
-      assert.equal((await request("/api/v1/users")).status, 401);
-      assert.equal((await request("/api/v1/roles", "invalid-token")).status, 401);
-      assert.equal((await request("/api/v1/users", viewerToken)).status, 403);
-      const registered = await request("/api/v1/auth/register", undefined, "POST", {
-        name: "Registration Fixture",
-        email: `${randomUUID()}@example.invalid`,
-        password: randomUUID()
-      });
-      assert.equal(registered.status, 201);
-      assert.deepEqual(registered.body.data.user.permissions, []);
-      assert.equal((await request("/api/v1/admin/products", registered.body.data.token)).status, 403);
-    });
+    await t.test(
+      "missing/invalid identities fail closed; public registration has no grants",
+      async () => {
+        assert.equal((await request("/api/v1/users")).status, 401);
+        assert.equal(
+          (await request("/api/v1/roles", "invalid-token")).status,
+          401,
+        );
+        assert.equal((await request("/api/v1/users", viewerToken)).status, 403);
+        const registered = await request(
+          "/api/v1/auth/register",
+          undefined,
+          "POST",
+          {
+            name: "Registration Fixture",
+            email: `${randomUUID()}@example.invalid`,
+            password: randomUUID(),
+          },
+        );
+        assert.equal(registered.status, 201);
+        assert.deepEqual(registered.body.data.user.permissions, []);
+        assert.equal(
+          (await request("/api/v1/admin/products", registered.body.data.token))
+            .status,
+          403,
+        );
+      },
+    );
 
     await t.test("viewer, editor, multiple and inactive roles", async () => {
-      assert.equal((await request("/api/v1/admin/products", viewerToken)).status, 200);
-      assert.equal((await request("/api/v1/admin/products/1", viewerToken, "PUT", {})).status, 403);
-      assert.equal((await request("/api/v1/admin/products", editorToken, "POST", {})).status, 403);
-      assert.equal((await request("/api/v1/admin/products/1", editorToken, "DELETE")).status, 403);
-      assert.notEqual((await request("/api/v1/admin/products/1", editorToken, "PUT", {})).status, 403);
-      assert.equal((await request("/api/v1/admin/products", multiToken)).status, 200);
-      assert.equal((await request("/api/v1/admin/product-categories", multiToken)).status, 200);
-      assert.equal((await request("/api/v1/admin/products", inactiveToken)).status, 403);
-      assert.equal((await request("/api/v1/admin/products", noGrantToken)).status, 403);
-    });
-
-    await t.test("same-token revocation and browser-supplied grants cannot authorize", async () => {
-      assert.equal((await request("/api/v1/admin/products", viewerToken)).status, 200);
-      await AppDataSource.getRepository(RolePermission).delete({
-        roleId: viewerRole.id,
-        permissionCode: "products.view"
-      });
-      assert.equal((await request("/api/v1/admin/products", viewerToken)).status, 403);
-      assert.equal((await request("/api/v1/admin/products", viewerToken, "POST", {
-        permissions: ["products.create"]
-      })).status, 403);
-      assert.equal((await request("/api/v1/admin/products", multiToken)).status, 403);
-      assert.equal((await request("/api/v1/admin/product-categories", multiToken)).status, 200);
-      await AppDataSource.getRepository(Role).update(categoryRole.id, { isActive: false });
-      assert.equal((await request("/api/v1/admin/product-categories", multiToken)).status, 403);
-    });
-
-    await t.test("admin CRUD, protected roles, assigned roles and delegation", async () => {
-      assert.equal((await request("/api/v1/users", adminTokenA)).status, 200);
-      assert.equal((await request("/api/v1/roles", adminTokenA)).status, 200);
-      assert.equal((await request("/api/v1/permissions", adminTokenA)).status, 200);
-      const created = await request("/api/v1/roles", adminTokenA, "POST", {
-        name: `managed_${suffix}`,
-        label: "Managed Fixture",
-        permissions: ["products.view"]
-      });
-      assert.equal(created.status, 201);
-      const roleId = created.body.data.id;
-      assert.equal((await request(`/api/v1/roles/${roleId}`, adminTokenA, "PATCH", {
-        label: "Updated Fixture",
-        permissions: ["products.view", "products.update"]
-      })).status, 200);
-      assert.equal((await request(`/api/v1/roles/${roleId}`, adminTokenA)).body.data.permissions.length, 2);
-      assert.equal((await request(`/api/v1/roles/${roleId}`, adminTokenA, "PATCH", {
-        label: "Should Roll Back",
-        permissions: ["products.not_real"]
-      })).status, 400);
-      assert.equal((await request(`/api/v1/roles/${roleId}`, adminTokenA)).body.data.label, "Updated Fixture");
-      assert.equal((await request(`/api/v1/roles/${adminRole.id}`, adminTokenA, "PATCH", { isActive: false })).status, 409);
-      assert.equal((await request(`/api/v1/roles/${defaultRole.id}`, adminTokenA, "DELETE")).status, 409);
-      assert.equal((await request(`/api/v1/roles/${viewerRole.id}`, adminTokenA, "DELETE")).status, 409);
-      assert.equal((await request(`/api/v1/roles/${roleId}`, adminTokenA, "DELETE")).status, 200);
-      assert.equal((await request(`/api/v1/users/${adminA.id}/roles`, viewerToken, "PUT", { roles: [] })).status, 403);
-    });
-
-    await t.test("delegated role manager cannot grant beyond own set or replace stronger roles", async () => {
-      const managerRole = await fixtureRole(`manager_${suffix}`, [
-        "roles.view", "roles.create", "roles.update", "roles.delete",
-        "cms_staff.view", "cms_staff.update", "products.view"
-      ]);
-      const { token: managerToken } = await fixtureUser([managerRole]);
-      const weakRole = await request("/api/v1/roles", managerToken, "POST", {
-        name: `weak_${suffix}`,
-        label: "Weak Fixture",
-        permissions: ["products.view"]
-      });
-      assert.equal(weakRole.status, 201);
-      assert.equal((await request("/api/v1/roles", managerToken, "POST", {
-        name: `overreach_${suffix}`,
-        label: "Overreach",
-        permissions: ["products.view", "products.update"]
-      })).status, 403);
-      assert.equal((await request(`/api/v1/roles/${editorRole.id}`, managerToken, "PATCH", {
-        label: "Overreach"
-      })).status, 403);
-      const { user: editorUser } = await fixtureUser([editorRole]);
-      assert.equal((await request(`/api/v1/users/${editorUser.id}/roles`, managerToken, "PUT", {
-        roles: [weakRole.body.data.name]
-      })).status, 403);
-      assert.equal((await request(`/api/v1/users/${adminA.id}/roles`, managerToken, "PUT", {
-        roles: [weakRole.body.data.name]
-      })).status, 403);
-      assert.equal((await request(`/api/v1/roles/${weakRole.body.data.id}`, managerToken, "DELETE")).status, 200);
-    });
-
-    await t.test("superadmin is protected and only a holder can assign it", async () => {
-      const { user: superAdminUser, token: superAdminToken } = await fixtureUser([superAdminRole]);
-      await AppDataSource.query(
-        `DELETE FROM user_roles WHERE role_id = $1 AND user_id <> $2`,
-        [superAdminRole.id, superAdminUser.id]
+      assert.equal(
+        (await request("/api/v1/admin/products", viewerToken)).status,
+        200,
       );
-      const { user: recipient } = await fixtureUser([defaultRole]);
-      assert.equal((await request("/api/v1/users", superAdminToken)).status, 200);
-      const listed = await request("/api/v1/roles?q=superadmin", superAdminToken);
-      assert.equal(listed.status, 200);
-      assert.equal(listed.body.data[0].name, "superadmin");
-      assert.equal(listed.body.data[0].permissions.length, permissionCodes.length);
-      assert.equal((await request(`/api/v1/users/${recipient.id}/roles`, adminTokenA, "PUT", {
-        roles: ["user", "superadmin"]
-      })).status, 403);
-      assert.equal((await request("/api/v1/users", adminTokenA, "POST", {
-        name: "Unapproved Superadmin",
-        email: `${randomUUID()}@example.invalid`,
-        roles: ["superadmin"]
-      })).status, 403);
-      assert.equal((await request("/api/v1/roles", superAdminToken, "POST", {
-        name: "superadmin",
-        label: "Replacement"
-      })).status, 409);
-      assert.equal((await request(`/api/v1/roles/${superAdminRole.id}`, superAdminToken, "PATCH", {
-        isActive: false
-      })).status, 409);
-      assert.equal((await request(`/api/v1/roles/${superAdminRole.id}`, superAdminToken, "DELETE")).status, 409);
-      assert.equal((await request(`/api/v1/users/${recipient.id}/roles`, superAdminToken, "PUT", {
-        roles: ["user", "superadmin"]
-      })).status, 200);
-      assert.equal((await request(`/api/v1/users/${recipient.id}/roles`, superAdminToken, "PUT", {
-        roles: ["user"]
-      })).status, 200);
-      const created = await request("/api/v1/users", superAdminToken, "POST", {
-        name: "Approved Superadmin",
-        email: `${randomUUID()}@example.invalid`,
-        roles: ["superadmin"]
-      });
-      assert.equal(created.status, 201);
-      assert.equal((await request(`/api/v1/users/${created.body.data.id}/roles`, superAdminToken, "PUT", {
-        roles: ["user"]
-      })).status, 200);
-      assert.equal((await request(`/api/v1/users/${superAdminUser.id}/roles`, superAdminToken, "PUT", {
-        roles: ["user"]
-      })).status, 409);
+      assert.equal(
+        (await request("/api/v1/admin/products/1", viewerToken, "PUT", {}))
+          .status,
+        403,
+      );
+      assert.equal(
+        (await request("/api/v1/admin/products", editorToken, "POST", {}))
+          .status,
+        403,
+      );
+      assert.equal(
+        (await request("/api/v1/admin/products/1", editorToken, "DELETE"))
+          .status,
+        403,
+      );
+      assert.notEqual(
+        (await request("/api/v1/admin/products/1", editorToken, "PUT", {}))
+          .status,
+        403,
+      );
+      assert.equal(
+        (await request("/api/v1/admin/products", multiToken)).status,
+        200,
+      );
+      assert.equal(
+        (await request("/api/v1/admin/product-categories", multiToken)).status,
+        200,
+      );
+      assert.equal(
+        (await request("/api/v1/admin/products", inactiveToken)).status,
+        403,
+      );
+      assert.equal(
+        (await request("/api/v1/admin/products", waitingStaffToken)).status,
+        403,
+      );
+      assert.equal(
+        (await request("/api/v1/admin/products", disabledStaffToken)).status,
+        403,
+      );
+      assert.equal(
+        (await request("/api/v1/admin/products", noGrantToken)).status,
+        403,
+      );
     });
 
-    await t.test("concurrent last-admin removals preserve one assignment", async () => {
-      await AppDataSource.query(
-        `DELETE FROM user_roles WHERE role_id = $1 AND user_id NOT IN ($2, $3)`,
-        [adminRole.id, adminA.id, adminB.id]
-      );
-      const outcomes = await Promise.all([
-        request(`/api/v1/users/${adminA.id}/roles`, adminTokenA, "PUT", { roles: ["user"] }),
-        request(`/api/v1/users/${adminB.id}/roles`, adminTokenB, "PUT", { roles: ["user"] })
-      ]);
-      assert.deepEqual(outcomes.map((item) => item.status).sort(), [200, 409]);
-      const [{ count }] = await AppDataSource.query(
-        `SELECT COUNT(*)::int AS count FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE r.name = 'admin'`
-      );
-      assert.equal(count, 1);
-    });
+    await t.test(
+      "same-token revocation and browser-supplied grants cannot authorize",
+      async () => {
+        assert.equal(
+          (await request("/api/v1/admin/products", viewerToken)).status,
+          200,
+        );
+        await AppDataSource.getRepository(RolePermission).delete({
+          roleId: viewerRole.id,
+          permissionCode: "products.view",
+        });
+        assert.equal(
+          (await request("/api/v1/admin/products", viewerToken)).status,
+          403,
+        );
+        assert.equal(
+          (
+            await request("/api/v1/admin/products", viewerToken, "POST", {
+              permissions: ["products.create"],
+            })
+          ).status,
+          403,
+        );
+        assert.equal(
+          (await request("/api/v1/admin/products", multiToken)).status,
+          403,
+        );
+        assert.equal(
+          (await request("/api/v1/admin/product-categories", multiToken))
+            .status,
+          200,
+        );
+        await AppDataSource.getRepository(Role).update(categoryRole.id, {
+          isActive: false,
+        });
+        assert.equal(
+          (await request("/api/v1/admin/product-categories", multiToken))
+            .status,
+          403,
+        );
+      },
+    );
+
+    await t.test(
+      "admin CRUD, protected roles, assigned roles and delegation",
+      async () => {
+        assert.equal((await request("/api/v1/users", adminTokenA)).status, 200);
+        assert.equal((await request("/api/v1/roles", adminTokenA)).status, 200);
+        assert.equal(
+          (await request("/api/v1/permissions", adminTokenA)).status,
+          200,
+        );
+        const created = await request("/api/v1/roles", adminTokenA, "POST", {
+          name: `managed_${suffix}`,
+          label: "Managed Fixture",
+          permissions: ["products.view"],
+        });
+        assert.equal(created.status, 201);
+        const roleId = created.body.data.id;
+        assert.equal(
+          (
+            await request(`/api/v1/roles/${roleId}`, adminTokenA, "PATCH", {
+              label: "Updated Fixture",
+              permissions: ["products.view", "products.update"],
+            })
+          ).status,
+          200,
+        );
+        assert.equal(
+          (await request(`/api/v1/roles/${roleId}`, adminTokenA)).body.data
+            .permissions.length,
+          2,
+        );
+        assert.equal(
+          (
+            await request(`/api/v1/roles/${roleId}`, adminTokenA, "PATCH", {
+              label: "Should Roll Back",
+              permissions: ["products.not_real"],
+            })
+          ).status,
+          400,
+        );
+        assert.equal(
+          (await request(`/api/v1/roles/${roleId}`, adminTokenA)).body.data
+            .label,
+          "Updated Fixture",
+        );
+        assert.equal(
+          (
+            await request(
+              `/api/v1/roles/${adminRole.id}`,
+              adminTokenA,
+              "PATCH",
+              { isActive: false },
+            )
+          ).status,
+          409,
+        );
+        assert.equal(
+          (
+            await request(
+              `/api/v1/roles/${defaultRole.id}`,
+              adminTokenA,
+              "DELETE",
+            )
+          ).status,
+          409,
+        );
+        assert.equal(
+          (
+            await request(
+              `/api/v1/roles/${viewerRole.id}`,
+              adminTokenA,
+              "DELETE",
+            )
+          ).status,
+          409,
+        );
+        assert.equal(
+          (await request(`/api/v1/roles/${roleId}`, adminTokenA, "DELETE"))
+            .status,
+          200,
+        );
+        assert.equal(
+          (
+            await request(
+              `/api/v1/users/${adminA.id}/roles`,
+              viewerToken,
+              "PUT",
+              { roles: [] },
+            )
+          ).status,
+          403,
+        );
+      },
+    );
+
+    await t.test(
+      "delegated role manager cannot grant beyond own set or replace stronger roles",
+      async () => {
+        const managerRole = await fixtureRole(`manager_${suffix}`, [
+          "roles.view",
+          "roles.create",
+          "roles.update",
+          "roles.delete",
+          "cms_staff.view",
+          "cms_staff.update",
+          "products.view",
+        ]);
+        const { token: managerToken } = await fixtureUser([managerRole]);
+        const weakRole = await request("/api/v1/roles", managerToken, "POST", {
+          name: `weak_${suffix}`,
+          label: "Weak Fixture",
+          permissions: ["products.view"],
+        });
+        assert.equal(weakRole.status, 201);
+        assert.equal(
+          (
+            await request("/api/v1/roles", managerToken, "POST", {
+              name: `overreach_${suffix}`,
+              label: "Overreach",
+              permissions: ["products.view", "products.update"],
+            })
+          ).status,
+          403,
+        );
+        assert.equal(
+          (
+            await request(
+              `/api/v1/roles/${editorRole.id}`,
+              managerToken,
+              "PATCH",
+              {
+                label: "Overreach",
+              },
+            )
+          ).status,
+          403,
+        );
+        const { user: editorUser } = await fixtureUser([editorRole]);
+        assert.equal(
+          (
+            await request(
+              `/api/v1/users/${editorUser.id}/roles`,
+              managerToken,
+              "PUT",
+              {
+                roles: [weakRole.body.data.name],
+              },
+            )
+          ).status,
+          403,
+        );
+        assert.equal(
+          (
+            await request(
+              `/api/v1/users/${adminA.id}/roles`,
+              managerToken,
+              "PUT",
+              {
+                roles: [weakRole.body.data.name],
+              },
+            )
+          ).status,
+          403,
+        );
+        assert.equal(
+          (
+            await request(
+              `/api/v1/roles/${weakRole.body.data.id}`,
+              managerToken,
+              "DELETE",
+            )
+          ).status,
+          200,
+        );
+      },
+    );
+
+    await t.test(
+      "superadmin is protected and only a holder can assign it",
+      async () => {
+        const { user: superAdminUser, token: superAdminToken } =
+          await fixtureUser([superAdminRole]);
+        await AppDataSource.query(
+          `DELETE FROM user_roles WHERE role_id = $1 AND user_id NOT IN ($2, $3)`,
+          [superAdminRole.id, superAdminUser.id, superAdminActor.id],
+        );
+        const { user: recipient } = await fixtureUser([defaultRole]);
+        assert.equal(
+          (await request("/api/v1/users", superAdminToken)).status,
+          200,
+        );
+        const listed = await request(
+          "/api/v1/roles?q=superadmin",
+          superAdminToken,
+        );
+        assert.equal(listed.status, 200);
+        assert.equal(listed.body.data[0].name, "superadmin");
+        assert.equal(
+          listed.body.data[0].permissions.length,
+          permissionCodes.length,
+        );
+        assert.equal(
+          (
+            await request(
+              `/api/v1/users/${recipient.id}/roles`,
+              adminTokenA,
+              "PUT",
+              {
+                roles: ["user", "superadmin"],
+              },
+            )
+          ).status,
+          403,
+        );
+        assert.equal(
+          (
+            await request("/api/v1/users", adminTokenA, "POST", {
+              name: "Unapproved Superadmin",
+              email: `${randomUUID()}@example.invalid`,
+              roles: ["superadmin"],
+            })
+          ).status,
+          403,
+        );
+        assert.equal(
+          (
+            await request("/api/v1/roles", superAdminToken, "POST", {
+              name: "superadmin",
+              label: "Replacement",
+            })
+          ).status,
+          409,
+        );
+        assert.equal(
+          (
+            await request(
+              `/api/v1/roles/${superAdminRole.id}`,
+              superAdminToken,
+              "PATCH",
+              {
+                isActive: false,
+              },
+            )
+          ).status,
+          409,
+        );
+        assert.equal(
+          (
+            await request(
+              `/api/v1/roles/${superAdminRole.id}`,
+              superAdminToken,
+              "DELETE",
+            )
+          ).status,
+          409,
+        );
+        assert.equal(
+          (
+            await request(
+              `/api/v1/users/${recipient.id}/roles`,
+              superAdminToken,
+              "PUT",
+              {
+                roles: ["user", "superadmin"],
+              },
+            )
+          ).status,
+          200,
+        );
+        assert.equal(
+          (
+            await request(
+              `/api/v1/users/${recipient.id}/roles`,
+              superAdminToken,
+              "PUT",
+              {
+                roles: ["user"],
+              },
+            )
+          ).status,
+          200,
+        );
+        const created = await request(
+          "/api/v1/users",
+          superAdminToken,
+          "POST",
+          {
+            name: "Approved Superadmin",
+            email: `${randomUUID()}@example.invalid`,
+            roles: ["superadmin"],
+          },
+        );
+        assert.equal(created.status, 201);
+        assert.equal(
+          (
+            await request(
+              `/api/v1/users/${created.body.data.id}/roles`,
+              superAdminToken,
+              "PUT",
+              {
+                roles: ["user"],
+              },
+            )
+          ).status,
+          200,
+        );
+        assert.equal(
+          (
+            await request(
+              `/api/v1/users/${superAdminUser.id}/roles`,
+              superAdminToken,
+              "PUT",
+              {
+                roles: ["user"],
+              },
+            )
+          ).status,
+          409,
+        );
+      },
+    );
+
+    await t.test(
+      "concurrent last-admin removals preserve one eligible assignment",
+      async () => {
+        await AppDataSource.query(
+          `DELETE FROM user_roles WHERE role_id = $1 AND user_id NOT IN ($2, $3)`,
+          [adminRole.id, adminA.id, adminB.id],
+        );
+        assert.equal(
+          (
+            await request(
+              `/api/v1/users/${adminA.id}/roles`,
+              adminTokenA,
+              "PUT",
+              {
+                roles: ["user"],
+              },
+            )
+          ).status,
+          409,
+        );
+        await AppDataSource.query(
+          `DELETE FROM user_roles WHERE role_id = $1 AND user_id NOT IN ($2, $3)`,
+          [adminRole.id, adminA.id, adminB.id],
+        );
+        const outcomes = await Promise.all([
+          request(
+            `/api/v1/users/${adminA.id}/roles`,
+            superAdminActorToken,
+            "PUT",
+            { roles: ["user"] },
+          ),
+          request(
+            `/api/v1/users/${adminB.id}/roles`,
+            superAdminActorToken,
+            "PUT",
+            { roles: ["user"] },
+          ),
+        ]);
+        assert.deepEqual(
+          outcomes.map((item) => item.status).sort(),
+          [200, 409],
+        );
+        const [{ count }] = await AppDataSource.query(
+          `SELECT COUNT(*)::int AS count
+         FROM user_roles ur
+         JOIN roles r ON r.id = ur.role_id
+         JOIN staff_profiles sp ON sp.user_id = ur.user_id
+         WHERE r.name = 'admin'
+           AND sp.is_enabled = TRUE
+           AND sp.onboarding_state = 'active'
+           AND sp.removed_at IS NULL`,
+        );
+        assert.equal(count, 1);
+      },
+    );
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await AppDataSource.destroy();
