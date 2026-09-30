@@ -46,7 +46,7 @@ export class CreateStaffProfiles1790202538611 implements MigrationInterface {
         NULL,
         TRUE,
         'active',
-        COALESCE("users"."email_verified_at", now()),
+        COALESCE("users"."emailVerifiedAt", now()),
         now(),
         now()
       FROM "users"
