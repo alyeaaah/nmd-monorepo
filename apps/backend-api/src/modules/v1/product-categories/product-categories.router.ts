@@ -4,11 +4,14 @@ import { requirePermissions } from "../../../middlewares/require-auth";
 import {
   createProductCategorySchema,
   productCategoryIdParamSchema,
-  updateProductCategorySchema
+  productCategoryListQuerySchema,
+  updateProductCategorySchema,
 } from "./product-categories.schema";
 import {
+  ProductCategoryServiceError,
   productCategoriesService,
-  toProductCategoryDto
+  toProductCategoryDto,
+  toProductCategoryOptionDto,
 } from "./product-categories.service";
 
 export const productCategoriesRouter = Router();
@@ -33,39 +36,104 @@ async function findCategoryOr404(id: string, res: Response) {
   return category;
 }
 
-productCategoriesRouter.get("/", requirePermissions("product_categories.view"), async (_req: Request, res: Response, next: NextFunction) => {
-  try {
-    const categories = await productCategoriesService.findAll();
-    return res.json({ data: categories.map(toProductCategoryDto) });
-  } catch (err) {
-    return next(err);
+function handleProductCategoryError(
+  err: unknown,
+  res: Response,
+  next: NextFunction,
+) {
+  if (err instanceof ProductCategoryServiceError) {
+    return res.status(err.status).json({ error: err.message });
   }
-});
 
-productCategoriesRouter.get("/:id", requirePermissions("product_categories.view"), async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const category = await findCategoryOr404(req.params.id, res);
-    if (!category) return;
+  return next(err);
+}
 
-    return res.json({ data: toProductCategoryDto(category) });
-  } catch (err) {
-    return next(err);
-  }
-});
+function canAccessCategoryOptions(req: Request) {
+  const permissions = new Set(req.authContext?.permissions ?? []);
+  return (
+    permissions.has("products.create") || permissions.has("products.update")
+  );
+}
 
-productCategoriesRouter.post("/", requirePermissions("product_categories.create"), async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const parsed = createProductCategorySchema.safeParse(req.body);
-    if (!parsed.success) return validationError(res, parsed.error.issues);
+productCategoriesRouter.get(
+  "/",
+  requirePermissions("product_categories.view"),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsed = productCategoryListQuerySchema.safeParse(req.query);
+      if (!parsed.success) return validationError(res, parsed.error.issues);
 
-    const category = await productCategoriesService.create(parsed.data);
-    return res.status(201).json({ data: toProductCategoryDto(category) });
-  } catch (err) {
-    return next(err);
-  }
-});
+      const { categories, total } = await productCategoriesService.findPage(
+        parsed.data,
+      );
+      return res.json({
+        data: categories.map(toProductCategoryDto),
+        meta: {
+          page: parsed.data.page,
+          pageSize: parsed.data.pageSize,
+          total,
+        },
+      });
+    } catch (err) {
+      return handleProductCategoryError(err, res, next);
+    }
+  },
+);
 
-productCategoriesRouter.put("/:id", requirePermissions("product_categories.update"), async (req: Request, res: Response, next: NextFunction) => {
+productCategoriesRouter.get(
+  "/options",
+  requirePermissions("products.view"),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      if (!canAccessCategoryOptions(req)) {
+        return res.status(403).json({ error: "Insufficient permissions" });
+      }
+
+      const parsed = productCategoryListQuerySchema.safeParse(req.query);
+      if (!parsed.success) return validationError(res, parsed.error.issues);
+
+      const categories = await productCategoriesService.listOptions(
+        parsed.data,
+      );
+      return res.json({ data: categories.map(toProductCategoryOptionDto) });
+    } catch (err) {
+      return handleProductCategoryError(err, res, next);
+    }
+  },
+);
+
+productCategoriesRouter.get(
+  "/:id",
+  requirePermissions("product_categories.view"),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const category = await findCategoryOr404(req.params.id, res);
+      if (!category) return;
+
+      return res.json({ data: toProductCategoryDto(category) });
+    } catch (err) {
+      return handleProductCategoryError(err, res, next);
+    }
+  },
+);
+
+productCategoriesRouter.post(
+  "/",
+  requirePermissions("product_categories.create"),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsed = createProductCategorySchema.safeParse(req.body);
+      if (!parsed.success) return validationError(res, parsed.error.issues);
+
+      const category = await productCategoriesService.create(parsed.data);
+      return res.status(201).json({ data: toProductCategoryDto(category) });
+    } catch (err) {
+      return handleProductCategoryError(err, res, next);
+    }
+  },
+);
+
+async function updateCategory(req: Request, res: Response, next: NextFunction) {
   try {
     const category = await findCategoryOr404(req.params.id, res);
     if (!category) return;
@@ -73,21 +141,40 @@ productCategoriesRouter.put("/:id", requirePermissions("product_categories.updat
     const parsed = updateProductCategorySchema.safeParse(req.body);
     if (!parsed.success) return validationError(res, parsed.error.issues);
 
-    const updatedCategory = await productCategoriesService.update(category, parsed.data);
+    const updatedCategory = await productCategoriesService.update(
+      category,
+      parsed.data,
+    );
     return res.json({ data: toProductCategoryDto(updatedCategory) });
   } catch (err) {
-    return next(err);
+    return handleProductCategoryError(err, res, next);
   }
-});
+}
 
-productCategoriesRouter.delete("/:id", requirePermissions("product_categories.delete"), async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const category = await findCategoryOr404(req.params.id, res);
-    if (!category) return;
+productCategoriesRouter.put(
+  "/:id",
+  requirePermissions("product_categories.update"),
+  updateCategory,
+);
+productCategoriesRouter.patch(
+  "/:id",
+  requirePermissions("product_categories.update"),
+  updateCategory,
+);
 
-    const deletedCategory = await productCategoriesService.softDelete(category);
-    return res.json({ data: toProductCategoryDto(deletedCategory) });
-  } catch (err) {
-    return next(err);
-  }
-});
+productCategoriesRouter.delete(
+  "/:id",
+  requirePermissions("product_categories.delete"),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const category = await findCategoryOr404(req.params.id, res);
+      if (!category) return;
+
+      const deletedCategory =
+        await productCategoriesService.softDelete(category);
+      return res.json({ data: toProductCategoryDto(deletedCategory) });
+    } catch (err) {
+      return handleProductCategoryError(err, res, next);
+    }
+  },
+);

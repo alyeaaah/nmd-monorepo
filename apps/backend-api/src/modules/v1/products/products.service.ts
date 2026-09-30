@@ -1,25 +1,26 @@
 import crypto from "node:crypto";
-import { IsNull } from "typeorm";
+import { type EntityManager, IsNull } from "typeorm";
 import { AppDataSource } from "../../../config/data-source";
 import { Product, type ProductDosage } from "../../../entities/Product";
-import { ProductCategory } from "../../../entities/ProductCategory";
 import { ProductImage } from "../../../entities/ProductImage";
 import { ProductWarning } from "../../../entities/ProductWarning";
 import type {
   CreateProductRequest,
   ProductDto,
-  UpdateProductRequest
+  UpdateProductRequest,
 } from "@repo/shared-schema";
 import { toProductCategoryDto } from "../product-categories/product-categories.service";
+import { lockCategoryForUpdate } from "../product-categories/product-categories.service";
 
 const productRepository = () => AppDataSource.getRepository(Product);
-const categoryRepository = () => AppDataSource.getRepository(ProductCategory);
 
-function normalizeDosages(dosages?: CreateProductRequest["dosages"]): ProductDosage[] {
+function normalizeDosages(
+  dosages?: CreateProductRequest["dosages"],
+): ProductDosage[] {
   return (dosages ?? []).map((dosage) => ({
     id: dosage.id ?? crypto.randomUUID(),
     label_title: dosage.labelTitle,
-    description: dosage.description
+    description: dosage.description,
   }));
 }
 
@@ -27,7 +28,7 @@ function toDosageDto(dosage: ProductDosage) {
   return {
     id: dosage.id,
     labelTitle: dosage.label_title,
-    description: dosage.description
+    description: dosage.description,
   };
 }
 
@@ -36,8 +37,8 @@ function createImages(images?: CreateProductRequest["images"]) {
     AppDataSource.getRepository(ProductImage).create({
       imageUrl: image.imageUrl,
       isPrimary: image.isPrimary ?? false,
-      sortOrder: image.sortOrder ?? 0
-    })
+      sortOrder: image.sortOrder ?? 0,
+    }),
   );
 }
 
@@ -47,27 +48,30 @@ function createWarnings(warnings?: CreateProductRequest["warnings"]) {
       labelTitle: warning.labelTitle,
       status: warning.status,
       description: warning.description,
-      sortOrder: warning.sortOrder ?? 0
-    })
+      sortOrder: warning.sortOrder ?? 0,
+    }),
   );
 }
 
-async function assertCategoryExists(categoryId: string) {
-  const category = await categoryRepository().findOne({
-    where: { id: categoryId, deletedAt: IsNull() }
-  });
-
-  if (!category) {
+async function assertCategoryAssignable(
+  manager: EntityManager,
+  categoryId: string,
+) {
+  const category = await lockCategoryForUpdate(manager, categoryId);
+  if (!category || !category.status) {
     throw new Error("Product category not found");
   }
 
   return category;
 }
 
-async function reloadProduct(id: string) {
-  return productRepository().findOneOrFail({
+async function reloadProduct(
+  id: string,
+  manager: EntityManager = AppDataSource.manager,
+) {
+  return manager.getRepository(Product).findOneOrFail({
     where: { id },
-    relations: { category: true, images: true, warnings: true }
+    relations: { category: true, images: true, warnings: true },
   });
 }
 
@@ -93,7 +97,7 @@ export function toProductDto(product: Product): ProductDto {
         imageUrl: image.imageUrl,
         isPrimary: image.isPrimary,
         sortOrder: image.sortOrder,
-        createdAt: image.createdAt.toISOString()
+        createdAt: image.createdAt.toISOString(),
       })),
     warnings: (product.warnings ?? [])
       .slice()
@@ -104,11 +108,11 @@ export function toProductDto(product: Product): ProductDto {
         status: warning.status,
         description: warning.description,
         sortOrder: warning.sortOrder,
-        createdAt: warning.createdAt.toISOString()
+        createdAt: warning.createdAt.toISOString(),
       })),
     createdAt: product.createdAt.toISOString(),
     updatedAt: product.updatedAt.toISOString(),
-    deletedAt: product.deletedAt?.toISOString() ?? null
+    deletedAt: product.deletedAt?.toISOString() ?? null,
   };
 }
 
@@ -117,70 +121,84 @@ export const productsService = {
     return productRepository().find({
       where: { deletedAt: IsNull() },
       relations: { category: true, images: true, warnings: true },
-      order: { createdAt: "DESC" }
+      order: { createdAt: "DESC" },
     });
   },
 
   findById(id: string): Promise<Product | null> {
     return productRepository().findOne({
       where: { id, deletedAt: IsNull() },
-      relations: { category: true, images: true, warnings: true }
+      relations: { category: true, images: true, warnings: true },
     });
   },
 
   async create(input: CreateProductRequest): Promise<Product> {
-    await assertCategoryExists(input.categoryId);
+    return AppDataSource.transaction(async (manager) => {
+      await assertCategoryAssignable(manager, input.categoryId);
 
-    const product = productRepository().create({
-      categoryId: input.categoryId,
-      name: input.name,
-      dosageForm: input.dosageForm,
-      isActive: input.isActive ?? true,
-      indication: input.indication,
-      composition: input.composition,
-      package: input.package,
-      flavour: input.flavour ?? null,
-      atcClassification: input.atcClassification,
-      dosages: normalizeDosages(input.dosages),
-      images: createImages(input.images),
-      warnings: createWarnings(input.warnings)
+      const product = manager.getRepository(Product).create({
+        categoryId: input.categoryId,
+        name: input.name,
+        dosageForm: input.dosageForm,
+        isActive: input.isActive ?? true,
+        indication: input.indication,
+        composition: input.composition,
+        package: input.package,
+        flavour: input.flavour ?? null,
+        atcClassification: input.atcClassification,
+        dosages: normalizeDosages(input.dosages),
+        images: createImages(input.images),
+        warnings: createWarnings(input.warnings),
+      });
+
+      const savedProduct = await manager.getRepository(Product).save(product);
+      return reloadProduct(savedProduct.id, manager);
     });
-
-    const savedProduct = await productRepository().save(product);
-    return reloadProduct(savedProduct.id);
   },
 
-  async update(product: Product, input: UpdateProductRequest): Promise<Product> {
-    if (input.categoryId !== undefined) {
-      await assertCategoryExists(input.categoryId);
-      product.categoryId = input.categoryId;
-    }
-    if (input.name !== undefined) product.name = input.name;
-    if (input.dosageForm !== undefined) product.dosageForm = input.dosageForm;
-    if (input.isActive !== undefined) product.isActive = input.isActive;
-    if (input.indication !== undefined) product.indication = input.indication;
-    if (input.composition !== undefined) product.composition = input.composition;
-    if (input.package !== undefined) product.package = input.package;
-    if (input.flavour !== undefined) product.flavour = input.flavour;
-    if (input.atcClassification !== undefined) product.atcClassification = input.atcClassification;
-    if (input.dosages !== undefined) product.dosages = normalizeDosages(input.dosages);
+  async update(
+    product: Product,
+    input: UpdateProductRequest,
+  ): Promise<Product> {
+    return AppDataSource.transaction(async (manager) => {
+      if (input.categoryId !== undefined) {
+        await assertCategoryAssignable(manager, input.categoryId);
+        product.categoryId = input.categoryId;
+      }
+      if (input.name !== undefined) product.name = input.name;
+      if (input.dosageForm !== undefined) product.dosageForm = input.dosageForm;
+      if (input.isActive !== undefined) product.isActive = input.isActive;
+      if (input.indication !== undefined) product.indication = input.indication;
+      if (input.composition !== undefined)
+        product.composition = input.composition;
+      if (input.package !== undefined) product.package = input.package;
+      if (input.flavour !== undefined) product.flavour = input.flavour;
+      if (input.atcClassification !== undefined)
+        product.atcClassification = input.atcClassification;
+      if (input.dosages !== undefined)
+        product.dosages = normalizeDosages(input.dosages);
 
-    if (input.images !== undefined) {
-      await AppDataSource.getRepository(ProductImage).delete({ productId: product.id });
-      product.images = createImages(input.images);
-    }
+      if (input.images !== undefined) {
+        await manager
+          .getRepository(ProductImage)
+          .delete({ productId: product.id });
+        product.images = createImages(input.images);
+      }
 
-    if (input.warnings !== undefined) {
-      await AppDataSource.getRepository(ProductWarning).delete({ productId: product.id });
-      product.warnings = createWarnings(input.warnings);
-    }
+      if (input.warnings !== undefined) {
+        await manager
+          .getRepository(ProductWarning)
+          .delete({ productId: product.id });
+        product.warnings = createWarnings(input.warnings);
+      }
 
-    const savedProduct = await productRepository().save(product);
-    return reloadProduct(savedProduct.id);
+      const savedProduct = await manager.getRepository(Product).save(product);
+      return reloadProduct(savedProduct.id, manager);
+    });
   },
 
   async softDelete(product: Product): Promise<Product> {
     await productRepository().softRemove(product);
     return product;
-  }
+  },
 };
