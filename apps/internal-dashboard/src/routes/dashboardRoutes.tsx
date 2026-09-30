@@ -20,6 +20,7 @@ import { BlankDashboardPage } from "../pages/BlankDashboardPage";
 import { RoleCreatePage } from "../pages/roles/RoleCreatePage";
 import { RoleEditPage } from "../pages/roles/RoleEditPage";
 import { RoleListPage } from "../pages/roles/RoleListPage";
+import { StaffListPage } from "../pages/staff/StaffListPage";
 import { dashboardChildRouteItems } from "./dashboardRouteRegistry";
 
 export type DashboardRouteGroup =
@@ -95,10 +96,7 @@ export const dashboardRoutes = [
     permission: "cms_staff.view",
     icon: <TeamOutlined />,
     group: "Admin Management",
-    element: blankPage(
-      "CMS Staff",
-      "Manage dashboard staff access and account visibility.",
-    ),
+    element: <StaffListPage />,
   },
   {
     path: "/roles",
