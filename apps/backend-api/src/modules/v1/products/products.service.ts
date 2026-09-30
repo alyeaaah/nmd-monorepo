@@ -7,13 +7,32 @@ import { ProductWarning } from "../../../entities/ProductWarning";
 import type {
   CreateProductRequest,
   ProductDto,
+  ProductListItemDto,
+  ProductListQuery,
   PublishProductRequest,
   UpdateProductRequest,
 } from "@repo/shared-schema";
-import { toProductCategoryDto } from "../product-categories/product-categories.service";
-import { lockCategoryForUpdate } from "../product-categories/product-categories.service";
+import {
+  toProductCategoryDto,
+  toProductCategoryOptionDto,
+  lockCategoryForUpdate,
+} from "../product-categories/product-categories.service";
 
 const productRepository = () => AppDataSource.getRepository(Product);
+
+const DEFAULT_PRODUCT_LIST_QUERY: ProductListQuery = {
+  page: 1,
+  pageSize: 20,
+};
+
+export class ProductServiceError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
 
 function normalizeDosages(
   dosages?: CreateProductRequest["dosages"],
@@ -33,9 +52,12 @@ function toDosageDto(dosage: ProductDosage) {
   };
 }
 
-function createImages(images?: CreateProductRequest["images"]) {
+function createImages(
+  manager: EntityManager,
+  images?: CreateProductRequest["images"],
+) {
   return (images ?? []).map((image) =>
-    AppDataSource.getRepository(ProductImage).create({
+    manager.getRepository(ProductImage).create({
       imageUrl: image.imageUrl ?? null,
       isPrimary: image.isPrimary ?? false,
       sortOrder: image.sortOrder ?? 0,
@@ -43,15 +65,25 @@ function createImages(images?: CreateProductRequest["images"]) {
   );
 }
 
-function createWarnings(warnings?: CreateProductRequest["warnings"]) {
+function createWarnings(
+  manager: EntityManager,
+  warnings?: CreateProductRequest["warnings"],
+) {
   return (warnings ?? []).map((warning) =>
-    AppDataSource.getRepository(ProductWarning).create({
+    manager.getRepository(ProductWarning).create({
       labelTitle: warning.labelTitle ?? null,
       status: warning.status ?? null,
       description: warning.description ?? null,
       sortOrder: warning.sortOrder ?? 0,
     }),
   );
+}
+
+function assertSinglePrimaryImage(images?: CreateProductRequest["images"]) {
+  const primaries = (images ?? []).filter((image) => image.isPrimary);
+  if (primaries.length > 1) {
+    throw new ProductServiceError(400, "Only one image can be primary");
+  }
 }
 
 async function assertCategoryAssignable(
@@ -64,7 +96,7 @@ async function assertCategoryAssignable(
 
   const category = await lockCategoryForUpdate(manager, categoryId);
   if (!category || !category.status) {
-    throw new Error("Product category not found");
+    throw new ProductServiceError(400, "Product category not found");
   }
 
   return category;
@@ -123,6 +155,32 @@ export function toProductDto(product: Product): ProductDto {
   };
 }
 
+function primaryImageUrl(product: Product): string | null {
+  const images = (product.images ?? []).slice().sort((a, b) => {
+    if (a.isPrimary !== b.isPrimary) return a.isPrimary ? -1 : 1;
+    return a.sortOrder - b.sortOrder;
+  });
+  return images[0]?.imageUrl ?? null;
+}
+
+export function toProductListItemDto(product: Product): ProductListItemDto {
+  return {
+    id: product.id,
+    categoryId: product.categoryId ?? null,
+    category: product.category
+      ? toProductCategoryOptionDto(product.category)
+      : null,
+    name: product.name,
+    dosageForm: product.dosageForm ?? null,
+    publicationStatus: product.publicationStatus,
+    isActive: product.isActive,
+    primaryImageUrl: primaryImageUrl(product),
+    createdAt: product.createdAt.toISOString(),
+    updatedAt: product.updatedAt.toISOString(),
+    deletedAt: product.deletedAt?.toISOString() ?? null,
+  };
+}
+
 function applyDraftUpdates(
   product: Product,
   input: UpdateProductRequest,
@@ -145,22 +203,40 @@ function applyDraftUpdates(
   return product;
 }
 
-function applyChildUpdates(
+async function replaceChildCollections(
   product: Product,
   input: UpdateProductRequest,
   manager: EntityManager,
-): Product {
+): Promise<Product> {
   if (input.images !== undefined) {
-    manager.getRepository(ProductImage).delete({ productId: product.id });
-    product.images = createImages(input.images);
+    assertSinglePrimaryImage(input.images);
+    await manager.getRepository(ProductImage).delete({ productId: product.id });
+    product.images = createImages(manager, input.images);
   }
 
   if (input.warnings !== undefined) {
-    manager.getRepository(ProductWarning).delete({ productId: product.id });
-    product.warnings = createWarnings(input.warnings);
+    await manager
+      .getRepository(ProductWarning)
+      .delete({ productId: product.id });
+    product.warnings = createWarnings(manager, input.warnings);
   }
 
   return product;
+}
+
+function assertExpectedUpdatedAt(
+  product: Product,
+  expectedUpdatedAt?: string,
+): void {
+  if (!expectedUpdatedAt) return;
+
+  const current = product.updatedAt.toISOString();
+  if (current !== expectedUpdatedAt) {
+    throw new ProductServiceError(
+      409,
+      "Product was modified by another user; reload and retry",
+    );
+  }
 }
 
 function recordPublicationStatus(
@@ -173,12 +249,49 @@ function recordPublicationStatus(
 }
 
 export const productsService = {
-  findAll(): Promise<Product[]> {
-    return productRepository().find({
-      where: { deletedAt: IsNull() },
-      relations: { category: true, images: true, warnings: true },
-      order: { createdAt: "DESC" },
-    });
+  async findPage(
+    query: ProductListQuery = DEFAULT_PRODUCT_LIST_QUERY,
+  ): Promise<{ products: Product[]; total: number }> {
+    const normalizedQuery = { ...DEFAULT_PRODUCT_LIST_QUERY, ...query };
+
+    const queryBuilder = productRepository()
+      .createQueryBuilder("product")
+      .leftJoinAndSelect("product.category", "category")
+      .leftJoinAndSelect("product.images", "image")
+      .where("product.deleted_at IS NULL");
+
+    if (normalizedQuery.q) {
+      queryBuilder.andWhere("product.name ILIKE :q", {
+        q: `%${normalizedQuery.q}%`,
+      });
+    }
+
+    if (normalizedQuery.categoryId !== undefined) {
+      queryBuilder.andWhere("product.category_id = :categoryId", {
+        categoryId: normalizedQuery.categoryId,
+      });
+    }
+
+    if (normalizedQuery.publicationStatus !== undefined) {
+      queryBuilder.andWhere("product.publication_status = :publicationStatus", {
+        publicationStatus: normalizedQuery.publicationStatus,
+      });
+    }
+
+    if (normalizedQuery.isActive !== undefined) {
+      queryBuilder.andWhere("product.is_active = :isActive", {
+        isActive: normalizedQuery.isActive,
+      });
+    }
+
+    queryBuilder
+      .orderBy("product.created_at", "DESC")
+      .addOrderBy("product.id", "DESC")
+      .skip((normalizedQuery.page - 1) * normalizedQuery.pageSize)
+      .take(normalizedQuery.pageSize);
+
+    const [products, total] = await queryBuilder.getManyAndCount();
+    return { products, total };
   },
 
   findById(id: string): Promise<Product | null> {
@@ -189,6 +302,8 @@ export const productsService = {
   },
 
   async create(input: CreateProductRequest): Promise<Product> {
+    assertSinglePrimaryImage(input.images);
+
     return AppDataSource.transaction(async (manager) => {
       await assertCategoryAssignable(manager, input.categoryId);
 
@@ -206,8 +321,8 @@ export const productsService = {
         flavour: input.flavour ?? null,
         atcClassification: input.atcClassification ?? null,
         dosages: normalizeDosages(input.dosages),
-        images: createImages(input.images),
-        warnings: createWarnings(input.warnings),
+        images: createImages(manager, input.images),
+        warnings: createWarnings(manager, input.warnings),
       });
 
       const savedProduct = await manager.getRepository(Product).save(product);
@@ -219,13 +334,23 @@ export const productsService = {
     product: Product,
     input: UpdateProductRequest,
   ): Promise<Product> {
+    assertExpectedUpdatedAt(product, input.expectedUpdatedAt);
+
     return AppDataSource.transaction(async (manager) => {
       await assertCategoryAssignable(manager, input.categoryId);
 
-      applyDraftUpdates(product, input);
-      applyChildUpdates(product, input, manager);
+      const lockedProduct = await manager
+        .getRepository(Product)
+        .findOneOrFail({ where: { id: product.id } });
 
-      const savedProduct = await manager.getRepository(Product).save(product);
+      assertExpectedUpdatedAt(lockedProduct, input.expectedUpdatedAt);
+
+      applyDraftUpdates(lockedProduct, input);
+      await replaceChildCollections(lockedProduct, input, manager);
+
+      const savedProduct = await manager
+        .getRepository(Product)
+        .save(lockedProduct);
       return reloadProduct(savedProduct.id, manager);
     });
   },
@@ -234,14 +359,28 @@ export const productsService = {
     product: Product,
     input: PublishProductRequest,
   ): Promise<Product> {
+    assertExpectedUpdatedAt(product, input.expectedUpdatedAt);
+
     return AppDataSource.transaction(async (manager) => {
       await assertCategoryAssignable(manager, input.categoryId);
 
-      applyDraftUpdates(product, input as UpdateProductRequest);
-      applyChildUpdates(product, input as UpdateProductRequest, manager);
-      recordPublicationStatus(product, "PUBLISHED");
+      const lockedProduct = await manager
+        .getRepository(Product)
+        .findOneOrFail({ where: { id: product.id } });
 
-      const savedProduct = await manager.getRepository(Product).save(product);
+      assertExpectedUpdatedAt(lockedProduct, input.expectedUpdatedAt);
+
+      applyDraftUpdates(lockedProduct, input as UpdateProductRequest);
+      await replaceChildCollections(
+        lockedProduct,
+        input as UpdateProductRequest,
+        manager,
+      );
+      recordPublicationStatus(lockedProduct, "PUBLISHED");
+
+      const savedProduct = await manager
+        .getRepository(Product)
+        .save(lockedProduct);
       return reloadProduct(savedProduct.id, manager);
     });
   },
