@@ -23,6 +23,7 @@ import { RoleListPage } from "../pages/roles/RoleListPage";
 import { StaffCreatePage } from "../pages/staff/StaffCreatePage";
 import { StaffEditPage } from "../pages/staff/StaffEditPage";
 import { StaffListPage } from "../pages/staff/StaffListPage";
+import { ProductListPage } from "../pages/products/ProductListPage";
 import { dashboardChildRouteItems } from "./dashboardRouteRegistry";
 
 export type DashboardRouteGroup =
@@ -188,10 +189,7 @@ export const dashboardRoutes = [
     permission: "products.view",
     icon: <ProductOutlined />,
     group: "Product Management",
-    element: blankPage(
-      "Products",
-      "Product catalogue management will appear here.",
-    ),
+    element: <ProductListPage />,
   },
   {
     path: "/product-categories",
