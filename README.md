@@ -17,6 +17,14 @@ packages/
   shared-schema/       Shared Zod/Zodios API schemas and DTO types
 ```
 
+## Product/API planning contracts
+
+- Dashboard CMS Staff, Product Category, and Product Management decisions live
+  in [`docs/dashboard-module-contracts.md`](docs/dashboard-module-contracts.md).
+  Use this before implementing the follow-up staff/category/product issues so
+  pagination, lifecycle, draft/publish, MFA, and compatibility rules stay
+  consistent.
+
 ## Boundary rules (WAJIB dipatuhi)
 
 1. **`packages/ui`** berisi shared frontend-only code: presentational
@@ -28,7 +36,7 @@ packages/
 2. **`apps/*`** menangani routing, data fetching (`@tanstack/react-query`),
    state management (`zustand`/query cache), dan sesi/otentikasi konkret
    (memanggil endpoint `/me`, menyimpan token). `@repo/ui` hanya menyediakan
-   *shape* hook (`useSession`) dan util cookie generik — app yang mengisi
+   _shape_ hook (`useSession`) dan util cookie generik — app yang mengisi
    `fetchCurrentUser`.
 3. Seluruh inter-package dependency memakai `"workspace:*"` di
    `package.json` (lihat `apps/*/package.json` dan `packages/*/package.json`).
@@ -127,7 +135,7 @@ sebelum menjalankan dev server.
 
 ## Kenapa bukan Module Federation?
 
-Kedua app di-*build* dan di-*deploy* sebagai artifact terpisah sepenuhnya
+Kedua app di-_build_ dan di-_deploy_ sebagai artifact terpisah sepenuhnya
 (`.next/` vs `dist/`) — tidak ada runtime sharing/remote loading. Konsistensi
 visual & kode dicapai lewat package kecil yang benar-benar dipakai bersama
 (`ui` dan `shared-schema`), bukan lewat federated runtime module. Ini
