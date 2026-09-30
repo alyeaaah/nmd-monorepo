@@ -6,3 +6,178 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum dosage_form_enum {
+  tablet
+  syrup
+}
+
+enum publication_status_enum {
+  DRAFT
+  PUBLISHED
+}
+
+enum warning_status_enum {
+  CONSULT_DOCTOR
+  NOT_RECOMMENDED
+}
+
+model User {
+  id                   String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email                String        @unique(map: "IDX_users_email") @db.VarChar(255)
+  name                 String        @db.VarChar(255)
+  avatarUrl            String?       @db.VarChar(512) @map("avatarUrl")
+  passwordHash         String?       @db.VarChar(255) @map("passwordHash")
+  authProvider         String        @default("credentials") @db.VarChar(32) @map("authProvider")
+  googleId             String?       @db.VarChar(255) @map("googleId")
+  passwordResetTokenHash String?     @db.VarChar(255) @map("passwordResetTokenHash")
+  passwordResetExpiresAt DateTime?   @db.Timestamp(6) @map("passwordResetExpiresAt")
+  emailVerifiedAt      DateTime?     @db.Timestamp(6) @map("emailVerifiedAt")
+  createdAt            DateTime      @default(now()) @db.Timestamp(6) @map("created_at")
+  updatedAt            DateTime      @default(now()) @db.Timestamp(6) @map("updated_at")
+  roles                UserRole[]
+  staffProfile         StaffProfile?
+
+  @@index([googleId], map: "IDX_users_google_id")
+  @@map("users")
+}
+
+model StaffProfile {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId                String   @unique(map: "UQ_staff_profiles_user_id") @db.Uuid @map("user_id")
+  phone                 String?  @db.VarChar(32)
+  isEnabled             Boolean  @default(true) @map("is_enabled")
+  onboardingState       String   @default("waiting") @db.VarChar(16) @map("onboarding_state")
+  invitedAt             DateTime? @db.Timestamp(6) @map("invited_at")
+  invitationTokenHash   String?  @db.VarChar(64) @map("invitation_token_hash")
+  invitationExpiresAt   DateTime? @db.Timestamp(6) @map("invitation_expires_at")
+  invitationConsumedAt  DateTime? @db.Timestamp(6) @map("invitation_consumed_at")
+  acceptedAt            DateTime? @db.Timestamp(6) @map("accepted_at")
+  disabledAt            DateTime? @db.Timestamp(6) @map("disabled_at")
+  removedAt             DateTime? @db.Timestamp(6) @map("removed_at")
+  removalReason         String?  @map("removal_reason")
+  createdAt             DateTime @default(now()) @db.Timestamp(6) @map("created_at")
+  updatedAt             DateTime @default(now()) @db.Timestamp(6) @map("updated_at")
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade, map: "FK_staff_profiles_user_id")
+
+  @@index([userId], map: "IDX_staff_profiles_user_id")
+  @@index([onboardingState], map: "IDX_staff_profiles_onboarding_state")
+  @@index([invitationTokenHash], map: "IDX_staff_profiles_invitation_token_hash")
+  @@map("staff_profiles")
+}
+
+model Role {
+  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name            String           @unique(map: "IDX_roles_name") @db.VarChar(64)
+  label           String           @db.VarChar(128)
+  description     String?
+  isActive        Boolean          @default(true) @map("is_active")
+  isSystem        Boolean          @default(false) @map("is_system")
+  createdAt       DateTime         @default(now()) @db.Timestamp(6) @map("created_at")
+  updatedAt       DateTime         @default(now()) @db.Timestamp(6) @map("updated_at")
+  users           UserRole[]
+  rolePermissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  code            String           @id @db.VarChar(100)
+  resource        String           @db.VarChar(64)
+  action          String           @db.VarChar(16)
+  rolePermissions RolePermission[]
+
+  @@unique([resource, action], map: "UQ_permissions_resource_action")
+  @@map("permissions")
+}
+
+model UserRole {
+  userId String @db.Uuid @map("user_id")
+  roleId String @db.Uuid @map("role_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade, map: "FK_user_roles_user_id")
+  role   Role   @relation(fields: [roleId], references: [id], onDelete: Cascade, map: "FK_user_roles_role_id")
+
+  @@id([userId, roleId], map: "PK_user_roles")
+  @@index([userId], map: "IDX_user_roles_user_id")
+  @@index([roleId], map: "IDX_user_roles_role_id")
+  @@map("user_roles")
+}
+
+model RolePermission {
+  roleId         String     @db.Uuid @map("role_id")
+  permissionCode String     @db.VarChar(100) @map("permission_code")
+  role           Role       @relation(fields: [roleId], references: [id], onDelete: Cascade, map: "FK_role_permissions_role_id")
+  permission     Permission @relation(fields: [permissionCode], references: [code], onDelete: Restrict, map: "FK_role_permissions_permission_code")
+
+  @@id([roleId, permissionCode], map: "PK_role_permissions")
+  @@index([permissionCode], map: "IDX_role_permissions_permission_code")
+  @@map("role_permissions")
+}
+
+model ProductCategory {
+  id          BigInt    @id @default(autoincrement())
+  name        String    @db.VarChar(48)
+  description String?
+  status      Boolean   @default(true)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt   DateTime  @default(now()) @db.Timestamptz(6) @map("updated_at")
+  deletedAt   DateTime? @db.Timestamptz(6) @map("deleted_at")
+  products    Product[]
+
+  @@index([deletedAt], map: "idx_product_categories_deleted_at")
+  @@map("product_categories")
+}
+
+model Product {
+  id                BigInt                   @id @default(autoincrement())
+  categoryId        BigInt?                  @map("category_id")
+  name              String                   @db.VarChar(255)
+  dosageForm        dosage_form_enum?        @map("dosage_form")
+  isActive          Boolean                  @default(true) @map("is_active")
+  publicationStatus publication_status_enum   @default(DRAFT) @map("publication_status")
+  publishedAt       DateTime?                @db.Timestamptz(6) @map("published_at")
+  indication        String?
+  composition       String?
+  package           String?                  @db.VarChar(255)
+  flavour           String?                  @db.VarChar(100)
+  atcClassification String?                  @db.VarChar(50) @map("atc_classification")
+  dosages           Json                     @default("[]") @db.JsonB
+  createdAt         DateTime                 @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt         DateTime                 @default(now()) @db.Timestamptz(6) @map("updated_at")
+  deletedAt         DateTime?                @db.Timestamptz(6) @map("deleted_at")
+  category          ProductCategory?         @relation(fields: [categoryId], references: [id], onDelete: SetNull, map: "fk_products_category")
+  images            ProductImage[]
+  warnings          ProductWarning[]
+
+  @@index([categoryId], map: "idx_products_category")
+  @@index([deletedAt], map: "idx_products_deleted_at")
+  @@index([publicationStatus], map: "idx_products_publication_status")
+  @@map("products")
+}
+
+model ProductImage {
+  id        BigInt   @id @default(autoincrement())
+  productId BigInt   @map("product_id")
+  imageUrl  String?  @map("image_url")
+  isPrimary Boolean  @default(false) @map("is_primary")
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId], map: "idx_product_images_product")
+  @@map("product_images")
+}
+
+model ProductWarning {
+  id          BigInt               @id @default(autoincrement())
+  productId   BigInt               @map("product_id")
+  labelTitle  String?              @db.VarChar(100) @map("label_title")
+  status      warning_status_enum?
+  description String?
+  sortOrder   Int                  @default(0) @map("sort_order")
+  createdAt   DateTime             @default(now()) @db.Timestamptz(6) @map("created_at")
+  product     Product              @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId], map: "idx_product_warnings_product")
+  @@map("product_warnings")
+}
