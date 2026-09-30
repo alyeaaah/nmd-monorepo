@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
 import { requirePermissions } from "../../../middlewares/require-auth";
 import {
+  attachProductImageRequestSchema,
   createProductSchema,
   productIdParamSchema,
   productListQuerySchema,
@@ -134,6 +135,28 @@ productsRouter.post(
         parsed.data,
       );
       return res.json({ data: toProductDto(publishedProduct) });
+    } catch (err) {
+      return handleProductError(err, res, next);
+    }
+  },
+);
+
+productsRouter.post(
+  "/:id/images",
+  requirePermissions("products.update"),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const product = await findProductOr404(req.params.id, res);
+      if (!product) return;
+
+      const parsed = attachProductImageRequestSchema.safeParse(req.body);
+      if (!parsed.success) return validationError(res, parsed.error.issues);
+
+      const updatedProduct = await productsService.attachImage(
+        product,
+        parsed.data,
+      );
+      return res.status(201).json({ data: toProductDto(updatedProduct) });
     } catch (err) {
       return handleProductError(err, res, next);
     }
