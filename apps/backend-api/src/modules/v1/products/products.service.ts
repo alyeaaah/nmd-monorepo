@@ -1,9 +1,6 @@
 import crypto from "node:crypto";
-import { type EntityManager, IsNull } from "typeorm";
-import { AppDataSource } from "../../../config/data-source";
-import { Product, type ProductDosage } from "../../../entities/Product";
-import { ProductImage } from "../../../entities/ProductImage";
-import { ProductWarning } from "../../../entities/ProductWarning";
+import { Prisma } from "../../../generated/prisma/client";
+import { prisma } from "../../../config/prisma";
 import type {
   CreateProductRequest,
   ProductDto,
@@ -13,12 +10,28 @@ import type {
   UpdateProductRequest,
 } from "@repo/shared-schema";
 import {
+  catalogId,
+  lockCategoryForUpdate,
+  parseCatalogId,
   toProductCategoryDto,
   toProductCategoryOptionDto,
-  lockCategoryForUpdate,
 } from "../product-categories/product-categories.service";
 
-const productRepository = () => AppDataSource.getRepository(Product);
+type ProductDosage = {
+  id: string;
+  label_title?: string | null;
+  description?: string | null;
+};
+
+const productInclude = {
+  category: true,
+  images: true,
+  warnings: true,
+} satisfies Prisma.ProductInclude;
+
+export type ProductModel = Prisma.ProductGetPayload<{
+  include: typeof productInclude;
+}>;
 
 const DEFAULT_PRODUCT_LIST_QUERY: ProductListQuery = {
   page: 1,
@@ -44,6 +57,18 @@ function normalizeDosages(
   }));
 }
 
+function productId(id: bigint | number | string | null | undefined) {
+  return catalogId(id);
+}
+
+function categoryId(id: string | null | undefined) {
+  return id ? parseCatalogId(id) : null;
+}
+
+function toDosages(value: Prisma.JsonValue): ProductDosage[] {
+  return Array.isArray(value) ? (value as ProductDosage[]) : [];
+}
+
 function toDosageDto(dosage: ProductDosage) {
   return {
     id: dosage.id,
@@ -52,31 +77,29 @@ function toDosageDto(dosage: ProductDosage) {
   };
 }
 
-function createImages(
-  manager: EntityManager,
+function imageCreateManyData(
+  productIdValue: bigint,
   images?: CreateProductRequest["images"],
 ) {
-  return (images ?? []).map((image) =>
-    manager.getRepository(ProductImage).create({
-      imageUrl: image.imageUrl ?? null,
-      isPrimary: image.isPrimary ?? false,
-      sortOrder: image.sortOrder ?? 0,
-    }),
-  );
+  return (images ?? []).map((image) => ({
+    productId: productIdValue,
+    imageUrl: image.imageUrl ?? null,
+    isPrimary: image.isPrimary ?? false,
+    sortOrder: image.sortOrder ?? 0,
+  }));
 }
 
-function createWarnings(
-  manager: EntityManager,
+function warningCreateManyData(
+  productIdValue: bigint,
   warnings?: CreateProductRequest["warnings"],
 ) {
-  return (warnings ?? []).map((warning) =>
-    manager.getRepository(ProductWarning).create({
-      labelTitle: warning.labelTitle ?? null,
-      status: warning.status ?? null,
-      description: warning.description ?? null,
-      sortOrder: warning.sortOrder ?? 0,
-    }),
-  );
+  return (warnings ?? []).map((warning) => ({
+    productId: productIdValue,
+    labelTitle: warning.labelTitle ?? null,
+    status: warning.status ?? null,
+    description: warning.description ?? null,
+    sortOrder: warning.sortOrder ?? 0,
+  }));
 }
 
 function assertSinglePrimaryImage(images?: CreateProductRequest["images"]) {
@@ -87,14 +110,12 @@ function assertSinglePrimaryImage(images?: CreateProductRequest["images"]) {
 }
 
 async function assertCategoryAssignable(
-  manager: EntityManager,
-  categoryId: string | null | undefined,
+  tx: Prisma.TransactionClient,
+  categoryIdValue: string | null | undefined,
 ) {
-  if (!categoryId) {
-    return null;
-  }
+  if (!categoryIdValue) return null;
 
-  const category = await lockCategoryForUpdate(manager, categoryId);
+  const category = await lockCategoryForUpdate(tx, categoryIdValue);
   if (!category || !category.status) {
     throw new ProductServiceError(400, "Product category not found");
   }
@@ -102,20 +123,29 @@ async function assertCategoryAssignable(
   return category;
 }
 
+function expectedDate(expectedUpdatedAt?: string) {
+  if (!expectedUpdatedAt) return null;
+  const date = new Date(expectedUpdatedAt);
+  if (Number.isNaN(date.getTime())) {
+    throw new ProductServiceError(400, "Invalid expectedUpdatedAt");
+  }
+  return date;
+}
+
 async function reloadProduct(
-  id: string,
-  manager: EntityManager = AppDataSource.manager,
+  id: bigint,
+  tx: Prisma.TransactionClient | typeof prisma = prisma,
 ) {
-  return manager.getRepository(Product).findOneOrFail({
+  return tx.product.findUniqueOrThrow({
     where: { id },
-    relations: { category: true, images: true, warnings: true },
+    include: productInclude,
   });
 }
 
-export function toProductDto(product: Product): ProductDto {
+export function toProductDto(product: ProductModel): ProductDto {
   return {
-    id: product.id,
-    categoryId: product.categoryId ?? null,
+    id: productId(product.id) ?? "",
+    categoryId: productId(product.categoryId),
     category: product.category ? toProductCategoryDto(product.category) : null,
     name: product.name,
     dosageForm: product.dosageForm ?? null,
@@ -127,22 +157,22 @@ export function toProductDto(product: Product): ProductDto {
     package: product.package ?? null,
     flavour: product.flavour ?? null,
     atcClassification: product.atcClassification ?? null,
-    dosages: (product.dosages ?? []).map(toDosageDto),
-    images: (product.images ?? [])
+    dosages: toDosages(product.dosages).map(toDosageDto),
+    images: product.images
       .slice()
       .sort((a, b) => a.sortOrder - b.sortOrder)
       .map((image) => ({
-        id: image.id,
+        id: productId(image.id) ?? "",
         imageUrl: image.imageUrl ?? null,
         isPrimary: image.isPrimary,
         sortOrder: image.sortOrder,
         createdAt: image.createdAt.toISOString(),
       })),
-    warnings: (product.warnings ?? [])
+    warnings: product.warnings
       .slice()
       .sort((a, b) => a.sortOrder - b.sortOrder)
       .map((warning) => ({
-        id: warning.id,
+        id: productId(warning.id) ?? "",
         labelTitle: warning.labelTitle ?? null,
         status: warning.status ?? null,
         description: warning.description ?? null,
@@ -155,18 +185,20 @@ export function toProductDto(product: Product): ProductDto {
   };
 }
 
-function primaryImageUrl(product: Product): string | null {
-  const images = (product.images ?? []).slice().sort((a, b) => {
+function primaryImageUrl(product: ProductModel): string | null {
+  const images = product.images.slice().sort((a, b) => {
     if (a.isPrimary !== b.isPrimary) return a.isPrimary ? -1 : 1;
     return a.sortOrder - b.sortOrder;
   });
   return images[0]?.imageUrl ?? null;
 }
 
-export function toProductListItemDto(product: Product): ProductListItemDto {
+export function toProductListItemDto(
+  product: ProductModel,
+): ProductListItemDto {
   return {
-    id: product.id,
-    categoryId: product.categoryId ?? null,
+    id: productId(product.id) ?? "",
+    categoryId: productId(product.categoryId),
     category: product.category
       ? toProductCategoryOptionDto(product.category)
       : null,
@@ -181,57 +213,83 @@ export function toProductListItemDto(product: Product): ProductListItemDto {
   };
 }
 
-function applyDraftUpdates(
-  product: Product,
-  input: UpdateProductRequest,
-): Product {
-  if (input.categoryId !== undefined) product.categoryId = input.categoryId;
-  if (input.name !== undefined) product.name = input.name;
-  if (input.dosageForm !== undefined) product.dosageForm = input.dosageForm;
-  if (input.isActive !== undefined) product.isActive = input.isActive;
-  if (input.publicationStatus !== undefined)
-    product.publicationStatus = input.publicationStatus;
-  if (input.indication !== undefined) product.indication = input.indication;
-  if (input.composition !== undefined) product.composition = input.composition;
-  if (input.package !== undefined) product.package = input.package;
-  if (input.flavour !== undefined) product.flavour = input.flavour;
-  if (input.atcClassification !== undefined)
-    product.atcClassification = input.atcClassification;
-  if (input.dosages !== undefined)
-    product.dosages = normalizeDosages(input.dosages);
+function productWhere(query: ProductListQuery) {
+  return {
+    deletedAt: null,
+    ...(query.q
+      ? { name: { contains: query.q, mode: Prisma.QueryMode.insensitive } }
+      : {}),
+    ...(query.categoryId !== undefined
+      ? { categoryId: categoryId(query.categoryId) }
+      : {}),
+    ...(query.publicationStatus !== undefined
+      ? { publicationStatus: query.publicationStatus }
+      : {}),
+    ...(query.isActive !== undefined ? { isActive: query.isActive } : {}),
+  } satisfies Prisma.ProductWhereInput;
+}
 
-  return product;
+function productData(input: UpdateProductRequest | CreateProductRequest) {
+  return {
+    ...(input.categoryId !== undefined
+      ? { categoryId: categoryId(input.categoryId) }
+      : {}),
+    ...(input.name !== undefined ? { name: input.name } : {}),
+    ...(input.dosageForm !== undefined
+      ? { dosageForm: input.dosageForm }
+      : {}),
+    ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+    ...(input.publicationStatus !== undefined
+      ? { publicationStatus: input.publicationStatus }
+      : {}),
+    ...(input.indication !== undefined ? { indication: input.indication } : {}),
+    ...(input.composition !== undefined
+      ? { composition: input.composition }
+      : {}),
+    ...(input.package !== undefined ? { package: input.package } : {}),
+    ...(input.flavour !== undefined ? { flavour: input.flavour } : {}),
+    ...(input.atcClassification !== undefined
+      ? { atcClassification: input.atcClassification }
+      : {}),
+    ...(input.dosages !== undefined
+      ? { dosages: normalizeDosages(input.dosages) as Prisma.InputJsonValue }
+      : {}),
+  } satisfies Prisma.ProductUpdateInput;
 }
 
 async function replaceChildCollections(
-  product: Product,
+  tx: Prisma.TransactionClient,
+  productIdValue: bigint,
   input: UpdateProductRequest,
-  manager: EntityManager,
-): Promise<Product> {
+) {
   if (input.images !== undefined) {
     assertSinglePrimaryImage(input.images);
-    await manager.getRepository(ProductImage).delete({ productId: product.id });
-    product.images = createImages(manager, input.images);
+    await tx.productImage.deleteMany({ where: { productId: productIdValue } });
+    const data = imageCreateManyData(productIdValue, input.images);
+    if (data.length > 0) await tx.productImage.createMany({ data });
   }
 
   if (input.warnings !== undefined) {
-    await manager
-      .getRepository(ProductWarning)
-      .delete({ productId: product.id });
-    product.warnings = createWarnings(manager, input.warnings);
+    await tx.productWarning.deleteMany({ where: { productId: productIdValue } });
+    const data = warningCreateManyData(productIdValue, input.warnings);
+    if (data.length > 0) await tx.productWarning.createMany({ data });
   }
-
-  return product;
 }
 
-function assertExpectedUpdatedAt(
-  product: Product,
-  expectedUpdatedAt?: string,
-): void {
-  if (!expectedUpdatedAt) return;
-
-  const current = product.updatedAt.toISOString();
-  if (current !== expectedUpdatedAt) {
+async function atomicProductUpdate(
+  tx: Prisma.TransactionClient,
+  product: ProductModel,
+  input: UpdateProductRequest,
+  data: Prisma.ProductUpdateInput,
+) {
+  const expected = expectedDate(input.expectedUpdatedAt);
+  const where = {
+    id: product.id,
+    deletedAt: null,
+    ...(expected ? { updatedAt: expected } : {}),
+  };
+  const result = await tx.product.updateMany({ where, data });
+  if (result.count !== 1) {
     throw new ProductServiceError(
       409,
       "Product was modified by another user; reload and retry",
@@ -239,198 +297,149 @@ function assertExpectedUpdatedAt(
   }
 }
 
-function recordPublicationStatus(
-  product: Product,
-  publicationStatus: "DRAFT" | "PUBLISHED",
-): Product {
-  product.publicationStatus = publicationStatus;
-  product.publishedAt = publicationStatus === "PUBLISHED" ? new Date() : null;
-  return product;
-}
-
 export const productsService = {
   async findPage(
     query: ProductListQuery = DEFAULT_PRODUCT_LIST_QUERY,
-  ): Promise<{ products: Product[]; total: number }> {
+  ): Promise<{ products: ProductModel[]; total: number }> {
     const normalizedQuery = { ...DEFAULT_PRODUCT_LIST_QUERY, ...query };
+    const where = productWhere(normalizedQuery);
 
-    const queryBuilder = productRepository()
-      .createQueryBuilder("product")
-      .leftJoinAndSelect("product.category", "category")
-      .leftJoinAndSelect("product.images", "image")
-      .where("product.deleted_at IS NULL");
-
-    if (normalizedQuery.q) {
-      queryBuilder.andWhere("product.name ILIKE :q", {
-        q: `%${normalizedQuery.q}%`,
-      });
-    }
-
-    if (normalizedQuery.categoryId !== undefined) {
-      queryBuilder.andWhere("product.category_id = :categoryId", {
-        categoryId: normalizedQuery.categoryId,
-      });
-    }
-
-    if (normalizedQuery.publicationStatus !== undefined) {
-      queryBuilder.andWhere("product.publication_status = :publicationStatus", {
-        publicationStatus: normalizedQuery.publicationStatus,
-      });
-    }
-
-    if (normalizedQuery.isActive !== undefined) {
-      queryBuilder.andWhere("product.is_active = :isActive", {
-        isActive: normalizedQuery.isActive,
-      });
-    }
-
-    queryBuilder
-      .orderBy("product.created_at", "DESC")
-      .addOrderBy("product.id", "DESC")
-      .skip((normalizedQuery.page - 1) * normalizedQuery.pageSize)
-      .take(normalizedQuery.pageSize);
-
-    const [products, total] = await queryBuilder.getManyAndCount();
+    const [products, total] = await Promise.all([
+      prisma.product.findMany({
+        where,
+        include: productInclude,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        skip: (normalizedQuery.page - 1) * normalizedQuery.pageSize,
+        take: normalizedQuery.pageSize,
+      }),
+      prisma.product.count({ where }),
+    ]);
     return { products, total };
   },
 
-  findById(id: string): Promise<Product | null> {
-    return productRepository().findOne({
-      where: { id, deletedAt: IsNull() },
-      relations: { category: true, images: true, warnings: true },
+  findById(id: string): Promise<ProductModel | null> {
+    return prisma.product.findFirst({
+      where: { id: parseCatalogId(id), deletedAt: null },
+      include: productInclude,
     });
   },
 
-  async create(input: CreateProductRequest): Promise<Product> {
+  async create(input: CreateProductRequest): Promise<ProductModel> {
     assertSinglePrimaryImage(input.images);
 
-    return AppDataSource.transaction(async (manager) => {
-      await assertCategoryAssignable(manager, input.categoryId);
+    return prisma.$transaction(
+      async (tx) => {
+        await assertCategoryAssignable(tx, input.categoryId);
 
-      const publicationStatus = input.publicationStatus ?? "DRAFT";
-      const product = manager.getRepository(Product).create({
-        categoryId: input.categoryId ?? null,
-        name: input.name,
-        dosageForm: input.dosageForm ?? null,
-        isActive: input.isActive ?? true,
-        publicationStatus,
-        publishedAt: publicationStatus === "PUBLISHED" ? new Date() : null,
-        indication: input.indication ?? null,
-        composition: input.composition ?? null,
-        package: input.package ?? null,
-        flavour: input.flavour ?? null,
-        atcClassification: input.atcClassification ?? null,
-        dosages: normalizeDosages(input.dosages),
-        images: createImages(manager, input.images),
-        warnings: createWarnings(manager, input.warnings),
-      });
+        const publicationStatus = input.publicationStatus ?? "DRAFT";
+        const savedProduct = await tx.product.create({
+          data: {
+            categoryId: categoryId(input.categoryId),
+            name: input.name,
+            dosageForm: input.dosageForm ?? null,
+            isActive: input.isActive ?? true,
+            publicationStatus,
+            publishedAt: publicationStatus === "PUBLISHED" ? new Date() : null,
+            indication: input.indication ?? null,
+            composition: input.composition ?? null,
+            package: input.package ?? null,
+            flavour: input.flavour ?? null,
+            atcClassification: input.atcClassification ?? null,
+            dosages: normalizeDosages(input.dosages) as Prisma.InputJsonValue,
+          },
+        });
 
-      const savedProduct = await manager.getRepository(Product).save(product);
-      return reloadProduct(savedProduct.id, manager);
-    });
+        const images = imageCreateManyData(savedProduct.id, input.images);
+        if (images.length > 0) await tx.productImage.createMany({ data: images });
+        const warnings = warningCreateManyData(savedProduct.id, input.warnings);
+        if (warnings.length > 0)
+          await tx.productWarning.createMany({ data: warnings });
+
+        return reloadProduct(savedProduct.id, tx);
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
   },
 
   async update(
-    product: Product,
+    product: ProductModel,
     input: UpdateProductRequest,
-  ): Promise<Product> {
-    assertExpectedUpdatedAt(product, input.expectedUpdatedAt);
-
-    return AppDataSource.transaction(async (manager) => {
-      await assertCategoryAssignable(manager, input.categoryId);
-
-      const lockedProduct = await manager
-        .getRepository(Product)
-        .findOneOrFail({ where: { id: product.id } });
-
-      assertExpectedUpdatedAt(lockedProduct, input.expectedUpdatedAt);
-
-      applyDraftUpdates(lockedProduct, input);
-      await replaceChildCollections(lockedProduct, input, manager);
-
-      const savedProduct = await manager
-        .getRepository(Product)
-        .save(lockedProduct);
-      return reloadProduct(savedProduct.id, manager);
-    });
+  ): Promise<ProductModel> {
+    return prisma.$transaction(
+      async (tx) => {
+        await assertCategoryAssignable(tx, input.categoryId);
+        await atomicProductUpdate(tx, product, input, productData(input));
+        await replaceChildCollections(tx, product.id, input);
+        return reloadProduct(product.id, tx);
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
   },
 
   async publish(
-    product: Product,
+    product: ProductModel,
     input: PublishProductRequest,
-  ): Promise<Product> {
-    assertExpectedUpdatedAt(product, input.expectedUpdatedAt);
+  ): Promise<ProductModel> {
+    return prisma.$transaction(
+      async (tx) => {
+        await assertCategoryAssignable(tx, input.categoryId);
+        await atomicProductUpdate(tx, product, input, {
+          ...productData(input),
+          publicationStatus: "PUBLISHED",
+          publishedAt: new Date(),
+        });
+        await replaceChildCollections(tx, product.id, input);
+        return reloadProduct(product.id, tx);
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+  },
 
-    return AppDataSource.transaction(async (manager) => {
-      await assertCategoryAssignable(manager, input.categoryId);
-
-      const lockedProduct = await manager
-        .getRepository(Product)
-        .findOneOrFail({ where: { id: product.id } });
-
-      assertExpectedUpdatedAt(lockedProduct, input.expectedUpdatedAt);
-
-      applyDraftUpdates(lockedProduct, input as UpdateProductRequest);
-      await replaceChildCollections(
-        lockedProduct,
-        input as UpdateProductRequest,
-        manager,
-      );
-      recordPublicationStatus(lockedProduct, "PUBLISHED");
-
-      const savedProduct = await manager
-        .getRepository(Product)
-        .save(lockedProduct);
-      return reloadProduct(savedProduct.id, manager);
+  async softDelete(product: ProductModel): Promise<ProductModel> {
+    return prisma.product.update({
+      where: { id: product.id },
+      data: { deletedAt: new Date() },
+      include: productInclude,
     });
   },
 
-  async softDelete(product: Product): Promise<Product> {
-    await productRepository().softRemove(product);
-    return product;
-  },
-
-  /**
-   * Attach a Cloudinary-hosted image URL to a product as a product image.
-   * Enforces the 5-image cap and single-primary rule. The image has already
-   * been uploaded to Cloudinary (see the media module), so only the secure
-   * delivery URL is stored here.
-   */
   async attachImage(
-    product: Product,
+    product: ProductModel,
     input: {
       imageUrl: string;
       isPrimary?: boolean;
       sortOrder?: number;
     },
-  ): Promise<Product> {
-    return AppDataSource.transaction(async (manager) => {
-      const imageRepo = manager.getRepository(ProductImage);
-      const currentImages = await imageRepo.find({
-        where: { productId: product.id },
-      });
+  ): Promise<ProductModel> {
+    return prisma.$transaction(
+      async (tx) => {
+        const currentImages = await tx.productImage.findMany({
+          where: { productId: product.id },
+        });
 
-      if (currentImages.length >= 5) {
-        throw new ProductServiceError(
-          400,
-          "A product can have at most 5 images",
-        );
-      }
+        if (currentImages.length >= 5) {
+          throw new ProductServiceError(
+            400,
+            "A product can have at most 5 images",
+          );
+        }
 
-      const isPrimary = input.isPrimary ?? false;
-      if (isPrimary && currentImages.some((image) => image.isPrimary)) {
-        throw new ProductServiceError(400, "Only one image can be primary");
-      }
+        const isPrimary = input.isPrimary ?? false;
+        if (isPrimary && currentImages.some((image) => image.isPrimary)) {
+          throw new ProductServiceError(400, "Only one image can be primary");
+        }
 
-      const image = imageRepo.create({
-        productId: product.id,
-        imageUrl: input.imageUrl,
-        isPrimary,
-        sortOrder: input.sortOrder ?? currentImages.length,
-      });
-
-      await imageRepo.save(image);
-      return reloadProduct(product.id, manager);
-    });
+        await tx.productImage.create({
+          data: {
+            productId: product.id,
+            imageUrl: input.imageUrl,
+            isPrimary,
+            sortOrder: input.sortOrder ?? currentImages.length,
+          },
+        });
+        return reloadProduct(product.id, tx);
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
   },
 };
