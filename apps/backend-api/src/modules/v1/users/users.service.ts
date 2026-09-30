@@ -1,4 +1,5 @@
 import { AppDataSource } from "../../../config/data-source";
+import crypto from "node:crypto";
 import {
   StaffProfile,
   type StaffOnboardingState,
@@ -6,6 +7,7 @@ import {
 import { User } from "../../../entities/User";
 import type {
   PermissionCode,
+  StaffInvitationResponseDto,
   StaffListQuery,
   StaffProfileDto,
   StaffRoleOptionDto,
@@ -14,6 +16,7 @@ import type {
 } from "@repo/shared-schema";
 import { permissionCodeSchema } from "@repo/shared-schema";
 import type { AuthContext } from "../../../middlewares/require-auth";
+import { env } from "../../../config/env";
 import {
   ADMIN_ROLE_NAME,
   DEFAULT_ROLE_NAME,
@@ -39,6 +42,8 @@ const staffStatusToProfileState = {
   Inactive: "inactive",
 } as const satisfies Record<StaffUserDto["staffStatus"], StaffOnboardingState>;
 
+const STAFF_INVITATION_TTL_MS = 1000 * 60 * 60 * 24 * 7;
+
 export class UserServiceError extends Error {
   constructor(
     public readonly statusCode: number,
@@ -53,6 +58,38 @@ function isDuplicateUserError(err: unknown) {
     err instanceof QueryFailedError &&
     (err.driverError as { code?: string }).code === "23505"
   );
+}
+
+function hashOpaqueToken(token: string) {
+  return crypto.createHash("sha256").update(token).digest("hex");
+}
+
+function publicStaffInvitationResponse(
+  token: string,
+  expiresAt: Date,
+): StaffInvitationResponseDto {
+  return {
+    message:
+      "Staff invitation created. Delivery is not configured; use the token below in non-production.",
+    expiresAt: expiresAt.toISOString(),
+    ...(env.NODE_ENV === "production" ? {} : { inviteToken: token }),
+  };
+}
+
+function clearStaffInvitation(profile: StaffProfile) {
+  profile.invitationTokenHash = null;
+  profile.invitationExpiresAt = null;
+  profile.invitationConsumedAt = null;
+}
+
+function issueStaffInvitation(profile: StaffProfile) {
+  const token = crypto.randomBytes(32).toString("hex");
+  const expiresAt = new Date(Date.now() + STAFF_INVITATION_TTL_MS);
+  profile.invitedAt = new Date();
+  profile.invitationTokenHash = hashOpaqueToken(token);
+  profile.invitationExpiresAt = expiresAt;
+  profile.invitationConsumedAt = null;
+  return { token, expiresAt };
 }
 
 function isAdminActor(actor: Pick<AuthContext, "roleNames">) {
@@ -478,6 +515,9 @@ export const usersService = {
           acceptedAt: initialStatus === "Active" ? new Date() : null,
           disabledAt: initialStatus === "Inactive" ? new Date() : null,
         });
+        if (initialStatus === "Waiting") {
+          issueStaffInvitation(profile);
+        }
         savedUser.staffProfile = await manager
           .getRepository(StaffProfile)
           .save(profile);
@@ -529,9 +569,9 @@ export const usersService = {
             user.email = input.email;
             user.emailVerifiedAt = null;
             user.staffProfile.onboardingState = "waiting";
+            user.staffProfile.isEnabled = true;
             user.staffProfile.acceptedAt = null;
-            user.staffProfile.invitedAt =
-              user.staffProfile.invitedAt ?? new Date();
+            issueStaffInvitation(user.staffProfile);
           }
         }
         if (input.name !== undefined) user.name = input.name;
@@ -545,9 +585,17 @@ export const usersService = {
             input.staffStatus === "Inactive"
               ? (user.staffProfile.disabledAt ?? new Date())
               : null;
+          if (input.staffStatus === "Waiting") {
+            user.staffProfile.acceptedAt = null;
+            issueStaffInvitation(user.staffProfile);
+          }
           if (input.staffStatus === "Active") {
             user.staffProfile.acceptedAt =
               user.staffProfile.acceptedAt ?? new Date();
+            clearStaffInvitation(user.staffProfile);
+          }
+          if (input.staffStatus === "Inactive") {
+            clearStaffInvitation(user.staffProfile);
           }
         }
 
@@ -583,6 +631,43 @@ export const usersService = {
       }
       throw err;
     }
+  },
+
+  async retryStaffInvitation(
+    userId: string,
+  ): Promise<StaffInvitationResponseDto> {
+    return AppDataSource.transaction(async (manager) => {
+      const repo = manager.getRepository(User);
+      const lockedUser = await repo.findOne({
+        where: { id: userId },
+        lock: { mode: "pessimistic_write" },
+      });
+      if (!lockedUser) throw new UserServiceError(404, "User not found");
+
+      const user = await repo.findOneOrFail({
+        where: { id: userId },
+        relations: { staffProfile: true },
+      });
+      if (!user.staffProfile || user.staffProfile.removedAt) {
+        throw new UserServiceError(404, "User not found");
+      }
+      if (!user.staffProfile.isEnabled) {
+        throw new UserServiceError(409, "Inactive staff cannot be invited");
+      }
+      if (user.staffProfile.onboardingState !== "waiting") {
+        throw new UserServiceError(
+          409,
+          "Only waiting staff can receive an onboarding invitation",
+        );
+      }
+
+      const invitation = issueStaffInvitation(user.staffProfile);
+      await manager.getRepository(StaffProfile).save(user.staffProfile);
+      return publicStaffInvitationResponse(
+        invitation.token,
+        invitation.expiresAt,
+      );
+    });
   },
 
   async removeStaff(
