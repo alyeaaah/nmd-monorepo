@@ -13,13 +13,14 @@ import {
   SolutionOutlined,
   TeamOutlined,
   UserSwitchOutlined,
-  WarningOutlined
+  WarningOutlined,
 } from "@ant-design/icons";
 import type { PermissionCode } from "@repo/shared-schema/v1/permissions";
 import { BlankDashboardPage } from "../pages/BlankDashboardPage";
 import { RoleCreatePage } from "../pages/roles/RoleCreatePage";
 import { RoleEditPage } from "../pages/roles/RoleEditPage";
 import { RoleListPage } from "../pages/roles/RoleListPage";
+import { dashboardChildRouteItems } from "./dashboardRouteRegistry";
 
 export type DashboardRouteGroup =
   | "Admin Management"
@@ -82,7 +83,10 @@ export const dashboardRoutes = [
     permission: "dashboard.view",
     icon: <DashboardOutlined />,
     group: "Admin Management",
-    element: blankPage("Dashboard", "A snapshot of operational activity will appear here.")
+    element: blankPage(
+      "Dashboard",
+      "A snapshot of operational activity will appear here.",
+    ),
   },
   {
     path: "/users",
@@ -91,7 +95,10 @@ export const dashboardRoutes = [
     permission: "cms_staff.view",
     icon: <TeamOutlined />,
     group: "Admin Management",
-    element: blankPage("CMS Staff", "Manage dashboard staff access and account visibility.")
+    element: blankPage(
+      "CMS Staff",
+      "Manage dashboard staff access and account visibility.",
+    ),
   },
   {
     path: "/roles",
@@ -100,7 +107,7 @@ export const dashboardRoutes = [
     permission: "roles.view",
     icon: <UserSwitchOutlined />,
     group: "Admin Management",
-    element: <RoleListPage />
+    element: <RoleListPage />,
   },
   {
     path: "/hcp-requests",
@@ -109,7 +116,10 @@ export const dashboardRoutes = [
     permission: "hcp_requests.view",
     icon: <SolutionOutlined />,
     group: "HCP Access Request",
-    element: blankPage("HCP Access Request", "Review healthcare professional access requests.")
+    element: blankPage(
+      "HCP Access Request",
+      "Review healthcare professional access requests.",
+    ),
   },
   {
     path: "/safety/side-effects",
@@ -118,7 +128,10 @@ export const dashboardRoutes = [
     permission: "safety_side_effects.view",
     icon: <WarningOutlined />,
     group: "Safety Report",
-    element: blankPage("Side Effect Reports", "Review and triage submitted side effect reports.")
+    element: blankPage(
+      "Side Effect Reports",
+      "Review and triage submitted side effect reports.",
+    ),
   },
   {
     path: "/safety/quality-issues",
@@ -127,7 +140,10 @@ export const dashboardRoutes = [
     permission: "safety_quality_issues.view",
     icon: <SafetyCertificateOutlined />,
     group: "Safety Report",
-    element: blankPage("Quality Issue Reports", "Review product quality issue submissions.")
+    element: blankPage(
+      "Quality Issue Reports",
+      "Review product quality issue submissions.",
+    ),
   },
   {
     path: "/safety/medical-information",
@@ -136,7 +152,10 @@ export const dashboardRoutes = [
     permission: "safety_medical_information.view",
     icon: <MedicineBoxOutlined />,
     group: "Safety Report",
-    element: blankPage("Medical Information Requests", "Track requests for medical information.")
+    element: blankPage(
+      "Medical Information Requests",
+      "Track requests for medical information.",
+    ),
   },
   {
     path: "/spaces",
@@ -145,7 +164,10 @@ export const dashboardRoutes = [
     permission: "spaces.view",
     icon: <AppstoreOutlined />,
     group: "Spaces",
-    element: blankPage("Spaces", "Workspace and community management will appear here.")
+    element: blankPage(
+      "Spaces",
+      "Workspace and community management will appear here.",
+    ),
   },
   {
     path: "/ai-assistant",
@@ -154,7 +176,10 @@ export const dashboardRoutes = [
     permission: "ai_assistant.view",
     icon: <RobotOutlined />,
     group: "AI Assistant",
-    element: blankPage("AI Assistant", "Assistant configuration and review tools will appear here.")
+    element: blankPage(
+      "AI Assistant",
+      "Assistant configuration and review tools will appear here.",
+    ),
   },
   {
     path: "/products",
@@ -163,7 +188,10 @@ export const dashboardRoutes = [
     permission: "products.view",
     icon: <ProductOutlined />,
     group: "Product Management",
-    element: blankPage("Products", "Product catalogue management will appear here.")
+    element: blankPage(
+      "Products",
+      "Product catalogue management will appear here.",
+    ),
   },
   {
     path: "/product-categories",
@@ -172,7 +200,10 @@ export const dashboardRoutes = [
     permission: "product_categories.view",
     icon: <FolderOpenOutlined />,
     group: "Product Management",
-    element: blankPage("Product Categories", "Manage product catalogue categories.")
+    element: blankPage(
+      "Product Categories",
+      "Manage product catalogue categories.",
+    ),
   },
   {
     path: "/news",
@@ -181,7 +212,10 @@ export const dashboardRoutes = [
     permission: "news.view",
     icon: <ReadOutlined />,
     group: "News & Insight Management",
-    element: blankPage("News & Insights", "News and insight content management will appear here.")
+    element: blankPage(
+      "News & Insights",
+      "News and insight content management will appear here.",
+    ),
   },
   {
     path: "/news-categories",
@@ -190,7 +224,10 @@ export const dashboardRoutes = [
     permission: "news_categories.view",
     icon: <FolderOpenOutlined />,
     group: "News & Insight Management",
-    element: blankPage("News & Insight Categories", "Manage categories for news and insights.")
+    element: blankPage(
+      "News & Insight Categories",
+      "Manage categories for news and insights.",
+    ),
   },
   {
     path: "/journals",
@@ -199,7 +236,10 @@ export const dashboardRoutes = [
     permission: "journals.view",
     icon: <BookOutlined />,
     group: "Journal Management",
-    element: blankPage("Journals", "Journal library management will appear here.")
+    element: blankPage(
+      "Journals",
+      "Journal library management will appear here.",
+    ),
   },
   {
     path: "/journal-categories",
@@ -208,7 +248,10 @@ export const dashboardRoutes = [
     permission: "journal_categories.view",
     icon: <FolderOpenOutlined />,
     group: "Journal Management",
-    element: blankPage("Journal Categories", "Manage journals library categories.")
+    element: blankPage(
+      "Journal Categories",
+      "Manage journals library categories.",
+    ),
   },
   {
     path: "/premium-content",
@@ -217,7 +260,10 @@ export const dashboardRoutes = [
     permission: "premium_content.view",
     icon: <FileProtectOutlined />,
     group: "Premium Content Management",
-    element: blankPage("Premium Content", "Premium content management will appear here.")
+    element: blankPage(
+      "Premium Content",
+      "Premium content management will appear here.",
+    ),
   },
   {
     path: "/premium-content-categories",
@@ -226,43 +272,73 @@ export const dashboardRoutes = [
     permission: "premium_content_categories.view",
     icon: <FolderOpenOutlined />,
     group: "Premium Content Management",
-    element: blankPage("Premium Content Categories", "Manage premium content categories.")
-  }
+    element: blankPage(
+      "Premium Content Categories",
+      "Manage premium content categories.",
+    ),
+  },
 ] as const satisfies readonly DashboardRouteDefinition[];
 
-export const dashboardChildRoutes = [
-  {
-    path: "/roles/create",
-    parentPath: "/roles",
-    title: "Add Role",
-    permissions: ["roles.view", "roles.create"],
-    element: <RoleCreatePage />
-  },
-  {
-    path: "/roles/:id/edit",
-    parentPath: "/roles",
-    title: "Edit Role",
-    permissions: ["roles.view", "roles.update"],
-    element: <RoleEditPage />
-  }
-] as const satisfies readonly DashboardChildRouteDefinition[];
+const childRouteElements: Record<
+  (typeof dashboardChildRouteItems)[number]["path"],
+  ReactNode
+> = {
+  "/users/create": blankPage(
+    "Add CMS Staff",
+    "Staff creation will be available here.",
+  ),
+  "/users/:id/edit": blankPage(
+    "Edit CMS Staff",
+    "Staff editing will be available here.",
+  ),
+  "/roles/create": <RoleCreatePage />,
+  "/roles/:id/edit": <RoleEditPage />,
+  "/product-categories/create": blankPage(
+    "Add Product Category",
+    "Category creation will be available here.",
+  ),
+  "/product-categories/:id/edit": blankPage(
+    "Edit Product Category",
+    "Category editing will be available here.",
+  ),
+  "/products/create": blankPage(
+    "Add Product",
+    "Product creation will be available here.",
+  ),
+  "/products/:id/edit": blankPage(
+    "Edit Product",
+    "Product editing will be available here.",
+  ),
+};
+
+export const dashboardChildRoutes = dashboardChildRouteItems.map((route) => ({
+  ...route,
+  element: childRouteElements[route.path],
+})) satisfies readonly DashboardChildRouteDefinition[];
 
 export const defaultDashboardPath = "/overview";
 
-const routeByPath = new Map(dashboardRoutes.map((route) => [route.path, route]));
+const routeByPath = new Map(
+  dashboardRoutes.map((route) => [route.path, route]),
+);
 
 function matchesRoutePattern(pattern: string, pathname: string) {
   const patternParts = pattern.split("/").filter(Boolean);
   const pathParts = pathname.split("/").filter(Boolean);
   if (patternParts.length !== pathParts.length) return false;
 
-  return patternParts.every((part, index) => part.startsWith(":") || part === pathParts[index]);
+  return patternParts.every(
+    (part, index) => part.startsWith(":") || part === pathParts[index],
+  );
 }
 
 export function sidebarPathForLocation(pathname: string) {
-  if (routeByPath.has(pathname as (typeof dashboardRoutes)[number]["path"])) return pathname;
+  if (routeByPath.has(pathname as (typeof dashboardRoutes)[number]["path"]))
+    return pathname;
 
-  const childRoute = dashboardChildRoutes.find((route) => matchesRoutePattern(route.path, pathname));
+  const childRoute = dashboardChildRoutes.find((route) =>
+    matchesRoutePattern(route.path, pathname),
+  );
   return childRoute?.parentPath ?? pathname;
 }
 
@@ -276,7 +352,10 @@ export const dashboardSidebarSections: SidebarSection[] = [
         key: "admin-management",
         label: "Admin Management",
         icon: routeByPath.get("/users")?.icon,
-        children: [{ type: "leaf", path: "/users" }, { type: "leaf", path: "/roles" }]
+        children: [
+          { type: "leaf", path: "/users" },
+          { type: "leaf", path: "/roles" },
+        ],
       },
       { type: "leaf", path: "/hcp-requests" },
       {
@@ -287,12 +366,12 @@ export const dashboardSidebarSections: SidebarSection[] = [
         children: [
           { type: "leaf", path: "/safety/side-effects" },
           { type: "leaf", path: "/safety/quality-issues" },
-          { type: "leaf", path: "/safety/medical-information" }
-        ]
+          { type: "leaf", path: "/safety/medical-information" },
+        ],
       },
       { type: "leaf", path: "/spaces" },
-      { type: "leaf", path: "/ai-assistant" }
-    ]
+      { type: "leaf", path: "/ai-assistant" },
+    ],
   },
   {
     title: "Content Management",
@@ -302,7 +381,10 @@ export const dashboardSidebarSections: SidebarSection[] = [
         key: "product-management",
         label: "Product Management",
         icon: routeByPath.get("/products")?.icon,
-        children: [{ type: "leaf", path: "/products" }, { type: "leaf", path: "/product-categories" }]
+        children: [
+          { type: "leaf", path: "/products" },
+          { type: "leaf", path: "/product-categories" },
+        ],
       },
       {
         type: "parent",
@@ -311,15 +393,18 @@ export const dashboardSidebarSections: SidebarSection[] = [
         icon: routeByPath.get("/news")?.icon,
         children: [
           { type: "leaf", path: "/news" },
-          { type: "leaf", path: "/news-categories" }
-        ]
+          { type: "leaf", path: "/news-categories" },
+        ],
       },
       {
         type: "parent",
         key: "journals-management",
         label: "Journal Management",
         icon: routeByPath.get("/journals")?.icon,
-        children: [{ type: "leaf", path: "/journals" }, { type: "leaf", path: "/journal-categories" }]
+        children: [
+          { type: "leaf", path: "/journals" },
+          { type: "leaf", path: "/journal-categories" },
+        ],
       },
       {
         type: "parent",
@@ -328,15 +413,15 @@ export const dashboardSidebarSections: SidebarSection[] = [
         icon: routeByPath.get("/premium-content")?.icon,
         children: [
           { type: "leaf", path: "/premium-content" },
-          { type: "leaf", path: "/premium-content-categories" }
-        ]
-      }
-    ]
-  }
+          { type: "leaf", path: "/premium-content-categories" },
+        ],
+      },
+    ],
+  },
 ];
 
 export function visibleDashboardSidebarSections(
-  canAccess: (permission: PermissionCode) => boolean
+  canAccess: (permission: PermissionCode) => boolean,
 ): SidebarSection[] {
   return dashboardSidebarSections.flatMap((section) => {
     const nodes = section.nodes.flatMap((node): SidebarNode[] => {
@@ -356,7 +441,9 @@ export function visibleDashboardSidebarSections(
   });
 }
 
-export function firstAccessibleDashboardPath(canAccess: (permission: PermissionCode) => boolean) {
+export function firstAccessibleDashboardPath(
+  canAccess: (permission: PermissionCode) => boolean,
+) {
   for (const section of visibleDashboardSidebarSections(canAccess)) {
     for (const node of section.nodes) {
       const leaves = node.type === "leaf" ? [node] : node.children;
@@ -379,5 +466,5 @@ export const dashboardRouteGroups = [
   "Product Management",
   "News & Insight Management",
   "Journal Management",
-  "Premium Content Management"
+  "Premium Content Management",
 ] as const satisfies readonly DashboardRouteGroup[];
