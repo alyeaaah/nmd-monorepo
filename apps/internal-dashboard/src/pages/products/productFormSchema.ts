@@ -5,11 +5,12 @@ import {
   productCategoryIdParamSchema,
   updateProductRequestSchema,
   warningStatusSchema,
-} from "@repo/shared-schema/v1";
-import type { ProductDto } from "@repo/shared-schema/v1";
+  type ProductDto,
+} from "@repo/shared-schema";
 
 export const MAX_DOSAGES = 5;
 export const MAX_WARNINGS = 6;
+export const MAX_IMAGES = 5;
 export const INITIAL_DOSAGE_CARDS = 2;
 export const INITIAL_WARNING_CARDS = 4;
 
@@ -79,6 +80,20 @@ const warningCardSchema = z.object({
     .transform((value) => value ?? null),
 });
 
+/**
+ * A confirmed image reference. Each image card holds the resolved Cloudinary
+ * URL from a successful media upload. `id` is the backend image id when the
+ * card was hydrated from an existing product (round-trip); a freshly uploaded
+ * image has `id: null` until the product is saved.
+ */
+const imageCardSchema = z.object({
+  key: z.string().min(1),
+  id: z.string().nullable().optional(),
+  imageUrl: z.string().trim().min(1),
+  isPrimary: z.boolean(),
+  sortOrder: z.number().int().min(0),
+});
+
 export const productFormSchema = z.object({
   name: z.string().trim().min(1, "Product Name is required.").max(255),
   categoryId: productCategoryIdParamSchema
@@ -104,11 +119,13 @@ export const productFormSchema = z.object({
     .transform((value) => value ?? null),
   dosages: z.array(dosageCardSchema).max(MAX_DOSAGES),
   warnings: z.array(warningCardSchema).max(MAX_WARNINGS),
+  images: z.array(imageCardSchema).max(MAX_IMAGES),
 });
 
 export type ProductFormValues = z.infer<typeof productFormSchema>;
 export type DosageCard = ProductFormValues["dosages"][number];
 export type WarningCard = ProductFormValues["warnings"][number];
+export type ImageCard = ProductFormValues["images"][number];
 
 export function emptyDosageCard(): DosageCard {
   return { key: newCardKey(), id: null, labelTitle: null, description: null };
@@ -124,6 +141,16 @@ export function emptyWarningCard(): WarningCard {
   };
 }
 
+export function emptyImageCard(imageUrl: string, sortOrder: number): ImageCard {
+  return {
+    key: newCardKey(),
+    id: null,
+    imageUrl,
+    isPrimary: false,
+    sortOrder,
+  };
+}
+
 export const defaultProductFormValues: ProductFormValues = {
   name: "",
   categoryId: null,
@@ -136,6 +163,7 @@ export const defaultProductFormValues: ProductFormValues = {
   atcClassification: null,
   dosages: Array.from({ length: INITIAL_DOSAGE_CARDS }, emptyDosageCard),
   warnings: Array.from({ length: INITIAL_WARNING_CARDS }, emptyWarningCard),
+  images: [],
 };
 
 function dosageCardFromDto(dosage: ProductDto["dosages"][number]): DosageCard {
@@ -159,6 +187,16 @@ function warningCardFromDto(
   };
 }
 
+function imageCardFromDto(image: ProductDto["images"][number]): ImageCard {
+  return {
+    key: image.id,
+    id: image.id,
+    imageUrl: image.imageUrl ?? "",
+    isPrimary: image.isPrimary,
+    sortOrder: image.sortOrder,
+  };
+}
+
 export function valuesFromProduct(product?: ProductDto): ProductFormValues {
   if (!product) return defaultProductFormValues;
 
@@ -174,6 +212,7 @@ export function valuesFromProduct(product?: ProductDto): ProductFormValues {
     atcClassification: product.atcClassification ?? null,
     dosages: product.dosages.map(dosageCardFromDto),
     warnings: product.warnings.map(warningCardFromDto),
+    images: product.images.map(imageCardFromDto),
   };
 }
 
@@ -199,6 +238,11 @@ export function toCreateProductRequest(values: ProductFormValues) {
       status: warning.status ?? undefined,
       description: warning.description ?? undefined,
     })),
+    images: normalized.images.map((image) => ({
+      imageUrl: image.imageUrl,
+      isPrimary: image.isPrimary,
+      sortOrder: image.sortOrder,
+    })),
   });
 }
 
@@ -223,6 +267,11 @@ export function toUpdateProductRequest(values: ProductFormValues) {
       labelTitle: warning.labelTitle ?? undefined,
       status: warning.status ?? undefined,
       description: warning.description ?? undefined,
+    })),
+    images: normalized.images.map((image) => ({
+      imageUrl: image.imageUrl,
+      isPrimary: image.isPrimary,
+      sortOrder: image.sortOrder,
     })),
   });
 }

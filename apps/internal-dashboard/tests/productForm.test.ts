@@ -5,9 +5,11 @@ import {
   defaultProductFormValues,
   dosageFormLabels,
   emptyDosageCard,
+  emptyImageCard,
   emptyWarningCard,
   INITIAL_DOSAGE_CARDS,
   INITIAL_WARNING_CARDS,
+  MAX_IMAGES,
   MAX_DOSAGES,
   MAX_WARNINGS,
   productFormSchema,
@@ -51,7 +53,22 @@ const product: ProductDto = {
       description: "Half a tablet every 6 hours",
     },
   ],
-  images: [],
+  images: [
+    {
+      id: "30000000-0000-0000-0000-000000000001",
+      imageUrl: "https://res.cloudinary.com/demo/image/upload/product-1.png",
+      isPrimary: true,
+      sortOrder: 0,
+      createdAt: "2026-09-30T00:00:00.000Z",
+    },
+    {
+      id: "30000000-0000-0000-0000-000000000002",
+      imageUrl: "https://res.cloudinary.com/demo/image/upload/product-2.png",
+      isPrimary: false,
+      sortOrder: 1,
+      createdAt: "2026-09-30T00:00:00.000Z",
+    },
+  ],
   warnings: [
     {
       id: "20000000-0000-0000-0000-000000000001",
@@ -197,6 +214,17 @@ test("valuesFromProduct round-trips dosages and warnings preserving order", () =
   assert.equal(values.warnings[0].id, "20000000-0000-0000-0000-000000000001");
 });
 
+test("valuesFromProduct round-trips uploaded product images", () => {
+  const values = valuesFromProduct(product);
+  assert.equal(values.images.length, 2);
+  assert.equal(
+    values.images[0].imageUrl,
+    "https://res.cloudinary.com/demo/image/upload/product-1.png",
+  );
+  assert.equal(values.images[0].isPrimary, true);
+  assert.equal(values.images[1].sortOrder, 1);
+});
+
 test("create payload maps dosage and warning cards to DTO contract", () => {
   const payload = toCreateProductRequest(valuesFromProduct(product));
   assert.equal(payload.dosages?.length, 2);
@@ -207,13 +235,24 @@ test("create payload maps dosage and warning cards to DTO contract", () => {
   assert.equal(payload.warnings?.[0].labelTitle, "Pregnancy");
   assert.equal(payload.warnings?.[0].status, "CONSULT_DOCTOR");
   assert.equal(payload.warnings?.[1].status, "NOT_RECOMMENDED");
+
+  assert.equal(payload.images?.length, 2);
+  assert.equal(
+    payload.images?.[0].imageUrl,
+    "https://res.cloudinary.com/demo/image/upload/product-1.png",
+  );
+  assert.equal(payload.images?.[0].isPrimary, true);
+  assert.equal(payload.images?.[1].sortOrder, 1);
 });
 
-test("schema rejects dosage and warning arrays over their limits", () => {
+test("schema rejects dosage, warning, and image arrays over their limits", () => {
   const manyDosages = Array.from({ length: MAX_DOSAGES + 1 }, emptyDosageCard);
   const manyWarnings = Array.from(
     { length: MAX_WARNINGS + 1 },
     emptyWarningCard,
+  );
+  const manyImages = Array.from({ length: MAX_IMAGES + 1 }, (_, index) =>
+    emptyImageCard(`https://example.com/image-${index}.png`, index),
   );
 
   assert.equal(
@@ -230,6 +269,15 @@ test("schema rejects dosage and warning arrays over their limits", () => {
       ...defaultProductFormValues,
       name: "Test",
       warnings: manyWarnings,
+    }).success,
+    false,
+  );
+
+  assert.equal(
+    productFormSchema.safeParse({
+      ...defaultProductFormValues,
+      name: "Test",
+      images: manyImages,
     }).success,
     false,
   );
