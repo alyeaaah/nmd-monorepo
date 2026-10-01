@@ -1,12 +1,11 @@
-import "reflect-metadata";
-import { AppDataSource } from "./config/data-source";
+import { prisma } from "./config/prisma";
 import { env } from "./config/env";
 import { createApp } from "./app";
 
 async function bootstrap() {
   try {
-    await AppDataSource.initialize();
-    console.log("[backend-api] Connected to Supabase Postgres via TypeORM");
+    await prisma.$connect();
+    console.log("[backend-api] Connected to Supabase Postgres via Prisma");
 
     const app = createApp();
     app.listen(env.PORT, () => {

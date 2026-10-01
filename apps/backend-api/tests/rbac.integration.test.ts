@@ -2,15 +2,29 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import type { AddressInfo } from "node:net";
-import { AppDataSource } from "../src/config/data-source";
 import { createApp } from "../src/app";
-import { Role } from "../src/entities/Role";
-import { RolePermission } from "../src/entities/RolePermission";
+import { prisma } from "../src/config/prisma";
 import { fixtureRole, fixtureUser } from "./rbac.fixtures";
 import {
   permissionAssignmentSchema,
   permissionCodes,
 } from "@repo/shared-schema";
+import type { Role } from "../src/generated/prisma/client";
+
+const roleWithPermissions = {
+  rolePermissions: true,
+} as const;
+
+async function loadRole(name: string): Promise<Role> {
+  return prisma.role.findUniqueOrThrow({ where: { name } });
+}
+
+async function loadRoleWithPermissions(name: string) {
+  return prisma.role.findUniqueOrThrow({
+    where: { name },
+    include: roleWithPermissions,
+  });
+}
 
 test(
   "RBAC API integration on disposable PostgreSQL",
@@ -27,7 +41,7 @@ test(
       ),
     );
     assert.equal(process.env.RBAC_TEST_DATABASE, "1");
-    await AppDataSource.initialize();
+    await prisma.$connect();
     const server = createApp().listen(0, "127.0.0.1");
     await new Promise<void>((resolve) => server.once("listening", resolve));
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -50,18 +64,9 @@ test(
 
   try {
     const suffix = randomUUID().slice(0, 8);
-    const adminRole = await AppDataSource.getRepository(Role).findOneByOrFail({
-      name: "admin",
-    });
-    const superAdminRole = await AppDataSource.getRepository(
-      Role,
-    ).findOneOrFail({
-      where: { name: "superadmin" },
-      relations: { rolePermissions: true },
-    });
-    const defaultRole = await AppDataSource.getRepository(Role).findOneByOrFail(
-      { name: "user" },
-    );
+    const adminRole = await loadRole("admin");
+    const superAdminRole = await loadRoleWithPermissions("superadmin");
+    const defaultRole = await loadRole("user");
     const viewerRole = await fixtureRole(`viewer_${suffix}`, ["products.view"]);
     const editorRole = await fixtureRole(`editor_${suffix}`, [
       "products.view",
@@ -96,9 +101,9 @@ test(
     await t.test(
       "database catalogue equals shared keys and rejects invalid assignments",
       async () => {
-        const rows: { code: string }[] = await AppDataSource.query(
-          `SELECT code FROM permissions ORDER BY code`,
-        );
+        const rows = await prisma.$queryRaw<{ code: string }[]>`
+          SELECT code FROM permissions ORDER BY code
+        `;
         assert.deepEqual(
           rows.map((row) => row.code),
           [...permissionCodes].sort(),
@@ -124,11 +129,9 @@ test(
           permissionAssignmentSchema.safeParse(["products.all"]).success,
           false,
         );
-        const loadedRole = await AppDataSource.getRepository(
-          Role,
-        ).findOneOrFail({
+        const loadedRole = await prisma.role.findUniqueOrThrow({
           where: { id: editorRole.id },
-          relations: { rolePermissions: true },
+          include: roleWithPermissions,
         });
         assert.deepEqual(
           loadedRole.rolePermissions
@@ -137,22 +140,22 @@ test(
           ["products.update", "products.view"],
         );
         await assert.rejects(() =>
-          AppDataSource.query(
-            `INSERT INTO role_permissions (role_id, permission_code) VALUES ($1, $2)`,
-            [editorRole.id, "products.view"],
-          ),
+          prisma.$executeRaw`
+            INSERT INTO role_permissions (role_id, permission_code)
+            VALUES (${editorRole.id}::uuid, ${"products.view"})
+          `,
         );
         await assert.rejects(() =>
-          AppDataSource.query(
-            `INSERT INTO role_permissions (role_id, permission_code) VALUES ($1, $2)`,
-            [randomUUID(), "products.view"],
-          ),
+          prisma.$executeRaw`
+            INSERT INTO role_permissions (role_id, permission_code)
+            VALUES (${randomUUID()}::uuid, ${"products.view"})
+          `,
         );
         await assert.rejects(() =>
-          AppDataSource.query(
-            `INSERT INTO role_permissions (role_id, permission_code) VALUES ($1, $2)`,
-            [editorRole.id, "unknown.view"],
-          ),
+          prisma.$executeRaw`
+            INSERT INTO role_permissions (role_id, permission_code)
+            VALUES (${editorRole.id}::uuid, ${"unknown.view"})
+          `,
         );
       },
     );
@@ -244,9 +247,13 @@ test(
           (await request("/api/v1/admin/products", viewerToken)).status,
           200,
         );
-        await AppDataSource.getRepository(RolePermission).delete({
-          roleId: viewerRole.id,
-          permissionCode: "products.view",
+        await prisma.rolePermission.delete({
+          where: {
+            roleId_permissionCode: {
+              roleId: viewerRole.id,
+              permissionCode: "products.view",
+            },
+          },
         });
         assert.equal(
           (await request("/api/v1/admin/products", viewerToken)).status,
@@ -269,8 +276,9 @@ test(
             .status,
           200,
         );
-        await AppDataSource.getRepository(Role).update(categoryRole.id, {
-          isActive: false,
+        await prisma.role.update({
+          where: { id: categoryRole.id },
+          data: { isActive: false },
         });
         assert.equal(
           (await request("/api/v1/admin/product-categories", multiToken))
@@ -461,10 +469,11 @@ test(
       async () => {
         const { user: superAdminUser, token: superAdminToken } =
           await fixtureUser([superAdminRole]);
-        await AppDataSource.query(
-          `DELETE FROM user_roles WHERE role_id = $1 AND user_id NOT IN ($2, $3)`,
-          [superAdminRole.id, superAdminUser.id, superAdminActor.id],
-        );
+        await prisma.$executeRaw`
+          DELETE FROM user_roles
+          WHERE role_id = ${superAdminRole.id}::uuid
+            AND user_id NOT IN (${superAdminUser.id}::uuid, ${superAdminActor.id}::uuid)
+        `;
         const { user: recipient } = await fixtureUser([defaultRole]);
         assert.equal(
           (await request("/api/v1/users", superAdminToken)).status,
@@ -604,10 +613,11 @@ test(
     await t.test(
       "concurrent last-admin removals preserve one eligible assignment",
       async () => {
-        await AppDataSource.query(
-          `DELETE FROM user_roles WHERE role_id = $1 AND user_id NOT IN ($2, $3)`,
-          [adminRole.id, adminA.id, adminB.id],
-        );
+        await prisma.$executeRaw`
+          DELETE FROM user_roles
+          WHERE role_id = ${adminRole.id}::uuid
+            AND user_id NOT IN (${adminA.id}::uuid, ${adminB.id}::uuid)
+        `;
         assert.equal(
           (
             await request(
@@ -621,10 +631,11 @@ test(
           ).status,
           409,
         );
-        await AppDataSource.query(
-          `DELETE FROM user_roles WHERE role_id = $1 AND user_id NOT IN ($2, $3)`,
-          [adminRole.id, adminA.id, adminB.id],
-        );
+        await prisma.$executeRaw`
+          DELETE FROM user_roles
+          WHERE role_id = ${adminRole.id}::uuid
+            AND user_id NOT IN (${adminA.id}::uuid, ${adminB.id}::uuid)
+        `;
         const outcomes = await Promise.all([
           request(
             `/api/v1/users/${adminA.id}/roles`,
@@ -643,22 +654,22 @@ test(
           outcomes.map((item) => item.status).sort(),
           [200, 409],
         );
-        const [{ count }] = await AppDataSource.query(
-          `SELECT COUNT(*)::int AS count
+        const [{ count }] = await prisma.$queryRaw<{ count: number }[]>`
+          SELECT COUNT(*)::int AS count
          FROM user_roles ur
          JOIN roles r ON r.id = ur.role_id
          JOIN staff_profiles sp ON sp.user_id = ur.user_id
          WHERE r.name = 'admin'
            AND sp.is_enabled = TRUE
            AND sp.onboarding_state = 'active'
-           AND sp.removed_at IS NULL`,
-        );
+           AND sp.removed_at IS NULL
+        `;
         assert.equal(count, 1);
       },
     );
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
-    await AppDataSource.destroy();
+    await prisma.$disconnect();
   }
   },
 );
