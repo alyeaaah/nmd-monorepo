@@ -1,27 +1,60 @@
 @baseUrl = http://localhost:4000
 @userId =
+@authToken =
 
-### List users
-GET {{baseUrl}}/api/v1/users
+### List staff
+GET {{baseUrl}}/api/v1/admin/staff?q=demo&status=Waiting&role=user&page=1&pageSize=20
+Authorization: Bearer {{authToken}}
 
-### Get user by id
-GET {{baseUrl}}/api/v1/users/{{userId}}
+### List assignable role options for staff forms
+GET {{baseUrl}}/api/v1/admin/staff/roles/options?q=edit&pageSize=20
+Authorization: Bearer {{authToken}}
 
-### Create user
-POST {{baseUrl}}/api/v1/users
+### Get staff by id
+GET {{baseUrl}}/api/v1/admin/staff/{{userId}}
+Authorization: Bearer {{authToken}}
+
+### Create staff
+POST {{baseUrl}}/api/v1/admin/staff
 Content-Type: application/json
+Authorization: Bearer {{authToken}}
 
 {
   "name": "Demo User",
   "email": "demo@example.com",
+  "phone": "+62 812 3456 7890",
   "avatarUrl": "https://example.com/avatar.png",
+  "staffStatus": "Waiting",
   "roles": ["user"]
 }
 
-### Set user roles
-PUT {{baseUrl}}/api/v1/users/{{userId}}/roles
+### Update staff profile, status and roles
+PATCH {{baseUrl}}/api/v1/admin/staff/{{userId}}
 Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+{
+  "name": "Demo Staff",
+  "email": "demo.staff@example.com",
+  "phone": "+62 812 3456 7890",
+  "staffStatus": "Active",
+  "roles": ["user"]
+}
+
+### Set staff roles only
+PUT {{baseUrl}}/api/v1/admin/staff/{{userId}}/roles
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
 
 {
   "roles": ["user"]
+}
+
+### Remove staff access
+DELETE {{baseUrl}}/api/v1/admin/staff/{{userId}}
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+{
+  "reason": "No longer needs dashboard access"
 }

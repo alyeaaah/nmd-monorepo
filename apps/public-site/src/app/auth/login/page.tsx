@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Alert, Button, Form, Input, Typography } from "antd";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { loginRequestSchema, type LoginRequest } from "@repo/shared-schema/v1/auth";
 import { AuthApiHooks } from "@/hooks/auth";
@@ -11,10 +12,19 @@ import { AuthShell } from "../../(auth)/AuthShell";
 import { getAuthErrorMessage } from "../../(auth)/authErrors";
 import { clientEnv } from "@/config/env";
 import { setCookie, setSessionToken } from "@repo/ui";
+import { dashboardUrlForReturnPath } from "./returnPath";
 
 const { Text } = Typography;
 
 export default function LoginPage() {
+  return (
+    <Suspense>
+      <LoginForm />
+    </Suspense>
+  );
+}
+
+function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const {
@@ -31,7 +41,7 @@ export default function LoginPage() {
   });
 
   const { mutateAsync: login, isError: loginIsError, error: loginError, isPending: loginIsPending } = AuthApiHooks.useLogin();
-  const next = searchParams.get("next") ?? "/";
+  const next = searchParams.get("next");
 
   const onSubmit = async (values: LoginRequest) => {
     await login(values).then((res) => {
@@ -40,7 +50,7 @@ export default function LoginPage() {
       setSessionToken(res.data.token);
       setCookie("auth_user", JSON.stringify(res.data.user));
       reset();
-      router.replace(next.startsWith("/") ? (next.includes("dashboard/") ? clientEnv.DASHBOARD_URL + next : clientEnv.DASHBOARD_URL + '/dashboard' + next) : clientEnv.DASHBOARD_URL);
+      router.replace(dashboardUrlForReturnPath(next, clientEnv.DASHBOARD_URL));
     }).catch((error) => {
       console.error("Login failed:", error);
     });
@@ -81,7 +91,7 @@ export default function LoginPage() {
           )}
         />
 
-        <div className="public-auth-row">
+        <div className="-mt-1.5 flex justify-end">
           <Link href="/auth/forgot-password">Forgot password?</Link>
         </div>
         <Button type="primary" htmlType="submit" size="large" block loading={loginIsPending || isSubmitting}>
@@ -94,4 +104,3 @@ export default function LoginPage() {
     </AuthShell>
   );
 }
-

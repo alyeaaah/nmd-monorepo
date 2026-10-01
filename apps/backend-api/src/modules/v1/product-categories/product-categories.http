@@ -1,0 +1,54 @@
+@baseUrl = http://localhost:4000
+@authToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6ImRlbW9AZXhhbXBsZS5jb20iLCJuYW1lIjoiRGVtbyBVc2VyIiwiaWF0IjoxNzkwMjAyMTIyLCJleHAiOjE3OTA4MDY5MjIsInN1YiI6IjBiMWZmOGU0LTAzMWMtNGI4Ny05ZmIyLWViMWU2MjhhZjAwYyJ9.CQlFyjEB6MXTqdQlTRb08nKVHoCDXkxSCiGvT2pK-A4
+@productCategoryId = 2
+
+### List product categories with filters
+GET {{baseUrl}}/api/v1/admin/product-categories?q=pain&status=true&page=1&pageSize=20
+Authorization: Bearer {{authToken}}
+
+### List inactive product categories
+GET {{baseUrl}}/api/v1/admin/product-categories?status=false
+Authorization: Bearer {{authToken}}
+
+### Product form category options
+GET {{baseUrl}}/api/v1/admin/product-categories/options?pageSize=50
+Authorization: Bearer {{authToken}}
+
+### Get product category by id
+GET {{baseUrl}}/api/v1/admin/product-categories/{{productCategoryId}}
+Authorization: Bearer {{authToken}}
+
+### Create product category
+POST {{baseUrl}}/api/v1/admin/product-categories
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "name": "Pain Relief",
+  "description": "Analgesic and anti-inflammatory medications",
+  "status": true
+}
+
+### Update product category
+PUT {{baseUrl}}/api/v1/admin/product-categories/{{productCategoryId}}
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "name": "Pain Relief",
+  "description": "Updated category description",
+  "status": true
+}
+
+### Patch product category status
+PATCH {{baseUrl}}/api/v1/admin/product-categories/{{productCategoryId}}
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "status": false
+}
+
+### Delete product category
+DELETE {{baseUrl}}/api/v1/admin/product-categories/{{productCategoryId}}
+Authorization: Bearer {{authToken}}

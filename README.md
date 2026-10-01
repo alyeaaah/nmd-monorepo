@@ -11,11 +11,19 @@ Module Federation. Kedua app berbagi frontend UI/session helpers lewat
 apps/
   public-site/        Next.js App Router (SSR/SEO)
   internal-dashboard/  Vite + React SPA (CSR)
-  backend-api/         Node.js + TypeScript + TypeORM, DB: Supabase Postgres
+  backend-api/         Node.js + TypeScript + Prisma, DB: Supabase Postgres
 packages/
   ui/                  Frontend shared UI, Ant Design theme, session helpers
   shared-schema/       Shared Zod/Zodios API schemas and DTO types
 ```
+
+## Product/API planning contracts
+
+- Dashboard CMS Staff, Product Category, and Product Management decisions live
+  in [`docs/dashboard-module-contracts.md`](docs/dashboard-module-contracts.md).
+  Use this before implementing the follow-up staff/category/product issues so
+  pagination, lifecycle, draft/publish, MFA, and compatibility rules stay
+  consistent.
 
 ## Boundary rules (WAJIB dipatuhi)
 
@@ -28,7 +36,7 @@ packages/
 2. **`apps/*`** menangani routing, data fetching (`@tanstack/react-query`),
    state management (`zustand`/query cache), dan sesi/otentikasi konkret
    (memanggil endpoint `/me`, menyimpan token). `@repo/ui` hanya menyediakan
-   *shape* hook (`useSession`) dan util cookie generik — app yang mengisi
+   _shape_ hook (`useSession`) dan util cookie generik — app yang mengisi
    `fetchCurrentUser`.
 3. Seluruh inter-package dependency memakai `"workspace:*"` di
    `package.json` (lihat `apps/*/package.json` dan `packages/*/package.json`).
@@ -41,20 +49,24 @@ packages/
    validasi request dan mapping response DTO; frontend memakai package yang
    sama untuk client typing/validasi.
 
-## `apps/backend-api` — Node.js + TypeScript + TypeORM + Supabase
+## `apps/backend-api` — Node.js + TypeScript + Prisma + Supabase
 
-REST API sederhana pakai Express + TypeORM, terhubung ke Postgres Supabase.
+REST API sederhana pakai Express + Prisma, terhubung ke Postgres Supabase.
 
 ```
 apps/backend-api/
   src/
-    config/data-source.ts   # TypeORM DataSource (baca DATABASE_URL dari .env)
-    entities/User.ts        # Contoh entity
-    migrations/             # Migration files (schema-first, synchronize: false)
-    modules/v1/users/       # router -> service -> repository, versioned per module
+    config/prisma.ts        # PrismaClient (adapter pg, baca DATABASE_URL dari .env)
+    generated/prisma/       # Prisma client yang di-generate (jangan edit manual)
+    modules/v1/users/       # router -> service, versioned per module
     middlewares/error-handler.ts
     app.ts                  # Express app assembly (routes, cors, helmet)
-    server.ts                # Bootstrap: connect DB lalu listen()
+    server.ts               # Bootstrap: connect DB lalu listen()
+  prisma/
+    schema.prisma           # Single source of truth schema
+    migrations/             # Prisma migrations (schema-first, migration-only)
+    seed.ts                 # Seed data
+    preflight.ts            # Pre-deploy schema/table checks
 ```
 
 ### Setup
@@ -86,19 +98,29 @@ apps/backend-api/
 - Setiap route backend wajib punya request schema dan response DTO di
   `packages/shared-schema` supaya contract bisa dipakai ulang frontend.
 
-### Menambah entity/migration baru
+### Menambah schema/migration baru
 
 ```bash
-# 1. Tambah/edit entity di src/entities/, daftarkan di data-source.ts (entities: [...])
-# 2. Generate migration dari diff schema <-> entity:
-pnpm --filter backend-api migration:generate src/migrations/NamaMigrasi
+# 1. Edit prisma/schema.prisma, lalu format & validate:
+pnpm --filter backend-api prisma:format
+pnpm --filter backend-api prisma:validate
+# 2. Generate migration dari diff schema <-> database:
+pnpm --filter backend-api prisma:migrate:dev -- --name NamaMigrasi
 # 3. Review file migration yang dihasilkan, lalu jalankan:
 pnpm migration:run
 ```
 
-`synchronize` sengaja `false` di `data-source.ts` — semua perubahan schema
-wajib lewat file migration, tidak ada auto-sync ke database Supabase yang
-dipakai bersama.
+Semua perubahan schema wajib lewat file migration Prisma (`prisma migrate`),
+tidak ada auto-sync ke database Supabase yang dipakai bersama.
+
+### Rollback window: tabel `typeorm_migrations`
+
+Tabel `typeorm_migrations` (peninggalan migrasi TypeORM sebelumnya) sengaja
+dipertahankan untuk audit/rollback terbatas dan **tidak** di-drop saat cutover
+ke Prisma. Kriteria drop-nya: setelah seluruh environment produksi berjalan
+stabil memakai Prisma dan tidak ada lagi kebutuhan revert ke skema TypeORM
+(batas yang disepakati: satu siklus rilis penuh). Sebelum drop, pastikan backup
+database tersedia dan tidak ada kode/runtime yang masih membaca tabel tersebut.
 
 ### Menyambungkan ke frontend
 
@@ -107,6 +129,33 @@ dipakai bersama.
 `.env.example` masing-masing — ganti ke `http://localhost:4000` saat dev
 lokal. `CORS_ORIGINS` di `apps/backend-api/.env.example` sudah mengizinkan
 origin dev tersebut (`5173`).
+
+### Deploy backend ke Vercel Functions
+
+Backend berjalan sebagai Vercel Function (serverless) dan tetap punya
+entrypoint lokal `src/server.ts` untuk development.
+
+- Entrypoint Vercel: `apps/backend-api/api/index.ts` — mengexport Express app
+  (`createApp()`) sebagai default export, tanpa `app.listen()`, tanpa koneksi
+  DB, dan tanpa migrasi/seed saat cold start. Koneksi Prisma dibuat malas
+  (lazy) dan dipakai ulang antar warm invocation.
+- `apps/backend-api/vercel.json` — routing (`/api/v1/*` dan `/health` ke
+  function), runtime Node 20, memory 1024MB, `maxDuration` 30s, dan region
+  `sin1` (Singapura, dekat Supabase `ap-southeast-1`).
+- Build command Vercel: `pnpm vercel-build` (build `@repo/shared-schema`,
+  `prisma generate`, lalu `tsc`). `packageManager: pnpm@9.9.0` di root
+  `package.json` dan `engines.node: 20.x` sudah di-pin.
+- Env vars per environment (Development/Preview/Production) dikonfigurasi di
+  Vercel project settings — lihat `.env.example` bagian "Vercel deployment".
+  Preview wajib memakai resource non-production.
+- Migrasi schema **tidak** dijalankan dari Vercel. Migrasi dijalankan lewat
+  GitHub Actions (lihat issue #54) memakai `DIRECT_URL`.
+- Smoke test deployment:
+  ```bash
+  BASE_URL=https://<preview>.vercel.app \
+  SMOKE_ADMIN_TOKEN=<jwt> \
+  pnpm --filter backend-api smoke
+  ```
 
 ## Menjalankan
 
@@ -127,7 +176,7 @@ sebelum menjalankan dev server.
 
 ## Kenapa bukan Module Federation?
 
-Kedua app di-*build* dan di-*deploy* sebagai artifact terpisah sepenuhnya
+Kedua app di-_build_ dan di-_deploy_ sebagai artifact terpisah sepenuhnya
 (`.next/` vs `dist/`) — tidak ada runtime sharing/remote loading. Konsistensi
 visual & kode dicapai lewat package kecil yang benar-benar dipakai bersama
 (`ui` dan `shared-schema`), bukan lewat federated runtime module. Ini

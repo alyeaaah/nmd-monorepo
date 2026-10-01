@@ -1,10 +1,13 @@
 import type { NextFunction, Request, Response } from "express";
 import { authService, AuthError } from "./auth.service";
+import { resolveAuthContext } from "../../../middlewares/require-auth";
+import { toAuthUser } from "./auth.models";
 import {
+  acceptStaffInvitationSchema,
   forgotPasswordSchema,
   googleAuthSchema,
   loginSchema,
-  registerSchema
+  registerSchema,
 } from "./auth.schema";
 
 function validationError(res: Response, issues: unknown) {
@@ -17,12 +20,6 @@ function handleAuthError(err: unknown, next: NextFunction, res: Response) {
   }
 
   return next(err);
-}
-
-function bearerToken(req: Request) {
-  const header = req.headers.authorization;
-  if (!header?.startsWith("Bearer ")) return null;
-  return header.slice("Bearer ".length);
 }
 
 export const authController = {
@@ -62,6 +59,18 @@ export const authController = {
     }
   },
 
+  async acceptStaffInvitation(req: Request, res: Response, next: NextFunction) {
+    try {
+      const parsed = acceptStaffInvitationSchema.safeParse(req.body);
+      if (!parsed.success) return validationError(res, parsed.error.issues);
+
+      const data = await authService.acceptStaffInvitation(parsed.data);
+      return res.json({ data });
+    } catch (err) {
+      return handleAuthError(err, next, res);
+    }
+  },
+
   async googleAuth(req: Request, res: Response, next: NextFunction) {
     try {
       const parsed = googleAuthSchema.safeParse(req.body);
@@ -76,15 +85,15 @@ export const authController = {
 
   async me(req: Request, res: Response, next: NextFunction) {
     try {
-      const token = bearerToken(req);
-      if (!token) return res.status(401).json({ error: "Missing bearer token" });
+      const context = await resolveAuthContext(req);
+      if (!context)
+        return res
+          .status(401)
+          .json({ error: "Invalid or missing bearer token" });
 
-      const user = await authService.findUserFromToken(token);
-      if (!user) return res.status(401).json({ error: "Invalid bearer token" });
-
-      return res.json({ data: user });
+      return res.json({ data: toAuthUser(context.user, context.permissions) });
     } catch (err) {
       return handleAuthError(err, next, res);
     }
-  }
+  },
 };

@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Alert, Button, Form, Input, Typography } from "antd";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { registerRequestSchema, type RegisterRequest } from "@repo/shared-schema/v1/auth";
 import { AuthApiHooks } from "@/hooks/auth";
@@ -14,6 +15,14 @@ import { clientEnv } from "@/config/env";
 const { Text } = Typography;
 
 export default function RegisterPage() {
+  return (
+    <Suspense>
+      <RegisterForm />
+    </Suspense>
+  );
+}
+
+function RegisterForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const {
@@ -103,4 +112,3 @@ export default function RegisterPage() {
     </AuthShell>
   );
 }
-

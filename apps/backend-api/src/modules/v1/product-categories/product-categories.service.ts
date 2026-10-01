@@ -1,0 +1,190 @@
+import { Prisma } from "../../../generated/prisma/client";
+import { prisma } from "../../../config/prisma";
+import type {
+  ProductCategoryDto,
+  ProductCategoryListQuery,
+  ProductCategoryOptionDto,
+} from "@repo/shared-schema";
+
+export interface ProductCategoryInput {
+  name: string;
+  description?: string | null;
+  status?: boolean;
+}
+
+export type UpdateProductCategoryInput = Partial<ProductCategoryInput>;
+export type ProductCategoryModel = Prisma.ProductCategoryGetPayload<object>;
+
+const DEFAULT_CATEGORY_LIST_QUERY: ProductCategoryListQuery = {
+  page: 1,
+  pageSize: 20,
+};
+
+export class ProductCategoryServiceError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export function parseCatalogId(id: string) {
+  try {
+    return BigInt(id);
+  } catch {
+    throw new ProductCategoryServiceError(400, "Invalid id");
+  }
+}
+
+export function catalogId(id: bigint | number | string | null | undefined) {
+  return id == null ? null : id.toString();
+}
+
+export function toProductCategoryDto(
+  category: ProductCategoryModel,
+): ProductCategoryDto {
+  return {
+    id: catalogId(category.id) ?? "",
+    name: category.name,
+    description: category.description ?? null,
+    status: category.status,
+    createdAt: category.createdAt.toISOString(),
+    updatedAt: category.updatedAt.toISOString(),
+    deletedAt: category.deletedAt?.toISOString() ?? null,
+  };
+}
+
+export function toProductCategoryOptionDto(
+  category: ProductCategoryModel,
+): ProductCategoryOptionDto {
+  return {
+    id: catalogId(category.id) ?? "",
+    name: category.name,
+    status: category.status,
+  };
+}
+
+function categoryWhere(query: ProductCategoryListQuery) {
+  return {
+    deletedAt: null,
+    ...(query.q
+      ? { name: { contains: query.q, mode: Prisma.QueryMode.insensitive } }
+      : {}),
+    ...(query.status !== undefined ? { status: query.status } : {}),
+  } satisfies Prisma.ProductCategoryWhereInput;
+}
+
+export async function lockCategoryForUpdate(
+  tx: Prisma.TransactionClient,
+  categoryId: string,
+): Promise<ProductCategoryModel | null> {
+  const id = parseCatalogId(categoryId);
+  await tx.$queryRaw`
+    SELECT "id"
+    FROM "product_categories"
+    WHERE "id" = ${id}
+      AND "deleted_at" IS NULL
+    FOR UPDATE
+  `;
+  return tx.productCategory.findFirst({ where: { id, deletedAt: null } });
+}
+
+export const productCategoriesService = {
+  async findPage(
+    query: ProductCategoryListQuery = DEFAULT_CATEGORY_LIST_QUERY,
+  ): Promise<{ categories: ProductCategoryModel[]; total: number }> {
+    const normalizedQuery = { ...DEFAULT_CATEGORY_LIST_QUERY, ...query };
+    const where = categoryWhere(normalizedQuery);
+    const [categories, total] = await Promise.all([
+      prisma.productCategory.findMany({
+        where,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        skip: (normalizedQuery.page - 1) * normalizedQuery.pageSize,
+        take: normalizedQuery.pageSize,
+      }),
+      prisma.productCategory.count({ where }),
+    ]);
+    return { categories, total };
+  },
+
+  async listOptions(
+    query: ProductCategoryListQuery = DEFAULT_CATEGORY_LIST_QUERY,
+  ) {
+    const normalizedQuery = {
+      ...DEFAULT_CATEGORY_LIST_QUERY,
+      ...query,
+      status: query.status ?? true,
+    };
+    return prisma.productCategory.findMany({
+      where: categoryWhere(normalizedQuery),
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      take: normalizedQuery.pageSize,
+    });
+  },
+
+  findById(id: string): Promise<ProductCategoryModel | null> {
+    return prisma.productCategory.findFirst({
+      where: { id: parseCatalogId(id), deletedAt: null },
+    });
+  },
+
+  create(input: ProductCategoryInput): Promise<ProductCategoryModel> {
+    return prisma.productCategory.create({
+      data: {
+        name: input.name,
+        description: input.description ?? null,
+        status: input.status ?? true,
+      },
+    });
+  },
+
+  async update(
+    category: ProductCategoryModel,
+    input: UpdateProductCategoryInput,
+  ): Promise<ProductCategoryModel> {
+    return prisma.productCategory.update({
+      where: { id: category.id },
+      data: {
+        ...(input.name !== undefined ? { name: input.name } : {}),
+        ...(input.description !== undefined
+          ? { description: input.description }
+          : {}),
+        ...(input.status !== undefined ? { status: input.status } : {}),
+      },
+    });
+  },
+
+  async softDelete(category: ProductCategoryModel): Promise<ProductCategoryModel> {
+    return prisma.$transaction(
+      async (tx) => {
+        const lockedCategory = await lockCategoryForUpdate(
+          tx,
+          catalogId(category.id) ?? "",
+        );
+        if (!lockedCategory) {
+          throw new ProductCategoryServiceError(
+            404,
+            "Product category not found",
+          );
+        }
+
+        const liveProductCount = await tx.product.count({
+          where: { categoryId: category.id, deletedAt: null },
+        });
+        if (liveProductCount > 0) {
+          throw new ProductCategoryServiceError(
+            409,
+            "Product category is used by active products and cannot be deleted",
+          );
+        }
+
+        return tx.productCategory.update({
+          where: { id: category.id },
+          data: { deletedAt: new Date() },
+        });
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+  },
+};

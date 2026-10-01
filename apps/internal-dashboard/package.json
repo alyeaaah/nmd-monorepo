@@ -6,6 +6,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "test": "tsx --test tests/*.test.ts tests/*.test.tsx",
     "lint": "eslint src --ext .ts,.tsx",
     "type-check": "tsc --noEmit",
     "clean": "rm -rf dist node_modules"
@@ -14,12 +15,15 @@
     "@ant-design/icons": "^5.4.0",
     "@repo/shared-schema": "workspace:*",
     "@repo/ui": "workspace:*",
-    "@tanstack/react-query": "^5.56.2",
+    "@hookform/resolvers": "^3.9.1",
+    "@tanstack/react-query": "^4.44.0",
     "@zodios/core": "^10.9.6",
+    "@zodios/react": "^10.4.5",
     "antd": "^5.21.1",
     "axios": "^1.20.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
+    "react-hook-form": "^7.54.2",
     "react-router-dom": "^6.26.2",
     "zod": "^3.23.8",
     "zustand": "^4.5.5"
@@ -31,7 +35,9 @@
     "autoprefixer": "^10.4.20",
     "postcss": "^8.4.47",
     "tailwindcss": "^3.4.13",
+    "tsx": "^4.19.1",
     "typescript": "^5.6.2",
-    "vite": "^5.4.8"
+    "vite": "^5.4.8",
+    "vite-plugin-svgr": "^3.0.1"
   }
 }

@@ -1,19 +1,27 @@
 import React from "react";
-import { Layout, Menu, Avatar, Space, Dropdown, type MenuProps } from "antd";
-import { UserOutlined, DownOutlined } from "@ant-design/icons";
+import { Avatar, Dropdown, Space, type MenuProps } from "antd";
+import { DownOutlined, UserOutlined } from "@ant-design/icons";
 import { PUBLIC_URL } from "../utils/constants";
 
-const { Header } = Layout;
-
 export const DEFAULT_TOP_NAV_ITEMS: TopNavbarItem[] = [
-  { key: "/", label: "Home", url: PUBLIC_URL },
   {
-    key: "/pricing", label: "Pricing", url: "/pricing", children: [
-      { key: "/pricing/basic", label: "Basic", url: "/pricing/basic" },
-      { key: "/pricing/premium", label: "Premium", url: "/pricing/premium" }
+    key: "#about", href: "#about", label: "About Us", url: "/#", children: [
+      { key: "/about/dexa-nigeria", label: "Dexa in Nigeria", url: "/about/dexa-nigeria", separator: true },
+      { key: "/about/dexa-international", label: "Dexa International", url: "/about/dexa-international" },
     ]
   },
-  { key: "/about", label: "About", url: "/about" }
+  { key: "/products", href: "/products", label: "Products", url: "/products" },
+  { key: "/science-quality", label: "Science & Quality", url: "/science-quality" },
+  { key: "/our-impact", label: "Our Impact", url: "/our-impact" },
+  { key: "/news", href: "/news", label: "News & Insights", url: "/news" },
+  {
+    key: "#safety", href: "#safety", label: "Safety", url: "/#", children: [
+      { key: "/side-effect", label: "Report a Side Effect", url: "/safety/side-effect", separator: true },
+      { key: "/quality-issue", label: "Report Quality Issue", url: "/safety/quality-issue", separator: true },
+      { key: "/medical-information", label: "Request Medical Information", url: "/safety/medical-information" },
+    ]
+  },
+  { key: "/contact", label: "Contact", url: "/contact" }
 ];
 
 export interface TopNavbarItem {
@@ -22,6 +30,7 @@ export interface TopNavbarItem {
   url?: string;
   href?: string;
   children?: TopNavbarItem[];
+  separator?: boolean;
 }
 
 export interface TopNavbarUser {
@@ -30,86 +39,95 @@ export interface TopNavbarUser {
 }
 
 export interface TopNavbarProps {
-  /** Brand/logo slot — kept generic so each app can pass its own <Link>/<a>. */
+  /** Brand/logo slot kept generic so each app can pass its own router link. */
   logo?: React.ReactNode;
   /** Nav items to render in the top menu. */
   items?: TopNavbarItem[];
-  /** Currently active item key. Purely presentational — apps derive this from their own router. */
+  /** Currently active item key. */
   activeKey?: string;
-  /**
-   * Render function for each item's clickable wrapper, so this package never
-   * has to import next/link or react-router-dom directly (no framework
-   * coupling, per the packages/ui boundary rule).
-   */
+  /** Framework-specific link wrapper supplied by the consuming app. */
   renderLink?: (item: TopNavbarItem, children: React.ReactNode) => React.ReactNode;
-  /** Logged-in user info. Pass `undefined` to render a "Sign in" state instead. */
+  /** Logged-in user info. */
   user?: TopNavbarUser;
   /** Called when the user clicks "Sign out" in the user dropdown. */
   onSignOut?: () => void;
-  /** Called when the user clicks "Sign in" (shown when `user` is undefined). */
+  /** Called when the user clicks "HCP Access". */
   onSignIn?: () => void;
-  /** Extra content rendered at the far right, before the user menu. */
+  /** Extra content rendered at the far right instead of the default HCP button. */
   extra?: React.ReactNode;
+  /** Optional app-specific content wrapper, for apps that own their page gutters. */
+  renderContentWrapper?: (children: React.ReactNode) => React.ReactNode;
 }
 
-/**
- * TopNavbar — stateless, controlled presentational component.
- *
- * IMPORTANT (boundary rule): this component does not fetch sessions,
- * does not read cookies, and does not know about routing. All state
- * (active route, current user, callbacks) is injected via props by the
- * consuming app (public-site or internal-dashboard).
- */
 export function TopNavbar({
   logo,
-  items = [],
+  items = DEFAULT_TOP_NAV_ITEMS,
   activeKey,
   renderLink,
   user,
   onSignOut,
   onSignIn,
-  extra
+  extra,
+  renderContentWrapper
 }: TopNavbarProps) {
-  const buildMenuItem = (item: TopNavbarItem): NonNullable<MenuProps["items"]>[number] => {
-    if (item.children?.length) {
-      return {
-        key: item.key,
-        label: (
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-            <span>{item.label}</span>
-            <DownOutlined style={{ fontSize: 10 }} />
-          </span>
-        ),
-        children: item.children.map(buildMenuItem)
-      };
+  const renderNavItem = (item: TopNavbarItem) => {
+    const isActive = activeKey === item.key || activeKey === item.url || activeKey === item.href;
+    const hasDropdown = Boolean(item.children?.length);
+    const linkClass = `inline-flex items-center gap-1 whitespace-nowrap align-middle font-display !text-[16px] font-semibold leading-[23.8px] tracking-normal ${isActive ? "text-[#c8322b]" : ""
+      }`;
+    const content = (
+      <>
+        <span>{item.label}</span>
+        {hasDropdown ? <DownOutlined /> : null}
+      </>
+    );
+
+    if (hasDropdown) {
+      const dropdownItems: NonNullable<MenuProps["items"]> = [];
+
+      item.children?.forEach((child) => {
+        dropdownItems.push({
+          key: child.key,
+          className: "!h-[50px]",
+          label: renderLink ? (
+            renderLink(child, child.label)
+          ) : (
+            <a href={child.url ?? child.href ?? child.key}>{child.label}</a>
+          )
+        });
+
+        if (child.separator) {
+          dropdownItems.push({
+            key: `${child.key}-separator`,
+            type: "divider"
+          });
+        }
+      });
+
+      return (
+        <Dropdown key={item.key} menu={{ items: dropdownItems }} trigger={["hover", "click"]}>
+          <button className={`${linkClass} border-0 bg-transparent p-0 text-left text-inherit cursor-pointer`} type="button">
+            {content}
+          </button>
+        </Dropdown>
+      );
     }
 
-    return {
-      key: item.key,
-      label: renderLink ? renderLink(item, item.label) : item.label
-    };
+    return (
+      <React.Fragment key={item.key}>
+        {renderLink ? (
+          renderLink(item, <span className={linkClass}>{content}</span>)
+        ) : (
+          <a
+            className={linkClass}
+            href={item.url ?? item.href ?? item.key}
+          >
+            {content}
+          </a>
+        )}
+      </React.Fragment>
+    );
   };
-
-  const menuItems: MenuProps["items"] = items.map(buildMenuItem);
-  const ctaButton = extra ?? (
-    <button
-      type="button"
-      onClick={onSignIn}
-      style={{
-        border: "1px solid #c62828",
-        background: "transparent",
-        color: "#c62828",
-        borderRadius: 999,
-        padding: "12px 22px",
-        fontSize: 20,
-        fontWeight: 700,
-        cursor: "pointer",
-        lineHeight: 1.2
-      }}
-    >
-      HCP Access
-    </button>
-  );
 
   const userMenuItems: MenuProps["items"] = [
     { key: "profile", label: "Profile" },
@@ -118,52 +136,51 @@ export function TopNavbar({
     { key: "sign-out", label: "Sign out", onClick: onSignOut }
   ];
 
-  return (
-    <Header
-      style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        borderBottom: "1px solid #ebebeb",
-        background: "#f4f4f4",
-        paddingInline: 28,
-        height: 110,
-        lineHeight: 1
-      }}
-    >
-      <Space size={32} align="center" style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontWeight: 700, fontSize: 32, lineHeight: 1, display: "flex", alignItems: "center" }}>{logo}</div>
-        <Menu
-          mode="horizontal"
-          selectedKeys={activeKey ? [activeKey] : []}
-          items={menuItems}
-          style={{
-            border: "none",
-            background: "transparent",
-            minWidth: 0,
-            flex: 1,
-            fontSize: 24,
-            fontWeight: 600,
-            lineHeight: "1.2",
-            color: "#0a1d3d"
-          }}
-          overflowedIndicator={null}
-        />
-      </Space>
+  const content = (
+    <>
+      <div className="inline-flex shrink-0 items-center [&_img]:h-auto [&_img]:w-[74px]">{logo}</div>
 
-      <Space size={16} align="center" style={{ flexShrink: 0 }}>
-        {ctaButton}
+      <nav
+        className="flex flex-1 items-center justify-center gap-8 text-[#15314e] [&_svg]:text-[9px] max-[1080px]:order-3 max-[1080px]:basis-full max-[1080px]:justify-start max-[1080px]:overflow-x-auto max-[1080px]:pb-1"
+        aria-label="Primary navigation"
+      >
+        {items.map(renderNavItem)}
+      </nav>
+
+      <div className="inline-flex shrink-0 items-center gap-4">
+        {extra ?? (
+          <button
+            className="ds-btn ds-btn-sm ds-btn-outline"
+            type="button"
+            onClick={onSignIn}
+          >
+            HCP Access
+          </button>
+        )}
+
         {user ? (
           <Dropdown menu={{ items: userMenuItems }} trigger={["click"]}>
-            <Space style={{ cursor: "pointer", color: "#0a1d3d" }}>
+            <Space className="cursor-pointer text-[13px] font-extrabold text-[#15314e] [&_svg]:text-[9px]">
               <Avatar src={user.avatarUrl} icon={!user.avatarUrl && <UserOutlined />} />
               <span>{user.name}</span>
-              <DownOutlined style={{ fontSize: 10 }} />
+              <DownOutlined />
             </Space>
           </Dropdown>
         ) : null}
-      </Space>
-    </Header>
+      </div>
+    </>
+  );
+
+  return (
+    <header className="sticky top-0 z-20 border-b border-[#17304d14] bg-white/85 backdrop-blur-sm">
+      {renderContentWrapper ? (
+        renderContentWrapper(content)
+      ) : (
+        <div className="flex min-h-16 items-center justify-between gap-6 px-[max(28px,calc((100vw_-_1180px)/2))] py-0 max-[1080px]:h-auto max-[1080px]:flex-wrap max-[1080px]:py-3.5 max-[720px]:px-5">
+          {content}
+        </div>
+      )}
+    </header>
   );
 }
 

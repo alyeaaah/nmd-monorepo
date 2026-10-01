@@ -1,0 +1,6 @@
+@baseUrl = http://localhost:4000
+@authToken =
+
+### List permission catalogue
+GET {{baseUrl}}/api/v1/permissions
+Authorization: Bearer {{authToken}}

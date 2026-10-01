@@ -1,63 +1,278 @@
-import { In } from "typeorm";
-import { AppDataSource } from "../../../config/data-source";
-import { Role } from "../../../entities/Role";
-import type { RoleDto } from "@repo/shared-schema";
-import type { CreateRoleInput } from "./roles.schema";
+import { Prisma } from "../../../generated/prisma/client";
+import { prisma } from "../../../config/prisma";
+import {
+  permissionAssignmentSchema,
+  type PermissionCode,
+  type RoleDto,
+} from "@repo/shared-schema";
+import type {
+  CreateRoleInput,
+  RoleListQuery,
+  UpdateRoleInput,
+} from "./roles.schema";
+import {
+  roleWithPermissionsInclude,
+  type PrismaTx,
+  type RoleWithPermissions,
+} from "../rbac/prisma-rbac";
 
 export const DEFAULT_ROLE_NAME = "user";
+export const ADMIN_ROLE_NAME = "admin";
+export const SUPER_ADMIN_ROLE_NAME = "superadmin";
 export const DEFAULT_ROLES = [
-  { name: "admin", label: "Admin" },
-  { name: DEFAULT_ROLE_NAME, label: "User" }
+  { name: ADMIN_ROLE_NAME, label: "Admin" },
+  { name: DEFAULT_ROLE_NAME, label: "User" },
 ] as const;
 
-const roleRepository = () => AppDataSource.getRepository(Role);
+const RESERVED_ROLE_NAMES = new Set([
+  ADMIN_ROLE_NAME,
+  SUPER_ADMIN_ROLE_NAME,
+]);
 
-function toLabel(name: string) {
-  return name
-    .split(/[-_]/)
-    .map((part) => `${part.charAt(0).toUpperCase()}${part.slice(1)}`)
-    .join(" ");
+export class RoleServiceError extends Error {
+  constructor(
+    public readonly statusCode: number,
+    message: string,
+  ) {
+    super(message);
+  }
 }
 
-export function toRoleDto(role: Role): RoleDto {
+function isUniqueConflict(err: unknown) {
+  return err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
+}
+
+function isReservedRole(role: Pick<RoleWithPermissions, "name" | "isSystem">) {
+  return role.isSystem || RESERVED_ROLE_NAMES.has(role.name);
+}
+
+function assertCanManageGrants(
+  targetPermissions: PermissionCode[],
+  actorPermissions: PermissionCode[],
+) {
+  const actorPermissionSet = new Set(actorPermissions);
+  const hasAllPermissions = targetPermissions.every((permission) =>
+    actorPermissionSet.has(permission),
+  );
+
+  if (!hasAllPermissions) {
+    throw new RoleServiceError(
+      403,
+      "Cannot manage permissions outside your effective grants",
+    );
+  }
+}
+
+function rolePermissions(role: RoleWithPermissions): PermissionCode[] {
+  return permissionAssignmentSchema.parse(
+    role.rolePermissions?.map((grant) => grant.permissionCode) ?? [],
+  );
+}
+
+export function toRoleDto(role: RoleWithPermissions): RoleDto {
   return {
     id: role.id,
     name: role.name,
     label: role.label,
+    description: role.description ?? null,
+    isActive: role.isActive,
+    isSystem: role.isSystem,
+    permissions: rolePermissions(role),
     createdAt: role.createdAt.toISOString(),
-    updatedAt: role.updatedAt.toISOString()
+    updatedAt: role.updatedAt.toISOString(),
   };
 }
 
+async function loadRoleForUpdate(tx: PrismaTx, id: string) {
+  await tx.$queryRaw`SELECT "id" FROM "roles" WHERE "id" = ${id} FOR UPDATE`;
+  return tx.role.findUnique({
+    where: { id },
+    include: roleWithPermissionsInclude,
+  });
+}
+
 export const rolesService = {
-  findAll(): Promise<Role[]> {
-    return roleRepository().find({ order: { name: "ASC" } });
-  },
-
-  findByName(name: string): Promise<Role | null> {
-    return roleRepository().findOne({ where: { name } });
-  },
-
-  async findByNames(names: string[]): Promise<Role[]> {
-    const uniqueNames = [...new Set(names)];
-    return roleRepository().find({ where: { name: In(uniqueNames) } });
-  },
-
-  async create(input: CreateRoleInput): Promise<Role> {
-    const role = roleRepository().create({
-      name: input.name,
-      label: input.label ?? toLabel(input.name)
+  findAll(): Promise<RoleWithPermissions[]> {
+    return prisma.role.findMany({
+      include: roleWithPermissionsInclude,
+      orderBy: { name: "asc" },
     });
-
-    return roleRepository().save(role);
   },
 
-  async getDefaultRole(): Promise<Role> {
+  async findPage(
+    query: RoleListQuery,
+  ): Promise<{ roles: RoleWithPermissions[]; total: number }> {
+    const where: Prisma.RoleWhereInput = {
+      ...(typeof query.isActive === "boolean"
+        ? { isActive: query.isActive }
+        : {}),
+      ...(query.q
+        ? {
+            OR: [
+              { name: { contains: query.q, mode: "insensitive" } },
+              { label: { contains: query.q, mode: "insensitive" } },
+              { description: { contains: query.q, mode: "insensitive" } },
+            ],
+          }
+        : {}),
+    };
+
+    const [roles, total] = await Promise.all([
+      prisma.role.findMany({
+        where,
+        include: roleWithPermissionsInclude,
+        orderBy: { name: "asc" },
+        skip: (query.page - 1) * query.pageSize,
+        take: query.pageSize,
+      }),
+      prisma.role.count({ where }),
+    ]);
+
+    return { roles, total };
+  },
+
+  findByName(name: string): Promise<RoleWithPermissions | null> {
+    return prisma.role.findUnique({
+      where: { name },
+      include: roleWithPermissionsInclude,
+    });
+  },
+
+  findById(id: string): Promise<RoleWithPermissions | null> {
+    return prisma.role.findUnique({
+      where: { id },
+      include: roleWithPermissionsInclude,
+    });
+  },
+
+  async findByNames(names: string[]): Promise<RoleWithPermissions[]> {
+    const uniqueNames = [...new Set(names)];
+    return prisma.role.findMany({
+      where: { name: { in: uniqueNames } },
+      include: roleWithPermissionsInclude,
+    });
+  },
+
+  async create(
+    input: CreateRoleInput,
+    actorPermissions: PermissionCode[],
+  ): Promise<RoleWithPermissions> {
+    if (RESERVED_ROLE_NAMES.has(input.name)) {
+      throw new RoleServiceError(409, "Reserved role names cannot be created");
+    }
+    assertCanManageGrants(input.permissions ?? [], actorPermissions);
+
+    try {
+      return await prisma.$transaction(
+        (tx) =>
+          tx.role.create({
+            data: {
+              name: input.name,
+              label: input.label,
+              description: input.description ?? null,
+              isActive: input.isActive ?? true,
+              isSystem: false,
+              rolePermissions: {
+                create: (input.permissions ?? []).map((permissionCode) => ({
+                  permissionCode,
+                })),
+              },
+            },
+            include: roleWithPermissionsInclude,
+          }),
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
+    } catch (err) {
+      if (isUniqueConflict(err)) {
+        throw new RoleServiceError(409, "Role already exists");
+      }
+      throw err;
+    }
+  },
+
+  async update(
+    roleId: string,
+    input: UpdateRoleInput,
+    actorPermissions: PermissionCode[],
+  ): Promise<RoleWithPermissions> {
+    return prisma.$transaction(
+      async (tx) => {
+        const role = await loadRoleForUpdate(tx, roleId);
+        if (!role) throw new RoleServiceError(404, "Role not found");
+        if (isReservedRole(role)) {
+          throw new RoleServiceError(409, "Reserved roles cannot be changed");
+        }
+
+        assertCanManageGrants(rolePermissions(role), actorPermissions);
+        if (input.permissions !== undefined) {
+          assertCanManageGrants(input.permissions, actorPermissions);
+          await tx.rolePermission.deleteMany({ where: { roleId } });
+        }
+
+        return tx.role.update({
+          where: { id: roleId },
+          data: {
+            ...(input.label !== undefined ? { label: input.label } : {}),
+            ...(input.description !== undefined
+              ? { description: input.description }
+              : {}),
+            ...(input.isActive !== undefined
+              ? { isActive: input.isActive }
+              : {}),
+            ...(input.permissions !== undefined
+              ? {
+                  rolePermissions: {
+                    create: input.permissions.map((permissionCode) => ({
+                      permissionCode,
+                    })),
+                  },
+                }
+              : {}),
+          },
+          include: roleWithPermissionsInclude,
+        });
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+  },
+
+  async delete(
+    roleId: string,
+    actorPermissions: PermissionCode[],
+  ): Promise<RoleWithPermissions> {
+    return prisma.$transaction(
+      async (tx) => {
+        const role = await loadRoleForUpdate(tx, roleId);
+        if (!role) throw new RoleServiceError(404, "Role not found");
+        if (isReservedRole(role)) {
+          throw new RoleServiceError(409, "Reserved roles cannot be deleted");
+        }
+
+        assertCanManageGrants(rolePermissions(role), actorPermissions);
+
+        const assignedUsers = await tx.userRole.count({ where: { roleId } });
+        if (assignedUsers > 0) {
+          throw new RoleServiceError(409, "Assigned roles cannot be deleted");
+        }
+
+        await tx.role.delete({ where: { id: roleId } });
+        return role;
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+  },
+
+  async getDefaultRole(): Promise<RoleWithPermissions> {
     const existing = await this.findByName(DEFAULT_ROLE_NAME);
     if (existing) return existing;
 
-    return roleRepository().save(
-      roleRepository().create({ name: DEFAULT_ROLE_NAME, label: "User" })
-    );
-  }
+    return prisma.role.create({
+      data: {
+        name: DEFAULT_ROLE_NAME,
+        label: "User",
+        isSystem: true,
+      },
+      include: roleWithPermissionsInclude,
+    });
+  },
 };

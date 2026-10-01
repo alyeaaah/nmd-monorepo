@@ -12,15 +12,15 @@ import type { ThemeConfig } from "antd";
  */
 export const antdTheme: ThemeConfig = {
   token: {
-    colorPrimary: "#1a5cff",
-    colorInfo: "#1a5cff",
+    colorPrimary: "#b92b26",
+    colorInfo: "#062f5d",
     colorSuccess: "#16a34a",
     colorWarning: "#d97706",
     colorError: "#dc2626",
-    colorTextBase: "#0f172a",
+    colorTextBase: "#222222",
     colorBgBase: "#ffffff",
-    fontFamily:
-      "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+    fontFamily: "var(--font-poppins), Poppins, sans-serif",
+    fontSize: 16,
     borderRadius: 8,
     wireframe: false
   },
@@ -32,12 +32,16 @@ export const antdTheme: ThemeConfig = {
       bodyBg: "#f5f7fa"
     },
     Menu: {
-      itemSelectedBg: "#eef4ff",
-      itemSelectedColor: "#1a5cff"
+      itemSelectedBg: "#fff0f0",
+      itemSelectedColor: "#b92b26"
     },
     Button: {
-      borderRadius: 8,
-      controlHeight: 40
+      borderRadius: 999,
+      controlHeight: 48,
+      controlHeightLG: 60,
+      controlHeightSM: 36,
+      fontWeight: 700,
+      primaryShadow: "none"
     }
   }
 };
