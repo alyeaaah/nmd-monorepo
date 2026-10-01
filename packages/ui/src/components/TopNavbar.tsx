@@ -194,7 +194,7 @@ export function TopNavbar({
       {renderContentWrapper ? (
         renderContentWrapper(content)
       ) : (
-        <div className="flex min-h-16 items-center justify-between gap-6 px-[max(28px,calc((100vw_-_1180px)/2))] py-0 max-[1080px]:h-auto max-[1080px]:flex-wrap max-[1080px]:py-3.5 max-[720px]:px-5">
+        <div className="flex min-h-16 items-center justify-between gap-6 px-16 py-0 max-[1080px]:h-auto max-[1080px]:flex-wrap max-[1080px]:py-3.5 max-[720px]:px-5">
           {content}
         </div>
       )}

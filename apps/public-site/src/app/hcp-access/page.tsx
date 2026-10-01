@@ -74,11 +74,10 @@ function SectionHeader({ eyebrow, title }: { eyebrow: string; title: string }) {
 function LockedNotice({ tone, children }: { tone: "red" | "blue"; children: ReactNode }) {
   return (
     <div
-      className={`mx-auto inline-flex max-w-full items-center justify-center gap-2 rounded-md px-4 py-2 text-[14px] font-semibold ${
-        tone === "red"
+      className={`mx-auto inline-flex max-w-full items-center justify-center gap-2 rounded-md px-4 py-2 text-[14px] font-semibold ${tone === "red"
           ? "bg-[#fff0ed] text-[#b92b26]"
           : "bg-[#eaf3ff] text-[#07315f]"
-      }`}
+        }`}
     >
       <LockOutlined />
       <span>{children}</span>
@@ -142,7 +141,7 @@ export default function HcpAccessPage() {
             Access is granted after Dexa verifies your professional registration - it
             is never granted automatically on sign-up.
           </p>
-          <Link className={`${primaryPill} mt-10`} href="/auth/login?next=/hcp-access">
+          <Link className={`${primaryPill} mt-10`} href="/auth/login?next=/">
             Sign In Or Create Account <ArrowRightOutlined />
           </Link>
         </LayoutWrapper>

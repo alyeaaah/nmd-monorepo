@@ -34,18 +34,24 @@ html, body {
 .dashboard-sidebar-menu {
   flex: 1;
   border-inline-end: 0 !important;
-  padding: 18px 12px 8px;
+  padding: 18px 8px 8px;
 }
 
 .dashboard-sidebar-menu .ant-menu-item,
 .dashboard-sidebar-menu .ant-menu-submenu-title {
-  height: 42px;
+  min-height: 42px;
+  height: auto;
   margin: 2px 0;
+  padding: 0 px !important;
   border-radius: 8px;
   color: #6d7480;
   font-size: 13px;
   font-weight: 500;
-  line-height: 42px;
+  line-height: 18px;
+  line-clamp: 2 !important;
+  word-break: break-word;
+  white-space: normal;
+
 }
 
 .dashboard-sidebar-menu .ant-menu-item .ant-menu-item-icon,
@@ -53,7 +59,16 @@ html, body {
   color: #7c838d;
   font-size: 16px;
 }
+ .ant-menu-item-icon{
+  display: flex;
+  flex-direction: column;
+  border:1px solid red;
+  align-items: start;
+  justify-content: start;
+  height: 100% !important;
+flex: 0 1 !important;
 
+ }
 .dashboard-sidebar-menu .ant-menu-item-selected,
 .dashboard-sidebar-menu .ant-menu-submenu-selected > .ant-menu-submenu-title {
   background: #fdecec !important;
@@ -86,6 +101,11 @@ html, body {
 
 .dashboard-sidebar-menu .ant-menu-submenu-arrow {
   color: #7c838d;
+  transform: translateX(12px);
+}
+.ant-menu-submenu-arrow {
+  transform: translateX(12px) !important;
+
 }
 
 .dashboard-sidebar-logout {
