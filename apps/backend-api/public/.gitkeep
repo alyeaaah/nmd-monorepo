@@ -1,0 +1,2 @@
+# Keep the static output directory present for Vercel's build validation.
+# API requests are served by api/index.ts through the catch-all rewrite.
