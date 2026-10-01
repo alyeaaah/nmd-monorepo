@@ -1,7 +1,8 @@
 import { Zodios, type ZodiosEndpointDefinitions, type ZodiosInstance } from "@zodios/core";
-import { getSessionToken } from "@repo/ui/auth";
+import { clearSessionToken, getSessionToken } from "@repo/ui/auth";
 import { env } from "../config/env";
 import { clearProtectedQueryCaches, queryClient } from "./queryClient";
+import { publicLoginUrl } from "./authRedirect";
 
 const authMeQueryKey = ["auth", "me"] as const;
 let didRefreshAfterForbidden = false;
@@ -9,7 +10,7 @@ let didRefreshAfterForbidden = false;
 export function createAuthenticatedZodiosClient<const Api extends ZodiosEndpointDefinitions>(
   api: Api
 ) {
-  const client = new Zodios(env.VITE_API_URL, api as ZodiosEndpointDefinitions, {
+  const client = new Zodios(env.API_URL, api as ZodiosEndpointDefinitions, {
     validate: true
   }) as unknown as ZodiosInstance<Api>;
 
@@ -27,6 +28,13 @@ export function createAuthenticatedZodiosClient<const Api extends ZodiosEndpoint
       return response;
     },
     (error) => {
+      if (error?.response?.status === 401) {
+        clearSessionToken();
+        queryClient.clear();
+        window.location.replace(publicLoginUrl());
+        return Promise.reject(error);
+      }
+
       if (
         error?.response?.status === 403 &&
         error?.config?.url !== "/api/v1/auth/me" &&

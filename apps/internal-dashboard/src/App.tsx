@@ -10,21 +10,14 @@ import {
   dashboardRoutes,
   firstAccessibleDashboardPath
 } from "./routes/dashboardRoutes";
-import { env } from "./config/env";
-
-function localDashboardReturnPath(location: ReturnType<typeof useLocation>) {
-  const path = location.pathname === "/" ? "" : location.pathname;
-  return `/dashboard${path}${location.search}${location.hash}`;
-}
+import { localDashboardReturnPath, publicLoginUrl, redirectToPublicLogin } from "./lib/authRedirect";
 
 function PublicLoginRedirect() {
   const location = useLocation();
 
   useEffect(() => {
-    const loginUrl = new URL("/auth/login", env.VITE_PUBLIC_URL);
-    loginUrl.searchParams.set("next", localDashboardReturnPath(location));
     message.warning("Please sign in to continue.");
-    window.location.replace(loginUrl.toString());
+    redirectToPublicLogin(localDashboardReturnPath(location));
   }, [location]);
 
   return (
@@ -46,16 +39,7 @@ function PrivateRoute() {
   }
 
   if (isError || status === "error") {
-    return (
-      <div style={{ padding: 24 }}>
-        <Alert
-          type="error"
-          showIcon
-          message="Session check failed"
-          description="We could not verify your dashboard session. Please try again."
-        />
-      </div>
-    );
+    return <PublicLoginRedirect />;
   }
 
   if (status !== "authenticated") {
@@ -127,7 +111,7 @@ function NoAccessPage() {
 
   const handleLogout = () => {
     signOut();
-    window.location.href = new URL("/auth/login", env.VITE_PUBLIC_URL).toString();
+    window.location.href = publicLoginUrl();
   };
 
   return (
