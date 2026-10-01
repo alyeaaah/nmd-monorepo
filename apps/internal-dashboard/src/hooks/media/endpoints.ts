@@ -1,10 +1,7 @@
 import { makeEndpoint } from "@zodios/core";
 import {
-  confirmUploadRequestSchema,
   dataResponseSchema,
   mediaAssetDtoSchema,
-  signedUploadRequestSchema,
-  signedUploadResponseSchema,
 } from "@repo/shared-schema";
 
 /**
@@ -22,32 +19,6 @@ export const UploadMediaApi = makeEndpoint({
   response: dataResponseSchema(mediaAssetDtoSchema),
 });
 
-export const CreateSignedUploadApi = makeEndpoint({
-  method: "post",
-  path: "/api/v1/admin/media/signature",
-  alias: "createSignedUpload",
-  parameters: [
-    { name: "body", type: "Body", schema: signedUploadRequestSchema },
-  ],
-  response: signedUploadResponseSchema,
-});
-
-export const ConfirmUploadApi = makeEndpoint({
-  method: "post",
-  path: "/api/v1/admin/media/confirm",
-  alias: "confirmUpload",
-  parameters: [
-    { name: "body", type: "Body", schema: confirmUploadRequestSchema },
-  ],
-  response: dataResponseSchema(mediaAssetDtoSchema),
-});
-
-export const MediaApiEndpoints = [
-  UploadMediaApi,
-  CreateSignedUploadApi,
-  ConfirmUploadApi,
-] satisfies [
+export const MediaApiEndpoints = [UploadMediaApi] satisfies [
   typeof UploadMediaApi,
-  typeof CreateSignedUploadApi,
-  typeof ConfirmUploadApi,
 ];

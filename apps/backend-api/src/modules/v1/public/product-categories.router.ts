@@ -1,0 +1,36 @@
+import type { NextFunction, Request, Response } from "express";
+import { Router } from "express";
+import { productCategoryListQuerySchema } from "../product-categories/product-categories.schema";
+import {
+  productCategoriesService,
+  toProductCategoryDto,
+} from "../product-categories/product-categories.service";
+
+export const publicProductCategoriesRouter = Router();
+
+function validationError(res: Response, issues: unknown) {
+  return res.status(400).json({ error: "Validation failed", issues });
+}
+
+publicProductCategoriesRouter.get(
+  "/",
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsed = productCategoryListQuerySchema.safeParse(req.query);
+      if (!parsed.success) return validationError(res, parsed.error.issues);
+
+      const { categories, total } =
+        await productCategoriesService.findPublicPage(parsed.data);
+      return res.json({
+        data: categories.map(toProductCategoryDto),
+        meta: {
+          page: parsed.data.page,
+          pageSize: parsed.data.pageSize,
+          total,
+        },
+      });
+    } catch (err) {
+      return next(err);
+    }
+  },
+);

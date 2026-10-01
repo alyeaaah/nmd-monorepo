@@ -108,6 +108,27 @@ export const productCategoriesService = {
     return { categories, total };
   },
 
+  async findPublicPage(
+    query: ProductCategoryListQuery = DEFAULT_CATEGORY_LIST_QUERY,
+  ): Promise<{ categories: ProductCategoryModel[]; total: number }> {
+    const normalizedQuery = {
+      ...DEFAULT_CATEGORY_LIST_QUERY,
+      ...query,
+      status: true,
+    };
+    const where = categoryWhere(normalizedQuery);
+    const [categories, total] = await Promise.all([
+      prisma.productCategory.findMany({
+        where,
+        orderBy: [{ name: "asc" }, { id: "asc" }],
+        skip: (normalizedQuery.page - 1) * normalizedQuery.pageSize,
+        take: normalizedQuery.pageSize,
+      }),
+      prisma.productCategory.count({ where }),
+    ]);
+    return { categories, total };
+  },
+
   async listOptions(
     query: ProductCategoryListQuery = DEFAULT_CATEGORY_LIST_QUERY,
   ) {

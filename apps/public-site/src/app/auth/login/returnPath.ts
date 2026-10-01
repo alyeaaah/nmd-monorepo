@@ -9,16 +9,16 @@ export function sanitizeLocalReturnPath(next: string | null) {
 
   try {
     const parsed = new URL(next, "http://local.return");
-    if (parsed.origin !== "http://local.return") return "/dashboard";
+    if (parsed.origin !== "http://local.return") return "/dashboard/";
 
-    const normalizedPath = parsed.pathname === "/" ? "/dashboard" : parsed.pathname;
-    const dashboardPath = normalizedPath === "/dashboard" || normalizedPath.startsWith("/dashboard/")
+    const normalizedPath = parsed.pathname === "/" ? "/dashboard/" : parsed.pathname;
+    const dashboardPath = normalizedPath === "/dashboard/" || normalizedPath.startsWith("/dashboard/")
       ? normalizedPath
-      : `/dashboard${normalizedPath}`;
+      : `/dashboard/${normalizedPath.replace(/^\//, '')}`;
 
     return `${dashboardPath}${parsed.search}${parsed.hash}`;
   } catch {
-    return "/dashboard";
+    return "/dashboard/";
   }
 }
 

@@ -54,7 +54,7 @@ const infoCards = [
   }
 ];
 
-const products: ProductCardProps[] = [
+const fallbackProducts: ProductCardProps[] = [
   { name: "Boska", category: "Branded Generic", form: "Tablet", href: "/products/1?name=boska" },
   { name: "Herbacough 100 ml", category: "Integrative Modern Natural Medicine", form: "Syrup", href: "/products/2?name=herbacough-100-ml" },
   { name: "Konos (1x4 Tablet)", category: "Branded Generic", form: "Tablet", href: "/products/4?name=konos-1x4-tablet" },
@@ -87,7 +87,11 @@ const newsItems: NewsCardProps[] = newsArticles.map((article) => ({
   href: newsHref(article)
 }));
 
-export function HomeHero() {
+type HomeHeroProps = {
+  products?: ProductCardProps[];
+};
+
+export function HomeHero({ products = fallbackProducts }: HomeHeroProps) {
   return (
     <div className="overflow-hidden bg-white relative">
       <div className="absolute top-[22%] rounded-full right-0 w-56 h-56 bg-brand-300 blur-[314px]"></div>

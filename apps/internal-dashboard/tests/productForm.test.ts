@@ -73,7 +73,7 @@ const product: ProductDto = {
   ],
   warnings: [
     {
-      id: "20000000-0000-0000-0000-000000000001",
+      id: "1",
       labelTitle: "Pregnancy",
       status: "CONSULT_DOCTOR",
       description: "Consult a doctor before use.",
@@ -81,7 +81,7 @@ const product: ProductDto = {
       createdAt: "2026-09-30T00:00:00.000Z",
     },
     {
-      id: "20000000-0000-0000-0000-000000000002",
+      id: "2",
       labelTitle: "Lactation",
       status: "NOT_RECOMMENDED",
       description: "Not recommended while breastfeeding.",
@@ -264,7 +264,7 @@ test("valuesFromProduct round-trips dosages and warnings preserving order", () =
   assert.equal(values.warnings[0].labelTitle, "Pregnancy");
   assert.equal(values.warnings[0].status, "CONSULT_DOCTOR");
   assert.equal(values.warnings[1].status, "NOT_RECOMMENDED");
-  assert.equal(values.warnings[0].id, "20000000-0000-0000-0000-000000000001");
+  assert.equal(values.warnings[0].id, "1");
 });
 
 test("valuesFromProduct round-trips uploaded product images", () => {

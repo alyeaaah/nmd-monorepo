@@ -71,7 +71,7 @@ const dosageCardSchema = z.object({
 
 const warningCardSchema = z.object({
   key: z.string().min(1),
-  id: z.string().uuid().nullable().optional(),
+  id: z.string().min(1).nullable().optional(),
   labelTitle: z
     .preprocess(nullishText, z.string().trim().max(100).nullable().optional())
     .transform((value) => value ?? null),

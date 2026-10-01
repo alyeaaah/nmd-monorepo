@@ -118,6 +118,18 @@ export const productCategoriesApi = makeApi([
   },
 ]);
 
+export const publicProductCategoriesApi = makeApi([
+  {
+    method: "get",
+    path: "/api/v1/public/product-categories",
+    alias: "listPublicProductCategories",
+    parameters: [
+      { name: "query", type: "Query", schema: productCategoryListQuerySchema },
+    ],
+    response: productCategoryListResponseSchema,
+  },
+]);
+
 export type CreateProductCategoryRequest = z.infer<
   typeof createProductCategoryRequestSchema
 >;

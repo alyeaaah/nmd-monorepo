@@ -1,12 +1,8 @@
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
 import Busboy from "busboy";
-import {
-  confirmUploadRequestSchema,
-  signedUploadRequestSchema,
-} from "@repo/shared-schema";
 import { requirePermissions } from "../../../middlewares/require-auth";
-import { mediaSigningService } from "./media-signing.service";
+import { env } from "../../../config/env";
 import {
   MediaServiceError,
   mediaService,
@@ -43,8 +39,18 @@ function parseSingleFile(
     });
 
     busboy.on("file", (fieldname, file, info) => {
+      if (fieldname !== "file") {
+        settled = true;
+        reject(
+          new MediaServiceError(400, "A file field named `file` is required"),
+        );
+        file.resume();
+        return;
+      }
       if (fileField) {
+        settled = true;
         reject(new MediaServiceError(400, "Exactly one file is required"));
+        file.resume();
         return;
       }
       fileField = fieldname;
@@ -52,17 +58,20 @@ function parseSingleFile(
       file.on("data", (data: Buffer) => {
         total += data.length;
         if (total > maxBytes) {
+          settled = true;
           reject(
             new MediaServiceError(
               413,
               `File exceeds ${Math.floor(maxBytes / 1024 / 1024)}MB limit`,
             ),
           );
+          file.resume();
           return;
         }
         chunks.push(data);
       });
       file.on("limit", () => {
+        settled = true;
         reject(
           new MediaServiceError(
             413,
@@ -77,6 +86,7 @@ function parseSingleFile(
     });
 
     busboy.on("filesLimit", () => {
+      settled = true;
       reject(new MediaServiceError(400, "Exactly one file is required"));
     });
 
@@ -119,58 +129,14 @@ mediaRouter.post(
   requirePermissions("products.update"),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { filename, buffer } = await parseSingleFile(req, 5 * 1024 * 1024);
+      const { filename, buffer } = await parseSingleFile(
+        req,
+        env.MEDIA_MAX_BYTES,
+      );
 
       const asset = await mediaService.upload(filename || undefined, buffer);
 
       return res.status(201).json({ data: toMediaAssetDto(asset) });
-    } catch (err) {
-      return handleMediaError(err, res, next);
-    }
-  },
-);
-
-mediaRouter.post(
-  "/signature",
-  requirePermissions("products.update"),
-  async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const parsed = signedUploadRequestSchema.safeParse(req.body);
-      if (!parsed.success) {
-        return res.status(400).json({ error: "Validation failed", issues: parsed.error.issues });
-      }
-
-      const signed = mediaSigningService.createSignedUpload(parsed.data);
-      return res.status(200).json({ data: signed });
-    } catch (err) {
-      return next(err);
-    }
-  },
-);
-
-mediaRouter.post(
-  "/confirm",
-  requirePermissions("products.update"),
-  async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const parsed = confirmUploadRequestSchema.safeParse(req.body);
-      if (!parsed.success) {
-        return res.status(400).json({ error: "Validation failed", issues: parsed.error.issues });
-      }
-
-      const verified = mediaSigningService.verifyUploadResponse({
-        publicId: parsed.data.publicId,
-        version: parsed.data.version,
-        signature: parsed.data.signature,
-      });
-      if (!verified) {
-        return res
-          .status(400)
-          .json({ error: "Upload signature verification failed" });
-      }
-
-      const asset = await mediaService.confirmUpload(verified.publicId);
-      return res.status(201).json({ data: asset });
     } catch (err) {
       return handleMediaError(err, res, next);
     }

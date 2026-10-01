@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   productDtoSchema,
+  productListQuerySchema,
+  publicProductCategoriesApi,
+  publicProductsApi,
   productCategoryListQuerySchema,
   productCategoryListResponseSchema,
   productCategoryOptionDtoSchema,
@@ -50,6 +53,48 @@ test("product category contracts preserve current name and description limits", 
     }).success,
     true,
   );
+});
+
+test("public product endpoints use the public v1 prefix", () => {
+  const listEndpoint = publicProductsApi.find(
+    (endpoint) => endpoint.alias === "listPublicProducts",
+  );
+  const latestEndpoint = publicProductsApi.find(
+    (endpoint) => endpoint.alias === "getLatestProduct",
+  );
+  const detailEndpoint = publicProductsApi.find(
+    (endpoint) => endpoint.alias === "getPublicProduct",
+  );
+
+  assert.ok(listEndpoint);
+  assert.equal(listEndpoint.method, "get");
+  assert.equal(listEndpoint.path, "/api/v1/public/products");
+  assert.ok(latestEndpoint);
+  assert.equal(latestEndpoint.method, "get");
+  assert.equal(latestEndpoint.path, "/api/v1/public/products/latest");
+  assert.ok(detailEndpoint);
+  assert.equal(detailEndpoint.method, "get");
+  assert.equal(detailEndpoint.path, "/api/v1/public/products/:id");
+
+  assert.deepEqual(productListQuerySchema.parse({
+    categoryId: "12",
+    page: "2",
+    pageSize: "8",
+  }), {
+    categoryId: "12",
+    page: 2,
+    pageSize: 8,
+  });
+});
+
+test("public product category endpoint uses the public v1 prefix", () => {
+  const listEndpoint = publicProductCategoriesApi.find(
+    (endpoint) => endpoint.alias === "listPublicProductCategories",
+  );
+
+  assert.ok(listEndpoint);
+  assert.equal(listEndpoint.method, "get");
+  assert.equal(listEndpoint.path, "/api/v1/public/product-categories");
 });
 
 test("product category list response uses metadata and options stay minimal", () => {

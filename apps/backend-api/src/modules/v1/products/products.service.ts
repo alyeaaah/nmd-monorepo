@@ -231,6 +231,14 @@ function productWhere(query: ProductListQuery) {
   } satisfies Prisma.ProductWhereInput;
 }
 
+function publicProductWhere(query: ProductListQuery) {
+  return {
+    ...productWhere(query),
+    isActive: true,
+    publicationStatus: "PUBLISHED",
+  } satisfies Prisma.ProductWhereInput;
+}
+
 function productData(input: UpdateProductRequest | CreateProductRequest) {
   return {
     ...(input.categoryId !== undefined
@@ -285,12 +293,20 @@ async function atomicProductUpdate(
   data: Prisma.ProductUpdateInput,
 ) {
   const expected = expectedDate(input.expectedUpdatedAt);
+  const nextExpectedMillisecond = expected
+    ? new Date(expected.getTime() + 1)
+    : null;
   const where = {
     id: product.id,
     deletedAt: null,
-    ...(expected ? { updatedAt: expected } : {}),
+    ...(expected && nextExpectedMillisecond
+      ? { updatedAt: { gte: expected, lt: nextExpectedMillisecond } }
+      : {}),
   };
-  const result = await tx.product.updateMany({ where, data });
+  const result = await tx.product.updateMany({
+    where,
+    data: { ...data, updatedAt: new Date() },
+  });
   if (result.count !== 1) {
     throw new ProductServiceError(
       409,
@@ -319,9 +335,48 @@ export const productsService = {
     return { products, total };
   },
 
+  async findPublicPage(
+    query: ProductListQuery = DEFAULT_PRODUCT_LIST_QUERY,
+  ): Promise<{ products: ProductModel[]; total: number }> {
+    const normalizedQuery = { ...DEFAULT_PRODUCT_LIST_QUERY, ...query };
+    const where = publicProductWhere(normalizedQuery);
+
+    const [products, total] = await Promise.all([
+      prisma.product.findMany({
+        where,
+        include: productInclude,
+        orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+        skip: (normalizedQuery.page - 1) * normalizedQuery.pageSize,
+        take: normalizedQuery.pageSize,
+      }),
+      prisma.product.count({ where }),
+    ]);
+    return { products, total };
+  },
+
   findById(id: string): Promise<ProductModel | null> {
     return prisma.product.findFirst({
       where: { id: parseCatalogId(id), deletedAt: null },
+      include: productInclude,
+    });
+  },
+
+  findLatestPublic(): Promise<ProductModel | null> {
+    return prisma.product.findFirst({
+      where: publicProductWhere(DEFAULT_PRODUCT_LIST_QUERY),
+      include: productInclude,
+      orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+    });
+  },
+
+  findPublicById(id: string): Promise<ProductModel | null> {
+    return prisma.product.findFirst({
+      where: {
+        id: parseCatalogId(id),
+        deletedAt: null,
+        isActive: true,
+        publicationStatus: "PUBLISHED",
+      },
       include: productInclude,
     });
   },
