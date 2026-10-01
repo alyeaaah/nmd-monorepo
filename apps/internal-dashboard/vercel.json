@@ -1,0 +1,45 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/dashboard/assets/:path*",
+      "destination": "/assets/:path*"
+    },
+    {
+      "source": "/dashboard/favicon.ico",
+      "destination": "/favicon.ico"
+    },
+    {
+      "source": "/dashboard/favicon.svg",
+      "destination": "/favicon.svg"
+    },
+    {
+      "source": "/dashboard/favicon-96x96.png",
+      "destination": "/favicon-96x96.png"
+    },
+    {
+      "source": "/dashboard/apple-touch-icon.png",
+      "destination": "/apple-touch-icon.png"
+    },
+    {
+      "source": "/dashboard/site.webmanifest",
+      "destination": "/site.webmanifest"
+    },
+    {
+      "source": "/dashboard/web-app-manifest-192x192.png",
+      "destination": "/web-app-manifest-192x192.png"
+    },
+    {
+      "source": "/dashboard/web-app-manifest-512x512.png",
+      "destination": "/web-app-manifest-512x512.png"
+    },
+    {
+      "source": "/dashboard",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/dashboard/:path*",
+      "destination": "/index.html"
+    }
+  ]
+}
