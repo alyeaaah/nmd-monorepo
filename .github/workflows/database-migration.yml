@@ -1,0 +1,139 @@
+name: Database Migration
+
+# Safely deliver Prisma migrations to an environment exactly once, before
+# application promotion. This workflow is deliberately NOT wired into Vercel
+# builds: `prisma migrate deploy` must never run concurrently with a Preview
+# build or mutate production from a Preview deployment.
+#
+# Environment mapping:
+#   - pull_request -> preview (no migration; only preflight/validate + report)
+#   - develop      -> staging database
+#   - main         -> production database (manual approval gate)
+#
+# Concurrency:
+#   A per-environment concurrency group guarantees only ONE migration can target
+#   an environment at a time. A second trigger for the same environment queues
+#   until the in-flight run finishes, then runs as a no-op (Prisma migrate is
+#   idempotent).
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target environment (staging | production)"
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+  push:
+    branches:
+      - develop
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  preflight:
+    name: Preflight (validate + generate + status)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.9.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared-schema (runtime dependency)
+        run: pnpm --filter @repo/shared-schema build
+
+      - name: Prisma validate
+        working-directory: apps/backend-api
+        run: pnpm prisma:validate
+
+      - name: Prisma generate
+        working-directory: apps/backend-api
+        run: pnpm prisma:generate
+
+      - name: Type-check backend
+        working-directory: apps/backend-api
+        run: pnpm type-check
+
+  migrate:
+    name: Migrate (${{ inputs.environment || 'staging' }})
+    needs: preflight
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment:
+      # Push to develop targets staging; manual dispatch can target production.
+      name: ${{ inputs.environment == 'production' && 'production' || 'staging' }}
+    concurrency:
+      # One migration per environment at a time.
+      group: db-migrate-${{ inputs.environment == 'production' && 'production' || 'staging' }}
+      cancel-in-progress: false
+    env:
+      DIRECT_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+      DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.9.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared-schema (runtime dependency)
+        run: pnpm --filter @repo/shared-schema build
+
+      - name: Backup checkpoint
+        # `pg_dump` requires DIRECT_URL to point at a direct/session connection
+        # (never the Supavisor transaction pooler). Output is kept as a workflow
+        # artifact and masked from logs.
+        working-directory: apps/backend-api
+        run: pnpm migration:backup
+
+      - name: Migration preflight (connectivity + drift)
+        working-directory: apps/backend-api
+        run: pnpm prisma:preflight
+
+      - name: Run migrations (expand + migrate)
+        working-directory: apps/backend-api
+        run: pnpm prisma:migrate:deploy
+
+      - name: Post-migration smoke test
+        working-directory: apps/backend-api
+        run: pnpm test:smoke
+
+      - name: Upload backup artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: db-backup-${{ inputs.environment || 'staging' }}
+          path: apps/backend-api/backups/
+          if-no-files-found: ignore
+
+  preview-report:
+    name: Preview report
+    needs: preflight
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Preview builds run preflight/validate only; no database migration is performed."
