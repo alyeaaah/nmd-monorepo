@@ -91,6 +91,7 @@ const imageCardSchema = z.object({
   key: z.string().min(1),
   id: z.string().nullable().optional(),
   imageUrl: z.string().trim().min(1),
+  publicId: z.string().trim().min(1).nullable().optional(),
   isPrimary: z.boolean(),
   sortOrder: z.number().int().min(0),
 });
@@ -221,11 +222,16 @@ export function emptyWarningCard(): WarningCard {
   };
 }
 
-export function emptyImageCard(imageUrl: string, sortOrder: number): ImageCard {
+export function emptyImageCard(
+  imageUrl: string,
+  sortOrder: number,
+  publicId?: string | null,
+): ImageCard {
   return {
     key: newCardKey(),
     id: null,
     imageUrl,
+    publicId: publicId ?? null,
     isPrimary: false,
     sortOrder,
   };
@@ -272,6 +278,7 @@ function imageCardFromDto(image: ProductDto["images"][number]): ImageCard {
     key: image.id,
     id: image.id,
     imageUrl: image.imageUrl ?? "",
+    publicId: image.publicId ?? null,
     isPrimary: image.isPrimary,
     sortOrder: image.sortOrder,
   };
@@ -324,6 +331,7 @@ export function toCreateProductRequest(
     })),
     images: normalized.images.map((image) => ({
       imageUrl: image.imageUrl,
+      publicId: image.publicId ?? undefined,
       isPrimary: image.isPrimary,
       sortOrder: image.sortOrder,
     })),
@@ -357,6 +365,7 @@ export function toUpdateProductRequest(
     })),
     images: normalized.images.map((image) => ({
       imageUrl: image.imageUrl,
+      publicId: image.publicId ?? undefined,
       isPrimary: image.isPrimary,
       sortOrder: image.sortOrder,
     })),
@@ -398,6 +407,7 @@ export function toPublishProductRequest(
     })),
     images: normalized.images.map((image) => ({
       imageUrl: image.imageUrl,
+      publicId: image.publicId ?? undefined,
       isPrimary: image.isPrimary,
       sortOrder: image.sortOrder,
     })),

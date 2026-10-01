@@ -311,7 +311,11 @@ export function ProductForm({
           current.filter((item) => item.id !== id),
         );
         images.append({
-          ...emptyImageCard(response.data.url, images.fields.length),
+          ...emptyImageCard(
+            response.data.url,
+            images.fields.length,
+            response.data.publicId,
+          ),
           isPrimary: images.fields.length === 0,
         });
       })

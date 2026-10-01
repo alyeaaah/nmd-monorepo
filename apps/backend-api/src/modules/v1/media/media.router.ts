@@ -1,7 +1,12 @@
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
 import Busboy from "busboy";
+import {
+  confirmUploadRequestSchema,
+  signedUploadRequestSchema,
+} from "@repo/shared-schema";
 import { requirePermissions } from "../../../middlewares/require-auth";
+import { mediaSigningService } from "./media-signing.service";
 import {
   MediaServiceError,
   mediaService,
@@ -119,6 +124,53 @@ mediaRouter.post(
       const asset = await mediaService.upload(filename || undefined, buffer);
 
       return res.status(201).json({ data: toMediaAssetDto(asset) });
+    } catch (err) {
+      return handleMediaError(err, res, next);
+    }
+  },
+);
+
+mediaRouter.post(
+  "/signature",
+  requirePermissions("products.update"),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsed = signedUploadRequestSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Validation failed", issues: parsed.error.issues });
+      }
+
+      const signed = mediaSigningService.createSignedUpload(parsed.data);
+      return res.status(200).json({ data: signed });
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+mediaRouter.post(
+  "/confirm",
+  requirePermissions("products.update"),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsed = confirmUploadRequestSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Validation failed", issues: parsed.error.issues });
+      }
+
+      const verified = mediaSigningService.verifyUploadResponse({
+        publicId: parsed.data.publicId,
+        version: parsed.data.version,
+        signature: parsed.data.signature,
+      });
+      if (!verified) {
+        return res
+          .status(400)
+          .json({ error: "Upload signature verification failed" });
+      }
+
+      const asset = await mediaService.confirmUpload(verified.publicId);
+      return res.status(201).json({ data: asset });
     } catch (err) {
       return handleMediaError(err, res, next);
     }

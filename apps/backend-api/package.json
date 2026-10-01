@@ -14,11 +14,6 @@
     "migration:backup": "tsx scripts/backup.ts",
     "lint": "eslint src --ext .ts",
     "clean": "rm -rf dist node_modules",
-    "typeorm": "typeorm-ts-node-commonjs -d src/config/data-source.ts",
-    "migration:generate": "pnpm typeorm migration:generate",
-    "migration:create": "pnpm typeorm migration:create",
-    "migration:run": "pnpm typeorm migration:run",
-    "migration:revert": "pnpm typeorm migration:revert",
     "prisma:generate": "prisma generate",
     "prisma:validate": "prisma validate",
     "prisma:format": "prisma format",
@@ -44,8 +39,6 @@
     "helmet": "^7.1.0",
     "jsonwebtoken": "^9.0.3",
     "pg": "8.23.1",
-    "reflect-metadata": "^0.2.2",
-    "typeorm": "^0.3.20",
     "zod": "^3.23.8"
   },
   "devDependencies": {
@@ -57,7 +50,6 @@
     "@types/node": "^22.7.4",
     "@types/pg": "8.23.1",
     "prisma": "7.10.0",
-    "ts-node": "^10.9.2",
     "tsx": "^4.19.1",
     "typescript": "^5.6.2"
   }

@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { v2 as cloudinary } from "cloudinary";
 import { env } from "../../../config/env";
 import type { MediaAssetDto } from "@repo/shared-schema";
 import { storageAdapter, type UploadResult } from "./storage-adapter";
@@ -90,5 +91,28 @@ export const mediaService = {
 
   async destroy(publicId: string): Promise<void> {
     await storageAdapter.destroy(publicId);
+  },
+
+  /**
+   * Resolve a confirmed direct upload (already verified by signature + folder)
+   * into a media asset DTO. The secure delivery URL is derived from the public
+   * id; no bytes are uploaded through the API.
+   */
+  async confirmUpload(publicId: string): Promise<MediaAssetDto> {
+    const secureUrl = cloudinary.url(publicId, {
+      secure: true,
+      type: "upload",
+      resource_type: "image",
+    });
+
+    const format = publicId.split(".").pop() ?? "jpg";
+
+    return {
+      publicId,
+      url: secureUrl,
+      format,
+      byteSize: 0,
+      createdAt: new Date().toISOString(),
+    };
   },
 };

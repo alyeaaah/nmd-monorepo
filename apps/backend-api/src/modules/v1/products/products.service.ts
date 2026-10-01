@@ -84,6 +84,7 @@ function imageCreateManyData(
   return (images ?? []).map((image) => ({
     productId: productIdValue,
     imageUrl: image.imageUrl ?? null,
+    publicId: image.publicId ?? null,
     isPrimary: image.isPrimary ?? false,
     sortOrder: image.sortOrder ?? 0,
   }));
@@ -164,6 +165,7 @@ export function toProductDto(product: ProductModel): ProductDto {
       .map((image) => ({
         id: productId(image.id) ?? "",
         imageUrl: image.imageUrl ?? null,
+        publicId: image.publicId ?? null,
         isPrimary: image.isPrimary,
         sortOrder: image.sortOrder,
         createdAt: image.createdAt.toISOString(),
@@ -407,6 +409,7 @@ export const productsService = {
     product: ProductModel,
     input: {
       imageUrl: string;
+      publicId?: string | null;
       isPrimary?: boolean;
       sortOrder?: number;
     },
@@ -433,6 +436,7 @@ export const productsService = {
           data: {
             productId: product.id,
             imageUrl: input.imageUrl,
+            publicId: input.publicId ?? null,
             isPrimary,
             sortOrder: input.sortOrder ?? currentImages.length,
           },
