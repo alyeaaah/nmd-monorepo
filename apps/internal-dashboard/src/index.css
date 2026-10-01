@@ -62,7 +62,6 @@ html, body {
  .ant-menu-item-icon{
   display: flex;
   flex-direction: column;
-  border:1px solid red;
   align-items: start;
   justify-content: start;
   height: 100% !important;
