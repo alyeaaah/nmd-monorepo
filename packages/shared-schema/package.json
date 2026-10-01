@@ -2,6 +2,9 @@
   "name": "@repo/shared-schema",
   "version": "0.0.0",
   "private": true,
+  "engines": {
+    "node": "24.x"
+  },
   "main": "./dist/index.js",
   "types": "./src/index.ts",
   "exports": {

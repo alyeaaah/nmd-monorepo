@@ -140,11 +140,11 @@ entrypoint lokal `src/server.ts` untuk development.
   DB, dan tanpa migrasi/seed saat cold start. Koneksi Prisma dibuat malas
   (lazy) dan dipakai ulang antar warm invocation.
 - `apps/backend-api/vercel.json` — routing (`/api/v1/*` dan `/health` ke
-  function), runtime Node 20, memory 1024MB, `maxDuration` 30s, dan region
+  function), runtime Node 24, memory 1024MB, `maxDuration` 30s, dan region
   `sin1` (Singapura, dekat Supabase `ap-southeast-1`).
 - Build command Vercel: `pnpm vercel-build` (build `@repo/shared-schema`,
   `prisma generate`, lalu `tsc`). `packageManager: pnpm@9.9.0` di root
-  `package.json` dan `engines.node: 20.x` sudah di-pin.
+  `package.json` dan `engines.node: 24.x` sudah di-pin.
 - Env vars per environment (Development/Preview/Production) dikonfigurasi di
   Vercel project settings — lihat `.env.example` bagian "Vercel deployment".
   Preview wajib memakai resource non-production.
