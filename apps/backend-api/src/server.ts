@@ -17,4 +17,9 @@ async function bootstrap() {
   }
 }
 
-bootstrap();
+// Only listen when run directly (e.g. `node dist/server.js` or `tsx src/server.ts`).
+// On Vercel, the function entrypoint `src/index.ts` imports `createApp` directly
+// and never reaches this guard, so no port listener is started serverlessly.
+if (require.main === module) {
+  bootstrap();
+}
