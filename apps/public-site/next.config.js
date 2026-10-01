@@ -8,7 +8,7 @@ const nextEnv = z
       .default("http://localhost:5174/dashboard"),
   })
   .parse({
-    DASHBOARD_URL: process.env.DASHBOARD_ORIGIN || process.env.NEXT_PUBLIC_DASHBOARD_URL,
+    DASHBOARD_URL: process.env.NEXT_PUBLIC_DASHBOARD_URL,
   });
 
 function dashboardDestination(pathSuffix = "") {
