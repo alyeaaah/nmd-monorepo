@@ -2,14 +2,20 @@ const { z } = require("zod");
 
 const nextEnv = z
   .object({
-    DASHBOARD_ORIGIN: z
+    DASHBOARD_URL: z
       .string()
       .url()
-      .default("http://localhost:5173/dashboard"),
+      .default("http://localhost:5174/dashboard"),
   })
   .parse({
-    DASHBOARD_ORIGIN: process.env.DASHBOARD_ORIGIN,
+    DASHBOARD_URL: process.env.DASHBOARD_ORIGIN || process.env.NEXT_PUBLIC_DASHBOARD_URL,
   });
+
+function dashboardDestination(pathSuffix = "") {
+  const dashboardUrl = new URL(nextEnv.DASHBOARD_URL);
+  const basePath = dashboardUrl.pathname === "/" ? "/dashboard" : dashboardUrl.pathname.replace(/\/$/, "");
+  return `${dashboardUrl.origin}${basePath}${pathSuffix}`;
+}
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -44,11 +50,11 @@ const nextConfig = {
     return [
       {
         source: "/dashboard",
-        destination: `${nextEnv.DASHBOARD_ORIGIN}/dashboard/`,
+        destination: dashboardDestination("/"),
       },
       {
         source: "/dashboard/:path*",
-        destination: `${nextEnv.DASHBOARD_ORIGIN}/dashboard/:path*`,
+        destination: dashboardDestination("/:path*"),
       },
     ];
   },
