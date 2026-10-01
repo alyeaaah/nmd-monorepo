@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { IconLogo, TopNavbar } from "@repo/ui";
 import LayoutWrapper from "@/components/LayoutWrapper";
+import { clientEnv } from "@/config/env";
 
 export function SiteNavbar() {
   const router = useRouter();
@@ -11,6 +12,7 @@ export function SiteNavbar() {
 
   return (
     <TopNavbar
+      publicUrl={clientEnv.PUBLIC_URL}
       logo={
         <Link href="/" style={{ display: "inline-flex", alignItems: "center" }} className="flex w-auto" aria-label="Dexa Nigeria home">
           <IconLogo className="!max-h-12 w-auto object-contain" height={"100%"} />

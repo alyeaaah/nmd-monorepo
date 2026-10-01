@@ -1,6 +1,6 @@
 // Public entrypoint of the frontend shared package.
 
-export { TopNavbar, DEFAULT_TOP_NAV_ITEMS } from "./components/TopNavbar";
+export { TopNavbar, DEFAULT_TOP_NAV_ITEMS, buildDefaultTopNavItems } from "./components/TopNavbar";
 export type { TopNavbarProps, TopNavbarItem, TopNavbarUser } from "./components/TopNavbar";
 export { NotFoundPage } from "./components/NotFoundPage";
 export type { NotFoundPageProps } from "./components/NotFoundPage";

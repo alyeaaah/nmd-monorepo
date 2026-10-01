@@ -86,7 +86,7 @@ export function SideMenuNavbar() {
 
   const handleLogout = () => {
     signOut();
-    window.location.href = new URL("/auth/login", env.VITE_PUBLIC_URL).toString();
+    window.location.href = new URL("/auth/login", env.PUBLIC_URL).toString();
   };
 
   return (

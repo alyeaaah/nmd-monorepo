@@ -3,26 +3,36 @@ import { Avatar, Dropdown, Space, type MenuProps } from "antd";
 import { DownOutlined, UserOutlined } from "@ant-design/icons";
 import { PUBLIC_URL } from "../utils/constants";
 
-export const DEFAULT_TOP_NAV_ITEMS: TopNavbarItem[] = [
-  {
-    key: "#about", href: "#about", label: "About Us", url: "/#", children: [
-      { key: "/about/dexa-nigeria", label: "Dexa in Nigeria", url: "/about/dexa-nigeria", separator: true },
-      { key: "/about/dexa-international", label: "Dexa International", url: "/about/dexa-international" },
-    ]
-  },
-  { key: "/products", href: "/products", label: "Products", url: "/products" },
-  { key: "/science-quality", label: "Science & Quality", url: "/science-quality" },
-  { key: "/our-impact", label: "Our Impact", url: "/our-impact" },
-  { key: "/news", href: "/news", label: "News & Insights", url: "/news" },
-  {
-    key: "#safety", href: "#safety", label: "Safety", url: "/#", children: [
-      { key: "/side-effect", label: "Report a Side Effect", url: "/safety/side-effect", separator: true },
-      { key: "/quality-issue", label: "Report Quality Issue", url: "/safety/quality-issue", separator: true },
-      { key: "/medical-information", label: "Request Medical Information", url: "/safety/medical-information" },
-    ]
-  },
-  { key: "/contact", label: "Contact", url: "/contact" }
-];
+/**
+ * Build the default top-nav items against a base public-site URL. The base URL
+ * is env-driven (each app passes its own origin), so cross-app links resolve
+ * correctly in dev and in every deployed environment.
+ */
+export function buildDefaultTopNavItems(baseUrl: string = PUBLIC_URL): TopNavbarItem[] {
+  const root = baseUrl.replace(/\/$/, "");
+  return [
+    {
+      key: "#about", href: "#about", label: "About Us", url: `${root}/#`, children: [
+        { key: "/about/dexa-nigeria", label: "Dexa in Nigeria", url: `${root}/about/dexa-nigeria`, separator: true },
+        { key: "/about/dexa-international", label: "Dexa International", url: `${root}/about/dexa-international` },
+      ]
+    },
+    { key: "/products", href: "/products", label: "Products", url: `${root}/products` },
+    { key: "/science-quality", label: "Science & Quality", url: `${root}/science-quality` },
+    { key: "/our-impact", label: "Our Impact", url: `${root}/our-impact` },
+    { key: "/news", href: "/news", label: "News & Insights", url: `${root}/news` },
+    {
+      key: "#safety", href: "#safety", label: "Safety", url: `${root}/#`, children: [
+        { key: "/side-effect", label: "Report a Side Effect", url: `${root}/safety/side-effect`, separator: true },
+        { key: "/quality-issue", label: "Report Quality Issue", url: `${root}/safety/quality-issue`, separator: true },
+        { key: "/medical-information", label: "Request Medical Information", url: `${root}/safety/medical-information` },
+      ]
+    },
+    { key: "/contact", label: "Contact", url: `${root}/contact` }
+  ];
+}
+
+export const DEFAULT_TOP_NAV_ITEMS: TopNavbarItem[] = buildDefaultTopNavItems();
 
 export interface TopNavbarItem {
   key: string;
@@ -43,6 +53,12 @@ export interface TopNavbarProps {
   logo?: React.ReactNode;
   /** Nav items to render in the top menu. */
   items?: TopNavbarItem[];
+  /**
+   * Base URL of the public site, used to build full cross-app nav links when
+   * `items` is omitted. Each app should pass its own env-derived origin
+   * (e.g. `clientEnv` / `env.VITE_PUBLIC_URL`).
+   */
+  publicUrl?: string;
   /** Currently active item key. */
   activeKey?: string;
   /** Framework-specific link wrapper supplied by the consuming app. */
@@ -61,7 +77,8 @@ export interface TopNavbarProps {
 
 export function TopNavbar({
   logo,
-  items = DEFAULT_TOP_NAV_ITEMS,
+  items,
+  publicUrl,
   activeKey,
   renderLink,
   user,
@@ -70,6 +87,7 @@ export function TopNavbar({
   extra,
   renderContentWrapper
 }: TopNavbarProps) {
+  const navItems = items ?? (publicUrl ? buildDefaultTopNavItems(publicUrl) : DEFAULT_TOP_NAV_ITEMS);
   const renderNavItem = (item: TopNavbarItem) => {
     const isActive = activeKey === item.key || activeKey === item.url || activeKey === item.href;
     const hasDropdown = Boolean(item.children?.length);
@@ -144,7 +162,7 @@ export function TopNavbar({
         className="flex flex-1 items-center justify-center gap-8 text-[#15314e] [&_svg]:text-[9px] max-[1080px]:order-3 max-[1080px]:basis-full max-[1080px]:justify-start max-[1080px]:overflow-x-auto max-[1080px]:pb-1"
         aria-label="Primary navigation"
       >
-        {items.map(renderNavItem)}
+        {navItems.map(renderNavItem)}
       </nav>
 
       <div className="inline-flex shrink-0 items-center gap-4">
