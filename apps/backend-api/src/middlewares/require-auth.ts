@@ -1,13 +1,17 @@
 import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
-import { AppDataSource } from "../config/data-source";
 import { env } from "../config/env";
-import type { StaffProfile } from "../entities/StaffProfile";
-import { User } from "../entities/User";
 import { permissionCodeSchema, type PermissionCode } from "@repo/shared-schema";
+import { prisma } from "../config/prisma";
+import {
+  type StaffProfileModel,
+  type UserWithAuth,
+  userAuthInclude,
+  userRoles,
+} from "../modules/v1/rbac/prisma-rbac";
 
 export type AuthContext = {
-  user: User;
+  user: UserWithAuth;
   roleNames: string[];
   permissions: PermissionCode[];
 };
@@ -20,9 +24,7 @@ declare global {
   }
 }
 
-const userRepository = () => AppDataSource.getRepository(User);
-
-function hasEligibleStaffProfile(profile?: StaffProfile | null) {
+function hasEligibleStaffProfile(profile?: StaffProfileModel | null) {
   return (
     !!profile &&
     profile.isEnabled &&
@@ -76,15 +78,15 @@ function knownPermissionCodes(permissions: string[]) {
 export async function resolveAuthContextForUserId(
   userId: string,
 ): Promise<AuthContext | null> {
-  const user = await userRepository().findOne({
+  const user = await prisma.user.findUnique({
     where: { id: userId },
-    relations: { roles: { rolePermissions: true }, staffProfile: true },
+    include: userAuthInclude,
   });
   if (!user) return null;
 
   const eligibleForStaffGrants = hasEligibleStaffProfile(user.staffProfile);
   const activeRoles = eligibleForStaffGrants
-    ? (user.roles?.filter((role) => role.isActive) ?? [])
+    ? userRoles(user).filter((role) => role.isActive)
     : [];
   const permissions = knownPermissionCodes(
     activeRoles.flatMap(

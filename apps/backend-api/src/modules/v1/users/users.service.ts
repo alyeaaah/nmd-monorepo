@@ -1,10 +1,6 @@
-import { AppDataSource } from "../../../config/data-source";
 import crypto from "node:crypto";
-import {
-  StaffProfile,
-  type StaffOnboardingState,
-} from "../../../entities/StaffProfile";
-import { User } from "../../../entities/User";
+import { Prisma } from "../../../generated/prisma/client";
+import { prisma } from "../../../config/prisma";
 import type {
   PermissionCode,
   StaffInvitationResponseDto,
@@ -22,10 +18,15 @@ import {
   DEFAULT_ROLE_NAME,
   SUPER_ADMIN_ROLE_NAME,
 } from "../roles/roles.service";
-import { Role } from "../../../entities/Role";
-import { Brackets, EntityManager, In, QueryFailedError } from "typeorm";
-
-const userRepository = () => AppDataSource.getRepository(User);
+import {
+  roleWithPermissionsInclude,
+  userAuthInclude,
+  userRoles,
+  type PrismaTx,
+  type RoleWithPermissions,
+  type StaffProfileModel,
+  type UserWithAuth,
+} from "../rbac/prisma-rbac";
 
 export interface CreateUserInput {
   email: string;
@@ -35,6 +36,8 @@ export interface CreateUserInput {
   phone?: string | null;
   staffStatus?: StaffUserDto["staffStatus"];
 }
+
+type StaffOnboardingState = "waiting" | "active" | "inactive";
 
 const staffStatusToProfileState = {
   Waiting: "waiting",
@@ -53,11 +56,12 @@ export class UserServiceError extends Error {
   }
 }
 
+function authProvider(value: string): StaffUserDto["authProvider"] {
+  return value === "google" ? "google" : "credentials";
+}
+
 function isDuplicateUserError(err: unknown) {
-  return (
-    err instanceof QueryFailedError &&
-    (err.driverError as { code?: string }).code === "23505"
-  );
+  return err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
 }
 
 function hashOpaqueToken(token: string) {
@@ -76,20 +80,27 @@ function publicStaffInvitationResponse(
   };
 }
 
-function clearStaffInvitation(profile: StaffProfile) {
-  profile.invitationTokenHash = null;
-  profile.invitationExpiresAt = null;
-  profile.invitationConsumedAt = null;
+function clearStaffInvitationData() {
+  return {
+    invitationTokenHash: null,
+    invitationExpiresAt: null,
+    invitationConsumedAt: null,
+  };
 }
 
-function issueStaffInvitation(profile: StaffProfile) {
+function issueStaffInvitationData() {
   const token = crypto.randomBytes(32).toString("hex");
   const expiresAt = new Date(Date.now() + STAFF_INVITATION_TTL_MS);
-  profile.invitedAt = new Date();
-  profile.invitationTokenHash = hashOpaqueToken(token);
-  profile.invitationExpiresAt = expiresAt;
-  profile.invitationConsumedAt = null;
-  return { token, expiresAt };
+  return {
+    token,
+    expiresAt,
+    data: {
+      invitedAt: new Date(),
+      invitationTokenHash: hashOpaqueToken(token),
+      invitationExpiresAt: expiresAt,
+      invitationConsumedAt: null,
+    },
+  };
 }
 
 function isAdminActor(actor: Pick<AuthContext, "roleNames">) {
@@ -99,7 +110,7 @@ function isAdminActor(actor: Pick<AuthContext, "roleNames">) {
   );
 }
 
-function effectiveRolePermissions(roles: Role[]): PermissionCode[] {
+function effectiveRolePermissions(roles: RoleWithPermissions[]): PermissionCode[] {
   const permissions = new Set<PermissionCode>();
 
   for (const role of roles.filter((item) => item.isActive)) {
@@ -121,15 +132,13 @@ function effectiveRolePermissions(roles: Role[]): PermissionCode[] {
 }
 
 function assertActorCanCoverGrants(
-  roleSet: Role[],
+  roleSet: RoleWithPermissions[],
   actor: Pick<AuthContext, "permissions">,
 ) {
   const actorPermissions = new Set(actor.permissions);
   const rolePermissions = effectiveRolePermissions(roleSet);
 
-  if (
-    !rolePermissions.every((permission) => actorPermissions.has(permission))
-  ) {
+  if (!rolePermissions.every((permission) => actorPermissions.has(permission))) {
     throw new UserServiceError(
       403,
       "Cannot assign or replace roles outside your effective grants",
@@ -137,7 +146,7 @@ function assertActorCanCoverGrants(
   }
 }
 
-function canCoverRole(role: Role, actor: Pick<AuthContext, "permissions">) {
+function canCoverRole(role: RoleWithPermissions, actor: Pick<AuthContext, "permissions">) {
   const actorPermissions = new Set(actor.permissions);
   return effectiveRolePermissions([role]).every((permission) =>
     actorPermissions.has(permission),
@@ -172,14 +181,11 @@ function assertReservedRoleChangeAllowed(
   }
 }
 
-async function loadAssignableRoles(
-  manager: EntityManager,
-  roleNames: string[],
-) {
+async function loadAssignableRoles(tx: PrismaTx, roleNames: string[]) {
   const uniqueRoleNames = [...new Set(roleNames)];
-  const roles = await manager.getRepository(Role).find({
-    where: { name: In(uniqueRoleNames) },
-    relations: { rolePermissions: true },
+  const roles = await tx.role.findMany({
+    where: { name: { in: uniqueRoleNames } },
+    include: roleWithPermissionsInclude,
   });
 
   if (roles.length !== uniqueRoleNames.length) {
@@ -194,19 +200,17 @@ async function loadAssignableRoles(
 }
 
 async function ensureEmailAvailable(
-  manager: EntityManager,
+  tx: PrismaTx,
   email: string,
   currentUserId?: string,
 ) {
-  const existing = await manager
-    .getRepository(User)
-    .findOne({ where: { email } });
+  const existing = await tx.user.findUnique({ where: { email } });
   if (existing && existing.id !== currentUserId) {
     throw new UserServiceError(409, "Email already registered");
   }
 }
 
-function isEligibleStaffProfile(profile?: StaffProfile | null) {
+function isEligibleStaffProfile(profile?: StaffProfileModel | null) {
   return (
     !!profile &&
     profile.isEnabled &&
@@ -215,46 +219,44 @@ function isEligibleStaffProfile(profile?: StaffProfile | null) {
   );
 }
 
-async function lockReservedRoleRows(manager: EntityManager) {
-  await manager
-    .getRepository(Role)
-    .createQueryBuilder("role")
-    .setLock("pessimistic_write")
-    .where("role.name IN (:...names)", {
-      names: [ADMIN_ROLE_NAME, SUPER_ADMIN_ROLE_NAME],
-    })
-    .orderBy("role.name", "ASC")
-    .getMany();
+async function lockReservedRoleRows(tx: PrismaTx) {
+  await tx.$queryRaw`
+    SELECT "id"
+    FROM "roles"
+    WHERE "name" IN (${ADMIN_ROLE_NAME}, ${SUPER_ADMIN_ROLE_NAME})
+    ORDER BY "name" ASC
+    FOR UPDATE
+  `;
 }
 
-async function countEligibleStaffAssignments(
-  manager: EntityManager,
-  roleName: string,
-) {
-  return manager
-    .getRepository(User)
-    .createQueryBuilder("user")
-    .innerJoin("user.roles", "role", "role.name = :roleName", { roleName })
-    .innerJoin("user.staffProfile", "staffProfile")
-    .where("staffProfile.isEnabled = TRUE")
-    .andWhere("staffProfile.onboardingState = 'active'")
-    .andWhere("staffProfile.removedAt IS NULL")
-    .getCount();
+async function countEligibleStaffAssignments(tx: PrismaTx, roleName: string) {
+  const rows = await tx.$queryRaw<{ count: bigint }[]>`
+    SELECT COUNT(*)::bigint AS count
+    FROM "users" u
+    JOIN "user_roles" ur ON ur."user_id" = u."id"
+    JOIN "roles" r ON r."id" = ur."role_id"
+    JOIN "staff_profiles" sp ON sp."user_id" = u."id"
+    WHERE r."name" = ${roleName}
+      AND sp."is_enabled" = TRUE
+      AND sp."onboarding_state" = 'active'
+      AND sp."removed_at" IS NULL
+  `;
+  return Number(rows[0]?.count ?? 0n);
 }
 
 async function assertReservedEligibilityRemains(
-  manager: EntityManager,
-  currentRoles: Role[],
+  tx: PrismaTx,
+  currentRoles: RoleWithPermissions[],
   currentEligible: boolean,
   nextRoleNames: string[],
-  nextProfile: StaffProfile,
+  nextProfile: StaffProfileModel | { isEnabled: boolean; onboardingState: string; removedAt: Date | null },
 ) {
   const checks = [
     { roleName: ADMIN_ROLE_NAME, label: "admin" },
     { roleName: SUPER_ADMIN_ROLE_NAME, label: "superadmin" },
   ];
   const currentRoleNames = new Set(currentRoles.map((role) => role.name));
-  const nextEligible = isEligibleStaffProfile(nextProfile);
+  const nextEligible = isEligibleStaffProfile(nextProfile as StaffProfileModel);
 
   for (const check of checks) {
     if (
@@ -263,7 +265,7 @@ async function assertReservedEligibilityRemains(
       (!nextRoleNames.includes(check.roleName) || !nextEligible)
     ) {
       const eligibleAssignments = await countEligibleStaffAssignments(
-        manager,
+        tx,
         check.roleName,
       );
       if (eligibleAssignments <= 1) {
@@ -289,7 +291,7 @@ function assertNotSelfEligibilityMutation(
 }
 
 export function staffStatus(
-  profile: StaffProfile,
+  profile: StaffProfileModel,
 ): StaffUserDto["staffStatus"] {
   if (
     !profile.isEnabled ||
@@ -301,13 +303,13 @@ export function staffStatus(
   return profile.onboardingState === "active" ? "Active" : "Waiting";
 }
 
-function toStaffProfileDto(profile: StaffProfile): StaffProfileDto {
+function toStaffProfileDto(profile: StaffProfileModel): StaffProfileDto {
   return {
     id: profile.id,
     userId: profile.userId,
     phone: profile.phone ?? null,
     isEnabled: profile.isEnabled,
-    onboardingState: profile.onboardingState,
+    onboardingState: profile.onboardingState as StaffOnboardingState,
     staffStatus: staffStatus(profile),
     invitedAt: profile.invitedAt?.toISOString() ?? null,
     acceptedAt: profile.acceptedAt?.toISOString() ?? null,
@@ -319,7 +321,7 @@ function toStaffProfileDto(profile: StaffProfile): StaffProfileDto {
   };
 }
 
-export function toUserDto(user: User): StaffUserDto {
+export function toUserDto(user: UserWithAuth): StaffUserDto {
   if (!user.staffProfile) {
     throw new UserServiceError(
       500,
@@ -327,7 +329,7 @@ export function toUserDto(user: User): StaffUserDto {
     );
   }
 
-  const roles = user.roles ?? [];
+  const roles = userRoles(user);
   const staffProfile = toStaffProfileDto(user.staffProfile);
 
   return {
@@ -335,194 +337,171 @@ export function toUserDto(user: User): StaffUserDto {
     email: user.email,
     name: user.name,
     avatarUrl: user.avatarUrl ?? null,
-    authProvider: user.authProvider,
+    authProvider: authProvider(user.authProvider),
     roles: roles.map((role) => role.name).sort(),
     roleLabels: roles.map((role) => role.label).sort(),
     phone: staffProfile.phone,
     staffStatus: staffProfile.staffStatus,
     staffProfile,
-    scopeSummary: {
-      type: "all",
-      spaceScopeIds: [],
-    },
-    mfa: {
-      required: false,
-      enrolled: false,
-      verifiedAt: null,
-    },
+    scopeSummary: { type: "all", spaceScopeIds: [] },
+    mfa: { required: false, enrolled: false, verifiedAt: null },
     emailVerifiedAt: user.emailVerifiedAt?.toISOString() ?? null,
     createdAt: user.createdAt.toISOString(),
     updatedAt: user.updatedAt.toISOString(),
   };
 }
 
+async function loadStaffUser(tx: PrismaTx, id: string) {
+  return tx.user.findFirst({
+    where: { id, staffProfile: { is: { removedAt: null } } },
+    include: userAuthInclude,
+  });
+}
+
+async function replaceUserRoles(tx: PrismaTx, userId: string, roles: RoleWithPermissions[]) {
+  await tx.userRole.deleteMany({ where: { userId } });
+  if (roles.length > 0) {
+    await tx.userRole.createMany({
+      data: roles.map((role) => ({ userId, roleId: role.id })),
+      skipDuplicates: true,
+    });
+  }
+}
+
 export const usersService = {
   async findPage(
     query: StaffListQuery,
-  ): Promise<{ users: User[]; total: number }> {
-    const baseQuery = userRepository()
-      .createQueryBuilder("user")
-      .innerJoinAndSelect("user.staffProfile", "staffProfile")
-      .leftJoinAndSelect("user.roles", "role")
-      .where("staffProfile.removedAt IS NULL");
+  ): Promise<{ users: UserWithAuth[]; total: number }> {
+    const where: Prisma.UserWhereInput = {
+      staffProfile: {
+        is: {
+          removedAt: null,
+          ...(query.status === "Active"
+            ? { isEnabled: true, onboardingState: "active" }
+            : {}),
+          ...(query.status === "Waiting"
+            ? { isEnabled: true, onboardingState: "waiting" }
+            : {}),
+          ...(query.status === "Inactive"
+            ? { OR: [{ isEnabled: false }, { onboardingState: "inactive" }] }
+            : {}),
+        },
+      },
+      ...(query.q
+        ? {
+            OR: [
+              { name: { contains: query.q, mode: "insensitive" } },
+              { email: { contains: query.q, mode: "insensitive" } },
+            ],
+          }
+        : {}),
+      ...(query.role
+        ? { roles: { some: { role: { name: query.role } } } }
+        : {}),
+    };
 
-    if (query.q) {
-      baseQuery.andWhere(
-        new Brackets((qb) => {
-          qb.where("user.name ILIKE :q", { q: `%${query.q}%` }).orWhere(
-            "user.email ILIKE :q",
-            { q: `%${query.q}%` },
-          );
-        }),
-      );
-    }
-
-    if (query.role) {
-      baseQuery.andWhere(
-        `EXISTS (
-          SELECT 1
-          FROM "user_roles" "filter_user_roles"
-          INNER JOIN "roles" "filter_roles" ON "filter_roles"."id" = "filter_user_roles"."role_id"
-          WHERE "filter_user_roles"."user_id" = "user"."id"
-            AND "filter_roles"."name" = :role
-        )`,
-        { role: query.role },
-      );
-    }
-
-    if (query.status === "Active") {
-      baseQuery
-        .andWhere("staffProfile.isEnabled = TRUE")
-        .andWhere("staffProfile.onboardingState = 'active'");
-    } else if (query.status === "Waiting") {
-      baseQuery
-        .andWhere("staffProfile.isEnabled = TRUE")
-        .andWhere("staffProfile.onboardingState = 'waiting'");
-    } else if (query.status === "Inactive") {
-      baseQuery.andWhere(
-        new Brackets((qb) => {
-          qb.where("staffProfile.isEnabled = FALSE").orWhere(
-            "staffProfile.onboardingState = 'inactive'",
-          );
-        }),
-      );
-    }
-
-    const total = await baseQuery
-      .clone()
-      .select("user.id")
-      .distinct(true)
-      .getCount();
-    const users = await baseQuery
-      .orderBy("user.createdAt", "DESC")
-      .skip((query.page - 1) * query.pageSize)
-      .take(query.pageSize)
-      .getMany();
+    const [users, total] = await Promise.all([
+      prisma.user.findMany({
+        where,
+        include: userAuthInclude,
+        orderBy: { createdAt: "desc" },
+        skip: (query.page - 1) * query.pageSize,
+        take: query.pageSize,
+      }),
+      prisma.user.count({ where }),
+    ]);
 
     return { users, total };
   },
 
-  findAll(): Promise<User[]> {
-    return this.findPage({ page: 1, pageSize: 100 }).then(
-      (result) => result.users,
-    );
+  findAll(): Promise<UserWithAuth[]> {
+    return this.findPage({ page: 1, pageSize: 100 }).then((result) => result.users);
   },
 
-  findById(id: string): Promise<User | null> {
-    return userRepository()
-      .createQueryBuilder("user")
-      .innerJoinAndSelect("user.staffProfile", "staffProfile")
-      .leftJoinAndSelect("user.roles", "role")
-      .where("user.id = :id", { id })
-      .andWhere("staffProfile.removedAt IS NULL")
-      .getOne();
+  findById(id: string): Promise<UserWithAuth | null> {
+    return loadStaffUser(prisma, id);
   },
 
-  findByEmail(email: string): Promise<User | null> {
-    return userRepository().findOne({
-      where: { email },
-      relations: { roles: true, staffProfile: true },
-    });
+  findByEmail(email: string): Promise<UserWithAuth | null> {
+    return prisma.user.findUnique({ where: { email }, include: userAuthInclude });
   },
 
   async listAssignableRoleOptions(
     query: { q?: string; includeInactive?: boolean; pageSize: number },
     actor: Pick<AuthContext, "permissions">,
   ): Promise<StaffRoleOptionDto[]> {
-    const roleQuery = AppDataSource.getRepository(Role)
-      .createQueryBuilder("role")
-      .leftJoinAndSelect("role.rolePermissions", "rolePermission")
-      .orderBy("role.label", "ASC")
-      .take(query.pageSize);
+    const roles = await prisma.role.findMany({
+      where: {
+        ...(!query.includeInactive ? { isActive: true } : {}),
+        ...(query.q
+          ? {
+              OR: [
+                { name: { contains: query.q, mode: "insensitive" } },
+                { label: { contains: query.q, mode: "insensitive" } },
+              ],
+            }
+          : {}),
+      },
+      include: roleWithPermissionsInclude,
+      orderBy: { label: "asc" },
+      take: query.pageSize,
+    });
 
-    if (!query.includeInactive) {
-      roleQuery.andWhere("role.isActive = TRUE");
-    }
-
-    if (query.q) {
-      roleQuery.andWhere(
-        new Brackets((qb) => {
-          qb.where("role.name ILIKE :q", { q: `%${query.q}%` }).orWhere(
-            "role.label ILIKE :q",
-            { q: `%${query.q}%` },
-          );
-        }),
-      );
-    }
-
-    const roles = await roleQuery.getMany();
-    return roles
-      .filter((role) => canCoverRole(role, actor))
-      .map((role) => ({
-        id: role.id,
-        name: role.name,
-        label: role.label,
-        isActive: role.isActive,
-        isSystem: role.isSystem,
-      }));
+    return roles.filter((role) => canCoverRole(role, actor)).map((role) => ({
+      id: role.id,
+      name: role.name,
+      label: role.label,
+      isActive: role.isActive,
+      isSystem: role.isSystem,
+    }));
   },
 
   async create(
     input: CreateUserInput,
     actor: Pick<AuthContext, "permissions" | "roleNames">,
-  ): Promise<User> {
+  ): Promise<UserWithAuth> {
     try {
-      return await AppDataSource.transaction(async (manager) => {
-        await ensureEmailAvailable(manager, input.email);
-        await lockReservedRoleRows(manager);
+      return await prisma.$transaction(
+        async (tx) => {
+          await ensureEmailAvailable(tx, input.email);
+          await lockReservedRoleRows(tx);
 
-        const roleNames = input.roles ?? [DEFAULT_ROLE_NAME];
-        const roles = await loadAssignableRoles(manager, roleNames);
+          const roleNames = input.roles ?? [DEFAULT_ROLE_NAME];
+          const roles = await loadAssignableRoles(tx, roleNames);
+          assertReservedRoleChangeAllowed([], roleNames, actor);
+          assertActorCanCoverGrants(roles, actor);
 
-        assertReservedRoleChangeAllowed([], roleNames, actor);
-        assertActorCanCoverGrants(roles, actor);
-
-        const user = manager.getRepository(User).create({
-          email: input.email,
-          name: input.name,
-          avatarUrl: input.avatarUrl,
-          roles,
-        });
-        const savedUser = await manager.getRepository(User).save(user);
-        const initialStatus = input.staffStatus ?? "Waiting";
-        const initialState = staffStatusToProfileState[initialStatus];
-        const profile = manager.getRepository(StaffProfile).create({
-          userId: savedUser.id,
-          phone: input.phone ?? null,
-          isEnabled: initialStatus !== "Inactive",
-          onboardingState: initialState satisfies StaffOnboardingState,
-          invitedAt: new Date(),
-          acceptedAt: initialStatus === "Active" ? new Date() : null,
-          disabledAt: initialStatus === "Inactive" ? new Date() : null,
-        });
-        if (initialStatus === "Waiting") {
-          issueStaffInvitation(profile);
-        }
-        savedUser.staffProfile = await manager
-          .getRepository(StaffProfile)
-          .save(profile);
-        return savedUser;
-      });
+          const initialStatus = input.staffStatus ?? "Waiting";
+          const initialState = staffStatusToProfileState[initialStatus];
+          const invitation =
+            initialStatus === "Waiting" ? issueStaffInvitationData() : null;
+          const now = new Date();
+          const user = await tx.user.create({
+            data: {
+              email: input.email,
+              name: input.name,
+              avatarUrl: input.avatarUrl,
+              roles: {
+                create: roles.map((role) => ({ roleId: role.id })),
+              },
+              staffProfile: {
+                create: {
+                  phone: input.phone ?? null,
+                  isEnabled: initialStatus !== "Inactive",
+                  onboardingState: initialState,
+                  invitedAt: invitation?.data.invitedAt ?? now,
+                  acceptedAt: initialStatus === "Active" ? now : null,
+                  disabledAt: initialStatus === "Inactive" ? now : null,
+                  ...(invitation?.data ?? {}),
+                },
+              },
+            },
+            include: userAuthInclude,
+          });
+          return user;
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
     } catch (err) {
       if (isDuplicateUserError(err)) {
         throw new UserServiceError(409, "Email already registered");
@@ -535,96 +514,92 @@ export const usersService = {
     userId: string,
     input: UpdateStaffRequest,
     actor: Pick<AuthContext, "permissions" | "roleNames" | "user">,
-  ): Promise<User> {
+  ): Promise<UserWithAuth> {
     try {
-      return await AppDataSource.transaction(async (manager) => {
-        await lockReservedRoleRows(manager);
+      return await prisma.$transaction(
+        async (tx) => {
+          await lockReservedRoleRows(tx);
+          await tx.$queryRaw`SELECT "id" FROM "users" WHERE "id" = ${userId} FOR UPDATE`;
+          const user = await loadStaffUser(tx, userId);
+          if (!user || !user.staffProfile) throw new UserServiceError(404, "User not found");
 
-        const repo = manager.getRepository(User);
-        const lockedUser = await repo.findOne({
-          where: { id: userId },
-          lock: { mode: "pessimistic_write" },
-        });
-        if (!lockedUser) throw new UserServiceError(404, "User not found");
+          const originalRoles = userRoles(user);
+          const wasEligibleStaff = isEligibleStaffProfile(user.staffProfile);
+          const changesEligibility =
+            input.roles !== undefined || input.staffStatus !== undefined;
+          if (changesEligibility) assertNotSelfEligibilityMutation(userId, actor);
 
-        const user = await repo.findOneOrFail({
-          where: { id: userId },
-          relations: { roles: { rolePermissions: true }, staffProfile: true },
-        });
-        if (!user.staffProfile || user.staffProfile.removedAt) {
-          throw new UserServiceError(404, "User not found");
-        }
-
-        const originalRoles = [...(user.roles ?? [])];
-        const wasEligibleStaff = isEligibleStaffProfile(user.staffProfile);
-        const changesEligibility =
-          input.roles !== undefined || input.staffStatus !== undefined;
-        if (changesEligibility) {
-          assertNotSelfEligibilityMutation(userId, actor);
-        }
-
-        if (input.email !== undefined) {
-          await ensureEmailAvailable(manager, input.email, user.id);
-          if (input.email !== user.email) {
-            user.email = input.email;
-            user.emailVerifiedAt = null;
-            user.staffProfile.onboardingState = "waiting";
-            user.staffProfile.isEnabled = true;
-            user.staffProfile.acceptedAt = null;
-            issueStaffInvitation(user.staffProfile);
+          const userData: Prisma.UserUpdateInput = {};
+          let profileData: Prisma.StaffProfileUpdateInput = {};
+          if (input.email !== undefined) {
+            await ensureEmailAvailable(tx, input.email, user.id);
+            if (input.email !== user.email) {
+              userData.email = input.email;
+              userData.emailVerifiedAt = null;
+              profileData = {
+                ...profileData,
+                onboardingState: "waiting",
+                isEnabled: true,
+                acceptedAt: null,
+                ...issueStaffInvitationData().data,
+              };
+            }
           }
-        }
-        if (input.name !== undefined) user.name = input.name;
-        if (input.phone !== undefined)
-          user.staffProfile.phone = input.phone ?? null;
-        if (input.staffStatus !== undefined) {
-          const nextState = staffStatusToProfileState[input.staffStatus];
-          user.staffProfile.onboardingState = nextState;
-          user.staffProfile.isEnabled = input.staffStatus !== "Inactive";
-          user.staffProfile.disabledAt =
-            input.staffStatus === "Inactive"
-              ? (user.staffProfile.disabledAt ?? new Date())
-              : null;
-          if (input.staffStatus === "Waiting") {
-            user.staffProfile.acceptedAt = null;
-            issueStaffInvitation(user.staffProfile);
+          if (input.name !== undefined) userData.name = input.name;
+          if (input.phone !== undefined) profileData.phone = input.phone ?? null;
+          if (input.staffStatus !== undefined) {
+            const nextState = staffStatusToProfileState[input.staffStatus];
+            profileData.onboardingState = nextState;
+            profileData.isEnabled = input.staffStatus !== "Inactive";
+            profileData.disabledAt =
+              input.staffStatus === "Inactive"
+                ? (user.staffProfile.disabledAt ?? new Date())
+                : null;
+            if (input.staffStatus === "Waiting") {
+              profileData.acceptedAt = null;
+              profileData = { ...profileData, ...issueStaffInvitationData().data };
+            }
+            if (input.staffStatus === "Active") {
+              profileData.acceptedAt = user.staffProfile.acceptedAt ?? new Date();
+              profileData = { ...profileData, ...clearStaffInvitationData() };
+            }
+            if (input.staffStatus === "Inactive") {
+              profileData = { ...profileData, ...clearStaffInvitationData() };
+            }
           }
-          if (input.staffStatus === "Active") {
-            user.staffProfile.acceptedAt =
-              user.staffProfile.acceptedAt ?? new Date();
-            clearStaffInvitation(user.staffProfile);
-          }
-          if (input.staffStatus === "Inactive") {
-            clearStaffInvitation(user.staffProfile);
-          }
-        }
 
-        if (input.roles !== undefined) {
-          const roles = await loadAssignableRoles(manager, input.roles);
-          const currentRoleNames = user.roles?.map((role) => role.name) ?? [];
-          assertReservedRoleChangeAllowed(currentRoleNames, input.roles, actor);
-          assertActorCanCoverGrants(user.roles ?? [], actor);
-          assertActorCanCoverGrants(roles, actor);
-          user.roles = roles;
-        }
+          let nextRoles = originalRoles;
+          if (input.roles !== undefined) {
+            nextRoles = await loadAssignableRoles(tx, input.roles);
+            const currentRoleNames = originalRoles.map((role) => role.name);
+            assertReservedRoleChangeAllowed(currentRoleNames, input.roles, actor);
+            assertActorCanCoverGrants(originalRoles, actor);
+            assertActorCanCoverGrants(nextRoles, actor);
+          }
 
-        if (
-          wasEligibleStaff &&
-          !isEligibleStaffProfile(user.staffProfile) &&
-          actor.user.id === userId
-        ) {
-          assertNotSelfEligibilityMutation(userId, actor);
-        }
-        await assertReservedEligibilityRemains(
-          manager,
-          originalRoles,
-          wasEligibleStaff,
-          user.roles?.map((role) => role.name) ?? [],
-          user.staffProfile,
-        );
-        await manager.getRepository(StaffProfile).save(user.staffProfile);
-        return repo.save(user);
-      });
+          const nextProfile = { ...user.staffProfile, ...profileData } as StaffProfileModel;
+          await assertReservedEligibilityRemains(
+            tx,
+            originalRoles,
+            wasEligibleStaff,
+            nextRoles.map((role) => role.name),
+            nextProfile,
+          );
+
+          if (Object.keys(userData).length > 0) {
+            await tx.user.update({ where: { id: userId }, data: userData });
+          }
+          if (Object.keys(profileData).length > 0) {
+            await tx.staffProfile.update({
+              where: { userId },
+              data: profileData,
+            });
+          }
+          if (input.roles !== undefined) await replaceUserRoles(tx, userId, nextRoles);
+          return tx.user.findUniqueOrThrow({ where: { id: userId }, include: userAuthInclude });
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
     } catch (err) {
       if (isDuplicateUserError(err)) {
         throw new UserServiceError(409, "Email already registered");
@@ -633,128 +608,117 @@ export const usersService = {
     }
   },
 
-  async retryStaffInvitation(
-    userId: string,
-  ): Promise<StaffInvitationResponseDto> {
-    return AppDataSource.transaction(async (manager) => {
-      const repo = manager.getRepository(User);
-      const lockedUser = await repo.findOne({
-        where: { id: userId },
-        lock: { mode: "pessimistic_write" },
-      });
-      if (!lockedUser) throw new UserServiceError(404, "User not found");
+  async retryStaffInvitation(userId: string): Promise<StaffInvitationResponseDto> {
+    return prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "users" WHERE "id" = ${userId} FOR UPDATE`;
+        const user = await loadStaffUser(tx, userId);
+        if (!user?.staffProfile) throw new UserServiceError(404, "User not found");
+        if (!user.staffProfile.isEnabled) {
+          throw new UserServiceError(409, "Inactive staff cannot be invited");
+        }
+        if (user.staffProfile.onboardingState !== "waiting") {
+          throw new UserServiceError(
+            409,
+            "Only waiting staff can receive an onboarding invitation",
+          );
+        }
 
-      const user = await repo.findOneOrFail({
-        where: { id: userId },
-        relations: { staffProfile: true },
-      });
-      if (!user.staffProfile || user.staffProfile.removedAt) {
-        throw new UserServiceError(404, "User not found");
-      }
-      if (!user.staffProfile.isEnabled) {
-        throw new UserServiceError(409, "Inactive staff cannot be invited");
-      }
-      if (user.staffProfile.onboardingState !== "waiting") {
-        throw new UserServiceError(
-          409,
-          "Only waiting staff can receive an onboarding invitation",
-        );
-      }
-
-      const invitation = issueStaffInvitation(user.staffProfile);
-      await manager.getRepository(StaffProfile).save(user.staffProfile);
-      return publicStaffInvitationResponse(
-        invitation.token,
-        invitation.expiresAt,
-      );
-    });
+        const invitation = issueStaffInvitationData();
+        await tx.staffProfile.update({
+          where: { userId },
+          data: invitation.data,
+        });
+        return publicStaffInvitationResponse(invitation.token, invitation.expiresAt);
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
   },
 
   async removeStaff(
     userId: string,
     reason: string | null | undefined,
     actor: Pick<AuthContext, "permissions" | "roleNames" | "user">,
-  ): Promise<User> {
-    return AppDataSource.transaction(async (manager) => {
-      await lockReservedRoleRows(manager);
+  ): Promise<UserWithAuth> {
+    return prisma.$transaction(
+      async (tx) => {
+        await lockReservedRoleRows(tx);
+        await tx.$queryRaw`SELECT "id" FROM "users" WHERE "id" = ${userId} FOR UPDATE`;
+        const user = await loadStaffUser(tx, userId);
+        if (!user?.staffProfile) throw new UserServiceError(404, "User not found");
 
-      const repo = manager.getRepository(User);
-      const lockedUser = await repo.findOne({
-        where: { id: userId },
-        lock: { mode: "pessimistic_write" },
-      });
-      if (!lockedUser) throw new UserServiceError(404, "User not found");
+        assertNotSelfEligibilityMutation(userId, actor);
+        const currentRoles = userRoles(user);
+        const currentRoleNames = currentRoles.map((role) => role.name);
+        assertReservedRoleChangeAllowed(currentRoleNames, [], actor);
+        assertActorCanCoverGrants(currentRoles, actor);
 
-      const user = await repo.findOneOrFail({
-        where: { id: userId },
-        relations: { roles: { rolePermissions: true }, staffProfile: true },
-      });
-      if (!user.staffProfile || user.staffProfile.removedAt) {
-        throw new UserServiceError(404, "User not found");
-      }
-
-      assertNotSelfEligibilityMutation(userId, actor);
-      const currentRoleNames = user.roles?.map((role) => role.name) ?? [];
-      assertReservedRoleChangeAllowed(currentRoleNames, [], actor);
-      assertActorCanCoverGrants(user.roles ?? [], actor);
-
-      user.staffProfile.isEnabled = false;
-      user.staffProfile.onboardingState = "inactive";
-      user.staffProfile.disabledAt = user.staffProfile.disabledAt ?? new Date();
-      user.staffProfile.removedAt = new Date();
-      user.staffProfile.removalReason = reason ?? null;
-      await assertReservedEligibilityRemains(
-        manager,
-        user.roles ?? [],
-        isEligibleStaffProfile(user.staffProfile),
-        currentRoleNames,
-        user.staffProfile,
-      );
-      await manager.getRepository(StaffProfile).save(user.staffProfile);
-      return user;
-    });
+        const nextProfile = {
+          ...user.staffProfile,
+          isEnabled: false,
+          onboardingState: "inactive",
+          disabledAt: user.staffProfile.disabledAt ?? new Date(),
+          removedAt: new Date(),
+          removalReason: reason ?? null,
+        } as StaffProfileModel;
+        await assertReservedEligibilityRemains(
+          tx,
+          currentRoles,
+          isEligibleStaffProfile(user.staffProfile),
+          currentRoleNames,
+          nextProfile,
+        );
+        await tx.staffProfile.update({
+          where: { userId },
+          data: {
+            isEnabled: false,
+            onboardingState: "inactive",
+            disabledAt: nextProfile.disabledAt,
+            removedAt: nextProfile.removedAt,
+            removalReason: nextProfile.removalReason,
+            ...clearStaffInvitationData(),
+          },
+        });
+        return tx.user.findUniqueOrThrow({ where: { id: userId }, include: userAuthInclude });
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
   },
 
   async setRoles(
-    user: User,
+    user: UserWithAuth,
     roleNames: string[],
     actor: Pick<AuthContext, "permissions" | "roleNames" | "user">,
-  ): Promise<User> {
-    return AppDataSource.transaction(async (manager) => {
-      await lockReservedRoleRows(manager);
+  ): Promise<UserWithAuth> {
+    return prisma.$transaction(
+      async (tx) => {
+        await lockReservedRoleRows(tx);
+        await tx.$queryRaw`SELECT "id" FROM "users" WHERE "id" = ${user.id} FOR UPDATE`;
+        const persistedUser = await loadStaffUser(tx, user.id);
+        if (!persistedUser?.staffProfile) throw new UserServiceError(404, "User not found");
 
-      const uniqueRoleNames = [...new Set(roleNames)];
-      const roles = await loadAssignableRoles(manager, uniqueRoleNames);
-
-      const lockedUser = await manager.getRepository(User).findOne({
-        where: { id: user.id },
-        lock: { mode: "pessimistic_write" },
-      });
-      if (!lockedUser) throw new UserServiceError(404, "User not found");
-      const persistedUser = await manager.getRepository(User).findOneOrFail({
-        where: { id: user.id },
-        relations: { roles: { rolePermissions: true }, staffProfile: true },
-      });
-      if (!persistedUser.staffProfile || persistedUser.staffProfile.removedAt) {
-        throw new UserServiceError(404, "User not found");
-      }
-
-      assertNotSelfEligibilityMutation(persistedUser.id, actor);
-      const currentRoleNames =
-        persistedUser.roles?.map((role) => role.name) ?? [];
-      assertReservedRoleChangeAllowed(currentRoleNames, uniqueRoleNames, actor);
-      assertActorCanCoverGrants(persistedUser.roles ?? [], actor);
-      assertActorCanCoverGrants(roles, actor);
-      await assertReservedEligibilityRemains(
-        manager,
-        persistedUser.roles ?? [],
-        isEligibleStaffProfile(persistedUser.staffProfile),
-        uniqueRoleNames,
-        persistedUser.staffProfile,
-      );
-
-      persistedUser.roles = roles;
-      return manager.getRepository(User).save(persistedUser);
-    });
+        assertNotSelfEligibilityMutation(persistedUser.id, actor);
+        const uniqueRoleNames = [...new Set(roleNames)];
+        const roles = await loadAssignableRoles(tx, uniqueRoleNames);
+        const currentRoles = userRoles(persistedUser);
+        const currentRoleNames = currentRoles.map((role) => role.name);
+        assertReservedRoleChangeAllowed(currentRoleNames, uniqueRoleNames, actor);
+        assertActorCanCoverGrants(currentRoles, actor);
+        assertActorCanCoverGrants(roles, actor);
+        await assertReservedEligibilityRemains(
+          tx,
+          currentRoles,
+          isEligibleStaffProfile(persistedUser.staffProfile),
+          uniqueRoleNames,
+          persistedUser.staffProfile,
+        );
+        await replaceUserRoles(tx, persistedUser.id, roles);
+        return tx.user.findUniqueOrThrow({
+          where: { id: persistedUser.id },
+          include: userAuthInclude,
+        });
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
   },
 };
