@@ -41,6 +41,7 @@ export const productDosageSchema = z.object({
 
 export const productImagePayloadSchema = z.object({
   imageUrl: z.string().trim().min(1).nullable().optional(),
+  publicId: z.string().trim().min(1).nullable().optional(),
   isPrimary: z.boolean().optional(),
   sortOrder: z.number().int().min(0).optional(),
 });
@@ -48,6 +49,7 @@ export const productImagePayloadSchema = z.object({
 export const attachProductImageRequestSchema = z
   .object({
     imageUrl: z.string().trim().min(1),
+    publicId: z.string().trim().min(1).nullable().optional(),
     isPrimary: z.boolean().optional(),
     sortOrder: z.number().int().min(0).optional(),
   })
@@ -141,6 +143,7 @@ export const productDosageDtoSchema = z.object({
 export const productImageDtoSchema = z.object({
   id: z.string(),
   imageUrl: z.string().nullable(),
+  publicId: z.string().nullable(),
   isPrimary: z.boolean(),
   sortOrder: z.number(),
   createdAt: isoDateStringSchema,

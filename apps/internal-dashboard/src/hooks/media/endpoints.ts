@@ -1,5 +1,11 @@
 import { makeEndpoint } from "@zodios/core";
-import { dataResponseSchema, mediaAssetDtoSchema } from "@repo/shared-schema";
+import {
+  confirmUploadRequestSchema,
+  dataResponseSchema,
+  mediaAssetDtoSchema,
+  signedUploadRequestSchema,
+  signedUploadResponseSchema,
+} from "@repo/shared-schema";
 
 /**
  * Upload endpoint. The actual multipart request is performed via the
@@ -16,6 +22,32 @@ export const UploadMediaApi = makeEndpoint({
   response: dataResponseSchema(mediaAssetDtoSchema),
 });
 
-export const MediaApiEndpoints = [UploadMediaApi] satisfies [
+export const CreateSignedUploadApi = makeEndpoint({
+  method: "post",
+  path: "/api/v1/admin/media/signature",
+  alias: "createSignedUpload",
+  parameters: [
+    { name: "body", type: "Body", schema: signedUploadRequestSchema },
+  ],
+  response: signedUploadResponseSchema,
+});
+
+export const ConfirmUploadApi = makeEndpoint({
+  method: "post",
+  path: "/api/v1/admin/media/confirm",
+  alias: "confirmUpload",
+  parameters: [
+    { name: "body", type: "Body", schema: confirmUploadRequestSchema },
+  ],
+  response: dataResponseSchema(mediaAssetDtoSchema),
+});
+
+export const MediaApiEndpoints = [
+  UploadMediaApi,
+  CreateSignedUploadApi,
+  ConfirmUploadApi,
+] satisfies [
   typeof UploadMediaApi,
+  typeof CreateSignedUploadApi,
+  typeof ConfirmUploadApi,
 ];
