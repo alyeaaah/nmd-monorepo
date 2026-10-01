@@ -3,15 +3,21 @@
   "version": "0.0.0",
   "private": true,
   "type": "commonjs",
+  "engines": {
+    "node": "20.x",
+    "pnpm": "9.x"
+  },
   "scripts": {
     "dev": "pnpm --filter @repo/shared-schema build && tsx watch src/server.ts",
     "build": "pnpm prisma:generate && tsc -p tsconfig.json",
     "start": "node dist/server.js",
+    "vercel-build": "pnpm --filter @repo/shared-schema build && pnpm prisma:generate && tsc -p tsconfig.json",
     "type-check": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
     "test:integration": "RBAC_TEST_DATABASE=1 tsx --test tests/rbac.integration.test.ts",
     "test:smoke": "tsx scripts/db-smoke.ts",
     "migration:backup": "tsx scripts/backup.ts",
+    "smoke": "tsx scripts/smoke.ts",
     "lint": "eslint src --ext .ts",
     "clean": "rm -rf dist node_modules",
     "prisma:generate": "prisma generate",
