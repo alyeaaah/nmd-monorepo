@@ -16,7 +16,7 @@ export function DashboardLayout() {
 
   const handleSignOut = () => {
     signOut();
-    window.location.href = publicLoginUrl();
+    window.location.href = publicLoginUrl("", { resetSession: true });
   };
 
   return (
