@@ -11,6 +11,7 @@ import {
   firstAccessibleDashboardPath
 } from "./routes/dashboardRoutes";
 import { localDashboardReturnPath, publicLoginUrl, redirectToPublicLogin } from "./lib/authRedirect";
+import { SessionHandoffPage } from "./pages/SessionHandoffPage";
 
 function PublicLoginRedirect() {
   const location = useLocation();
@@ -111,7 +112,7 @@ function NoAccessPage() {
 
   const handleLogout = () => {
     signOut();
-    window.location.href = publicLoginUrl();
+    window.location.href = publicLoginUrl(undefined, { resetSession: true });
   };
 
   return (
@@ -150,6 +151,7 @@ function DashboardNotFoundPage() {
 export default function App() {
   return (
     <Routes>
+      <Route path="/session" element={<SessionHandoffPage />} />
       <Route element={<PrivateRoute />}>
         <Route element={<DashboardLayout />}>
           <Route index element={<DashboardIndexRoute />} />

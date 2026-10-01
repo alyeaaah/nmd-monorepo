@@ -139,12 +139,24 @@ entrypoint lokal `src/server.ts` untuk development.
   (`createApp()`) sebagai default export, tanpa `app.listen()`, tanpa koneksi
   DB, dan tanpa migrasi/seed saat cold start. Koneksi Prisma dibuat malas
   (lazy) dan dipakai ulang antar warm invocation.
-- `apps/backend-api/vercel.json` — routing (`/api/v1/*` dan `/health` ke
-  function), runtime Node 24, memory 1024MB, `maxDuration` 30s, dan region
+- `apps/backend-api/vercel.json` — preset `Other` (`framework: null`), routing
+  semua request (termasuk `/api/v1/*` dan `/health`) ke `api/index.ts`,
+  memory 1024MB, `maxDuration` 30s, dan region
   `sin1` (Singapura, dekat Supabase `ap-southeast-1`).
+- Root Directory project Vercel: `apps/backend-api`. Aktifkan akses file di
+  luar Root Directory agar package workspace `@repo/shared-schema` tersedia.
+  Output Directory di-pin ke `public` lewat `vercel.json`.
+  `apps/backend-api/public/.gitkeep` memastikan direktori tersedia setelah
+  checkout dan lolos validasi output statis Vercel. Handler API tetap dibangun
+  dari `api/index.ts`; `dist` adalah hasil kompilasi server untuk penggunaan
+  lokal, bukan output statis yang dipublikasikan.
 - Build command Vercel: `pnpm vercel-build` (build `@repo/shared-schema`,
   `prisma generate`, lalu `tsc`). `packageManager: pnpm@9.9.0` di root
-  `package.json` dan `engines.node: 24.x` sudah di-pin.
+  `package.json` dan `engines.node: 24.x` sudah di-pin. Versi Node ditentukan
+  oleh `engines.node`, bukan `functions.*.runtime` di `vercel.json`; field
+  `runtime` tersebut untuk package runtime beserta versinya.
+  `pnpm vercel-build` hanya menjalankan build aplikasi, bukan validasi
+  konfigurasi dan packaging function oleh Vercel CLI.
 - Env vars per environment (Development/Preview/Production) dikonfigurasi di
   Vercel project settings — lihat `.env.example` bagian "Vercel deployment".
   Preview wajib memakai resource non-production.

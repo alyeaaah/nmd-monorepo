@@ -29,3 +29,8 @@ export {
   removeCookie,
   SESSION_COOKIE_NAME
 } from "./auth/cookies";
+export {
+  decryptSessionHandoff,
+  encryptSessionHandoff
+} from "./auth/sessionHandoff";
+export type { SessionHandoffPayload } from "./auth/sessionHandoff";

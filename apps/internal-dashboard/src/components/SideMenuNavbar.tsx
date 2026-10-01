@@ -9,7 +9,7 @@ import {
   sidebarPathForLocation,
   visibleDashboardSidebarSections
 } from "../routes/dashboardRoutes";
-import { env } from "../config/env";
+import { publicLoginUrl } from "../lib/authRedirect";
 
 type MenuItem = Required<MenuProps>["items"][number];
 
@@ -86,7 +86,7 @@ export function SideMenuNavbar() {
 
   const handleLogout = () => {
     signOut();
-    window.location.href = new URL("/auth/login", env.PUBLIC_URL).toString();
+    window.location.href = publicLoginUrl(undefined, { resetSession: true });
   };
 
   return (

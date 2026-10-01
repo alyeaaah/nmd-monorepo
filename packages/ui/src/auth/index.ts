@@ -14,3 +14,8 @@ export {
   removeCookie,
   SESSION_COOKIE_NAME
 } from "./cookies";
+export {
+  decryptSessionHandoff,
+  encryptSessionHandoff
+} from "./sessionHandoff";
+export type { SessionHandoffPayload } from "./sessionHandoff";

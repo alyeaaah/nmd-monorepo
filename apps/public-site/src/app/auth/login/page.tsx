@@ -3,15 +3,23 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Alert } from "antd";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { loginRequestSchema, type LoginRequest } from "@repo/shared-schema/v1/auth";
 import { AuthApiHooks } from "@/hooks/auth";
 import { getAuthErrorMessage } from "../../(auth)/authErrors";
 import { clientEnv } from "@/config/env";
-import { getSessionToken, setCookie, setSessionToken } from "@repo/ui";
-import { dashboardUrlForReturnPath } from "./returnPath";
+import {
+  clearSessionToken,
+  encryptSessionHandoff,
+  getCookie,
+  getSessionToken,
+  removeCookie,
+  setCookie,
+  setSessionToken
+} from "@repo/ui";
+import { dashboardSessionHandoffUrl, sanitizeLocalReturnPath } from "./returnPath";
 
 export default function LoginPage() {
   return (
@@ -22,7 +30,6 @@ export default function LoginPage() {
 }
 
 function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const {
     control,
@@ -39,21 +46,40 @@ function LoginForm() {
 
   const { mutateAsync: login, isError: loginIsError, error: loginError, isPending: loginIsPending } = AuthApiHooks.useLogin();
   const next = searchParams.get("next");
+  const resetSession = searchParams.get("resetSession");
+
+  const redirectWithSession = useCallback(async (token: string, user: unknown, returnPath: string | null) => {
+    const session = await encryptSessionHandoff(
+      {
+        issuedAt: Date.now(),
+        next: sanitizeLocalReturnPath(returnPath),
+        token,
+        user
+      },
+      clientEnv.SESSION_HANDOFF_SECRET
+    );
+    window.location.replace(dashboardSessionHandoffUrl(session, clientEnv.DASHBOARD_URL));
+  }, []);
 
   useEffect(() => {
-    if (getSessionToken()) {
-      router.replace(dashboardUrlForReturnPath(next, clientEnv.DASHBOARD_URL));
+    if (resetSession) {
+      clearSessionToken();
+      removeCookie("auth_user");
+      return;
     }
-  }, [next, router]);
+
+    const token = getSessionToken();
+    if (!token) return;
+
+    void redirectWithSession(token, readStoredUser(), next);
+  }, [next, redirectWithSession, resetSession]);
 
   const onSubmit = async (values: LoginRequest) => {
     await login(values).then((res) => {
-      // store token to auth setSessionToken and setCookie
-      // Example:
       setSessionToken(res.data.token);
       setCookie("auth_user", JSON.stringify(res.data.user));
       reset();
-      router.replace(dashboardUrlForReturnPath(next, clientEnv.DASHBOARD_URL));
+      void redirectWithSession(res.data.token, res.data.user, next);
     }).catch((error) => {
       console.error("Login failed:", error);
     });
@@ -182,6 +208,18 @@ function LoginForm() {
       </section>
     </div>
   );
+}
+
+function readStoredUser() {
+  const storedUser = getCookie("auth_user");
+  if (!storedUser) return null;
+
+  try {
+    return JSON.parse(storedUser);
+  } catch {
+    removeCookie("auth_user");
+    return null;
+  }
 }
 
 type AuthFieldProps = {

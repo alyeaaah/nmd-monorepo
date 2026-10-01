@@ -12,7 +12,7 @@ export function sanitizeLocalReturnPath(next: string | null) {
     if (parsed.origin !== "http://local.return") return "/dashboard/";
 
     const normalizedPath = parsed.pathname === "/" ? "/dashboard/" : parsed.pathname;
-    const dashboardPath = normalizedPath === "/dashboard/" || normalizedPath.startsWith("/dashboard/")
+    const dashboardPath = normalizedPath === "/dashboard" || normalizedPath === "/dashboard/" || normalizedPath.startsWith("/dashboard/")
       ? normalizedPath
       : `/dashboard/${normalizedPath.replace(/^\//, '')}`;
 
@@ -28,5 +28,14 @@ export function dashboardUrlForReturnPath(next: string | null, dashboardBaseUrl:
   dashboardUrl.pathname = returnUrl.pathname;
   dashboardUrl.search = returnUrl.search;
   dashboardUrl.hash = returnUrl.hash;
+  return dashboardUrl.toString();
+}
+
+export function dashboardSessionHandoffUrl(session: string, dashboardBaseUrl: string) {
+  const dashboardUrl = new URL(dashboardBaseUrl);
+  dashboardUrl.pathname = "/dashboard/session";
+  dashboardUrl.search = "";
+  dashboardUrl.hash = "";
+  dashboardUrl.searchParams.set("session", session);
   return dashboardUrl.toString();
 }

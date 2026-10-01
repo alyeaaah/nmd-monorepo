@@ -9,7 +9,7 @@ import {
   type RegisterRequest
 } from "@repo/shared-schema/v1/auth";
 import type { PermissionCode } from "@repo/shared-schema/v1/permissions";
-import { clearSessionToken, getSessionToken, setSessionToken } from "@repo/ui";
+import { clearSessionToken, getSessionToken, removeCookie, setSessionToken } from "@repo/ui";
 import { authClient } from "../lib/authClient";
 import { clearProtectedQueryCaches } from "../lib/queryClient";
 
@@ -78,6 +78,7 @@ export function useAuthSession() {
 
   const signOut = () => {
     clearSessionToken();
+    removeCookie("auth_user");
     queryClient.clear();
   };
 
