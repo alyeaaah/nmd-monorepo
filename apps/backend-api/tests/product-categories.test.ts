@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  productDtoSchema,
   productCategoryListQuerySchema,
   productCategoryListResponseSchema,
   productCategoryOptionDtoSchema,
   productCategoryPayloadSchema,
 } from "@repo/shared-schema";
+import { toProductCategoryDto } from "../src/modules/v1/product-categories/product-categories.service";
+import { toProductDto } from "../src/modules/v1/products/products.service";
 
 test("product category query parses false status and pagination defaults", () => {
   const parsed = productCategoryListQuerySchema.parse({
@@ -68,4 +71,75 @@ test("product category list response uses metadata and options stay minimal", ()
 
   const option = productCategoryOptionDtoSchema.parse(baseCategory);
   assert.deepEqual(Object.keys(option).sort(), ["id", "name", "status"]);
+});
+
+test("Prisma catalog DTO mappers serialize bigint identifiers as strings", () => {
+  const now = new Date("2026-09-30T00:00:00.000Z");
+  const category = {
+    id: 9007199254740993n,
+    name: "General",
+    description: null,
+    status: true,
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null,
+  };
+
+  const categoryDto = toProductCategoryDto(category);
+  assert.equal(categoryDto.id, "9007199254740993");
+  assert.doesNotThrow(() => JSON.stringify(categoryDto));
+
+  const productDto = toProductDto({
+    id: 9007199254740995n,
+    categoryId: 9007199254740993n,
+    category,
+    name: "Pain Relief",
+    dosageForm: "tablet",
+    isActive: true,
+    publicationStatus: "DRAFT",
+    publishedAt: null,
+    indication: null,
+    composition: null,
+    package: null,
+    flavour: null,
+    atcClassification: null,
+    dosages: [
+      {
+        id: "11111111-1111-4111-8111-111111111111",
+        label_title: "Adult",
+        description: null,
+      },
+    ],
+    images: [
+      {
+        id: 9007199254740996n,
+        productId: 9007199254740995n,
+        imageUrl: "https://example.test/image.png",
+        isPrimary: true,
+        sortOrder: 0,
+        createdAt: now,
+      },
+    ],
+    warnings: [
+      {
+        id: 9007199254740997n,
+        productId: 9007199254740995n,
+        labelTitle: "Consult",
+        status: "CONSULT_DOCTOR",
+        description: null,
+        sortOrder: 0,
+        createdAt: now,
+      },
+    ],
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null,
+  });
+
+  assert.equal(productDto.id, "9007199254740995");
+  assert.equal(productDto.categoryId, "9007199254740993");
+  assert.equal(productDto.images[0].id, "9007199254740996");
+  assert.equal(productDto.warnings[0].id, "9007199254740997");
+  assert.doesNotThrow(() => productDtoSchema.parse(productDto));
+  assert.doesNotThrow(() => JSON.stringify(productDto));
 });

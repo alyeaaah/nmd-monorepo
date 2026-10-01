@@ -18,10 +18,7 @@ const envSchema = z.object({
         .filter(Boolean),
     ),
   DATABASE_URL: z.string().url(),
-  DB_USE_POOLER: z
-    .enum(["true", "false"])
-    .default("false")
-    .transform((value) => value === "true"),
+  DIRECT_URL: z.string().url().optional(),
   DB_SSL: z
     .enum(["true", "false"])
     .default("true")

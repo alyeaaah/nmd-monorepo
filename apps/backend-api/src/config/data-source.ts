@@ -12,7 +12,6 @@ import { ProductWarning } from "../entities/ProductWarning";
 import { env } from "./env";
 
 const useSsl = env.DB_SSL; // Supabase requires SSL — default ON
-const usePooler = env.DB_USE_POOLER;
 
 /**
  * Single TypeORM DataSource, shared by both the running server (src/server.ts)
@@ -25,9 +24,8 @@ export const AppDataSource = new DataSource({
   type: "postgres",
   url: env.DATABASE_URL,
   ssl: useSsl ? { rejectUnauthorized: false } : false,
-  // pgbouncer in transaction-pooling mode (Supabase's port 6543) does not
-  // support prepared statements, which TypeORM's pg driver uses by default.
-  extra: usePooler ? { statement_cache_size: 0 } : undefined,
+  // TypeORM remains available during the incremental Prisma migration.
+  // Prisma owns the serverless transaction-pooler runtime path.
   synchronize: false,
   logging: env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
   entities: [
