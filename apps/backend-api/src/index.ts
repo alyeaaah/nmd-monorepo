@@ -1,10 +1,9 @@
 /**
- * Vercel Functions entrypoint.
+ * Express handler for Vercel Functions.
  *
- * Vercel's Express auto-detection recognises `index.ts` under `src/` and
- * serves the whole app as a single serverless function, passing every request
- * through Express's own router (no rewrites required). The app instance is
- * exported as the default export.
+ * `api/index.ts` re-exports this app as Vercel's function entrypoint.
+ * The catch-all rewrite in `vercel.json` passes requests through Express's
+ * own router. The app instance is exported as the default export.
  *
  * This module is transport-only: it does not call `app.listen()`, does not
  * `prisma.$connect()` eagerly, and runs no migration or seed. The shared

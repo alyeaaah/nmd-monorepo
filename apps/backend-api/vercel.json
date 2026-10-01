@@ -4,11 +4,11 @@
   "installCommand": "pnpm install --frozen-lockfile",
   "framework": null,
   "functions": {
-    "src/index.ts": {
-      "runtime": "nodejs24.x",
+    "api/index.ts": {
       "memory": 1024,
       "maxDuration": 30
     }
   },
+  "rewrites": [{ "source": "/(.*)", "destination": "/api/index" }],
   "regions": ["sin1"]
 }
