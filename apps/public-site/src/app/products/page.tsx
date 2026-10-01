@@ -6,6 +6,7 @@ import { ProductCard } from "@repo/ui/product-card";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { productHref, products } from "@/data/products";
+import { IMAGES } from "@/utils/constants";
 
 export const metadata: Metadata = {
   title: "Products | Dexa Nigeria",
@@ -21,76 +22,79 @@ export default function ProductsPage() {
   return (
     <div className="overflow-hidden bg-white">
       <section className="relative min-h-[515px] overflow-hidden bg-[#8f8a83] text-white">
-        <div className="absolute inset-y-0 right-0 w-[58%] max-[900px]:w-full">
-          <PlaceholderImage label="Product hero image placeholder" variant="hero" />
+        <div className="absolute top-0 left-0 w-full">
+          <img src={IMAGES.productHero} alt="Product hero image" className="w-full h-full object-cover" />
         </div>
-        <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(74,74,74,0.78)_0%,rgba(74,74,74,0.56)_42%,rgba(74,74,74,0.12)_100%)]" />
-        <LayoutWrapper className="relative z-[1] py-[82px] max-[720px]:py-16">
-          <p className="m-0 mb-7 inline-flex items-center gap-4 text-[11px] font-black uppercase text-white/88 before:block before:h-px before:w-8 before:bg-white/80">
-            Products in Nigeria
-          </p>
-          <h1 className="m-0 max-w-[660px] font-display text-[clamp(44px,6vw,70px)] font-extrabold leading-tight text-white">
-            Medicines and health products available in Nigeria
-          </h1>
-          <p className="mt-7 max-w-[620px] text-[16px] font-semibold leading-relaxed text-white/86">
-            Explore products supplied to the Nigerian market, with information presented
-            responsibly and in accordance with approved local documentation.
-          </p>
-          <div className="mt-6 inline-flex max-w-[680px] items-start gap-3 bg-[#d7832d] px-5 py-4 text-[13px] font-semibold leading-normal text-white">
-            <InfoCircleOutlined className="mt-0.5 shrink-0" />
-            <span>
-              Product information on this website is general and does not replace
-              approved labelling or advice from a qualified healthcare professional.
-            </span>
-          </div>
-          <div className="mt-8 flex flex-wrap gap-4 max-[720px]:grid">
-            <Link className={primaryPill} href="#portfolio">
-              Explore Our Product <ArrowRightOutlined />
-            </Link>
-            <Link className={secondaryPill} href="/contact">
-              Product Safety Information
-            </Link>
+        <LayoutWrapper>
+          <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(74,74,74,0.78)_0%,rgba(74,74,74,0.56)_42%,rgba(74,74,74,0.12)_100%)]" />
+          <div className="relative z-[1] py-[82px] max-[720px]:py-16 w-[60%] max-md:w-full">
+            <p className=" m-0 mb-7 inline-flex items-center text-caption font-medium uppercase tracking-[0.4px] before:block before:h-px before:w-8 before:bg-white/80 before:mr-2">
+              Products in Nigeria
+            </p>
+            <h1 className="m-0 text-heading-1 font-bold text-white">
+              Medicines and health products available in Nigeria
+            </h1>
+            <p className="mt-7 text-body-md">
+              Explore products supplied to the Nigerian market, with information presented
+              responsibly and in accordance with approved local documentation.
+            </p>
+            <div className="mt-6 w-[80%] max-md:w-full bg-[linear-gradient(90deg,rgba(255,121,3,0.36)_0%,rgba(255,121,3,0)_103.49%)] inline-flex items-start gap-3 px-5 py-4 text-body-sm text-white">
+              <InfoCircleOutlined className="mt-0.5 shrink-0" />
+              <span>
+                Product information on this website is general and does not replace
+                approved labelling or advice from a qualified healthcare professional.
+              </span>
+            </div>
+            <div className="mt-8 flex flex-1wrap gap-4 max-[720px]:grid !font-semibold">
+              <Link className={primaryPill + " !font-semibold"} href="#portfolio">
+                Explore Our Product <ArrowRightOutlined />
+              </Link>
+              <Link className={secondaryPill + " !font-semibold"} href="/contact">
+                Product Safety Information
+              </Link>
+            </div>
           </div>
         </LayoutWrapper>
       </section>
 
       <section id="portfolio">
-        <LayoutWrapper className="py-[48px] pb-[82px]">
-        <p className="m-0 mb-3 text-[11px] font-black uppercase text-[#6e7d8e]">Published Portfolio</p>
-        <h2 className="m-0 font-display text-[clamp(30px,4vw,42px)] font-extrabold leading-tight text-[#c8322b]">
-          Our Product Category
-        </h2>
-        <div className="mt-5 flex flex-wrap gap-3">
-          {categories.map((category, index) => (
-            <button
-              className={`min-h-10 rounded-full border px-4 text-[12px] font-black ${
-                index === 0
-                  ? "border-[#061f35] bg-[#061f35] text-white"
-                  : "border-[#d9e2ea] bg-white text-[#52708d]"
-              }`}
-              key={category}
-              type="button"
-            >
-              {category}
-            </button>
-          ))}
-        </div>
-        <p className="mt-7 max-w-[1120px] text-[15px] font-semibold leading-relaxed text-[#3f4c5b]">
-          Only products released for the Nigerian market appear below. Each entry is a
-          specific pack presentation, kept separate so the exact pack you hold remains
-          identifiable.
-        </p>
-        <div className="mt-8 grid grid-cols-4 gap-5 max-[1080px]:grid-cols-2 max-[720px]:grid-cols-1">
-          {products.map((product) => (
-            <ProductCard
-              category={product.category}
-              form={product.form}
-              href={productHref(product)}
-              key={product.id}
-              name={product.name}
-            />
-          ))}
-        </div>
+        <LayoutWrapper>
+          <div className="py-[48px] pb-[82px]">
+            <p className="m-0 mb-3 text-caption font-medium tracking-[0.4px] text-gray-darkCharcoal uppercase">Published Portfolio</p>
+            <h2 className="m-0 text-heading-3 font-semibold text-brand-500">
+              Our Product Category
+            </h2>
+            <div className="mt-5 flex flex-wrap gap-3">
+              {categories.map((category, index) => (
+                <button
+                  className={`min-h-10 rounded-full border px-4 text-[13.5px] font-inter font-medium ${index === 0
+                    ? "border-[#061f35] bg-[#061f35] text-white"
+                    : "border-[#d9e2ea] bg-white text-[#52708d]"
+                    }`}
+                  key={category}
+                  type="button"
+                >
+                  {category}
+                </button>
+              ))}
+            </div>
+            <p className="mt-7 text-body-lg text-gray-bodyText">
+              Only products released for the Nigerian market appear below. Each entry is a
+              specific pack presentation, kept separate so the exact pack you hold remains
+              identifiable.
+            </p>
+            <div className="mt-8 grid grid-cols-4 gap-5 max-[1080px]:grid-cols-2 max-[720px]:grid-cols-1">
+              {products.map((product) => (
+                <ProductCard
+                  category={product.category}
+                  form={product.form}
+                  href={productHref(product)}
+                  key={product.id}
+                  name={product.name}
+                />
+              ))}
+            </div>
+          </div>
         </LayoutWrapper>
       </section>
 
