@@ -1,29 +1,28 @@
 import { randomUUID } from "node:crypto";
 import jwt from "jsonwebtoken";
-import { AppDataSource } from "../src/config/data-source";
 import { env } from "../src/config/env";
-import { Role } from "../src/entities/Role";
-import { RolePermission } from "../src/entities/RolePermission";
-import {
-  StaffProfile,
-  type StaffOnboardingState,
-} from "../src/entities/StaffProfile";
-import { User } from "../src/entities/User";
+import { prisma } from "../src/config/prisma";
+import type { Role } from "../src/generated/prisma/client";
 import type { PermissionCode } from "@repo/shared-schema";
+
+export type StaffOnboardingState = "waiting" | "active" | "inactive";
 
 export async function fixtureRole(
   name: string,
   grants: PermissionCode[],
   isActive = true,
 ) {
-  const roles = AppDataSource.getRepository(Role);
-  const role = await roles.save(
-    roles.create({ name, label: name, isActive, isSystem: false }),
-  );
-  await AppDataSource.getRepository(RolePermission).save(
-    grants.map((permissionCode) => ({ roleId: role.id, permissionCode })),
-  );
-  return role;
+  return prisma.role.create({
+    data: {
+      name,
+      label: name,
+      isActive,
+      isSystem: false,
+      rolePermissions: {
+        create: grants.map((permissionCode) => ({ permissionCode })),
+      },
+    },
+  });
 }
 
 export async function fixtureUser(
@@ -31,24 +30,24 @@ export async function fixtureUser(
   staffState: StaffOnboardingState = "active",
 ) {
   const id = randomUUID();
-  const users = AppDataSource.getRepository(User);
-  const user = await users.save(
-    users.create({
+  const user = await prisma.user.create({
+    data: {
       email: `${id}@example.invalid`,
       name: `Fixture ${id.slice(0, 8)}`,
       authProvider: "credentials",
-      roles,
-    }),
-  );
-  await AppDataSource.getRepository(StaffProfile).save(
-    AppDataSource.getRepository(StaffProfile).create({
-      userId: user.id,
-      isEnabled: staffState !== "inactive",
-      onboardingState: staffState,
-      invitedAt: new Date(),
-      acceptedAt: staffState === "active" ? new Date() : null,
-      disabledAt: staffState === "inactive" ? new Date() : null,
-    }),
-  );
+      roles: {
+        create: roles.map((role) => ({ roleId: role.id })),
+      },
+      staffProfile: {
+        create: {
+          isEnabled: staffState !== "inactive",
+          onboardingState: staffState,
+          invitedAt: new Date(),
+          acceptedAt: staffState === "active" ? new Date() : null,
+          disabledAt: staffState === "inactive" ? new Date() : null,
+        },
+      },
+    },
+  });
   return { user, token: jwt.sign({}, env.JWT_SECRET, { subject: user.id }) };
 }

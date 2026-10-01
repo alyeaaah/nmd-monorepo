@@ -11,7 +11,7 @@ Module Federation. Kedua app berbagi frontend UI/session helpers lewat
 apps/
   public-site/        Next.js App Router (SSR/SEO)
   internal-dashboard/  Vite + React SPA (CSR)
-  backend-api/         Node.js + TypeScript + TypeORM, DB: Supabase Postgres
+  backend-api/         Node.js + TypeScript + Prisma, DB: Supabase Postgres
 packages/
   ui/                  Frontend shared UI, Ant Design theme, session helpers
   shared-schema/       Shared Zod/Zodios API schemas and DTO types
@@ -49,20 +49,24 @@ packages/
    validasi request dan mapping response DTO; frontend memakai package yang
    sama untuk client typing/validasi.
 
-## `apps/backend-api` — Node.js + TypeScript + TypeORM + Supabase
+## `apps/backend-api` — Node.js + TypeScript + Prisma + Supabase
 
-REST API sederhana pakai Express + TypeORM, terhubung ke Postgres Supabase.
+REST API sederhana pakai Express + Prisma, terhubung ke Postgres Supabase.
 
 ```
 apps/backend-api/
   src/
-    config/data-source.ts   # TypeORM DataSource (baca DATABASE_URL dari .env)
-    entities/User.ts        # Contoh entity
-    migrations/             # Migration files (schema-first, synchronize: false)
-    modules/v1/users/       # router -> service -> repository, versioned per module
+    config/prisma.ts        # PrismaClient (adapter pg, baca DATABASE_URL dari .env)
+    generated/prisma/       # Prisma client yang di-generate (jangan edit manual)
+    modules/v1/users/       # router -> service, versioned per module
     middlewares/error-handler.ts
     app.ts                  # Express app assembly (routes, cors, helmet)
-    server.ts                # Bootstrap: connect DB lalu listen()
+    server.ts               # Bootstrap: connect DB lalu listen()
+  prisma/
+    schema.prisma           # Single source of truth schema
+    migrations/             # Prisma migrations (schema-first, migration-only)
+    seed.ts                 # Seed data
+    preflight.ts            # Pre-deploy schema/table checks
 ```
 
 ### Setup
@@ -94,19 +98,29 @@ apps/backend-api/
 - Setiap route backend wajib punya request schema dan response DTO di
   `packages/shared-schema` supaya contract bisa dipakai ulang frontend.
 
-### Menambah entity/migration baru
+### Menambah schema/migration baru
 
 ```bash
-# 1. Tambah/edit entity di src/entities/, daftarkan di data-source.ts (entities: [...])
-# 2. Generate migration dari diff schema <-> entity:
-pnpm --filter backend-api migration:generate src/migrations/NamaMigrasi
+# 1. Edit prisma/schema.prisma, lalu format & validate:
+pnpm --filter backend-api prisma:format
+pnpm --filter backend-api prisma:validate
+# 2. Generate migration dari diff schema <-> database:
+pnpm --filter backend-api prisma:migrate:dev -- --name NamaMigrasi
 # 3. Review file migration yang dihasilkan, lalu jalankan:
 pnpm migration:run
 ```
 
-`synchronize` sengaja `false` di `data-source.ts` — semua perubahan schema
-wajib lewat file migration, tidak ada auto-sync ke database Supabase yang
-dipakai bersama.
+Semua perubahan schema wajib lewat file migration Prisma (`prisma migrate`),
+tidak ada auto-sync ke database Supabase yang dipakai bersama.
+
+### Rollback window: tabel `typeorm_migrations`
+
+Tabel `typeorm_migrations` (peninggalan migrasi TypeORM sebelumnya) sengaja
+dipertahankan untuk audit/rollback terbatas dan **tidak** di-drop saat cutover
+ke Prisma. Kriteria drop-nya: setelah seluruh environment produksi berjalan
+stabil memakai Prisma dan tidak ada lagi kebutuhan revert ke skema TypeORM
+(batas yang disepakati: satu siklus rilis penuh). Sebelum drop, pastikan backup
+database tersedia dan tidak ada kode/runtime yang masih membaca tabel tersebut.
 
 ### Menyambungkan ke frontend
 
