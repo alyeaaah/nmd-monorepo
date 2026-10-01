@@ -1,22 +1,18 @@
 import {
   ArrowLeftOutlined,
-  CheckCircleOutlined,
   DeleteOutlined,
   PlusOutlined,
-  SaveOutlined,
   UploadOutlined,
 } from "@ant-design/icons";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   Alert,
   Button,
-  Card,
   Form,
   Input,
   Progress,
   Radio,
   Select,
-  Space,
   Switch,
   Tag,
   Typography,
@@ -88,8 +84,8 @@ type PendingUpload = {
 
 function SectionHeader({ title }: { title: string }) {
   return (
-    <div className="col-span-full mt-2 first:mt-0">
-      <Text strong className="text-[#06396b]">
+    <div className="col-span-full mt-8 border-b border-[#d9e2ea] pb-2 mb-2 first:mt-0">
+      <Text strong className="text-[16px] text-[#06396b]">
         {title}
       </Text>
     </div>
@@ -324,10 +320,10 @@ export function ProductForm({
           current.map((item) =>
             item.id === id
               ? {
-                  ...item,
-                  status: "error",
-                  error: toUploadImageError(error),
-                }
+                ...item,
+                status: "error",
+                error: toUploadImageError(error),
+              }
               : item,
           ),
         );
@@ -397,35 +393,36 @@ export function ProductForm({
   };
 
   return (
-    <Card
-      title={
-        <Space>
+    <div className="grid gap-6">
+      <div className="flex min-h-[52px] items-center justify-between gap-4 rounded-xl bg-white px-5 py-3">
+        <div className="flex min-w-0 items-center gap-4">
           <Button
+            className="!h-9 !w-9 !rounded !border-0 !bg-[#b82a24] !text-white"
             icon={<ArrowLeftOutlined />}
             onClick={() => confirmIfDirty(onBack)}
           />
-          <span>{title}</span>
-          {mode === "edit" && initialProduct ? (
-            <Tag
-              color={
-                initialProduct.publicationStatus === "PUBLISHED"
-                  ? "green"
-                  : "default"
-              }
-            >
-              {initialProduct.publicationStatus === "PUBLISHED"
-                ? "Published"
-                : "Draft"}
-            </Tag>
-          ) : null}
-        </Space>
-      }
-      extra={
-        <Space wrap>
-          <Button onClick={() => confirmIfDirty(onCancel)}>Cancel</Button>
+          <div className="flex min-w-0 items-center gap-3">
+            <h2 className="m-0 truncate text-[20px] font-semibold text-[#4b5563]">
+              {title}
+            </h2>
+            {mode === "edit" && initialProduct ? (
+              <Tag className="!m-0 !rounded-full !border-0 !bg-[#f0f2f5] !px-3 !py-0.5 !text-xs !font-semibold !text-[#7a8190]">
+                {initialProduct.publicationStatus === "PUBLISHED"
+                  ? "Published"
+                  : "Draft"}
+              </Tag>
+            ) : null}
+          </div>
+        </div>
+        <div className="flex flex-wrap justify-end gap-3">
           <Button
-            type="default"
-            icon={<SaveOutlined />}
+            className="!h-9 !min-w-[110px] !rounded-full !border-[#b82a24] !font-semibold !text-[#b82a24]"
+            onClick={() => confirmIfDirty(onCancel)}
+          >
+            Cancel
+          </Button>
+          <Button
+            className="!h-9 !min-w-[120px] !rounded-full !border-[#06396b] !bg-[#06396b] !font-semibold !text-white disabled:!border-[#d7dde5] disabled:!bg-[#d7dde5] disabled:!text-white"
             loading={isSubmitting}
             disabled={saveDisabled}
             onClick={() => void submit("draft")}
@@ -433,18 +430,17 @@ export function ProductForm({
             Save As Draft
           </Button>
           <Button
-            type="primary"
-            icon={<CheckCircleOutlined />}
+            className="!h-9 !min-w-[124px] !rounded-full !border-[#b82a24] !bg-[#b82a24] !font-semibold !text-white disabled:!border-[#d7dde5] disabled:!bg-[#d7dde5] disabled:!text-white"
             loading={isPublishing}
             disabled={publishDisabled}
             onClick={() => void submit("publish")}
           >
             Save &amp; Publish
           </Button>
-        </Space>
-      }
-    >
-      <div className="grid gap-4">
+        </div>
+      </div>
+
+      <div className="grid gap-4 rounded-lg bg-white px-5 py-5 md:px-6">
         {apiError ? (
           <Alert type="error" showIcon message={apiError.message} />
         ) : null}
@@ -487,7 +483,10 @@ export function ProductForm({
           />
         ) : null}
 
-        <Form layout="vertical" className="grid max-w-[920px] gap-1">
+        <Form
+          layout="vertical"
+          className="product-form-surface grid w-full gap-1"
+        >
           <div className="grid gap-x-5 md:grid-cols-2">
             <SectionHeader title="Basic Information" />
 
@@ -515,6 +514,7 @@ export function ProductForm({
               render={({ field, fieldState }) => (
                 <Form.Item
                   label="Category"
+                  required
                   validateStatus={fieldState.error ? "error" : undefined}
                   help={fieldState.error?.message}
                 >
@@ -535,6 +535,7 @@ export function ProductForm({
               render={({ field, fieldState }) => (
                 <Form.Item
                   label="Dosage Form"
+                  required
                   validateStatus={fieldState.error ? "error" : undefined}
                   help={fieldState.error?.message}
                 >
@@ -552,15 +553,114 @@ export function ProductForm({
               control={control}
               name="isActive"
               render={({ field }) => (
-                <Form.Item label="Active">
-                  <Switch
-                    checked={field.value}
-                    onChange={field.onChange}
-                    disabled={formDisabled}
-                  />
+                <Form.Item label=" ">
+                  <div className="flex h-10 items-center gap-3">
+                    <Switch
+                      checked={field.value}
+                      onChange={field.onChange}
+                      disabled={formDisabled}
+                    />
+                    <Text className="font-medium text-[#1f2937]">Active</Text>
+                  </div>
                 </Form.Item>
               )}
             />
+
+            <div className="col-span-full">
+              <Form.Item label="Product Images" required>
+                <div className="flex flex-wrap gap-3">
+                  {images.fields.map((field, index) => {
+                    const image = imageValues[index] ?? field;
+                    return (
+                      <div
+                        key={field.key}
+                        className="relative grid h-28 aspect-square place-items-center rounded-lg border border-[#f1a6a1] bg-white p-2"
+                      >
+                        <img
+                          src={image.imageUrl}
+                          alt={`Product image ${index + 1}`}
+                          className="max-h-full max-w-full object-contain"
+                        />
+                        <Button
+                          className="!absolute !right-2 !top-2 !h-7 !w-7 !rounded-md !border-0 !bg-[#ffe4e2] !text-[#e23d3a]"
+                          icon={<DeleteOutlined />}
+                          aria-label={`Remove image ${index + 1}`}
+                          disabled={formDisabled}
+                          onClick={() => removeImage(index)}
+                        />
+                        {!image.isPrimary ? (
+                          <Button
+                            className="!absolute !bottom-2 !left-2 !right-2 !h-6 !rounded-full !border-[#06396b] !px-2 !text-[11px] !font-semibold !text-[#06396b]"
+                            disabled={formDisabled}
+                            onClick={() => markPrimaryImage(index)}
+                          >
+                            Make Primary
+                          </Button>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+
+                  {pendingUploads.map((pending) => (
+                    <div
+                      key={pending.id}
+                      className="relative grid h-28 aspect-square place-items-center rounded-lg border border-[#f1a6a1] bg-white p-2"
+                    >
+                      <img
+                        src={pending.objectUrl}
+                        alt="Pending upload"
+                        className="max-h-full max-w-full object-contain"
+                      />
+                      {pending.status === "uploading" ? (
+                        <Progress
+                          className="!absolute !bottom-2 !left-2 !right-2"
+                          percent={pending.progress}
+                          showInfo={false}
+                          size="small"
+                        />
+                      ) : (
+                        <Button
+                          className="!absolute !bottom-2 !left-2 !right-2 !h-6 !rounded-full !border-[#06396b] !px-2 !text-[11px] !font-semibold !text-[#06396b]"
+                          onClick={() => retryUpload(pending.id)}
+                        >
+                          Retry
+                        </Button>
+                      )}
+                      <Button
+                        className="!absolute !right-2 !top-2 !h-7 !w-7 !rounded-md !border-0 !bg-[#ffe4e2] !text-[#e23d3a]"
+                        icon={<DeleteOutlined />}
+                        aria-label="Remove pending upload"
+                        disabled={pending.status === "uploading"}
+                        onClick={() => removePendingUpload(pending.id)}
+                      />
+                    </div>
+                  ))}
+
+                  <Upload.Dragger
+                    {...imageUploadProps}
+                    className={`product-image-uploader ${images.fields.length || pendingUploads.length
+                      ? "product-image-uploader-compact"
+                      : "product-image-uploader-wide"
+                      }`}
+                    disabled={
+                      formDisabled ||
+                      isAnyImageUploading ||
+                      images.fields.length >= MAX_IMAGES
+                    }
+                  >
+                    <p className="ant-upload-drag-icon !mb-1 max-h-6">
+                      <UploadOutlined className="max-h-6 max-w-6" />
+                    </p>
+                    <p className="ant-upload-text !mb-0 !text-[12px] !font-medium !text-[#b82a24]">
+                      Click to upload or drag and drop
+                    </p>
+                    <p className="ant-upload-hint !text-[10px] !text-[#8a94a6]">
+                      PNG, JPG up to 5MB (max 5 images)
+                    </p>
+                  </Upload.Dragger>
+                </div>
+              </Form.Item>
+            </div>
 
             <SectionHeader title="Product Details" />
 
@@ -570,15 +670,15 @@ export function ProductForm({
               render={({ field, fieldState }) => (
                 <Form.Item
                   label="Indication"
-                  className="col-span-full"
+                  required
                   validateStatus={fieldState.error ? "error" : undefined}
                   help={fieldState.error?.message}
                 >
                   <Input.TextArea
                     {...field}
                     value={field.value ?? ""}
-                    rows={3}
-                    placeholder="Input indication"
+                    rows={4}
+                    placeholder="Input product indication"
                     disabled={formDisabled}
                   />
                 </Form.Item>
@@ -590,15 +690,15 @@ export function ProductForm({
               render={({ field, fieldState }) => (
                 <Form.Item
                   label="Composition"
-                  className="col-span-full"
+                  required
                   validateStatus={fieldState.error ? "error" : undefined}
                   help={fieldState.error?.message}
                 >
                   <Input.TextArea
                     {...field}
                     value={field.value ?? ""}
-                    rows={3}
-                    placeholder="Input composition"
+                    rows={4}
+                    placeholder="Input product composition"
                     disabled={formDisabled}
                   />
                 </Form.Item>
@@ -610,13 +710,14 @@ export function ProductForm({
               render={({ field, fieldState }) => (
                 <Form.Item
                   label="Package"
+                  required
                   validateStatus={fieldState.error ? "error" : undefined}
                   help={fieldState.error?.message}
                 >
                   <Input
                     {...field}
                     value={field.value ?? ""}
-                    placeholder="Input package"
+                    placeholder="Input package details"
                     disabled={formDisabled}
                   />
                 </Form.Item>
@@ -646,13 +747,14 @@ export function ProductForm({
               render={({ field, fieldState }) => (
                 <Form.Item
                   label="ATC Classification"
+                  required
                   validateStatus={fieldState.error ? "error" : undefined}
                   help={fieldState.error?.message}
                 >
                   <Input
                     {...field}
                     value={field.value ?? ""}
-                    placeholder="Input ATC classification"
+                    placeholder="Input ATC code"
                     disabled={formDisabled}
                   />
                 </Form.Item>
@@ -662,36 +764,45 @@ export function ProductForm({
 
           <SectionHeader title="Dosage" />
 
-          <div className="grid gap-4">
+          <div className="grid gap-5 md:grid-cols-2">
             {dosages.fields.map((field, index) => (
-              <Card
+              <div
                 key={field.key}
-                size="small"
-                title={`Dosage ${index + 1}`}
-                extra={
-                  <Button
-                    type="text"
-                    danger
-                    icon={<DeleteOutlined />}
-                    aria-label={`Remove dosage ${index + 1}`}
-                    onClick={() => dosages.remove(index)}
-                  />
-                }
+                className="relative rounded-lg border border-[#8fc4ff] bg-white p-5"
               >
-                <div className="grid gap-x-5 md:grid-cols-2">
+                <div className="mb-5 flex items-center justify-between gap-3">
+                  <Text strong className="text-[14px] text-[#1f2937]">
+                    Dosage {index + 1}
+                  </Text>
+                  {index > 0 ? (
+                    <Button
+                      className="!h-8 !w-8 !rounded-md !border-0 !bg-[#ffe4e2] !text-[#e23d3a]"
+                      icon={<DeleteOutlined />}
+                      aria-label={`Remove dosage ${index + 1}`}
+                      disabled={formDisabled}
+                      onClick={() => dosages.remove(index)}
+                    />
+                  ) : null}
+                </div>
+                <div className="grid">
                   <Controller
                     control={control}
                     name={`dosages.${index}.labelTitle`}
                     render={({ field: labelField, fieldState }) => (
                       <Form.Item
                         label="Label Title"
+                        required
                         validateStatus={fieldState.error ? "error" : undefined}
                         help={fieldState.error?.message}
                       >
                         <Input
                           {...labelField}
                           value={labelField.value ?? ""}
-                          placeholder="Input dosage label title"
+                          placeholder={
+                            index === 0
+                              ? "e.g. 0 to 12 Years Old"
+                              : "e.g. 18 Years Old and Above"
+                          }
                           disabled={formDisabled}
                         />
                       </Form.Item>
@@ -703,14 +814,13 @@ export function ProductForm({
                     render={({ field: descriptionField, fieldState }) => (
                       <Form.Item
                         label="Description"
-                        className="col-span-full"
                         validateStatus={fieldState.error ? "error" : undefined}
                         help={fieldState.error?.message}
                       >
                         <Input.TextArea
                           {...descriptionField}
                           value={descriptionField.value ?? ""}
-                          rows={2}
+                          rows={4}
                           placeholder="Input dosage description"
                           disabled={formDisabled}
                         />
@@ -718,53 +828,66 @@ export function ProductForm({
                     )}
                   />
                 </div>
-              </Card>
+              </div>
             ))}
-            <div>
+            <div className="col-span-full flex items-center gap-3">
               <Button
-                type="dashed"
-                block
+                className="!h-9 !rounded-full !border-[#06396b] !bg-[#06396b] !px-4 !text-xs !font-semibold !text-white"
                 icon={<PlusOutlined />}
                 disabled={formDisabled || dosages.fields.length >= MAX_DOSAGES}
                 onClick={() => dosages.append(emptyDosageCard())}
               >
-                Add Dosage
+                Add Dosage Card
               </Button>
+              <Text className="text-xs text-[#7a8190]">Maximum 5 cards</Text>
             </div>
           </div>
 
           <SectionHeader title="Warning" />
 
-          <div className="grid gap-4">
+          <div className="grid gap-5 md:grid-cols-2">
             {warnings.fields.map((field, index) => (
-              <Card
+              <div
                 key={field.key}
-                size="small"
-                title={`Warning ${index + 1}`}
-                extra={
-                  <Button
-                    type="text"
-                    danger
-                    icon={<DeleteOutlined />}
-                    aria-label={`Remove warning ${index + 1}`}
-                    onClick={() => warnings.remove(index)}
-                  />
-                }
+                className="relative rounded-lg border border-[#8fc4ff] bg-white p-5"
               >
-                <div className="grid gap-x-5 md:grid-cols-2">
+                <div className="mb-5 flex items-center justify-between gap-3">
+                  <Text strong className="text-[14px] text-[#1f2937]">
+                    Warning {index + 1}
+                  </Text>
+                  {index > 0 ? (
+                    <Button
+                      className="!h-8 !w-8 !rounded-md !border-0 !bg-[#ffe4e2] !text-[#e23d3a]"
+                      icon={<DeleteOutlined />}
+                      aria-label={`Remove warning ${index + 1}`}
+                      disabled={formDisabled}
+                      onClick={() => warnings.remove(index)}
+                    />
+                  ) : null}
+                </div>
+                <div className="grid">
                   <Controller
                     control={control}
                     name={`warnings.${index}.labelTitle`}
                     render={({ field: labelField, fieldState }) => (
                       <Form.Item
                         label="Label Title"
+                        required
                         validateStatus={fieldState.error ? "error" : undefined}
                         help={fieldState.error?.message}
                       >
                         <Input
                           {...labelField}
                           value={labelField.value ?? ""}
-                          placeholder="Input warning label title"
+                          placeholder={
+                            index === 0
+                              ? "e.g. Alcohol"
+                              : index === 1
+                                ? "e.g. Machinery"
+                                : index === 2
+                                  ? "e.g. Pregnancy"
+                                  : "e.g. Lactation"
+                          }
                           disabled={formDisabled}
                         />
                       </Form.Item>
@@ -776,6 +899,7 @@ export function ProductForm({
                     render={({ field: statusField, fieldState }) => (
                       <Form.Item
                         label="Status"
+                        required
                         validateStatus={fieldState.error ? "error" : undefined}
                         help={fieldState.error?.message}
                       >
@@ -786,7 +910,7 @@ export function ProductForm({
                           options={[
                             {
                               value: "CONSULT_DOCTOR",
-                              label: "Consult Doctor",
+                              label: "Consult Your Doctor",
                             },
                             {
                               value: "NOT_RECOMMENDED",
@@ -803,14 +927,14 @@ export function ProductForm({
                     render={({ field: descriptionField, fieldState }) => (
                       <Form.Item
                         label="Description"
-                        className="col-span-full"
+                        required
                         validateStatus={fieldState.error ? "error" : undefined}
                         help={fieldState.error?.message}
                       >
                         <Input.TextArea
                           {...descriptionField}
                           value={descriptionField.value ?? ""}
-                          rows={2}
+                          rows={4}
                           placeholder="Input warning description"
                           disabled={formDisabled}
                         />
@@ -818,138 +942,23 @@ export function ProductForm({
                     )}
                   />
                 </div>
-              </Card>
+              </div>
             ))}
-            <div>
+            <div className="col-span-full flex items-center gap-3">
               <Button
-                type="dashed"
-                block
+                className="!h-9 !rounded-full !border-[#06396b] !bg-[#06396b] !px-4 !text-xs !font-semibold !text-white"
                 icon={<PlusOutlined />}
                 disabled={
                   formDisabled || warnings.fields.length >= MAX_WARNINGS
                 }
                 onClick={() => warnings.append(emptyWarningCard())}
               >
-                Add Warning
+                Add Warning Card
               </Button>
+              <Text className="text-xs text-[#7a8190]">Maximum 6 cards</Text>
             </div>
           </div>
 
-          <SectionHeader title="Product Images" />
-
-          <div className="grid gap-4">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {images.fields.map((field, index) => {
-                const image = imageValues[index] ?? field;
-                return (
-                  <Card
-                    key={field.key}
-                    size="small"
-                    cover={
-                      <div className="flex aspect-[4/3] items-center justify-center overflow-hidden bg-slate-100">
-                        <img
-                          src={image.imageUrl}
-                          alt={`Product image ${index + 1}`}
-                          className="h-full w-full object-cover"
-                        />
-                      </div>
-                    }
-                    actions={[
-                      <Button
-                        key="primary"
-                        type={image.isPrimary ? "primary" : "text"}
-                        size="small"
-                        disabled={formDisabled || image.isPrimary}
-                        onClick={() => markPrimaryImage(index)}
-                      >
-                        {image.isPrimary ? "Primary" : "Make Primary"}
-                      </Button>,
-                      <Button
-                        key="remove"
-                        type="text"
-                        danger
-                        size="small"
-                        icon={<DeleteOutlined />}
-                        aria-label={`Remove image ${index + 1}`}
-                        disabled={formDisabled}
-                        onClick={() => removeImage(index)}
-                      />,
-                    ]}
-                  >
-                    <Text type="secondary">Image {index + 1}</Text>
-                  </Card>
-                );
-              })}
-
-              {pendingUploads.map((pending) => (
-                <Card
-                  key={pending.id}
-                  size="small"
-                  cover={
-                    <div className="flex aspect-[4/3] items-center justify-center overflow-hidden bg-slate-100">
-                      <img
-                        src={pending.objectUrl}
-                        alt="Pending upload"
-                        className="h-full w-full object-cover"
-                      />
-                    </div>
-                  }
-                  actions={[
-                    pending.status === "uploading" ? (
-                      <Text key="status" type="secondary">
-                        Uploading…
-                      </Text>
-                    ) : (
-                      <Button
-                        key="retry"
-                        type="primary"
-                        size="small"
-                        onClick={() => retryUpload(pending.id)}
-                      >
-                        Retry
-                      </Button>
-                    ),
-                    <Button
-                      key="remove"
-                      type="text"
-                      danger
-                      size="small"
-                      icon={<DeleteOutlined />}
-                      aria-label="Remove pending upload"
-                      disabled={pending.status === "uploading"}
-                      onClick={() => removePendingUpload(pending.id)}
-                    />,
-                  ]}
-                >
-                  {pending.status === "uploading" ? (
-                    <Progress percent={pending.progress} size="small" />
-                  ) : (
-                    <Text type="danger">{pending.error?.message}</Text>
-                  )}
-                </Card>
-              ))}
-            </div>
-
-            <Upload.Dragger
-              {...imageUploadProps}
-              className="!rounded-md"
-              disabled={
-                formDisabled ||
-                isAnyImageUploading ||
-                images.fields.length >= MAX_IMAGES
-              }
-            >
-              <p className="ant-upload-drag-icon">
-                <UploadOutlined />
-              </p>
-              <p className="ant-upload-text">
-                Click or drag images to this area to upload
-              </p>
-              <p className="ant-upload-hint">
-                PNG or JPEG only, up to 5 files, 5MB each.
-              </p>
-            </Upload.Dragger>
-          </div>
         </Form>
 
         <Paragraph className="!mb-0 text-slate-500">
@@ -973,7 +982,7 @@ export function ProductForm({
           />
         ) : null}
       </div>
-    </Card>
+    </div>
   );
 }
 

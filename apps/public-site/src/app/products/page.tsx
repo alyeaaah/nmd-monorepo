@@ -1,11 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRightOutlined, InfoCircleOutlined } from "@ant-design/icons";
-import { PlaceholderImage } from "@repo/ui/placeholder-image";
+import type {
+  ProductCategoryDto,
+  ProductListItemDto,
+} from "@repo/shared-schema/v1";
+import {
+  ArrowLeftOutlined,
+  ArrowRightOutlined,
+  InfoCircleOutlined,
+  SearchOutlined,
+} from "@ant-design/icons";
 import { ProductCard } from "@repo/ui/product-card";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
-import { productHref, products } from "@/data/products";
+import { clientEnv } from "@/config/env";
 import { IMAGES } from "@/utils/constants";
 
 export const metadata: Metadata = {
@@ -15,10 +23,124 @@ export const metadata: Metadata = {
 
 const primaryPill = "ds-btn ds-btn-md ds-btn-primary max-[720px]:w-full";
 const secondaryPill = "ds-btn ds-btn-md ds-btn-white max-[720px]:w-full";
+const PAGE_SIZE = 6;
 
-const categories = ["All", "Branded Generic", "Integrative Modern Natural Medicine"];
+type ProductsPageProps = {
+  searchParams?: {
+    q?: string;
+    categoryId?: string;
+    page?: string;
+  };
+};
 
-export default function ProductsPage() {
+type ProductListResponse = {
+  data: ProductListItemDto[];
+  meta: {
+    page: number;
+    pageSize: number;
+    total: number;
+  };
+};
+
+type CategoryListResponse = {
+  data: ProductCategoryDto[];
+  meta: {
+    page: number;
+    pageSize: number;
+    total: number;
+  };
+};
+
+function normalizedPage(value?: string) {
+  const page = Number(value);
+  return Number.isInteger(page) && page > 0 ? page : 1;
+}
+
+async function fetchPublicProducts(query: {
+  page: number;
+  q?: string;
+  categoryId?: string;
+}): Promise<ProductListResponse> {
+  const url = new URL("/api/v1/public/products", clientEnv.API_URL);
+  url.searchParams.set("page", String(query.page));
+  url.searchParams.set("pageSize", String(PAGE_SIZE));
+  if (query.q) url.searchParams.set("q", query.q);
+  if (query.categoryId) url.searchParams.set("categoryId", query.categoryId);
+
+  const response = await fetch(url, {
+    cache: "no-store",
+    headers: { Accept: "application/json" },
+  });
+
+  if (!response.ok) {
+    throw new Error("Unable to fetch public products");
+  }
+
+  return (await response.json()) as ProductListResponse;
+}
+
+async function fetchPublicCategories(): Promise<CategoryListResponse> {
+  const url = new URL("/api/v1/public/product-categories", clientEnv.API_URL);
+  url.searchParams.set("page", "1");
+  url.searchParams.set("pageSize", "100");
+
+  const response = await fetch(url, {
+    cache: "no-store",
+    headers: { Accept: "application/json" },
+  });
+
+  if (!response.ok) {
+    throw new Error("Unable to fetch public product categories");
+  }
+
+  return (await response.json()) as CategoryListResponse;
+}
+
+function productHref(product: Pick<ProductListItemDto, "id">) {
+  return `/products/${product.id}`;
+}
+
+function dosageFormLabel(value: ProductListItemDto["dosageForm"]) {
+  if (value === "tablet") return "Tablet";
+  if (value === "syrup") return "Syrup";
+  return "Product";
+}
+
+function pageHref(params: {
+  page?: number;
+  q?: string;
+  categoryId?: string;
+}) {
+  const query = new URLSearchParams();
+  if (params.q) query.set("q", params.q);
+  if (params.categoryId) query.set("categoryId", params.categoryId);
+  if (params.page && params.page > 1) query.set("page", String(params.page));
+  const suffix = query.toString();
+  return suffix ? `/products?${suffix}#portfolio` : "/products#portfolio";
+}
+
+function paginationPages(currentPage: number, totalPages: number) {
+  const start = Math.max(1, Math.min(currentPage - 2, totalPages - 4));
+  const end = Math.min(totalPages, start + 4);
+  return Array.from({ length: end - start + 1 }, (_, index) => start + index);
+}
+
+export default async function ProductsPage({
+  searchParams,
+}: ProductsPageProps) {
+  const q = searchParams?.q?.trim() || undefined;
+  const categoryId = searchParams?.categoryId?.trim() || undefined;
+  const page = normalizedPage(searchParams?.page);
+  const [productsResponse, categoriesResponse] = await Promise.all([
+    fetchPublicProducts({ page, q, categoryId }),
+    fetchPublicCategories(),
+  ]);
+  const totalPages = Math.max(
+    1,
+    Math.ceil(productsResponse.meta.total / productsResponse.meta.pageSize),
+  );
+  const pages = paginationPages(productsResponse.meta.page, totalPages);
+
   return (
     <div className="overflow-hidden bg-white">
       <section className="relative min-h-[515px] overflow-hidden bg-[#8f8a83] text-white">
@@ -64,36 +186,127 @@ export default function ProductsPage() {
             <h2 className="m-0 text-heading-3 font-semibold text-brand-500">
               Our Product Category
             </h2>
-            <div className="mt-5 flex flex-wrap gap-3">
-              {categories.map((category, index) => (
-                <button
-                  className={`min-h-10 rounded-full border px-4 text-[13.5px] font-inter font-medium ${index === 0
-                    ? "border-[#061f35] bg-[#061f35] text-white"
-                    : "border-[#d9e2ea] bg-white text-[#52708d]"
-                    }`}
-                  key={category}
-                  type="button"
-                >
-                  {category}
-                </button>
-              ))}
-            </div>
             <p className="mt-7 text-body-lg text-gray-bodyText">
               Only products released for the Nigerian market appear below. Each entry is a
               specific pack presentation, kept separate so the exact pack you hold remains
               identifiable.
             </p>
-            <div className="mt-8 grid grid-cols-4 gap-5 max-[1080px]:grid-cols-2 max-[720px]:grid-cols-1">
-              {products.map((product) => (
-                <ProductCard
-                  category={product.category}
-                  form={product.form}
-                  href={productHref(product)}
-                  key={product.id}
-                  name={product.name}
+
+            <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
+              <form
+                action="/products#portfolio"
+                className="relative w-full max-w-[315px]"
+              >
+                {categoryId ? (
+                  <input name="categoryId" type="hidden" value={categoryId} />
+                ) : null}
+                <SearchOutlined className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#8ba0b6]" />
+                <input
+                  className="h-10 w-full rounded-full border border-[#d9e2ea] bg-white pl-10 pr-4 text-[13px] text-[#0c2740] outline-none placeholder:text-[#8ba0b6]"
+                  defaultValue={q}
+                  name="q"
+                  placeholder="Search product"
                 />
-              ))}
+              </form>
+
+              <div className="flex flex-wrap justify-end gap-3">
+                <Link
+                  className={`min-h-10 rounded-full border px-4 py-2 text-[13.5px] font-medium ${
+                    !categoryId
+                      ? "border-[#061f35] bg-[#061f35] text-white"
+                      : "border-[#d9e2ea] bg-white text-[#52708d]"
+                  }`}
+                  href={pageHref({ q })}
+                >
+                  All
+                </Link>
+                {categoriesResponse.data.map((category) => (
+                  <Link
+                    className={`min-h-10 rounded-full border px-4 py-2 text-[13.5px] font-medium ${
+                      categoryId === category.id
+                        ? "border-[#061f35] bg-[#061f35] text-white"
+                        : "border-[#d9e2ea] bg-white text-[#52708d]"
+                    }`}
+                    href={pageHref({ q, categoryId: category.id })}
+                    key={category.id}
+                  >
+                    {category.name}
+                  </Link>
+                ))}
+              </div>
             </div>
+
+            {productsResponse.data.length > 0 ? (
+              <div className="mt-8 grid grid-cols-3 gap-5 max-[1080px]:grid-cols-2 max-[720px]:grid-cols-1">
+                {productsResponse.data.map((product) => (
+                  <ProductCard
+                    category={product.category?.name ?? "Product"}
+                    form={dosageFormLabel(product.dosageForm)}
+                    href={productHref(product)}
+                    imageUrl={product.primaryImageUrl ?? undefined}
+                    key={product.id}
+                    name={product.name}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="mt-8 rounded-2xl border border-[#d9e2ea] bg-white p-8 text-center text-[#52708d]">
+                No published products found.
+              </div>
+            )}
+
+            {totalPages > 1 ? (
+              <nav
+                aria-label="Product pagination"
+                className="mt-8 flex justify-center"
+              >
+                <div className="inline-flex items-center gap-2 rounded-lg border border-[#d9e2ea] bg-white p-2">
+                  <Link
+                    aria-disabled={productsResponse.meta.page <= 1}
+                    className={`grid h-8 w-8 place-items-center rounded border text-[13px] ${
+                      productsResponse.meta.page <= 1
+                        ? "pointer-events-none border-[#edf0f4] text-[#b7c1cf]"
+                        : "border-[#d9e2ea] text-[#52708d]"
+                    }`}
+                    href={pageHref({
+                      page: productsResponse.meta.page - 1,
+                      q,
+                      categoryId,
+                    })}
+                  >
+                    <ArrowLeftOutlined />
+                  </Link>
+                  {pages.map((candidatePage) => (
+                    <Link
+                      className={`grid h-8 w-8 place-items-center rounded border text-[13px] font-semibold ${
+                        candidatePage === productsResponse.meta.page
+                          ? "border-[#b82a24] bg-[#b82a24] text-white"
+                          : "border-[#d9e2ea] text-[#52708d]"
+                      }`}
+                      href={pageHref({ page: candidatePage, q, categoryId })}
+                      key={candidatePage}
+                    >
+                      {candidatePage}
+                    </Link>
+                  ))}
+                  <Link
+                    aria-disabled={productsResponse.meta.page >= totalPages}
+                    className={`grid h-8 w-8 place-items-center rounded border text-[13px] ${
+                      productsResponse.meta.page >= totalPages
+                        ? "pointer-events-none border-[#edf0f4] text-[#b7c1cf]"
+                        : "border-[#d9e2ea] text-[#52708d]"
+                    }`}
+                    href={pageHref({
+                      page: productsResponse.meta.page + 1,
+                      q,
+                      categoryId,
+                    })}
+                  >
+                    <ArrowRightOutlined />
+                  </Link>
+                </div>
+              </nav>
+            ) : null}
           </div>
         </LayoutWrapper>
       </section>

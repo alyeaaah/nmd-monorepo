@@ -256,6 +256,30 @@ export const productsApi = makeApi([
   },
 ]);
 
+export const publicProductsApi = makeApi([
+  {
+    method: "get",
+    path: "/api/v1/public/products",
+    alias: "listPublicProducts",
+    parameters: [
+      { name: "query", type: "Query", schema: productListQuerySchema },
+    ],
+    response: productListResponseSchema,
+  },
+  {
+    method: "get",
+    path: "/api/v1/public/products/latest",
+    alias: "getLatestProduct",
+    response: dataResponseSchema(productDtoSchema),
+  },
+  {
+    method: "get",
+    path: "/api/v1/public/products/:id",
+    alias: "getPublicProduct",
+    response: dataResponseSchema(productDtoSchema),
+  },
+]);
+
 export type CreateProductRequest = z.infer<typeof createProductRequestSchema>;
 export type UpdateProductRequest = z.infer<typeof updateProductRequestSchema>;
 export type PublishProductRequest = z.infer<typeof publishProductRequestSchema>;

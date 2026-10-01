@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import type { ProductDto } from "@repo/shared-schema/v1";
 import {
   ExperimentOutlined,
   HeartOutlined,
@@ -12,18 +13,38 @@ import {
 import { PlaceholderImage } from "@repo/ui/placeholder-image";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
-import { getProductById, products } from "@/data/products";
+import { clientEnv } from "@/config/env";
 
 type ProductDetailPageProps = {
   params: { id: string };
 };
 
-export function generateStaticParams() {
-  return products.map((product) => ({ id: product.id }));
+type ProductDetailResponse = {
+  data: ProductDto;
+};
+
+export const dynamic = "force-dynamic";
+
+async function getPublicProduct(id: string): Promise<ProductDto | null> {
+  const url = new URL(`/api/v1/public/products/${id}`, clientEnv.API_URL);
+  const response = await fetch(url, {
+    cache: "no-store",
+    headers: { Accept: "application/json" },
+  });
+
+  if (response.status === 404) return null;
+  if (!response.ok) {
+    throw new Error(`Unable to fetch public product ${id}`);
+  }
+
+  const body = (await response.json()) as ProductDetailResponse;
+  return body.data;
 }
 
-export function generateMetadata({ params }: ProductDetailPageProps): Metadata {
-  const product = getProductById(params.id);
+export async function generateMetadata({
+  params,
+}: ProductDetailPageProps): Promise<Metadata> {
+  const product = await getPublicProduct(params.id);
 
   if (!product) {
     return {
@@ -33,7 +54,9 @@ export function generateMetadata({ params }: ProductDetailPageProps): Metadata {
 
   return {
     title: `${product.name} | Dexa Nigeria`,
-    description: product.indication
+    description:
+      product.indication ??
+      "Product information for medicines and health products supplied by Dexa Nigeria.",
   };
 }
 
@@ -42,10 +65,44 @@ const bodyClass = "m-0 text-[14px] font-semibold leading-normal text-[#333b45]";
 
 const warningIcons = [ExperimentOutlined, ToolOutlined, HeartOutlined, SafetyCertificateOutlined];
 
-export default function ProductDetailPage({ params }: ProductDetailPageProps) {
-  const product = getProductById(params.id);
+function formatDosageForm(value: ProductDto["dosageForm"]) {
+  if (value === "tablet") return "Tablet";
+  if (value === "syrup") return "Syrup";
+  return "Dosage form not specified";
+}
+
+function formatWarningStatus(value: ProductDto["warnings"][number]["status"]) {
+  if (value === "NOT_RECOMMENDED") return "Not Recommended";
+  if (value === "CONSULT_DOCTOR") return "Consult Your Doctor";
+  return "Consult Your Doctor";
+}
+
+function primaryImage(product: ProductDto) {
+  const sortedImages = product.images.slice().sort((a, b) => {
+    if (a.isPrimary !== b.isPrimary) return a.isPrimary ? -1 : 1;
+    return a.sortOrder - b.sortOrder;
+  });
+  return sortedImages[0]?.imageUrl ?? null;
+}
+
+function compositionItems(product: ProductDto) {
+  return (product.composition ?? "")
+    .split(/\r?\n/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+export default async function ProductDetailPage({
+  params,
+}: ProductDetailPageProps) {
+  const product = await getPublicProduct(params.id);
 
   if (!product) notFound();
+
+  const category = product.category?.name ?? "Product";
+  const dosageForm = formatDosageForm(product.dosageForm);
+  const imageUrl = primaryImage(product);
+  const composition = compositionItems(product);
 
   return (
     <div className="overflow-hidden bg-white">
@@ -62,56 +119,78 @@ export default function ProductDetailPage({ params }: ProductDetailPageProps) {
         <section className="grid grid-cols-[minmax(340px,0.82fr)_minmax(0,1.18fr)] gap-10 max-[980px]:grid-cols-1">
           <div>
             <div className="grid min-h-[360px] place-items-center rounded-[14px] bg-[#f4f9fc] p-8">
-              <PlaceholderImage label={product.name} variant="product" />
+              {imageUrl ? (
+                <img
+                  src={imageUrl}
+                  alt={product.name}
+                  className="max-h-[340px] w-full object-contain"
+                />
+              ) : (
+                <PlaceholderImage label={product.name} variant="product" />
+              )}
             </div>
-            <div className="mt-5 flex justify-center gap-4">
-              {[product.name, `${product.name} pack`].map((label, index) => (
+            {product.images.length > 1 ? (
+              <div className="mt-5 flex justify-center gap-4">
+              {product.images.slice(0, 4).map((image, index) => (
                 <button
                   className={`grid h-[54px] w-[54px] place-items-center rounded-lg border bg-white p-2 ${
                     index === 0 ? "border-[#c8322b]" : "border-[#dfe7ee]"
                   }`}
-                  key={label}
+                  key={image.id}
                   type="button"
                 >
-                  <span className="sr-only">{label}</span>
-                  <span className="h-5 w-7 rounded-sm bg-[#dbece7]" />
+                  <span className="sr-only">{`${product.name} image ${index + 1}`}</span>
+                  {image.imageUrl ? (
+                    <img
+                      src={image.imageUrl}
+                      alt=""
+                      className="h-full w-full object-contain"
+                    />
+                  ) : (
+                    <span className="h-5 w-7 rounded-sm bg-[#dbece7]" />
+                  )}
                 </button>
               ))}
-            </div>
+              </div>
+            ) : null}
           </div>
 
           <div>
             <span className="inline-flex rounded-full border border-[#07315f] px-3 py-1 text-[11px] font-black text-[#07315f]">
-              {product.category}
+              {category}
             </span>
             <h1 className="m-0 mt-4 font-display text-[clamp(42px,5vw,64px)] font-extrabold leading-tight text-[#202020]">
               {product.name}
             </h1>
             <p className="mt-4 flex items-center gap-2 text-[24px] font-semibold text-[#a52825]">
-              <MedicineBoxOutlined /> {product.form}
+              <MedicineBoxOutlined /> {dosageForm}
             </p>
 
             <section className="mt-8 rounded-[14px] bg-[#fff5f5] p-6">
               <h2 className={labelClass}>Indication</h2>
-              <p className={bodyClass}>{product.indication}</p>
+              <p className={bodyClass}>
+                {product.indication ?? "Product information is available on approved label and packaging."}
+              </p>
             </section>
 
             <div className="mt-8 grid gap-7">
               <section>
                 <h2 className={labelClass}>Composition</h2>
                 <ul className="m-0 list-disc pl-6 text-[14px] font-semibold leading-normal text-[#333b45]">
-                  {product.composition.map((item) => (
+                  {(composition.length > 0 ? composition : ["Refer to approved label"]).map((item) => (
                     <li key={item}>{item}</li>
                   ))}
                 </ul>
               </section>
               <section>
                 <h2 className={labelClass}>Package</h2>
-                <p className={bodyClass}>{product.package}</p>
+                <p className={bodyClass}>{product.package ?? "Refer to approved label"}</p>
               </section>
               <section>
                 <h2 className={labelClass}>ATC Classification</h2>
-                <p className={bodyClass}>{product.atcClassification}</p>
+                <p className={bodyClass}>
+                  {product.atcClassification ?? "Not specified"}
+                </p>
               </section>
             </div>
           </div>
@@ -124,9 +203,13 @@ export default function ProductDetailPage({ params }: ProductDetailPageProps) {
           </p>
           <div className="grid grid-cols-3 gap-5 max-[900px]:grid-cols-1">
             {product.dosages.map((dosage) => (
-              <article className="rounded-[12px] bg-[#effbf5] p-6" key={dosage.title}>
-                <h3 className="m-0 mb-3 text-[14px] font-black text-[#00895e]">{dosage.title}</h3>
-                <p className={bodyClass}>{dosage.body}</p>
+              <article className="rounded-[12px] bg-[#effbf5] p-6" key={dosage.id}>
+                <h3 className="m-0 mb-3 text-[14px] font-black text-[#00895e]">
+                  {dosage.labelTitle ?? "Dosage"}
+                </h3>
+                <p className={bodyClass}>
+                  {dosage.description ?? "Use according to package insert or healthcare professional advice."}
+                </p>
               </article>
             ))}
           </div>
@@ -137,21 +220,26 @@ export default function ProductDetailPage({ params }: ProductDetailPageProps) {
           <div className="grid grid-cols-2 gap-5 max-[900px]:grid-cols-1">
             {product.warnings.map((warning, index) => {
               const Icon = warningIcons[index % warningIcons.length];
-              const isDanger = warning.status === "Not Recommended";
+              const status = formatWarningStatus(warning.status);
+              const isDanger = warning.status === "NOT_RECOMMENDED";
 
               return (
-                <article className="grid grid-cols-[42px_minmax(0,1fr)] gap-4 rounded-[12px] border border-[#15314e1c] bg-white p-5" key={warning.title}>
+                <article className="grid grid-cols-[42px_minmax(0,1fr)] gap-4 rounded-[12px] border border-[#15314e1c] bg-white p-5" key={warning.id}>
                   <div className="grid h-10 w-10 place-items-center rounded-full bg-[#eaf3ff] text-lg text-[#07315f]">
                     <Icon />
                   </div>
                   <div>
                     <div className="mb-2 flex flex-wrap items-center gap-2">
-                      <h3 className="m-0 text-[15px] font-black text-[#243548]">{warning.title}</h3>
+                      <h3 className="m-0 text-[15px] font-black text-[#243548]">
+                        {warning.labelTitle ?? "Warning"}
+                      </h3>
                       <span className={`rounded-full px-2 py-1 text-[9px] font-black uppercase ${isDanger ? "bg-[#ffe4e2] text-[#c8322b]" : "bg-[#fff3c9] text-[#8a6200]"}`}>
-                        {warning.status}
+                        {status}
                       </span>
                     </div>
-                    <p className="m-0 text-[13px] font-semibold leading-normal text-[#617186]">{warning.body}</p>
+                    <p className="m-0 text-[13px] font-semibold leading-normal text-[#617186]">
+                      {warning.description ?? "Consult a healthcare professional before use."}
+                    </p>
                   </div>
                 </article>
               );
