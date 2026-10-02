@@ -176,14 +176,15 @@ export function HomeHero({ products = fallbackProducts }: HomeHeroProps) {
               How We Assure Quality
             </a>
           </div>
-          <PlaceholderImage label="Laboratory image placeholder" />
+          <img src={IMAGES.scientistMicroscope} alt="Quality assurance image placeholder" className="rounded-3xl overflow-hidden" />
         </LayoutWrapper>
       </section>
 
       <section id="impact">
         <LayoutWrapper className="grid grid-cols-[minmax(340px,1fr)_minmax(0,0.9fr)] items-center gap-[72px] py-[42px] pb-24 max-[1080px]:grid-cols-1 max-[720px]:gap-[30px] max-[720px]:pb-[68px]">
           <div className="max-[720px]:order-2">
-            <PlaceholderImage label="Healthcare consultation image placeholder" />
+            <img src={IMAGES.doctorPatient} alt="Quality assurance image placeholder" className="rounded-3xl overflow-hidden" />
+
           </div>
           <div className="max-w-[520px]">
             <p className={kicker}>Our Impact</p>

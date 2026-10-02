@@ -10,6 +10,8 @@ export { NewsCard } from "./components/NewsCard";
 export type { NewsCardProps } from "./components/NewsCard";
 export { PlaceholderImage } from "./components/PlaceholderImage";
 export type { PlaceholderImageProps } from "./components/PlaceholderImage";
+export { SiteFooter } from "./components/SiteFooter";
+export type { SiteFooterProps } from "./components/SiteFooter";
 
 export { IconLogo } from "./assets/icons";
 export { antdTheme, antdDarkTheme } from "./theme/antdTheme";

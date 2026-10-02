@@ -1,7 +1,7 @@
 import React from "react";
 import { Layout } from "antd";
 import { Link, Outlet, useLocation } from "react-router-dom";
-import { TopNavbar } from "@repo/ui";
+import { SiteFooter, TopNavbar } from "@repo/ui";
 import { ViteIconLogo } from "@repo/ui/assets/icons-vite";
 import { SideMenuNavbar } from "../components/SideMenuNavbar";
 import { useAuthSession } from "../hooks/useAuth";
@@ -44,6 +44,7 @@ export function DashboardLayout() {
           <Outlet />
         </Content>
       </Layout>
+      <SiteFooter />
     </Layout>
   );
 }
