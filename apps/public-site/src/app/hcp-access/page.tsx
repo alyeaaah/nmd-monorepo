@@ -10,6 +10,7 @@ import {
 import { PlaceholderImage } from "@repo/ui/placeholder-image";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
+import { IMAGES } from "@/utils/constants";
 
 export const metadata: Metadata = {
   title: "HCP Access | Dexa Nigeria",
@@ -55,7 +56,9 @@ const premiumCards = [
     label: "Product image placeholder"
   }
 ];
-
+const kicker = "m-0 mb-3 inline-flex items-center text-body-xs font-medium uppercase tracking-normal text-white before:block before:h-px before:w-8 before:bg-white/80 before:mr-2";
+const h1 = "text-heading-2 font-bold text-white";
+const h2 = "text-heading-3 font-semibold text-brand-500";
 const primaryPill = "ds-btn ds-btn-lg ds-btn-primary max-[720px]:w-full";
 const navyPill = "ds-btn ds-btn-lg ds-btn-navy";
 const outlinePill = "ds-btn ds-btn-md ds-btn-outline max-[720px]:w-full";
@@ -75,8 +78,8 @@ function LockedNotice({ tone, children }: { tone: "red" | "blue"; children: Reac
   return (
     <div
       className={`mx-auto inline-flex max-w-full items-center justify-center gap-2 rounded-md px-4 py-2 text-[14px] font-semibold ${tone === "red"
-          ? "bg-[#fff0ed] text-[#b92b26]"
-          : "bg-[#eaf3ff] text-[#07315f]"
+        ? "bg-[#fff0ed] text-[#b92b26]"
+        : "bg-[#eaf3ff] text-[#07315f]"
         }`}
     >
       <LockOutlined />
@@ -126,24 +129,27 @@ export default function HcpAccessPage() {
     <div className="overflow-hidden bg-white">
       <section className="relative min-h-[515px] overflow-hidden bg-[#0b2245] text-white">
         <div className="absolute inset-y-0 right-0 w-[56%] max-[900px]:w-full">
-          <PlaceholderImage label="Healthcare professionals image placeholder" variant="hero" />
+          <img src={IMAGES.researchers} alt="Impact" className="h-full w-full object-cover" />
         </div>
         <div className="absolute inset-0 bg-[linear-gradient(90deg,#414c79_0%,rgba(19,31,72,0.94)_36%,rgba(19,31,72,0.68)_64%,rgba(19,31,72,0.16)_100%)]" />
         <LayoutWrapper className="relative z-[1] py-[82px] max-[720px]:py-16">
-          <p className="m-0 mb-7 inline-flex items-center gap-4 text-[11px] font-black uppercase text-white/90 before:block before:h-px before:w-8 before:bg-white/80">
-            Healthcare Professionals
-          </p>
-          <h1 className="m-0 max-w-[680px] font-display text-[clamp(44px,6vw,74px)] font-extrabold leading-[0.98] text-white">
-            Access for healthcare professionals in Nigeria.
-          </h1>
-          <p className="mt-8 max-w-[600px] text-lg font-semibold leading-relaxed text-white/88">
-            Some product information is intended only for healthcare professionals.
-            Access is granted after Dexa verifies your professional registration - it
-            is never granted automatically on sign-up.
-          </p>
-          <Link className={`${primaryPill} mt-10`} href="/auth/login?next=/">
-            Sign In Or Create Account <ArrowRightOutlined />
-          </Link>
+          <div className="w-[50%] max-[1080px]:w-[60%] max-[720px]:w-full">
+
+            <p className={kicker}>
+              Healthcare Professionals
+            </p>
+            <h1 className={h1}>
+              Access for healthcare professionals in Nigeria.
+            </h1>
+            <p className="text-body-md mt-4 text-white">
+              Some product information is intended only for healthcare professionals.
+              Access is granted after Dexa verifies your professional registration - it
+              is never granted automatically on sign-up.
+            </p>
+            <Link className={`${primaryPill} mt-10`} href="/auth/login?next=/">
+              Sign In Or Create Account <ArrowRightOutlined />
+            </Link>
+          </div>
         </LayoutWrapper>
       </section>
 
