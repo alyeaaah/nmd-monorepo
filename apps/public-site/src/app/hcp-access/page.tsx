@@ -5,12 +5,14 @@ import {
   ArrowRightOutlined,
   BookOutlined,
   LockOutlined,
-  LoginOutlined
+  LoginOutlined,
+  ReadOutlined,
 } from "@ant-design/icons";
 import { PlaceholderImage } from "@repo/ui/placeholder-image";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { IMAGES } from "@/utils/constants";
+import { Bookmark } from "react-feather";
 
 export const metadata: Metadata = {
   title: "HCP Access | Dexa Nigeria",
@@ -41,19 +43,22 @@ const premiumCards = [
     title: "Case-based learning: ambulatory cough presentations",
     body: "The cases in this module are illustrative teaching constructions, not real patients. Each case presents assessment findings, asks for a r...",
     meta: "Case-based learning • Respiratory • 20 min",
-    label: "Clinical consultation image placeholder"
+    label: "Clinical consultation image placeholder",
+    imageUrl: IMAGES.doctorNurse
   },
   {
     title: "Quality assurance in practice: an e-detailer for pharmacists",
     body: "Sections: 1) Receiving stock - packaging and documentation checks. 2) Storage conditions and excursions. 3) Identifying suspected qualit...",
     meta: "E-detailer • Pharmaceutical Quality • 15 min",
-    label: "Pharmacy shelves image placeholder"
+    label: "Pharmacy shelves image placeholder",
+    imageUrl: IMAGES.scientist
   },
   {
     title: "Herbacough: product monograph and prescribing information summary",
     body: "Structured professional summary of the approved product information for Herbacough for healthcare...",
     meta: "Product monograph • Respiratory • 20 min",
-    label: "Product image placeholder"
+    label: "Product image placeholder",
+    imageUrl: IMAGES.doctorPatient
   }
 ];
 const kicker = "m-0 mb-3 inline-flex items-center text-body-xs font-medium uppercase tracking-normal text-white before:block before:h-px before:w-8 before:bg-white/80 before:mr-2";
@@ -90,29 +95,44 @@ function LockedNotice({ tone, children }: { tone: "red" | "blue"; children: Reac
 
 function JournalCard({ tag, title, body }: (typeof journalCards)[number]) {
   return (
-    <article className="relative min-h-[190px] overflow-hidden rounded-[12px] border border-[#c8322b] bg-white p-6 shadow-[0_16px_40px_rgba(21,49,78,0.04)] before:absolute before:inset-0 before:bg-[repeating-linear-gradient(135deg,rgba(200,50,43,0.08)_0,rgba(200,50,43,0.08)_1px,transparent_1px,transparent_7px)]">
+    <article className="relative min-h-[222px] overflow-hidden rounded-[12px] border-2 border-transparent bg-origin-border px-5 py-5 shadow-[0_18px_36px_rgba(21,49,78,0.04)] [background-clip:padding-box,border-box] [background-image:linear-gradient(#fff,#fff),linear-gradient(180deg,#A52823_0%,#FFFFFF_67.56%)] before:absolute before:inset-x-0 before:top-0 before:h-[92px] before:bg-[repeating-linear-gradient(105deg,rgba(200,50,43,0.12)_0,rgba(200,50,43,0.12)_1px,transparent_1px,transparent_9px)]">
       <div className="relative z-[1]">
-        <div className="mb-6 flex items-center justify-between gap-4">
-          <span className="rounded-full border border-[#c8322b] px-4 py-1 text-[10px] font-black uppercase text-[#c8322b]">
+        <div className="mb-3 flex items-center justify-between gap-4">
+          <span className="rounded-full border border-[#c8322b] bg-white px-4 py-1 text-[10px] font-black uppercase leading-none tracking-[0.2px] text-[#c8322b]">
             {tag}
           </span>
-          <BookOutlined className="text-lg text-[#c8322b]" />
+          <Bookmark className="text-[21px] text-[#c8322b]" />
         </div>
-        <h3 className="m-0 text-lg font-black leading-snug text-[#c8322b]">{title}</h3>
-        <p className="mt-4 mb-0 text-[13px] font-semibold leading-normal text-[#8b9bb0]">{body}</p>
-        <p className="mt-5 text-[11px] font-bold text-[#c7ced8]">Dexa Nigeria Medical Affairs</p>
+        <h3 className="m-0 line-clamp-2 text-[15.5px] font-black leading-snug text-[#c8322b]">
+          {title}
+        </h3>
+        <p className="mt-3 mb-0 line-clamp-3 text-[13px] font-medium leading-[1.35] text-[#2d3140]">
+          {body}
+        </p>
+        <p className="mt-4 mb-0 text-[11px] font-medium text-[#07315f]">
+          Dexa Nigeria Medical Affairs
+        </p>
+        <p className="mt-3 mb-0 text-[11px] font-medium text-[#07315f]">
+          Clinical Review, 2026
+        </p>
       </div>
     </article>
   );
 }
 
-function PremiumCard({ title, body, meta, label }: (typeof premiumCards)[number]) {
+function PremiumCard({ title, body, meta, label, imageUrl }: (typeof premiumCards)[number]) {
   return (
-    <article className="overflow-hidden rounded-[12px] border-2 border-[#07315f] bg-white shadow-[0_20px_44px_rgba(21,49,78,0.06)]">
+    < article className="overflow-hidden rounded-[12px] border-2 border-transparent bg-origin-border  bg-white shadow-[0_20px_44px_rgba(21,49,78,0.06)]">
       <div className="relative">
-        <PlaceholderImage label={label} variant="news" />
+        {
+          imageUrl ? (
+            <img src={imageUrl} alt={label} className="h-[215px] w-full object-cover" />
+          ) : (
+            <PlaceholderImage label={label} variant="news" />
+          )
+        }
         <span className="absolute right-4 top-4 grid h-11 w-11 place-items-center rounded-full bg-white text-lg text-[#07315f] shadow-[0_8px_20px_rgba(21,49,78,0.12)]">
-          <BookOutlined />
+          <Bookmark />
         </span>
       </div>
       <div className="min-h-[215px] p-6">
@@ -141,7 +161,7 @@ export default function HcpAccessPage() {
             <h1 className={h1}>
               Access for healthcare professionals in Nigeria.
             </h1>
-            <p className="text-body-md mt-4 text-white">
+            <p className="text-body-lg mt-4 text-white">
               Some product information is intended only for healthcare professionals.
               Access is granted after Dexa verifies your professional registration - it
               is never granted automatically on sign-up.
@@ -161,14 +181,14 @@ export default function HcpAccessPage() {
               <JournalCard key={card.title} {...card} />
             ))}
           </div>
-          <div className="-mt-7 text-center max-[720px]:mt-6">
+          {/* <div className="-mt-7 text-center max-[720px]:mt-6">
             <LockedNotice tone="red">Full access to clinical journals is available to verified HCPs</LockedNotice>
             <div className="mt-5">
               <Link className={navyPill} href="/auth/register?next=/hcp-access">
                 Register For Full Access
               </Link>
             </div>
-          </div>
+          </div> */}
         </LayoutWrapper>
       </section>
 
