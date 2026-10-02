@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { NewsCategoryDto, NewsListItemDto } from "@repo/shared-schema/v1";
-import { LeftOutlined, RightOutlined, SearchOutlined } from "@ant-design/icons";
+import { LeftOutlined, RightOutlined } from "@ant-design/icons";
 import { NewsCard } from "@repo/ui/news-card";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { clientEnv } from "@/config/env";
+import { NewsSearchBox } from "./NewsSearchBox";
 
 export const metadata: Metadata = {
   title: "News & Insights | Dexa Nigeria",
@@ -162,19 +163,7 @@ export default async function NewsPage({ searchParams }: NewsPageProps) {
       <section>
         <LayoutWrapper className="py-[74px] pb-[94px]">
           <div className="mb-8 flex flex-wrap items-center justify-between gap-5 border-b border-[#15314e17] pb-5">
-            <form action="/news" className="relative block w-[260px] max-w-full">
-              {categoryId ? (
-                <input name="categoryId" type="hidden" value={categoryId} />
-              ) : null}
-              <SearchOutlined className="absolute left-4 top-1/2 -translate-y-1/2 text-[#8b9bb0]" />
-              <input
-                className="h-11 w-full rounded-full border border-[#dbe5ee] bg-white pl-11 pr-4 text-[12px] font-semibold text-[#15314e] outline-none placeholder:text-[#9ba8b7]"
-                defaultValue={q}
-                name="q"
-                placeholder="Search news & insight"
-                type="search"
-              />
-            </form>
+            <NewsSearchBox categoryId={categoryId} defaultValue={q} />
             <div className="flex flex-wrap gap-3">
               <Link
                 className={`min-h-10 rounded-full border px-4 py-2 text-[13px] font-inter font-semibold uppercase ${

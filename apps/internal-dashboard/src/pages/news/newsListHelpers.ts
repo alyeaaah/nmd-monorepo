@@ -14,6 +14,8 @@ export function newsListQueryFromSearch(
   return {
     page: Number.isFinite(page) && page > 0 ? page : 1,
     pageSize: Number.isFinite(pageSize) && pageSize > 0 ? pageSize : 20,
+    sortBy: "createdAt",
+    sortOrder: "desc",
     ...(q ? { q } : {}),
     ...(categoryId ? { categoryId } : {}),
     ...(publicationStatus === "DRAFT" || publicationStatus === "PUBLISHED"

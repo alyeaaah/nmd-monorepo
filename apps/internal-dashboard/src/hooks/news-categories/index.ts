@@ -36,6 +36,8 @@ export function normalizeNewsCategoryListQuery(
   return {
     page: query.page ?? 1,
     pageSize: query.pageSize ?? 20,
+    sortBy: query.sortBy ?? "createdAt",
+    sortOrder: query.sortOrder ?? "desc",
     ...(query.q ? { q: query.q } : {}),
     ...(query.status === undefined ? {} : { status: query.status }),
   };
@@ -44,7 +46,14 @@ export function normalizeNewsCategoryListQuery(
 export function useNewsCategoryList(query: Partial<NewsCategoryListQuery> = {}) {
   const normalizedQuery = useMemo(
     () => normalizeNewsCategoryListQuery(query),
-    [query.page, query.pageSize, query.q, query.status],
+    [
+      query.page,
+      query.pageSize,
+      query.q,
+      query.sortBy,
+      query.sortOrder,
+      query.status,
+    ],
   );
 
   return NewsCategoriesApiHooks.useListNewsCategories(
@@ -65,7 +74,13 @@ export function useNewsCategoryDetail(id: string | undefined) {
 
 export function useNewsCategoryOptions(pageSize = 100) {
   return NewsCategoriesApiHooks.useListNewsCategoryOptions(
-    { queries: { pageSize } },
+    {
+      queries: normalizeNewsCategoryListQuery({
+        pageSize,
+        sortBy: "name",
+        sortOrder: "asc",
+      }),
+    },
     { staleTime: 1000 * 60 * 5 },
   );
 }

@@ -23,6 +23,8 @@ export function normalizeNewsListQuery(
   return {
     page: query.page ?? 1,
     pageSize: query.pageSize ?? 20,
+    sortBy: query.sortBy ?? "createdAt",
+    sortOrder: query.sortOrder ?? "desc",
     ...(query.q ? { q: query.q } : {}),
     ...(query.categoryId ? { categoryId: query.categoryId } : {}),
     ...(query.publicationStatus
@@ -40,6 +42,8 @@ export function useNewsList(query: Partial<NewsListQuery> = {}) {
       query.q,
       query.categoryId,
       query.publicationStatus,
+      query.sortBy,
+      query.sortOrder,
     ],
   );
 
