@@ -216,6 +216,30 @@ export const dashboardChildRouteItems = [
     title: "Edit Product",
     permissions: ["products.view", "products.update"],
   },
+  {
+    path: "/news/create",
+    parentPath: "/news",
+    title: "Add News & Insight",
+    permissions: ["news.view", "news.create"],
+  },
+  {
+    path: "/news/:id/edit",
+    parentPath: "/news",
+    title: "Edit News & Insight",
+    permissions: ["news.view", "news.update"],
+  },
+  {
+    path: "/news-categories/create",
+    parentPath: "/news-categories",
+    title: "Add News Category",
+    permissions: ["news_categories.view", "news_categories.create"],
+  },
+  {
+    path: "/news-categories/:id/edit",
+    parentPath: "/news-categories",
+    title: "Edit News Category",
+    permissions: ["news_categories.view", "news_categories.update"],
+  },
 ] as const satisfies readonly DashboardChildRouteItem[];
 
 export const defaultDashboardPath = "/overview";

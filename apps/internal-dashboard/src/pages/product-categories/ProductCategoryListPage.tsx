@@ -1,0 +1,315 @@
+import { DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
+import {
+  Alert,
+  Button,
+  Card,
+  Input,
+  Modal,
+  Select,
+  Space,
+  Table,
+  Tag,
+  Typography,
+  message,
+} from "antd";
+import type { ColumnsType } from "antd/es/table";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
+import type { ProductCategoryDto } from "@repo/shared-schema";
+import { useAuthSession } from "../../hooks/useAuth";
+import { toDashboardApiError } from "../../hooks/roles/apiError";
+import {
+  refreshAfterProductCategoryMutation,
+  useDeleteProductCategory,
+  useProductCategoryList,
+} from "../../hooks/product-categories";
+import {
+  productCategoryListQueryFromSearch,
+  updateSearchParams,
+  type ProductCategoryStatusFilter,
+} from "./productCategoryListHelpers";
+
+const { Paragraph, Title } = Typography;
+
+function ProductCategoryActions({
+  onDeleted,
+  category,
+  returnTo,
+}: {
+  onDeleted: (category: ProductCategoryDto) => Promise<void>;
+  category: ProductCategoryDto;
+  returnTo: string;
+}) {
+  const { can } = useAuthSession();
+  const deleteCategory = useDeleteProductCategory(category.id);
+  const isDeletingRef = useRef(false);
+  const canEdit = can("product_categories.update");
+  const canDelete = can("product_categories.delete");
+
+  const handleDelete = () => {
+    if (!canDelete || isDeletingRef.current) return;
+
+    Modal.confirm({
+      title: `Delete ${category.name}?`,
+      content:
+        "This removes the product category. This action cannot be undone.",
+      okText: "Delete",
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        try {
+          isDeletingRef.current = true;
+          await deleteCategory.mutateAsync(undefined);
+          await onDeleted(category);
+        } catch (error) {
+          const apiError = toDashboardApiError(error);
+          message.error(apiError.message);
+          throw error;
+        } finally {
+          isDeletingRef.current = false;
+        }
+      },
+    });
+  };
+
+  return (
+    <Space size={8}>
+      {canEdit ? (
+        <Link
+          to={`/product-categories/${category.id}/edit?returnTo=${encodeURIComponent(returnTo)}`}
+          aria-label={`Edit ${category.name}`}
+        >
+          <Button icon={<EditOutlined />} size="small" type="primary">
+            Edit
+          </Button>
+        </Link>
+      ) : null}
+      {canDelete ? (
+        <Button
+          danger
+          icon={<DeleteOutlined />}
+          disabled={isDeletingRef.current}
+          loading={deleteCategory.isLoading}
+          size="small"
+          onClick={handleDelete}
+          aria-label={`Delete ${category.name}`}
+        />
+      ) : null}
+    </Space>
+  );
+}
+
+export function ProductCategoryListPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const { can } = useAuthSession();
+  const queryClient = useQueryClient();
+  const returnTo = `${location.pathname}${location.search}`;
+  const query = useMemo(
+    () => productCategoryListQueryFromSearch(searchParams),
+    [searchParams],
+  );
+  const [searchValue, setSearchValue] = useState(query.q ?? "");
+  const categories = useProductCategoryList(query);
+  const apiError = categories.error
+    ? toDashboardApiError(categories.error)
+    : null;
+  const rows = categories.data?.data ?? [];
+  const total = categories.data?.meta.total ?? 0;
+  const isInitialLoading = categories.isLoading && !categories.data;
+  const statusFilterValue: ProductCategoryStatusFilter =
+    query.status === undefined ? "all" : query.status ? "true" : "false";
+  const hasFilters = Boolean(query.q || query.status !== undefined);
+
+  useEffect(() => {
+    setSearchValue(query.q ?? "");
+  }, [query.q]);
+
+  useEffect(() => {
+    const handle = window.setTimeout(() => {
+      const nextSearch = searchValue.trim();
+      if ((query.q ?? "") === nextSearch) return;
+
+      setSearchParams(
+        updateSearchParams(searchParams, {
+          q: nextSearch || undefined,
+          page: "1",
+        }),
+      );
+    }, 300);
+
+    return () => window.clearTimeout(handle);
+  }, [query.q, searchParams, searchValue, setSearchParams]);
+
+  const setStatusFilter = (value: ProductCategoryStatusFilter) => {
+    setSearchParams(
+      updateSearchParams(searchParams, {
+        status: value === "all" ? undefined : value,
+        page: "1",
+      }),
+    );
+  };
+
+  const retry = () => {
+    void categories.refetch();
+  };
+
+  const handleCategoryDeleted = async (category: ProductCategoryDto) => {
+    const currentPage = query.page ?? 1;
+    const currentRows = categories.data?.data ?? [];
+    const shouldMoveToPreviousPage =
+      currentRows.length === 1 && currentPage > 1;
+
+    if (shouldMoveToPreviousPage) {
+      setSearchParams(
+        updateSearchParams(searchParams, {
+          page: String(currentPage - 1),
+        }),
+      );
+    }
+
+    message.success(`${category.name} deleted.`);
+    await refreshAfterProductCategoryMutation(queryClient, {
+      categoryId: category.id,
+      removeDetail: true,
+    }).catch(() => {
+      message.warning(
+        "Category deleted. Refresh the list if the row is still visible.",
+      );
+    });
+  };
+
+  const columns: ColumnsType<ProductCategoryDto> = [
+    {
+      title: "Category Name",
+      dataIndex: "name",
+      key: "name",
+      render: (name: string) => <strong>{name}</strong>,
+    },
+    {
+      title: "Description",
+      dataIndex: "description",
+      key: "description",
+      render: (description) => description ?? "-",
+    },
+    {
+      title: "Status",
+      dataIndex: "status",
+      key: "status",
+      render: (status: boolean) => (
+        <Tag color={status ? "success" : "error"}>
+          {status ? "Active" : "Inactive"}
+        </Tag>
+      ),
+    },
+    {
+      title: "Actions",
+      key: "actions",
+      width: 160,
+      render: (_value, category) => (
+        <ProductCategoryActions
+          onDeleted={handleCategoryDeleted}
+          category={category}
+          returnTo={returnTo}
+        />
+      ),
+    },
+  ];
+
+  const emptyDescription = hasFilters
+    ? "No product categories match the current search or status filter."
+    : "No product categories have been created yet.";
+
+  return (
+    <div className="grid gap-5">
+      <div>
+        <Title level={2} className="!mb-1 !text-[#06396b]">
+          Product Categories
+        </Title>
+        <Paragraph className="!mb-0 text-slate-500">
+          Manage categories for product catalogue.
+        </Paragraph>
+      </div>
+
+      <Card>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-3">
+            <Input.Search
+              allowClear
+              className="w-[min(100%,360px)]"
+              value={searchValue}
+              placeholder="Search by category name"
+              onChange={(event) => setSearchValue(event.target.value)}
+              onSearch={(value) => setSearchValue(value)}
+            />
+            <Select
+              className="w-[160px]"
+              value={statusFilterValue}
+              options={[
+                { value: "all", label: "All Status" },
+                { value: "true", label: "Active" },
+                { value: "false", label: "Inactive" },
+              ]}
+              onChange={setStatusFilter}
+            />
+          </div>
+          {can("product_categories.create") ? (
+            <Link
+              to={`/product-categories/create?returnTo=${encodeURIComponent(returnTo)}`}
+            >
+              <Button type="primary" icon={<PlusOutlined />}>
+                Add Category
+              </Button>
+            </Link>
+          ) : null}
+        </div>
+
+        <div className="mb-3 text-sm text-slate-500">
+          {categories.isFetching && !isInitialLoading
+            ? "Refreshing categories..."
+            : `Showing ${rows.length} of ${total} categories`}
+        </div>
+
+        {categories.isError ? (
+          <Alert
+            className="mb-4"
+            type="error"
+            showIcon
+            message={apiError?.message ?? "Unable to load product categories."}
+            action={
+              <Button size="small" onClick={retry}>
+                Retry
+              </Button>
+            }
+          />
+        ) : null}
+
+        <Table
+          rowKey="id"
+          columns={columns}
+          dataSource={categories.isError ? [] : rows}
+          loading={isInitialLoading}
+          locale={{ emptyText: emptyDescription }}
+          pagination={{
+            current: categories.data?.meta.page ?? query.page,
+            pageSize: categories.data?.meta.pageSize ?? query.pageSize,
+            total,
+            showSizeChanger: true,
+            showTotal: (count, range) =>
+              count === 0
+                ? "No categories"
+                : `${range[0]}-${range[1]} of ${count} categories`,
+            onChange: (page, pageSize) => {
+              setSearchParams(
+                updateSearchParams(searchParams, {
+                  page: String(page),
+                  pageSize: String(pageSize),
+                }),
+              );
+            },
+          }}
+        />
+      </Card>
+    </div>
+  );
+}

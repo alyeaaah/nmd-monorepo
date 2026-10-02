@@ -397,3 +397,206 @@ flex: 0 1 !important;
     @apply inline-flex items-center justify-center gap-2 font-sans text-caption font-bold text-[#b92b26];
   }
 }
+
+.rich-text-editor-content:empty::before {
+  color: #94a3b8;
+  content: attr(data-placeholder);
+  pointer-events: none;
+}
+
+.rich-text-editor-content h2 {
+  margin: 0 0 10px;
+  color: #06396b;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.rich-text-editor-content p {
+  margin: 0 0 10px;
+}
+
+.rich-text-editor-content ul,
+.rich-text-editor-content ol {
+  margin: 0 0 10px;
+  padding-left: 22px;
+}
+
+.rich-text-editor-content a {
+  color: #0f8fb3;
+  text-decoration: underline;
+}
+
+.rich-text-editor-content img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 12px 0;
+  border-radius: 8px;
+}
+
+.rich-text-editor-content table {
+  width: 100%;
+  margin: 12px 0;
+  border-collapse: collapse;
+}
+
+.rich-text-editor-content td,
+.rich-text-editor-content th {
+  min-width: 120px;
+  border: 1px solid #d9e2ea;
+  padding: 8px;
+  vertical-align: top;
+}
+
+/* React-Quill (react-quill-new) visual overrides to match the dashboard design.
+   The snow CSS is imported in RichTextEditor.tsx; these rules sit later in the
+   cascade so they win over the defaults. */
+.rich-text-editor-content .ql-toolbar.ql-snow,
+.rich-text-editor-content + .ql-toolbar.ql-snow {
+  border: 0;
+  border-bottom: 1px solid #e5edf4;
+  padding: 0;
+}
+
+/* Native Quill toolbar (rendered inside the .rich-text-editor-content wrapper) */
+.rich-text-editor-content .ql-toolbar.ql-snow {
+  border: 0;
+  border-bottom: 1px solid #e5edf4;
+  padding: 8px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.rich-text-editor-content .ql-toolbar.ql-snow .ql-formats {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding-right: 6px;
+  border-right: 1px solid #e5edf4;
+}
+
+.rich-text-editor-content .ql-toolbar.ql-snow .ql-formats:last-of-type {
+  border-right: 0;
+}
+
+/* Quill's default toolbar buttons (header / bold / italic / lists / clean / link / image / table) */
+.rich-text-editor-content .ql-toolbar.ql-snow button.ql-header,
+.rich-text-editor-content .ql-toolbar.ql-snow button.ql-bold,
+.rich-text-editor-content .ql-toolbar.ql-snow button.ql-italic,
+.rich-text-editor-content .ql-toolbar.ql-snow button.ql-list,
+.rich-text-editor-content .ql-toolbar.ql-snow button.ql-clean,
+.rich-text-editor-content .ql-toolbar.ql-snow button.ql-link,
+.rich-text-editor-content .ql-toolbar.ql-snow button.ql-image,
+.rich-text-editor-content .ql-toolbar.ql-snow button.ql-table {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: #f1f5f9;
+  color: #64748b;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.rich-text-editor-content .ql-toolbar.ql-snow button.ql-header {
+  width: auto;
+  padding: 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.rich-text-editor-content .ql-toolbar.ql-snow button:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.rich-text-editor-content .ql-toolbar.ql-snow button:hover {
+  background: #e2e8f0;
+}
+
+/* Active / pressed state for formatting toggles */
+.rich-text-editor-content .ql-toolbar.ql-snow button.ql-active {
+  background: #06396b;
+  color: #ffffff;
+}
+
+.rich-text-editor-content .ql-toolbar.ql-snow button.ql-active .ql-stroke {
+  stroke: #ffffff;
+}
+
+.rich-text-editor-content .ql-toolbar.ql-snow button.ql-active .ql-fill {
+  fill: #ffffff;
+}
+
+/* Editor body */
+.rich-text-editor-content .ql-container.ql-snow {
+  border: 0;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #1f2937;
+}
+
+.rich-text-editor-content .ql-editor {
+  padding: 8px 12px;
+  min-height: var(--rte-min-height, 210px);
+}
+
+.rich-text-editor-content .ql-editor.ql-blank::before {
+  left: 12px;
+  right: 12px;
+  color: #94a3b8;
+  font-style: normal;
+  font-size: 14px;
+}
+
+.rich-text-editor-content .ql-editor h2 {
+  margin: 0 0 10px;
+  color: #06396b;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.rich-text-editor-content .ql-editor p {
+  margin: 0 0 10px;
+}
+
+.rich-text-editor-content .ql-editor ul,
+.rich-text-editor-content .ql-editor ol {
+  margin: 0 0 10px;
+  padding-left: 22px;
+}
+
+.rich-text-editor-content .ql-editor a {
+  color: #0f8fb3;
+  text-decoration: underline;
+}
+
+.rich-text-editor-content .ql-editor img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 12px 0;
+  border-radius: 8px;
+}
+
+.rich-text-editor-content .ql-editor table {
+  width: 100%;
+  margin: 12px 0;
+  border-collapse: collapse;
+}
+
+.rich-text-editor-content .ql-editor td,
+.rich-text-editor-content .ql-editor th {
+  min-width: 120px;
+  border: 1px solid #d9e2ea;
+  padding: 8px;
+  vertical-align: top;
+}

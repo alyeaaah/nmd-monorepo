@@ -31,6 +31,10 @@ const permissions = [
   ["product_categories.create", "product_categories", "create"],
   ["product_categories.update", "product_categories", "update"],
   ["product_categories.delete", "product_categories", "delete"],
+  ["news_categories.view", "news_categories", "view"],
+  ["news_categories.create", "news_categories", "create"],
+  ["news_categories.update", "news_categories", "update"],
+  ["news_categories.delete", "news_categories", "delete"],
 ] as const;
 
 const superadminId = "7b6a2483-fb7a-4e2a-b3c9-78e4a5d99e57";

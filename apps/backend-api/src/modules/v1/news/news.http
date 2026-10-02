@@ -1,0 +1,90 @@
+@baseUrl = http://localhost:4000
+@authToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6ImRlbW9AZXhhbXBsZS5jb20iLCJuYW1lIjoiRGVtbyBVc2VyIiwiaWF0IjoxNzkwMjAyMTIyLCJleHAiOjE3OTA4MDY5MjIsInN1YiI6IjBiMWZmOGU0LTAzMWMtNGI4Ny05ZmIyLWViMWU2MjhhZjAwYyJ9.CQlFyjEB6MXTqdQlTRb08nKVHoCDXkxSCiGvT2pK-A4
+@newsId = 1
+@newsCategoryId = 1
+
+### List news
+GET {{baseUrl}}/api/v1/admin/news?page=1&pageSize=20
+Authorization: Bearer {{authToken}}
+
+### List news with filters
+GET {{baseUrl}}/api/v1/admin/news?q=patient&categoryId={{newsCategoryId}}&publicationStatus=DRAFT&page=1&pageSize=20
+Authorization: Bearer {{authToken}}
+
+### Get news by id
+GET {{baseUrl}}/api/v1/admin/news/{{newsId}}
+Authorization: Bearer {{authToken}}
+
+### Create news draft
+POST {{baseUrl}}/api/v1/admin/news
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "categoryId": "{{newsCategoryId}}",
+  "title": "Dexa launches new patient support program",
+  "author": "Dr. Maya Hartono",
+  "thumbnailUrl": "https://example.com/news/patient-support.jpg",
+  "thumbnailPublicId": "news/patient-support",
+  "content": "Jakarta, Indonesia - Dexa announces a new patient support program.",
+  "publicationStatus": "DRAFT"
+}
+
+### Create and publish news
+POST {{baseUrl}}/api/v1/admin/news
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "categoryId": "{{newsCategoryId}}",
+  "title": "How quality control keeps medicine safe",
+  "author": "Editorial Team",
+  "thumbnailUrl": "https://example.com/news/quality-control.jpg",
+  "thumbnailPublicId": "news/quality-control",
+  "content": "Quality control keeps every production stage traceable and reliable.",
+  "publicationStatus": "PUBLISHED"
+}
+
+### Update news as draft
+PUT {{baseUrl}}/api/v1/admin/news/{{newsId}}
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "title": "Dexa launches new patient support program",
+  "categoryId": "{{newsCategoryId}}",
+  "author": "Dr. Maya Hartono",
+  "thumbnailUrl": "https://example.com/news/patient-support.jpg",
+  "thumbnailPublicId": "news/patient-support",
+  "content": "Updated draft content.",
+  "publicationStatus": "DRAFT",
+  "expectedUpdatedAt": "2026-10-01T06:00:00.000Z"
+}
+
+### Patch news title
+PATCH {{baseUrl}}/api/v1/admin/news/{{newsId}}
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "title": "Updated news title"
+}
+
+### Publish news
+POST {{baseUrl}}/api/v1/admin/news/{{newsId}}/publish
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "categoryId": "{{newsCategoryId}}",
+  "title": "Dexa launches new patient support program",
+  "author": "Dr. Maya Hartono",
+  "thumbnailUrl": "https://example.com/news/patient-support.jpg",
+  "thumbnailPublicId": "news/patient-support",
+  "content": "Final published content.",
+  "expectedUpdatedAt": "2026-10-01T06:00:00.000Z"
+}
+
+### Delete news
+DELETE {{baseUrl}}/api/v1/admin/news/{{newsId}}
+Authorization: Bearer {{authToken}}

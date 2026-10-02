@@ -128,6 +128,41 @@ model ProductCategory {
   @@map("product_categories")
 }
 
+model NewsCategory {
+  id          BigInt   @id @default(autoincrement())
+  name        String   @db.VarChar(48)
+  description String?
+  status      Boolean  @default(true)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt   DateTime @default(now()) @db.Timestamptz(6) @map("updated_at")
+  deletedAt   DateTime? @db.Timestamptz(6) @map("deleted_at")
+  news        News[]
+
+  @@index([deletedAt], map: "idx_news_categories_deleted_at")
+  @@map("news_categories")
+}
+
+model News {
+  id                 BigInt                  @id @default(autoincrement())
+  categoryId         BigInt?                 @map("category_id")
+  title              String                  @db.VarChar(255)
+  author             String?                 @db.VarChar(120)
+  thumbnailUrl       String?                 @map("thumbnail_url")
+  thumbnailPublicId  String?                 @db.VarChar(255) @map("thumbnail_public_id")
+  content            String?
+  publicationStatus  publication_status_enum @default(DRAFT) @map("publication_status")
+  publishedAt        DateTime?               @db.Timestamptz(6) @map("published_at")
+  createdAt          DateTime                @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt          DateTime                @default(now()) @db.Timestamptz(6) @map("updated_at")
+  deletedAt          DateTime?               @db.Timestamptz(6) @map("deleted_at")
+  category           NewsCategory?           @relation(fields: [categoryId], references: [id], onDelete: SetNull, map: "fk_news_category")
+
+  @@index([categoryId], map: "idx_news_category")
+  @@index([deletedAt], map: "idx_news_deleted_at")
+  @@index([publicationStatus], map: "idx_news_publication_status")
+  @@map("news")
+}
+
 model Product {
   id                BigInt                   @id @default(autoincrement())
   categoryId        BigInt?                  @map("category_id")

@@ -20,6 +20,7 @@ import {
   setSessionToken
 } from "@repo/ui";
 import { dashboardSessionHandoffUrl, sanitizeLocalReturnPath } from "./returnPath";
+import { SiteFooter } from "@/components/landing/SiteFooter";
 
 export default function LoginPage() {
   return (
@@ -206,6 +207,7 @@ function LoginForm() {
           </a>
         </aside>
       </section>
+      <SiteFooter />
     </div>
   );
 }

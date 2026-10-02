@@ -1,0 +1,181 @@
+import { Prisma } from "../../../generated/prisma/client";
+import { prisma } from "../../../config/prisma";
+import type {
+  NewsCategoryDto,
+  NewsCategoryListQuery,
+  NewsCategoryOptionDto,
+} from "@repo/shared-schema";
+
+export interface NewsCategoryInput {
+  name: string;
+  description?: string | null;
+  status?: boolean;
+}
+
+export type UpdateNewsCategoryInput = Partial<NewsCategoryInput>;
+export type NewsCategoryModel = Prisma.NewsCategoryGetPayload<object>;
+
+const DEFAULT_CATEGORY_LIST_QUERY: NewsCategoryListQuery = {
+  page: 1,
+  pageSize: 20,
+};
+
+export class NewsCategoryServiceError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export function parseNewsCategoryId(id: string) {
+  try {
+    return BigInt(id);
+  } catch {
+    throw new NewsCategoryServiceError(400, "Invalid id");
+  }
+}
+
+export function newsCategoryId(id: bigint | number | string | null | undefined) {
+  return id == null ? null : id.toString();
+}
+
+export function toNewsCategoryDto(
+  category: NewsCategoryModel,
+): NewsCategoryDto {
+  return {
+    id: newsCategoryId(category.id) ?? "",
+    name: category.name,
+    description: category.description ?? null,
+    status: category.status,
+    createdAt: category.createdAt.toISOString(),
+    updatedAt: category.updatedAt.toISOString(),
+    deletedAt: category.deletedAt?.toISOString() ?? null,
+  };
+}
+
+export function toNewsCategoryOptionDto(
+  category: NewsCategoryModel,
+): NewsCategoryOptionDto {
+  return {
+    id: newsCategoryId(category.id) ?? "",
+    name: category.name,
+    status: category.status,
+  };
+}
+
+function categoryWhere(query: NewsCategoryListQuery) {
+  return {
+    deletedAt: null,
+    ...(query.q
+      ? { name: { contains: query.q, mode: Prisma.QueryMode.insensitive } }
+      : {}),
+    ...(query.status !== undefined ? { status: query.status } : {}),
+  } satisfies Prisma.NewsCategoryWhereInput;
+}
+
+export async function lockNewsCategoryForUpdate(
+  tx: Prisma.TransactionClient,
+  categoryId: string,
+): Promise<NewsCategoryModel | null> {
+  const id = parseNewsCategoryId(categoryId);
+  await tx.$queryRaw`
+    SELECT "id"
+    FROM "news_categories"
+    WHERE "id" = ${id}
+      AND "deleted_at" IS NULL
+    FOR UPDATE
+  `;
+  return tx.newsCategory.findFirst({ where: { id, deletedAt: null } });
+}
+
+export const newsCategoriesService = {
+  async findPage(
+    query: NewsCategoryListQuery = DEFAULT_CATEGORY_LIST_QUERY,
+  ): Promise<{ categories: NewsCategoryModel[]; total: number }> {
+    const normalizedQuery = { ...DEFAULT_CATEGORY_LIST_QUERY, ...query };
+    const where = categoryWhere(normalizedQuery);
+    const [categories, total] = await Promise.all([
+      prisma.newsCategory.findMany({
+        where,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        skip: (normalizedQuery.page - 1) * normalizedQuery.pageSize,
+        take: normalizedQuery.pageSize,
+      }),
+      prisma.newsCategory.count({ where }),
+    ]);
+    return { categories, total };
+  },
+
+  async listOptions(
+    query: NewsCategoryListQuery = DEFAULT_CATEGORY_LIST_QUERY,
+  ) {
+    const normalizedQuery = {
+      ...DEFAULT_CATEGORY_LIST_QUERY,
+      ...query,
+      status: query.status ?? true,
+    };
+    return prisma.newsCategory.findMany({
+      where: categoryWhere(normalizedQuery),
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      take: normalizedQuery.pageSize,
+    });
+  },
+
+  findById(id: string): Promise<NewsCategoryModel | null> {
+    return prisma.newsCategory.findFirst({
+      where: { id: parseNewsCategoryId(id), deletedAt: null },
+    });
+  },
+
+  create(input: NewsCategoryInput): Promise<NewsCategoryModel> {
+    return prisma.newsCategory.create({
+      data: {
+        name: input.name,
+        description: input.description ?? null,
+        status: input.status ?? true,
+      },
+    });
+  },
+
+  async update(
+    category: NewsCategoryModel,
+    input: UpdateNewsCategoryInput,
+  ): Promise<NewsCategoryModel> {
+    return prisma.newsCategory.update({
+      where: { id: category.id },
+      data: {
+        ...(input.name !== undefined ? { name: input.name } : {}),
+        ...(input.description !== undefined
+          ? { description: input.description }
+          : {}),
+        ...(input.status !== undefined ? { status: input.status } : {}),
+      },
+    });
+  },
+
+  async softDelete(category: NewsCategoryModel): Promise<NewsCategoryModel> {
+    return prisma.$transaction(
+      async (tx) => {
+        const lockedCategory = await lockNewsCategoryForUpdate(
+          tx,
+          newsCategoryId(category.id) ?? "",
+        );
+        if (!lockedCategory) {
+          throw new NewsCategoryServiceError(
+            404,
+            "News category not found",
+          );
+        }
+
+        // Add check for active news items if needed once news entity is added
+        return tx.newsCategory.update({
+          where: { id: category.id },
+          data: { deletedAt: new Date() },
+        });
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+  },
+};

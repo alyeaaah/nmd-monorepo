@@ -1,0 +1,110 @@
+import { useMemo } from "react";
+import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
+import { ZodiosHooks } from "@zodios/react";
+import type { NewsListQuery } from "@repo/shared-schema/v1";
+import { createAuthenticatedZodiosClient } from "../../lib/apiClient";
+import { NewsApiEndpoints } from "./endpoints";
+
+export const NewsApiClient = createAuthenticatedZodiosClient(NewsApiEndpoints);
+export const NewsApiHooks = new ZodiosHooks("news", NewsApiClient);
+
+export const newsKeys = {
+  all: [{ api: "news" }] as const,
+  lists: () => NewsApiHooks.getKeyByAlias("listNews"),
+  list: (query: NewsListQuery) =>
+    NewsApiHooks.getKeyByAlias("listNews", { queries: query }),
+  detail: (id: string) =>
+    NewsApiHooks.getKeyByAlias("getNews", { params: { id } }),
+};
+
+export function normalizeNewsListQuery(
+  query: Partial<NewsListQuery> = {},
+): NewsListQuery {
+  return {
+    page: query.page ?? 1,
+    pageSize: query.pageSize ?? 20,
+    ...(query.q ? { q: query.q } : {}),
+    ...(query.categoryId ? { categoryId: query.categoryId } : {}),
+    ...(query.publicationStatus
+      ? { publicationStatus: query.publicationStatus }
+      : {}),
+  };
+}
+
+export function useNewsList(query: Partial<NewsListQuery> = {}) {
+  const normalizedQuery = useMemo(
+    () => normalizeNewsListQuery(query),
+    [
+      query.page,
+      query.pageSize,
+      query.q,
+      query.categoryId,
+      query.publicationStatus,
+    ],
+  );
+
+  return NewsApiHooks.useListNews(
+    { queries: normalizedQuery },
+    { keepPreviousData: false },
+  );
+}
+
+export function useNewsDetail(id?: string) {
+  return NewsApiHooks.useGetNews(
+    { params: { id: id ?? "0" } },
+    { enabled: Boolean(id) },
+  );
+}
+
+export function useCreateNews() {
+  return NewsApiHooks.useCreateNews();
+}
+
+export function useUpdateNews(id: string) {
+  return NewsApiHooks.useUpdateNews({ params: { id } });
+}
+
+export function usePublishNews(id: string) {
+  return NewsApiHooks.usePublishNews({ params: { id } });
+}
+
+export function useDeleteNews(id: string) {
+  return NewsApiHooks.useDeleteNews({ params: { id } });
+}
+
+function isNewsQueryPath(queryKey: QueryKey, path: string) {
+  const firstKey = queryKey[0];
+  return Boolean(
+    firstKey &&
+    typeof firstKey === "object" &&
+    "api" in firstKey &&
+    firstKey.api === "news" &&
+    "path" in firstKey &&
+    firstKey.path === path,
+  );
+}
+
+export function isNewsListQuery(query: Query) {
+  return isNewsQueryPath(query.queryKey, "/api/v1/admin/news");
+}
+
+export async function refreshNewsLists(queryClient: QueryClient) {
+  await queryClient.invalidateQueries({ predicate: isNewsListQuery });
+}
+
+export async function refreshAfterNewsMutation(
+  queryClient: QueryClient,
+  options: { newsId?: string; removeDetail?: boolean } = {},
+) {
+  if (options.newsId) {
+    if (options.removeDetail) {
+      queryClient.removeQueries({ queryKey: newsKeys.detail(options.newsId) });
+    } else {
+      await queryClient.invalidateQueries({
+        queryKey: newsKeys.detail(options.newsId),
+      });
+    }
+  }
+
+  await refreshNewsLists(queryClient);
+}

@@ -1,0 +1,401 @@
+import { DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
+import {
+  Alert,
+  Avatar,
+  Button,
+  Card,
+  Input,
+  Modal,
+  Select,
+  Space,
+  Table,
+  Tag,
+  Typography,
+  message,
+} from "antd";
+import type { ColumnsType } from "antd/es/table";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
+import type {
+  NewsCategoryOptionDto,
+  NewsListItemDto,
+} from "@repo/shared-schema/v1";
+import { useAuthSession } from "../../hooks/useAuth";
+import { toDashboardApiError } from "../../hooks/roles/apiError";
+import { useNewsCategoryOptions } from "../../hooks/news-categories";
+import {
+  refreshAfterNewsMutation,
+  useDeleteNews,
+  useNewsList,
+} from "../../hooks/news";
+import {
+  newsListQueryFromSearch,
+  publicationColor,
+  updateSearchParams,
+  type NewsStatusFilter,
+} from "./newsListHelpers";
+
+const { Paragraph, Text, Title } = Typography;
+
+const FALLBACK_THUMBNAIL =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="40"><rect width="64" height="40" rx="4" fill="#e5e7eb"/><text x="50%" y="56%" font-size="16" text-anchor="middle" fill="#9ca3af">?</text></svg>',
+  );
+
+function NewsThumbnail({ url, title }: { url: string | null; title: string }) {
+  const [failed, setFailed] = useState(false);
+  const src = url && !failed ? url : FALLBACK_THUMBNAIL;
+
+  return (
+    <Avatar
+      shape="square"
+      size={58}
+      src={src}
+      alt={`${title} thumbnail`}
+      className="!rounded-md"
+      onError={() => {
+        setFailed(true);
+        return true;
+      }}
+    />
+  );
+}
+
+function NewsActions({
+  onDeleted,
+  news,
+  returnTo,
+}: {
+  onDeleted: (news: NewsListItemDto) => Promise<void>;
+  news: NewsListItemDto;
+  returnTo: string;
+}) {
+  const { can } = useAuthSession();
+  const deleteNews = useDeleteNews(news.id);
+  const isDeletingRef = useRef(false);
+  const canEdit = can("news.update");
+  const canDelete = can("news.delete");
+
+  const handleDelete = () => {
+    if (!canDelete || isDeletingRef.current) return;
+
+    Modal.confirm({
+      title: `Delete ${news.title}?`,
+      content:
+        "This removes the news item from public publishing. This action cannot be undone.",
+      okText: "Delete",
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        try {
+          isDeletingRef.current = true;
+          await deleteNews.mutateAsync(undefined);
+          await onDeleted(news);
+        } catch (error) {
+          const apiError = toDashboardApiError(error);
+          message.error(apiError.message);
+          throw error;
+        } finally {
+          isDeletingRef.current = false;
+        }
+      },
+    });
+  };
+
+  return (
+    <Space size={8}>
+      {canEdit ? (
+        <Link
+          to={`/news/${news.id}/edit?returnTo=${encodeURIComponent(returnTo)}`}
+          aria-label={`Edit ${news.title}`}
+        >
+          <Button icon={<EditOutlined />} size="small" type="primary" />
+        </Link>
+      ) : null}
+      {canDelete ? (
+        <Button
+          danger
+          icon={<DeleteOutlined />}
+          disabled={isDeletingRef.current}
+          loading={deleteNews.isLoading}
+          size="small"
+          onClick={handleDelete}
+          aria-label={`Delete ${news.title}`}
+        />
+      ) : null}
+    </Space>
+  );
+}
+
+export function NewsListPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const queryClient = useQueryClient();
+  const { can } = useAuthSession();
+  const returnTo = `${location.pathname}${location.search}`;
+  const query = useMemo(
+    () => newsListQueryFromSearch(searchParams),
+    [searchParams],
+  );
+  const [searchValue, setSearchValue] = useState(query.q ?? "");
+  const newsList = useNewsList(query);
+  const categoryOptions = useNewsCategoryOptions(100);
+  const apiError = newsList.error ? toDashboardApiError(newsList.error) : null;
+  const categoryApiError = categoryOptions.error
+    ? toDashboardApiError(categoryOptions.error)
+    : null;
+  const rows = newsList.data?.data ?? [];
+  const total = newsList.data?.meta.total ?? 0;
+  const isInitialLoading = newsList.isLoading && !newsList.data;
+  const statusFilterValue: NewsStatusFilter = query.publicationStatus ?? "all";
+  const hasFilters = Boolean(
+    query.q || query.categoryId || query.publicationStatus,
+  );
+
+  useEffect(() => {
+    setSearchValue(query.q ?? "");
+  }, [query.q]);
+
+  useEffect(() => {
+    const handle = window.setTimeout(() => {
+      const nextSearch = searchValue.trim();
+      if ((query.q ?? "") === nextSearch) return;
+
+      setSearchParams(
+        updateSearchParams(searchParams, {
+          q: nextSearch || undefined,
+          page: "1",
+        }),
+      );
+    }, 300);
+
+    return () => window.clearTimeout(handle);
+  }, [query.q, searchParams, searchValue, setSearchParams]);
+
+  const setStatusFilter = (value: NewsStatusFilter) => {
+    setSearchParams(
+      updateSearchParams(searchParams, {
+        publicationStatus: value === "all" ? undefined : value,
+        page: "1",
+      }),
+    );
+  };
+
+  const setCategoryFilter = (value: string | undefined) => {
+    setSearchParams(
+      updateSearchParams(searchParams, {
+        categoryId: value,
+        page: "1",
+      }),
+    );
+  };
+
+  const handleNewsDeleted = async (news: NewsListItemDto) => {
+    const currentPage = query.page ?? 1;
+    const shouldMoveToPreviousPage = rows.length === 1 && currentPage > 1;
+
+    if (shouldMoveToPreviousPage) {
+      setSearchParams(
+        updateSearchParams(searchParams, {
+          page: String(currentPage - 1),
+        }),
+      );
+    }
+
+    message.success(`${news.title} deleted.`);
+    await refreshAfterNewsMutation(queryClient, {
+      newsId: news.id,
+      removeDetail: true,
+    }).catch(() => {
+      message.warning(
+        "News deleted. Refresh the list if the row is still visible.",
+      );
+    });
+  };
+
+  const categoryFilterOptions = [
+    { value: "all", label: "All Categories" },
+    ...((categoryOptions.data?.data ?? []) as NewsCategoryOptionDto[]).map(
+      (category) => ({
+        value: category.id,
+        label: category.name,
+      }),
+    ),
+  ];
+
+  const columns: ColumnsType<NewsListItemDto> = [
+    {
+      title: "No",
+      key: "number",
+      width: 58,
+      align: "center",
+      render: (_value, _record, index) =>
+        ((query.page ?? 1) - 1) * (query.pageSize ?? 20) + index + 1,
+    },
+    {
+      title: "Thumbnail",
+      dataIndex: "thumbnailUrl",
+      key: "thumbnailUrl",
+      width: 94,
+      render: (thumbnailUrl, record) => (
+        <NewsThumbnail url={thumbnailUrl} title={record.title} />
+      ),
+    },
+    {
+      title: "Title",
+      dataIndex: "title",
+      key: "title",
+      render: (title: string) => (
+        <Text strong className="text-[13px] text-[#1f2937]">
+          {title}
+        </Text>
+      ),
+    },
+    {
+      title: "Category",
+      dataIndex: "category",
+      key: "category",
+      width: 180,
+      render: (category: NewsListItemDto["category"]) =>
+        category?.name ?? "Uncategorized",
+    },
+    {
+      title: "Author",
+      dataIndex: "author",
+      key: "author",
+      width: 170,
+      render: (author: string | null) => author ?? "-",
+    },
+    {
+      title: "Status",
+      dataIndex: "publicationStatus",
+      key: "publicationStatus",
+      width: 130,
+      render: (status: "DRAFT" | "PUBLISHED") => (
+        <Tag color={publicationColor(status)}>
+          {status === "PUBLISHED" ? "Published" : "Draft"}
+        </Tag>
+      ),
+    },
+    {
+      title: "Actions",
+      key: "actions",
+      width: 120,
+      render: (_value, news) => (
+        <NewsActions
+          onDeleted={handleNewsDeleted}
+          news={news}
+          returnTo={returnTo}
+        />
+      ),
+    },
+  ];
+
+  const emptyDescription = hasFilters
+    ? "No news items match the current search or filters."
+    : "Create your first news and insight article.";
+
+  return (
+    <div className="grid gap-5">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <Title level={2} className="!mb-1 !text-[#06396b]">
+            News &amp; Insight
+          </Title>
+          <Paragraph className="!mb-0 text-slate-500">
+            Manage news, articles, and insights for public publishing.
+          </Paragraph>
+        </div>
+      </div>
+
+      <Card className="!rounded-xl !border-0">
+        {apiError ? (
+          <Alert
+            type="error"
+            showIcon
+            className="!mb-4"
+            message={apiError.message}
+            action={
+              <Button size="small" onClick={() => void newsList.refetch()}>
+                Retry
+              </Button>
+            }
+          />
+        ) : null}
+        {categoryOptions.isError ? (
+          <Alert
+            type="warning"
+            showIcon
+            className="!mb-4"
+            message={
+              categoryApiError?.message ?? "Unable to load category filters."
+            }
+          />
+        ) : null}
+
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-1 flex-wrap gap-3">
+            <Input.Search
+              allowClear
+              className="max-w-[420px]"
+              placeholder="Search by title"
+              value={searchValue}
+              onChange={(event) => setSearchValue(event.target.value)}
+            />
+            <Select
+              className="min-w-[180px]"
+              loading={categoryOptions.isLoading}
+              value={query.categoryId ?? "all"}
+              options={categoryFilterOptions}
+              onChange={(value) =>
+                setCategoryFilter(value === "all" ? undefined : value)
+              }
+            />
+            <Select
+              className="min-w-[150px]"
+              value={statusFilterValue}
+              onChange={setStatusFilter}
+              options={[
+                { value: "all", label: "All Status" },
+                { value: "PUBLISHED", label: "Published" },
+                { value: "DRAFT", label: "Draft" },
+              ]}
+            />
+          </div>
+          {can("news.create") ? (
+            <Link to={`/news/create?returnTo=${encodeURIComponent(returnTo)}`}>
+              <Button
+                icon={<PlusOutlined />}
+                className="!rounded-full !border-[#b82a24] !bg-[#b82a24] !font-semibold !text-white"
+              >
+                Add Data
+              </Button>
+            </Link>
+          ) : null}
+        </div>
+
+        <Table
+          rowKey="id"
+          columns={columns}
+          dataSource={rows}
+          loading={isInitialLoading}
+          size="middle"
+          pagination={{
+            current: query.page,
+            pageSize: query.pageSize,
+            total,
+            showSizeChanger: false,
+            showTotal: (count) => `Showing ${rows.length} of ${count} data`,
+            onChange: (page) => {
+              setSearchParams(
+                updateSearchParams(searchParams, { page: String(page) }),
+              );
+            },
+          }}
+          locale={{ emptyText: emptyDescription }}
+        />
+      </Card>
+    </div>
+  );
+}

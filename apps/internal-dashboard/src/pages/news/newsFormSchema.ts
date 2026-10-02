@@ -1,0 +1,104 @@
+import { z } from "zod";
+import {
+  createNewsRequestSchema,
+  newsCategoryIdParamSchema,
+  publishNewsRequestSchema,
+  updateNewsRequestSchema,
+  type NewsDto,
+} from "@repo/shared-schema";
+
+function nullishText(value: unknown) {
+  if (typeof value === "string" && value.trim() === "") return null;
+  return value;
+}
+
+export const newsFormSchema = z.object({
+  categoryId: newsCategoryIdParamSchema
+    .nullable()
+    .optional()
+    .transform((value) => value ?? null),
+  title: z.string().trim().min(1, "Title is required.").max(255),
+  author: z
+    .preprocess(nullishText, z.string().trim().max(120).nullable().optional())
+    .transform((value) => value ?? null),
+  thumbnailUrl: z
+    .preprocess(nullishText, z.string().trim().nullable().optional())
+    .transform((value) => value ?? null),
+  thumbnailPublicId: z
+    .preprocess(nullishText, z.string().trim().nullable().optional())
+    .transform((value) => value ?? null),
+  content: z
+    .preprocess(nullishText, z.string().trim().nullable().optional())
+    .transform((value) => value ?? null),
+});
+
+export const newsPublishFormSchema = newsFormSchema.extend({
+  categoryId: newsCategoryIdParamSchema
+    .refine((value) => Boolean(value), "Category is required to publish.")
+    .transform((value) => value ?? null),
+  author: z.string().trim().min(1, "Author is required to publish.").max(120),
+  thumbnailUrl: z.string().trim().min(1, "Thumbnail is required to publish."),
+  content: z.string().trim().min(1, "Content is required to publish."),
+});
+
+export type NewsFormValues = z.infer<typeof newsFormSchema>;
+
+export const defaultNewsFormValues: NewsFormValues = {
+  categoryId: null,
+  title: "",
+  author: null,
+  thumbnailUrl: null,
+  thumbnailPublicId: null,
+  content: null,
+};
+
+export function valuesFromNews(news?: NewsDto): NewsFormValues {
+  if (!news) return defaultNewsFormValues;
+  return {
+    categoryId: news.categoryId,
+    title: news.title,
+    author: news.author,
+    thumbnailUrl: news.thumbnailUrl,
+    thumbnailPublicId: news.thumbnailPublicId,
+    content: news.content,
+  };
+}
+
+export function assessPublishReadiness(values: NewsFormValues) {
+  const result = newsPublishFormSchema.safeParse(values);
+  return {
+    ready: result.success,
+    issues: result.success ? [] : result.error.issues,
+  };
+}
+
+export function toCreateNewsRequest(
+  values: NewsFormValues,
+  publicationStatus: "DRAFT" | "PUBLISHED",
+): z.infer<typeof createNewsRequestSchema> {
+  return createNewsRequestSchema.parse({
+    ...values,
+    publicationStatus,
+  });
+}
+
+export function toUpdateNewsRequest(
+  values: NewsFormValues,
+  options: { expectedUpdatedAt?: string } = {},
+): z.infer<typeof updateNewsRequestSchema> {
+  return updateNewsRequestSchema.parse({
+    ...values,
+    publicationStatus: "DRAFT",
+    expectedUpdatedAt: options.expectedUpdatedAt,
+  });
+}
+
+export function toPublishNewsRequest(
+  values: NewsFormValues,
+  options: { expectedUpdatedAt?: string } = {},
+): z.infer<typeof publishNewsRequestSchema> {
+  return publishNewsRequestSchema.parse({
+    ...values,
+    expectedUpdatedAt: options.expectedUpdatedAt,
+  });
+}

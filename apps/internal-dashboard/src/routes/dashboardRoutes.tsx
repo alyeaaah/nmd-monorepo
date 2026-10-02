@@ -26,6 +26,15 @@ import { StaffListPage } from "../pages/staff/StaffListPage";
 import { ProductListPage } from "../pages/products/ProductListPage";
 import { ProductCreatePage } from "../pages/products/ProductCreatePage";
 import { ProductEditPage } from "../pages/products/ProductEditPage";
+import { NewsListPage } from "../pages/news/NewsListPage";
+import { NewsCreatePage } from "../pages/news/NewsCreatePage";
+import { NewsEditPage } from "../pages/news/NewsEditPage";
+import { ProductCategoryListPage } from "../pages/product-categories/ProductCategoryListPage";
+import { ProductCategoryCreatePage } from "../pages/product-categories/ProductCategoryCreatePage";
+import { ProductCategoryEditPage } from "../pages/product-categories/ProductCategoryEditPage";
+import { NewsCategoryListPage } from "../pages/news-categories/NewsCategoryListPage";
+import { NewsCategoryCreatePage } from "../pages/news-categories/NewsCategoryCreatePage";
+import { NewsCategoryEditPage } from "../pages/news-categories/NewsCategoryEditPage";
 import { dashboardChildRouteItems } from "./dashboardRouteRegistry";
 
 export type DashboardRouteGroup =
@@ -200,10 +209,7 @@ export const dashboardRoutes = [
     permission: "product_categories.view",
     icon: <FolderOpenOutlined />,
     group: "Product Management",
-    element: blankPage(
-      "Product Categories",
-      "Manage product catalogue categories.",
-    ),
+    element: <ProductCategoryListPage />,
   },
   {
     path: "/news",
@@ -212,10 +218,7 @@ export const dashboardRoutes = [
     permission: "news.view",
     icon: <ReadOutlined />,
     group: "News & Insight Management",
-    element: blankPage(
-      "News & Insights",
-      "News and insight content management will appear here.",
-    ),
+    element: <NewsListPage />,
   },
   {
     path: "/news-categories",
@@ -224,10 +227,7 @@ export const dashboardRoutes = [
     permission: "news_categories.view",
     icon: <FolderOpenOutlined />,
     group: "News & Insight Management",
-    element: blankPage(
-      "News & Insight Categories",
-      "Manage categories for news and insights.",
-    ),
+    element: <NewsCategoryListPage />,
   },
   {
     path: "/journals",
@@ -287,16 +287,14 @@ const childRouteElements: Record<
   "/users/:id/edit": <StaffEditPage />,
   "/roles/create": <RoleCreatePage />,
   "/roles/:id/edit": <RoleEditPage />,
-  "/product-categories/create": blankPage(
-    "Add Product Category",
-    "Category creation will be available here.",
-  ),
-  "/product-categories/:id/edit": blankPage(
-    "Edit Product Category",
-    "Category editing will be available here.",
-  ),
+  "/product-categories/create": <ProductCategoryCreatePage />,
+  "/product-categories/:id/edit": <ProductCategoryEditPage />,
   "/products/create": <ProductCreatePage />,
   "/products/:id/edit": <ProductEditPage />,
+  "/news/create": <NewsCreatePage />,
+  "/news/:id/edit": <NewsEditPage />,
+  "/news-categories/create": <NewsCategoryCreatePage />,
+  "/news-categories/:id/edit": <NewsCategoryEditPage />,
 };
 
 export const dashboardChildRoutes = dashboardChildRouteItems.map((route) => ({

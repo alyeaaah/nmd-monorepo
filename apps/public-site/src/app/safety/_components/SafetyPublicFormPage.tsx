@@ -1,3 +1,5 @@
+import { SiteFooter } from "@/components/landing/SiteFooter";
+
 type SafetyField = {
   label: string;
   placeholder: string;
@@ -93,6 +95,7 @@ export function SafetyPublicFormPage({ eyebrow, title, description, tone, fields
           </button>
         </form>
       </section>
+      <SiteFooter />
     </div>
   );
 }
