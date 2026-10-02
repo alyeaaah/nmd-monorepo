@@ -22,6 +22,20 @@ enum warning_status_enum {
   NOT_RECOMMENDED
 }
 
+enum journal_access_type_enum {
+  OPEN_ACCESS
+  HCP_ONLY
+  SUBSCRIPTION
+  METADATA_SUMMARY
+}
+
+enum journal_copyright_status_enum {
+  COPYRIGHTED
+  LICENSED
+  PUBLIC_DOMAIN
+  PERMISSION_GRANTED
+}
+
 model User {
   id                   String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   email                String        @unique(map: "IDX_users_email") @db.VarChar(255)
@@ -216,4 +230,45 @@ model ProductWarning {
 
   @@index([productId], map: "idx_product_warnings_product")
   @@map("product_warnings")
+}
+
+model JournalCategory {
+  id          BigInt    @id @default(autoincrement())
+  name        String    @db.VarChar(48)
+  description String?
+  status      Boolean   @default(true)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt   DateTime  @default(now()) @db.Timestamptz(6) @map("updated_at")
+  deletedAt   DateTime? @db.Timestamptz(6) @map("deleted_at")
+  journals    Journal[]
+
+  @@index([deletedAt], map: "idx_journal_categories_deleted_at")
+  @@map("journal_categories")
+}
+
+model Journal {
+  id                BigInt                        @id @default(autoincrement())
+  categoryId        BigInt?                       @map("category_id")
+  title             String                        @db.VarChar(255)
+  sourceUrl         String                        @db.VarChar(500) @map("source_url")
+  attachments       Json                          @default("[]") @db.JsonB
+  evidenceSummary   String                        @map("evidence_summary")
+  abstract          String
+  keyPoints         Json                          @default("[]") @db.JsonB @map("key_points")
+  accessType        journal_access_type_enum      @map("access_type")
+  authorName        String                        @db.VarChar(160) @map("author_name")
+  publisher         String                        @db.VarChar(160)
+  copyrightStatus   journal_copyright_status_enum @map("copyright_status")
+  lastReviewed      DateTime                      @db.Timestamptz(6) @map("last_reviewed")
+  publicationStatus publication_status_enum       @default(DRAFT) @map("publication_status")
+  publishedAt       DateTime?                     @db.Timestamptz(6) @map("published_at")
+  createdAt         DateTime                      @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt         DateTime                      @default(now()) @db.Timestamptz(6) @map("updated_at")
+  deletedAt         DateTime?                     @db.Timestamptz(6) @map("deleted_at")
+  category          JournalCategory?              @relation(fields: [categoryId], references: [id], onDelete: SetNull, map: "fk_journals_category")
+
+  @@index([categoryId], map: "idx_journals_category")
+  @@index([deletedAt], map: "idx_journals_deleted_at")
+  @@index([publicationStatus], map: "idx_journals_publication_status")
+  @@map("journals")
 }

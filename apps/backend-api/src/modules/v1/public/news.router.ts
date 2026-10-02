@@ -1,0 +1,53 @@
+import type { NextFunction, Request, Response } from "express";
+import { Router } from "express";
+import { newsIdParamSchema, newsListQuerySchema } from "../news/news.schema";
+import {
+  newsService,
+  toNewsDto,
+  toNewsListItemDto,
+} from "../news/news.service";
+
+export const publicNewsRouter = Router();
+
+function validationError(res: Response, issues: unknown) {
+  return res.status(400).json({ error: "Validation failed", issues });
+}
+
+publicNewsRouter.get(
+  "/",
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsed = newsListQuerySchema.safeParse(req.query);
+      if (!parsed.success) return validationError(res, parsed.error.issues);
+
+      const { news, total } = await newsService.findPublicPage(parsed.data);
+      return res.json({
+        data: news.map(toNewsListItemDto),
+        meta: {
+          page: parsed.data.page,
+          pageSize: parsed.data.pageSize,
+          total,
+        },
+      });
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+publicNewsRouter.get(
+  "/:id",
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsedId = newsIdParamSchema.safeParse(req.params.id);
+      if (!parsedId.success) return validationError(res, parsedId.error.issues);
+
+      const news = await newsService.findPublicById(parsedId.data);
+      if (!news) return res.status(404).json({ error: "News not found" });
+
+      return res.json({ data: toNewsDto(news) });
+    } catch (err) {
+      return next(err);
+    }
+  },
+);

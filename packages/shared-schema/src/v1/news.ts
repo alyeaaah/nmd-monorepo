@@ -18,6 +18,10 @@ export const newsListQuerySchema = z.object({
   q: z.string().trim().min(1).max(128).optional(),
   categoryId: newsCategoryIdParamSchema.optional(),
   publicationStatus: publicationStatusSchema.optional(),
+  sortBy: z
+    .enum(["title", "publishedAt", "createdAt", "updatedAt"])
+    .default("createdAt"),
+  sortOrder: z.enum(["asc", "desc"]).default("desc"),
 });
 
 const newsBasePayloadSchema = z.object({
@@ -183,6 +187,22 @@ export const newsApi = makeApi([
     method: "delete",
     path: "/api/v1/admin/news/:id",
     alias: "deleteNews",
+    response: dataResponseSchema(newsDtoSchema),
+  },
+]);
+
+export const publicNewsApi = makeApi([
+  {
+    method: "get",
+    path: "/api/v1/public/news",
+    alias: "listPublicNews",
+    parameters: [{ name: "query", type: "Query", schema: newsListQuerySchema }],
+    response: newsListResponseSchema,
+  },
+  {
+    method: "get",
+    path: "/api/v1/public/news/:id",
+    alias: "getPublicNews",
     response: dataResponseSchema(newsDtoSchema),
   },
 ]);

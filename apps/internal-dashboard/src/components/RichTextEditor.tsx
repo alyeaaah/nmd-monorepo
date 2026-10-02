@@ -1,7 +1,46 @@
-import { forwardRef, useCallback, useImperativeHandle, useMemo, useRef, useState } from "react";
-import ReactQuill, { Quill } from "react-quill-new";
-import { Input, Modal } from "antd";
+import {
+  BoldOutlined,
+  ItalicOutlined,
+  LinkOutlined,
+  OrderedListOutlined,
+  PictureOutlined,
+  RedoOutlined,
+  TableOutlined,
+  UndoOutlined,
+  UnorderedListOutlined,
+  UploadOutlined,
+} from "@ant-design/icons";
+import {
+  Button,
+  Dropdown,
+  Form,
+  Input,
+  InputNumber,
+  Modal,
+  Progress,
+  Tooltip,
+  Typography,
+  Upload,
+} from "antd";
+import type { MenuProps, UploadProps } from "antd";
+import type { ReactNode } from "react";
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import ReactQuill from "react-quill-new";
 import "react-quill-new/dist/quill.snow.css";
+import {
+  toUploadImageError,
+  uploadProductImage,
+  validateImageFile,
+  type UploadImageError,
+} from "../hooks/media";
 
 type RichTextEditorProps = {
   value?: string | null;
@@ -12,19 +51,77 @@ type RichTextEditorProps = {
   onChange: (value: string) => void;
 };
 
+type LinkFormValues = {
+  label: string;
+  url: string;
+};
+
+type TableFormValues = {
+  rows: number;
+  columns: number;
+};
+
+type EditorRange = {
+  index: number;
+  length: number;
+};
+
+type PendingImageUpload = {
+  file: File;
+  objectUrl: string;
+  status: "uploading" | "error";
+  progress: number;
+  error: UploadImageError | null;
+};
+
 type QuillInstance = InstanceType<typeof ReactQuill.Quill>;
 
 export type RichTextEditorRef = {
   getEditor: () => QuillInstance | null;
 };
 
-// Quill core ships no "table" toolbar icon, so register one for our custom handler.
-const tableIcon = `<svg viewBox="0 0 18 18"><rect class="ql-fill" x="1" y="2" width="16" height="14" rx="1"></rect><line class="ql-stroke" x1="1" y1="7" x2="17" y2="7"></line><line class="ql-stroke" x1="1" y1="12" x2="17" y2="12"></line><line class="ql-stroke" x1="6" y1="2" x2="6" y2="16"></line><line class="ql-stroke" x1="12" y1="2" x2="12" y2="16"></line></svg>`;
-try {
-  const icons = Quill.import("ui/icons") as Record<string, string>;
-  if (!icons.table) icons.table = tableIcon;
-} catch {
-  /* Quill registry not ready at module load — harmless */
+const { Text } = Typography;
+
+const headingItems: MenuProps["items"] = [
+  { key: "1", label: "Heading 1" },
+  { key: "2", label: "Heading 2" },
+  { key: "3", label: "Heading 3" },
+  { key: "normal", label: "Normal" },
+];
+
+function buildTableHtml(rows: number, columns: number) {
+  const cells = Array.from({ length: columns }, () => "<td><br></td>").join("");
+  const body = Array.from({ length: rows }, () => `<tr>${cells}</tr>`).join("");
+
+  return `<table><tbody>${body}</tbody></table><p><br></p>`;
+}
+
+function findClosestCell(node: Node | null) {
+  let current = node;
+
+  while (current) {
+    if (
+      current instanceof HTMLElement &&
+      (current.tagName === "TD" || current.tagName === "TH")
+    ) {
+      return current as HTMLTableCellElement;
+    }
+    current = current.parentNode;
+  }
+
+  return null;
+}
+
+function cloneEmptyCell(cell: HTMLTableCellElement) {
+  const clone = cell.cloneNode(false) as HTMLTableCellElement;
+  clone.innerHTML = "<br>";
+  return clone;
+}
+
+function isConnectedTableCell(
+  cell: HTMLTableCellElement | null,
+): cell is HTMLTableCellElement {
+  return Boolean(cell?.isConnected && cell.closest("table"));
 }
 
 function RichTextEditorComponent(
@@ -39,14 +136,17 @@ function RichTextEditorComponent(
   ref: React.Ref<RichTextEditorRef>,
 ) {
   const quillRef = useRef<ReactQuill | null>(null);
-  const savedSelectionRef = useRef<{ index: number; length: number } | null>(
-    null,
-  );
-
+  const savedSelectionRef = useRef<EditorRange | null>(null);
+  const currentTableCellRef = useRef<HTMLTableCellElement | null>(null);
+  const pendingImageUploadRef = useRef<PendingImageUpload | null>(null);
+  const imageUploadTokenRef = useRef(0);
+  const [linkForm] = Form.useForm<LinkFormValues>();
+  const [tableForm] = Form.useForm<TableFormValues>();
   const [linkModalOpen, setLinkModalOpen] = useState(false);
-  const [linkValue, setLinkValue] = useState("");
+  const [tableModalOpen, setTableModalOpen] = useState(false);
   const [imageModalOpen, setImageModalOpen] = useState(false);
-  const [imageValue, setImageValue] = useState("");
+  const [pendingImageUpload, setPendingImageUpload] =
+    useState<PendingImageUpload | null>(null);
 
   const getQuill = useCallback((): QuillInstance | null => {
     return quillRef.current?.getEditor() ?? null;
@@ -55,113 +155,458 @@ function RichTextEditorComponent(
   const saveSelection = useCallback(() => {
     const quill = getQuill();
     if (!quill) return;
-    savedSelectionRef.current = quill.getSelection() ?? { index: 0, length: 0 };
+    savedSelectionRef.current = quill.getSelection() ?? {
+      index: quill.getLength(),
+      length: 0,
+    };
   }, [getQuill]);
 
   const restoreSelection = useCallback(() => {
     const quill = getQuill();
     const selection = savedSelectionRef.current;
-    if (!quill || !selection) return;
+    if (!quill || !selection) return null;
     quill.focus();
     quill.setSelection(selection.index, selection.length);
+    return selection;
   }, [getQuill]);
 
-  // Quill's onChange hands us the editor's semantic HTML. Forward exactly that —
-  // NOT quill.root.innerHTML. Reading innerHTML here caused spaces/newlines to be
-  // dropped because the controlled value Quill compared against drifted from its
-  // own internal DOM, triggering a re-conversion that reset the selection.
-  const handleChange = useCallback(
-    (html: string) => {
-      onChange(html);
-    },
-    [onChange],
-  );
-
-  const insertLink = useCallback(() => {
-    const url = linkValue.trim();
-    setLinkModalOpen(false);
-    if (!url) return;
-    restoreSelection();
-    const quill = getQuill();
-    if (quill) quill.format("link", url);
-    setLinkValue("");
-  }, [getQuill, linkValue, restoreSelection]);
-
-  const insertImage = useCallback(() => {
-    const url = imageValue.trim();
-    setImageModalOpen(false);
-    if (!url) return;
-    restoreSelection();
-    const quill = getQuill();
-    if (quill) {
-      const selection =
-        quill.getSelection() ?? { index: quill.getLength(), length: 0 };
-      quill.insertText(selection.index, "\n", "image", url);
-    }
-    setImageValue("");
-  }, [getQuill, imageValue, restoreSelection]);
-
-  const insertTable = useCallback(() => {
+  const emitHtml = useCallback(() => {
     const quill = getQuill();
     if (!quill) return;
-    const selection =
-      quill.getSelection() ?? { index: quill.getLength(), length: 0 };
-    const tableHtml =
-      '<table><tbody><tr><td>Column 1</td><td>Column 2</td></tr><tr><td><br></td><td><br></td></tr></tbody></table>';
-    quill.clipboard.dangerouslyPasteHTML(selection.index, tableHtml);
-    quill.setSelection(selection.index + 1, 0);
-    restoreSelection();
-  }, [getQuill, restoreSelection]);
+    onChange(quill.root.innerHTML);
+  }, [getQuill, onChange]);
+
+  const rememberCurrentTableCell = useCallback(() => {
+    const selection = window.getSelection();
+    const cell = findClosestCell(selection?.anchorNode ?? null);
+
+    if (cell) {
+      currentTableCellRef.current = cell;
+    }
+  }, []);
+
+  useEffect(() => {
+    const quill = getQuill();
+    const root = quill?.root;
+    if (!quill || !root) return;
+
+    const handleSelectionChange = (range: EditorRange | null) => {
+      if (range) {
+        savedSelectionRef.current = range;
+      }
+      rememberCurrentTableCell();
+    };
+
+    root.addEventListener("mouseup", rememberCurrentTableCell);
+    root.addEventListener("keyup", rememberCurrentTableCell);
+    quill.on("selection-change", handleSelectionChange);
+
+    return () => {
+      root.removeEventListener("mouseup", rememberCurrentTableCell);
+      root.removeEventListener("keyup", rememberCurrentTableCell);
+      quill.off("selection-change", handleSelectionChange);
+    };
+  }, [getQuill, rememberCurrentTableCell]);
+
+  useEffect(() => {
+    pendingImageUploadRef.current = pendingImageUpload;
+  }, [pendingImageUpload]);
+
+  useEffect(() => {
+    return () => {
+      if (pendingImageUploadRef.current) {
+        URL.revokeObjectURL(pendingImageUploadRef.current.objectUrl);
+      }
+    };
+  }, []);
+
+  const runCommand = useCallback(
+    (command: "undo" | "redo") => {
+      if (disabled) return;
+      const quill = getQuill();
+      if (!quill) return;
+      quill.focus();
+      quill.history[command]();
+      emitHtml();
+    },
+    [disabled, emitHtml, getQuill],
+  );
+
+  const toggleFormat = useCallback(
+    (format: string) => {
+      if (disabled) return;
+      const quill = getQuill();
+      if (!quill) return;
+      quill.focus();
+      const current = quill.getFormat();
+      quill.format(format, !current[format]);
+    },
+    [disabled, getQuill],
+  );
+
+  const setList = useCallback(
+    (list: "ordered" | "bullet") => {
+      if (disabled) return;
+      const quill = getQuill();
+      if (!quill) return;
+      quill.focus();
+      quill.format("list", quill.getFormat().list === list ? false : list);
+    },
+    [disabled, getQuill],
+  );
+
+  const setHeading = useCallback(
+    (key: string) => {
+      if (disabled) return;
+      const quill = getQuill();
+      if (!quill) return;
+      quill.focus();
+      quill.format("header", key === "normal" ? false : Number(key));
+    },
+    [disabled, getQuill],
+  );
 
   const openLinkModal = useCallback(() => {
     if (disabled) return;
+    const quill = getQuill();
+    const selection = quill?.getSelection();
     saveSelection();
-    setLinkValue("");
+    const selectedText =
+      quill && selection && selection.length > 0
+        ? quill.getText(selection.index, selection.length)
+        : "";
+    const selectedUrl = quill?.getFormat(selection ?? undefined).link;
+
+    linkForm.setFieldsValue({
+      label: selectedText.trim(),
+      url: typeof selectedUrl === "string" ? selectedUrl : "",
+    });
     setLinkModalOpen(true);
-  }, [disabled, saveSelection]);
+  }, [disabled, getQuill, linkForm, saveSelection]);
+
+  const submitLink = useCallback(async () => {
+    const values = await linkForm.validateFields();
+    const label = values.label.trim();
+    const url = values.url.trim();
+    const quill = getQuill();
+    const selection = restoreSelection();
+
+    setLinkModalOpen(false);
+    if (!quill || !selection || !url) return;
+
+    if (label) {
+      quill.deleteText(selection.index, selection.length);
+      quill.insertText(selection.index, label, "link", url);
+      quill.setSelection(selection.index + label.length, 0);
+    } else if (selection.length > 0) {
+      quill.formatText(selection.index, selection.length, "link", url);
+    } else {
+      quill.insertText(selection.index, url, "link", url);
+      quill.setSelection(selection.index + url.length, 0);
+    }
+
+    emitHtml();
+    linkForm.resetFields();
+  }, [emitHtml, getQuill, linkForm, restoreSelection]);
+
+  const insertImageAtSavedSelection = useCallback(
+    (url: string) => {
+      const quill = getQuill();
+      const selection =
+        restoreSelection() ??
+        (quill ? { index: quill.getLength(), length: 0 } : null);
+      if (!quill || !selection) return;
+
+      quill.deleteText(selection.index, selection.length);
+      quill.insertEmbed(selection.index, "image", url, "user");
+      quill.setSelection(selection.index + 1, 0);
+      emitHtml();
+    },
+    [emitHtml, getQuill, restoreSelection],
+  );
+
+  const clearPendingImageUpload = useCallback(() => {
+    imageUploadTokenRef.current += 1;
+    const pending = pendingImageUploadRef.current;
+    if (pending) {
+      URL.revokeObjectURL(pending.objectUrl);
+    }
+    setPendingImageUpload(null);
+  }, []);
 
   const openImageModal = useCallback(() => {
     if (disabled) return;
     saveSelection();
-    setImageValue("");
     setImageModalOpen(true);
   }, [disabled, saveSelection]);
 
-  // Use Quill's native toolbar (array + handlers) instead of an external DOM
-  // container. External containers are the main source of "formatting buttons
-  // don't apply" issues because Quill can't reliably bind them after a
-  // StrictMode remount.
-  const modules = useMemo(
-    () => ({
-      toolbar: {
-        container: [
-          [{ header: [2, 3, false] }],
-          ["bold", "italic"],
-          [{ list: "ordered" }, { list: "bullet" }],
-          ["link", "image", "table"],
-          ["clean"],
-        ],
-        handlers: {
-          link: openLinkModal,
-          image: openImageModal,
-          table: insertTable,
-        },
-      },
-    }),
-    [openLinkModal, openImageModal, insertTable],
+  const closeImageModal = useCallback(() => {
+    setImageModalOpen(false);
+    clearPendingImageUpload();
+  }, [clearPendingImageUpload]);
+
+  const startImageUpload = useCallback(
+    (file: File) => {
+      clearPendingImageUpload();
+      const uploadToken = imageUploadTokenRef.current + 1;
+      imageUploadTokenRef.current = uploadToken;
+
+      const validationError = validateImageFile(file);
+      const objectUrl = URL.createObjectURL(file);
+
+      if (validationError) {
+        setPendingImageUpload({
+          file,
+          objectUrl,
+          status: "error",
+          progress: 0,
+          error: validationError,
+        });
+        return;
+      }
+
+      setPendingImageUpload({
+        file,
+        objectUrl,
+        status: "uploading",
+        progress: 0,
+        error: null,
+      });
+
+      uploadProductImage(file, (percent) => {
+        if (imageUploadTokenRef.current !== uploadToken) return;
+        setPendingImageUpload((current) =>
+          current ? { ...current, progress: percent } : current,
+        );
+      })
+        .then((response) => {
+          URL.revokeObjectURL(objectUrl);
+          if (imageUploadTokenRef.current !== uploadToken) return;
+          setPendingImageUpload(null);
+          setImageModalOpen(false);
+          insertImageAtSavedSelection(response.data.url);
+        })
+        .catch((error) => {
+          if (imageUploadTokenRef.current !== uploadToken) return;
+          setPendingImageUpload((current) =>
+            current
+              ? {
+                  ...current,
+                  status: "error",
+                  error: toUploadImageError(error),
+                }
+              : current,
+          );
+        });
+    },
+    [clearPendingImageUpload, insertImageAtSavedSelection],
   );
 
-  useImperativeHandle(
-    ref,
-    () => ({ getEditor: getQuill }),
-    [getQuill],
+  const retryImageUpload = useCallback(() => {
+    const target = pendingImageUploadRef.current;
+    if (!target) return;
+    startImageUpload(target.file);
+  }, [startImageUpload]);
+
+  const openTableModal = useCallback(() => {
+    if (disabled) return;
+    saveSelection();
+    tableForm.setFieldsValue({ rows: 2, columns: 2 });
+    setTableModalOpen(true);
+  }, [disabled, saveSelection, tableForm]);
+
+  const submitTable = useCallback(async () => {
+    const values = await tableForm.validateFields();
+    const rows = values.rows || 2;
+    const columns = values.columns || 2;
+    const quill = getQuill();
+    const selection = restoreSelection();
+
+    setTableModalOpen(false);
+    if (!quill || !selection) return;
+
+    quill.clipboard.dangerouslyPasteHTML(
+      selection.index,
+      buildTableHtml(rows, columns),
+    );
+    quill.setSelection(selection.index + 1, 0);
+    emitHtml();
+    tableForm.resetFields();
+  }, [emitHtml, getQuill, restoreSelection, tableForm]);
+
+  const mutateCurrentTable = useCallback(
+    (action: "add-row" | "add-column") => {
+      if (disabled) return;
+      const quill = getQuill();
+      if (!quill) return;
+
+      restoreSelection();
+      const range = quill.getSelection() ?? savedSelectionRef.current;
+      const [leaf] = range ? quill.getLeaf(range.index) : [];
+      const cellFromSelection = findClosestCell(leaf?.domNode ?? null);
+      const cell = isConnectedTableCell(cellFromSelection)
+        ? cellFromSelection
+        : isConnectedTableCell(currentTableCellRef.current)
+          ? currentTableCellRef.current
+          : null;
+      const row = cell?.parentElement as HTMLTableRowElement | null;
+      const table = cell?.closest("table");
+      const columnIndex = cell?.cellIndex ?? -1;
+      if (!cell || !row || !table || columnIndex < 0) return;
+
+      if (action === "add-row") {
+        const newRow = row.cloneNode(false) as HTMLTableRowElement;
+        Array.from(row.cells).forEach((targetCell) => {
+          newRow.appendChild(cloneEmptyCell(targetCell));
+        });
+        row.after(newRow);
+        currentTableCellRef.current = newRow.cells[columnIndex] ?? null;
+      } else {
+        Array.from(table.rows).forEach((targetRow) => {
+          const sourceCell =
+            targetRow.cells[columnIndex] ??
+            targetRow.cells[targetRow.cells.length - 1] ??
+            cell;
+          sourceCell.after(cloneEmptyCell(sourceCell));
+        });
+        currentTableCellRef.current = row.cells[columnIndex + 1] ?? null;
+      }
+
+      emitHtml();
+    },
+    [disabled, emitHtml, getQuill, restoreSelection],
   );
+
+  const tableItems = useMemo<MenuProps["items"]>(
+    () => [
+      { key: "insert", label: "Insert table" },
+      { key: "add-row", label: "Add row below" },
+      { key: "add-column", label: "Add column right" },
+    ],
+    [],
+  );
+
+  const modules = useMemo(
+    () => ({
+      toolbar: false,
+      history: {
+        delay: 500,
+        maxStack: 100,
+        userOnly: true,
+      },
+    }),
+    [],
+  );
+
+  const imageUploadProps: UploadProps = {
+    accept: "image/png,image/jpeg",
+    multiple: false,
+    disabled: disabled || pendingImageUpload?.status === "uploading",
+    fileList: [],
+    showUploadList: false,
+    beforeUpload: (file) => {
+      startImageUpload(file);
+      return Upload.LIST_IGNORE;
+    },
+  };
+
+  useImperativeHandle(ref, () => ({ getEditor: getQuill }), [getQuill]);
 
   return (
     <div
-      className={`rounded-xl border bg-white ${disabled ? "border-[#e5e7eb] bg-[#f8fafc]" : "border-[#d9e2ea]"
-        }`}
+      className={`rich-text-editor grid gap-2 ${
+        disabled ? "rich-text-editor-disabled" : ""
+      }`}
     >
+      <div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-lg border border-[#d9e2ea] bg-white px-2 py-1.5">
+        <ToolbarButton
+          label="Undo"
+          icon={<UndoOutlined />}
+          disabled={disabled}
+          onClick={() => runCommand("undo")}
+        />
+        <ToolbarButton
+          label="Redo"
+          icon={<RedoOutlined />}
+          disabled={disabled}
+          onClick={() => runCommand("redo")}
+        />
+        <Dropdown
+          menu={{ items: headingItems, onClick: ({ key }) => setHeading(key) }}
+          trigger={["click"]}
+          disabled={disabled}
+        >
+          <button
+            type="button"
+            className="rich-text-editor-toolbar-button"
+            disabled={disabled}
+            aria-label="Heading"
+            title="Heading"
+          >
+            H
+          </button>
+        </Dropdown>
+        <ToolbarButton
+          label="Bold"
+          icon={<BoldOutlined />}
+          disabled={disabled}
+          onClick={() => toggleFormat("bold")}
+        />
+        <ToolbarButton
+          label="Italic"
+          icon={<ItalicOutlined />}
+          disabled={disabled}
+          onClick={() => toggleFormat("italic")}
+        />
+        <ToolbarButton
+          label="Bulleted list"
+          icon={<UnorderedListOutlined />}
+          disabled={disabled}
+          onClick={() => setList("bullet")}
+        />
+        <ToolbarButton
+          label="Numbered list"
+          icon={<OrderedListOutlined />}
+          disabled={disabled}
+          onClick={() => setList("ordered")}
+        />
+        <ToolbarButton
+          label="Link"
+          icon={<LinkOutlined />}
+          disabled={disabled}
+          onClick={openLinkModal}
+        />
+        <ToolbarButton
+          label="Image"
+          icon={<PictureOutlined />}
+          disabled={disabled}
+          onClick={openImageModal}
+        />
+        <Dropdown
+          menu={{
+            items: tableItems,
+            onClick: ({ key }) => {
+              if (key === "insert") openTableModal();
+              if (key === "add-row" || key === "add-column") {
+                mutateCurrentTable(key);
+              }
+            },
+          }}
+          trigger={["click"]}
+          disabled={disabled}
+        >
+          <button
+            type="button"
+            className="rich-text-editor-toolbar-button"
+            disabled={disabled}
+            aria-label="Table"
+            title="Table"
+          >
+            <TableOutlined />
+          </button>
+        </Dropdown>
+      </div>
+
       <ReactQuill
         ref={quillRef}
         theme="snow"
@@ -169,48 +614,156 @@ function RichTextEditorComponent(
         readOnly={disabled}
         placeholder={placeholder}
         modules={modules}
-        onChange={handleChange}
-        onBlur={() => {
-          onBlur?.();
-        }}
-        className="rich-text-editor-content text-[12px] leading-6 text-[#1f2937] outline-none disabled:cursor-not-allowed"
-        style={{ ["--rte-min-height" as string]: `${minHeight}px` } as React.CSSProperties}
+        onChange={onChange}
+        onBlur={() => onBlur?.()}
+        className="rich-text-editor-content rounded-lg border border-[#d9e2ea] bg-white text-[12px] leading-6 text-[#1f2937] outline-none"
+        style={
+          { ["--rte-min-height" as string]: `${minHeight}px` } as React.CSSProperties
+        }
       />
 
       <Modal
-        title="Insert Link"
+        title="Insert hyperlink"
         open={linkModalOpen}
-        onOk={insertLink}
+        onOk={() => void submitLink()}
         onCancel={() => setLinkModalOpen(false)}
         okText="Insert"
         destroyOnClose
       >
-        <Input
-          autoFocus
-          placeholder="https://example.com"
-          value={linkValue}
-          onChange={(event) => setLinkValue(event.target.value)}
-          onPressEnter={insertLink}
-        />
+        <Form form={linkForm} layout="vertical" requiredMark={false}>
+          <Form.Item name="label" label="Label">
+            <Input placeholder="Display text" onPressEnter={() => void submitLink()} />
+          </Form.Item>
+          <Form.Item
+            name="url"
+            label="URL"
+            rules={[{ required: true, message: "URL is required." }]}
+          >
+            <Input
+              autoFocus
+              placeholder="https://example.com"
+              onPressEnter={() => void submitLink()}
+            />
+          </Form.Item>
+        </Form>
       </Modal>
 
       <Modal
-        title="Insert Image"
+        title="Insert image"
         open={imageModalOpen}
-        onOk={insertImage}
-        onCancel={() => setImageModalOpen(false)}
+        onCancel={closeImageModal}
+        footer={null}
+        destroyOnClose
+      >
+        <div className="grid gap-4">
+          {pendingImageUpload ? (
+            <div className="relative overflow-hidden rounded-lg border border-[#d9e2ea] bg-[#f8fafc]">
+              <img
+                className="max-h-[260px] w-full object-contain"
+                src={pendingImageUpload.objectUrl}
+                alt="Image upload preview"
+              />
+              <div className="border-t border-[#d9e2ea] bg-white px-4 py-3">
+                {pendingImageUpload.status === "uploading" ? (
+                  <Progress percent={pendingImageUpload.progress} size="small" />
+                ) : (
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <Text type="danger" className="text-[12px]">
+                      {pendingImageUpload.error?.message}
+                    </Text>
+                    <div className="flex gap-2">
+                      <Button size="small" onClick={retryImageUpload}>
+                        Retry
+                      </Button>
+                      <Button size="small" onClick={clearPendingImageUpload}>
+                        Remove
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <Upload.Dragger
+              {...imageUploadProps}
+              className="product-image-uploader product-image-uploader-wide"
+            >
+              <div className="grid min-h-[112px] place-items-center text-center">
+                <div>
+                  <UploadOutlined className="mb-2 text-[22px] text-[#c93531]" />
+                  <Text className="block text-[13px] font-semibold text-[#c93531]">
+                    Click to upload or drag and drop
+                  </Text>
+                  <Text className="text-[12px] text-slate-400">
+                    PNG, JPG up to 5MB
+                  </Text>
+                </div>
+              </div>
+            </Upload.Dragger>
+          )}
+        </div>
+      </Modal>
+
+      <Modal
+        title="Insert table"
+        open={tableModalOpen}
+        onOk={() => void submitTable()}
+        onCancel={() => setTableModalOpen(false)}
         okText="Insert"
         destroyOnClose
       >
-        <Input
-          autoFocus
-          placeholder="https://example.com/image.png"
-          value={imageValue}
-          onChange={(event) => setImageValue(event.target.value)}
-          onPressEnter={insertImage}
-        />
+        <Form
+          form={tableForm}
+          layout="vertical"
+          requiredMark={false}
+          initialValues={{ rows: 2, columns: 2 }}
+        >
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Form.Item
+              name="rows"
+              label="Rows"
+              rules={[{ required: true, message: "Rows are required." }]}
+            >
+              <InputNumber min={1} max={20} className="w-full" />
+            </Form.Item>
+            <Form.Item
+              name="columns"
+              label="Columns"
+              rules={[{ required: true, message: "Columns are required." }]}
+            >
+              <InputNumber min={1} max={10} className="w-full" />
+            </Form.Item>
+          </div>
+        </Form>
       </Modal>
     </div>
+  );
+}
+
+function ToolbarButton({
+  label,
+  icon,
+  disabled,
+  onClick,
+}: {
+  label: string;
+  icon: ReactNode;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <Tooltip title={label}>
+      <Button
+        type="text"
+        size="small"
+        className="rich-text-editor-toolbar-button"
+        icon={icon}
+        disabled={disabled}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={onClick}
+        aria-label={label}
+      />
+    </Tooltip>
   );
 }
 

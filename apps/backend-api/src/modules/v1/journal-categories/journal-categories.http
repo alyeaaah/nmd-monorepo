@@ -1,0 +1,54 @@
+@baseUrl = http://localhost:4000
+@authToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6ImRlbW9AZXhhbXBsZS5jb20iLCJuYW1lIjoiRGVtbyBVc2VyIiwiaWF0IjoxNzkwMjAyMTIyLCJleHAiOjE3OTA4MDY5MjIsInN1YiI6IjBiMWZmOGU0LTAzMWMtNGI4Ny05ZmIyLWViMWU2MjhhZjAwYyJ9.CQlFyjEB6MXTqdQlTRb08nKVHoCDXkxSCiGvT2pK-A4
+@journalCategoryId = 1
+
+### List journal categories with filters
+GET {{baseUrl}}/api/v1/admin/journals/categories?q=cardio&status=true&page=1&pageSize=20
+Authorization: Bearer {{authToken}}
+
+### List inactive journal categories
+GET {{baseUrl}}/api/v1/admin/journals/categories?status=false
+Authorization: Bearer {{authToken}}
+
+### Journal form category options
+GET {{baseUrl}}/api/v1/admin/journals/categories/options?pageSize=50
+Authorization: Bearer {{authToken}}
+
+### Get journal category by id
+GET {{baseUrl}}/api/v1/admin/journals/categories/{{journalCategoryId}}
+Authorization: Bearer {{authToken}}
+
+### Create journal category
+POST {{baseUrl}}/api/v1/admin/journals/categories
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "name": "Cardiology",
+  "description": "Journal articles about cardiology",
+  "status": true
+}
+
+### Update journal category
+PUT {{baseUrl}}/api/v1/admin/journals/categories/{{journalCategoryId}}
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "name": "Cardiology",
+  "description": "Updated category description",
+  "status": true
+}
+
+### Patch journal category status
+PATCH {{baseUrl}}/api/v1/admin/journals/categories/{{journalCategoryId}}
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "status": false
+}
+
+### Delete journal category
+DELETE {{baseUrl}}/api/v1/admin/journals/categories/{{journalCategoryId}}
+Authorization: Bearer {{authToken}}

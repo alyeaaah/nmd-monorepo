@@ -18,6 +18,8 @@ export type NewsCategoryModel = Prisma.NewsCategoryGetPayload<object>;
 const DEFAULT_CATEGORY_LIST_QUERY: NewsCategoryListQuery = {
   page: 1,
   pageSize: 20,
+  sortBy: "createdAt",
+  sortOrder: "desc",
 };
 
 export class NewsCategoryServiceError extends Error {
@@ -75,6 +77,26 @@ function categoryWhere(query: NewsCategoryListQuery) {
   } satisfies Prisma.NewsCategoryWhereInput;
 }
 
+function categoryOrderBy(query: NewsCategoryListQuery) {
+  const direction = query.sortOrder ?? "desc";
+  if (query.sortBy === "name") {
+    return [
+      { name: direction },
+      { id: "asc" },
+    ] satisfies Prisma.NewsCategoryOrderByWithRelationInput[];
+  }
+  if (query.sortBy === "updatedAt") {
+    return [
+      { updatedAt: direction },
+      { id: direction },
+    ] satisfies Prisma.NewsCategoryOrderByWithRelationInput[];
+  }
+  return [
+    { createdAt: direction },
+    { id: direction },
+  ] satisfies Prisma.NewsCategoryOrderByWithRelationInput[];
+}
+
 export async function lockNewsCategoryForUpdate(
   tx: Prisma.TransactionClient,
   categoryId: string,
@@ -99,7 +121,28 @@ export const newsCategoriesService = {
     const [categories, total] = await Promise.all([
       prisma.newsCategory.findMany({
         where,
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        orderBy: categoryOrderBy(normalizedQuery),
+        skip: (normalizedQuery.page - 1) * normalizedQuery.pageSize,
+        take: normalizedQuery.pageSize,
+      }),
+      prisma.newsCategory.count({ where }),
+    ]);
+    return { categories, total };
+  },
+
+  async findPublicPage(
+    query: NewsCategoryListQuery = DEFAULT_CATEGORY_LIST_QUERY,
+  ): Promise<{ categories: NewsCategoryModel[]; total: number }> {
+    const normalizedQuery = {
+      ...DEFAULT_CATEGORY_LIST_QUERY,
+      ...query,
+      status: true,
+    };
+    const where = categoryWhere(normalizedQuery);
+    const [categories, total] = await Promise.all([
+      prisma.newsCategory.findMany({
+        where,
+        orderBy: categoryOrderBy(normalizedQuery),
         skip: (normalizedQuery.page - 1) * normalizedQuery.pageSize,
         take: normalizedQuery.pageSize,
       }),

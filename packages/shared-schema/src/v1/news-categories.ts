@@ -16,6 +16,8 @@ export const newsCategoryListQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
   q: z.string().trim().min(1).max(128).optional(),
+  sortBy: z.enum(["name", "createdAt", "updatedAt"]).default("createdAt"),
+  sortOrder: z.enum(["asc", "desc"]).default("desc"),
   status: z
     .preprocess((value) => {
       if (typeof value === "boolean") return value;
@@ -115,6 +117,18 @@ export const newsCategoriesApi = makeApi([
     path: "/api/v1/admin/news/categories/:id",
     alias: "deleteNewsCategory",
     response: dataResponseSchema(newsCategoryDtoSchema),
+  },
+]);
+
+export const publicNewsCategoriesApi = makeApi([
+  {
+    method: "get",
+    path: "/api/v1/public/news-categories",
+    alias: "listPublicNewsCategories",
+    parameters: [
+      { name: "query", type: "Query", schema: newsCategoryListQuerySchema },
+    ],
+    response: newsCategoryListResponseSchema,
   },
 ]);
 

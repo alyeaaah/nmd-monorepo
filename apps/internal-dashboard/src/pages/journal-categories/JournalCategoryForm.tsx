@@ -1,0 +1,220 @@
+import { ArrowLeftOutlined, SaveOutlined } from "@ant-design/icons";
+import { zodResolver } from "@hookform/resolvers/zod";
+import {
+  Alert,
+  Button,
+  Card,
+  Form,
+  Input,
+  Space,
+  Switch,
+  Typography,
+} from "antd";
+import { useEffect, useRef } from "react";
+import { Controller, useForm } from "react-hook-form";
+import type { JournalCategoryDto } from "@repo/shared-schema";
+import { toDashboardApiError } from "../../hooks/roles/apiError";
+import {
+  defaultJournalCategoryFormValues,
+  journalCategoryFormSchema,
+  valuesFromJournalCategory,
+  type JournalCategoryFormValues,
+} from "./journalCategoryFormSchema";
+
+const { Text } = Typography;
+
+type JournalCategoryFormProps = {
+  mode: "create" | "edit";
+  title: string;
+  initialCategory?: JournalCategoryDto;
+  returnPath: string;
+  isSubmitting: boolean;
+  submitError?: unknown;
+  onBack: () => void;
+  onCancel: () => void;
+  onSubmit: (values: JournalCategoryFormValues) => Promise<void> | void;
+};
+
+export function JournalCategoryForm({
+  mode,
+  title,
+  initialCategory,
+  returnPath,
+  isSubmitting,
+  submitError,
+  onBack,
+  onCancel,
+  onSubmit,
+}: JournalCategoryFormProps) {
+  const form = useForm<JournalCategoryFormValues>({
+    resolver: zodResolver(journalCategoryFormSchema),
+    defaultValues: valuesFromJournalCategory(initialCategory),
+    mode: "onBlur",
+    shouldFocusError: true,
+  });
+  const { control, formState, handleSubmit, reset } = form;
+  const hydratedCategoryId = useRef<string | null>(null);
+  const hydratedCategoryVersion = useRef<string | null>(null);
+  const apiError = submitError ? toDashboardApiError(submitError) : null;
+  const formDisabled = isSubmitting;
+
+  useEffect(() => {
+    if (!initialCategory) return;
+
+    const categoryIdChanged =
+      hydratedCategoryId.current !== initialCategory.id;
+    const categoryVersionChanged =
+      hydratedCategoryVersion.current !== initialCategory.updatedAt;
+
+    if (categoryIdChanged) {
+      reset(valuesFromJournalCategory(initialCategory));
+      hydratedCategoryId.current = initialCategory.id;
+      hydratedCategoryVersion.current = initialCategory.updatedAt;
+      return;
+    }
+
+    if (!categoryVersionChanged) return;
+    if (formState.isDirty) return;
+
+    reset(valuesFromJournalCategory(initialCategory));
+    hydratedCategoryVersion.current = initialCategory.updatedAt;
+  }, [formState.isDirty, initialCategory, reset]);
+
+  useEffect(() => {
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!formState.isDirty || isSubmitting) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [formState.isDirty, isSubmitting]);
+
+  const confirmIfDirty = (next: () => void) => {
+    if (
+      !formState.isDirty ||
+      window.confirm("Discard unsaved category changes?")
+    ) {
+      next();
+    }
+  };
+
+  const submit = handleSubmit(async (values) => {
+    try {
+      await onSubmit(values);
+    } catch {
+      // Server/validation errors are surfaced via the submitError prop.
+    }
+  });
+
+  return (
+    <Card
+      title={
+        <Space>
+          <Button
+            icon={<ArrowLeftOutlined />}
+            onClick={() => confirmIfDirty(onBack)}
+          />
+          <span>{title}</span>
+        </Space>
+      }
+      extra={
+        <Space>
+          <Button onClick={() => confirmIfDirty(onCancel)}>Cancel</Button>
+          <Button
+            type="primary"
+            icon={<SaveOutlined />}
+            loading={isSubmitting}
+            disabled={formDisabled}
+            onClick={() => void submit()}
+          >
+            Save
+          </Button>
+        </Space>
+      }
+    >
+      <div className="grid gap-6">
+        {apiError ? (
+          <Alert
+            type="error"
+            showIcon
+            message={apiError.message}
+            description={
+              apiError.kind === "schema"
+                ? "Please refresh and try again."
+                : undefined
+            }
+          />
+        ) : null}
+
+        <Form layout="vertical" className="grid max-w-[920px] gap-1">
+          <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_220px]">
+            <Controller
+              control={control}
+              name="name"
+              render={({ field, fieldState }) => (
+                <Form.Item
+                  label="Category Name"
+                  required
+                  validateStatus={fieldState.error ? "error" : undefined}
+                  help={fieldState.error?.message}
+                >
+                  <Input
+                    {...field}
+                    placeholder="Input category name"
+                    disabled={formDisabled}
+                  />
+                </Form.Item>
+              )}
+            />
+
+            <Controller
+              control={control}
+              name="status"
+              render={({ field }) => (
+                <Form.Item label="Status">
+                  <Space>
+                    <Switch
+                      checked={field.value}
+                      disabled={formDisabled}
+                      onChange={(checked) => field.onChange(checked)}
+                    />
+                    <span>{field.value ? "Active" : "Inactive"}</span>
+                  </Space>
+                </Form.Item>
+              )}
+            />
+          </div>
+
+          <Controller
+            control={control}
+            name="description"
+            render={({ field, fieldState }) => (
+              <Form.Item
+                label="Description"
+                validateStatus={fieldState.error ? "error" : undefined}
+                help={fieldState.error?.message}
+              >
+                <Input.TextArea
+                  {...field}
+                  rows={4}
+                  maxLength={255}
+                  showCount
+                  placeholder="Describe this category..."
+                  disabled={formDisabled}
+                />
+              </Form.Item>
+            )}
+          />
+        </Form>
+
+        {mode === "edit" ? (
+          <Text type="secondary" className="text-xs">
+            Saving will navigate back to the category list.
+          </Text>
+        ) : null}
+      </div>
+    </Card>
+  );
+}

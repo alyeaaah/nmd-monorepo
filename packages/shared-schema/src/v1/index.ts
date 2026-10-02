@@ -5,6 +5,8 @@ export * from "./users";
 export * from "./product-categories";
 export * from "./news-categories";
 export * from "./news";
+export * from "./journals";
+export * from "./journal-categories";
 export * from "./products";
 export * from "./media";
 
@@ -15,7 +17,9 @@ export {
   productCategoriesApi,
   publicProductCategoriesApi,
 } from "./product-categories";
-export { newsCategoriesApi } from "./news-categories";
-export { newsApi } from "./news";
+export { newsCategoriesApi, publicNewsCategoriesApi } from "./news-categories";
+export { newsApi, publicNewsApi } from "./news";
+export { journalApi } from "./journals";
+export { journalCategoryApi } from "./journal-categories";
 export { productsApi, publicProductsApi } from "./products";
 export { mediaApi } from "./media";

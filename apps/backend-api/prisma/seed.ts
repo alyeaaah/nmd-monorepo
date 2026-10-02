@@ -35,6 +35,18 @@ const permissions = [
   ["news_categories.create", "news_categories", "create"],
   ["news_categories.update", "news_categories", "update"],
   ["news_categories.delete", "news_categories", "delete"],
+  ["news.view", "news", "view"],
+  ["news.create", "news", "create"],
+  ["news.update", "news", "update"],
+  ["news.delete", "news", "delete"],
+  ["journals.view", "journals", "view"],
+  ["journals.create", "journals", "create"],
+  ["journals.update", "journals", "update"],
+  ["journals.delete", "journals", "delete"],
+  ["journal_categories.view", "journal_categories", "view"],
+  ["journal_categories.create", "journal_categories", "create"],
+  ["journal_categories.update", "journal_categories", "update"],
+  ["journal_categories.delete", "journal_categories", "delete"],
 ] as const;
 
 const superadminId = "7b6a2483-fb7a-4e2a-b3c9-78e4a5d99e57";

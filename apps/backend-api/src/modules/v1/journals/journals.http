@@ -1,0 +1,105 @@
+@baseUrl = http://localhost:4000
+@authToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6ImRlbW9AZXhhbXBsZS5jb20iLCJuYW1lIjoiRGVtbyBVc2VyIiwiaWF0IjoxNzkwMjAyMTIyLCJleHAiOjE3OTA4MDY5MjIsInN1YiI6IjBiMWZmOGU0LTAzMWMtNGI4Ny05ZmIyLWViMWU2MjhhZjAwYyJ9.CQlFyjEB6MXTqdQlTRb08nKVHoCDXkxSCiGvT2pK-A4
+@journalId = 1
+@journalCategoryId = 1
+
+### List journals
+GET {{baseUrl}}/api/v1/admin/journals?page=1&pageSize=20
+Authorization: Bearer {{authToken}}
+
+### List journals with filters
+GET {{baseUrl}}/api/v1/admin/journals?q=oncology&categoryId={{journalCategoryId}}&publicationStatus=DRAFT&page=1&pageSize=20
+Authorization: Bearer {{authToken}}
+
+### Get journal by id
+GET {{baseUrl}}/api/v1/admin/journals/{{journalId}}
+Authorization: Bearer {{authToken}}
+
+### Create journal draft
+POST {{baseUrl}}/api/v1/admin/journals
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "categoryId": "{{journalCategoryId}}",
+  "title": "Advances in Oncology: A Systematic Review",
+  "sourceUrl": "https://example.com/journals/advances-oncology",
+  "attachments": [{ "name": "advances-oncology.pdf" }],
+  "evidenceSummary": "<p>Summarize the strongest clinical and operational evidence for this journal.</p>",
+  "abstract": "<p>This abstract captures the article context, research method, and relevance for HCP readers.</p>",
+  "keyPoints": [{ "value": "Quality controls affect dispensing consistency." }],
+  "accessType": "METADATA_SUMMARY",
+  "authorName": "Dexa Nigeria Medical Affairs",
+  "publisher": "Dexa Nigeria",
+  "copyrightStatus": "LICENSED",
+  "lastReviewed": "2026-10-01T00:00:00.000Z",
+  "publicationStatus": "DRAFT"
+}
+
+### Create and publish journal
+POST {{baseUrl}}/api/v1/admin/journals
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "categoryId": "{{journalCategoryId}}",
+  "title": "Pharmaceutical quality from batch release to dispensing point",
+  "sourceUrl": "https://example.com/journals/pharmaceutical-quality",
+  "attachments": [{ "name": "pharmaceutical-quality.pdf" }],
+  "evidenceSummary": "<p>Summarize the strongest clinical and operational evidence for this journal.</p>",
+  "abstract": "<p>This abstract captures the article context, research method, and relevance for HCP readers.</p>",
+  "keyPoints": [{ "value": "Quality controls affect dispensing consistency." }],
+  "accessType": "OPEN_ACCESS",
+  "authorName": "Dexa Nigeria Medical Affairs",
+  "publisher": "Dexa Nigeria",
+  "copyrightStatus": "LICENSED",
+  "lastReviewed": "2026-10-01T00:00:00.000Z",
+  "publicationStatus": "PUBLISHED"
+}
+
+### Update journal as draft
+PUT {{baseUrl}}/api/v1/admin/journals/{{journalId}}
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "title": "Advances in Oncology: A Systematic Review",
+  "evidenceSummary": "<p>Updated draft evidence summary.</p>",
+  "abstract": "<p>Updated draft abstract.</p>",
+  "publicationStatus": "DRAFT",
+  "expectedUpdatedAt": "2026-10-01T06:00:00.000Z"
+}
+
+### Patch journal title
+PATCH {{baseUrl}}/api/v1/admin/journals/{{journalId}}
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "title": "Updated journal title"
+}
+
+### Publish journal
+POST {{baseUrl}}/api/v1/admin/journals/{{journalId}}/publish
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "categoryId": "{{journalCategoryId}}",
+  "title": "Pharmaceutical quality from batch release to dispensing point",
+  "sourceUrl": "https://example.com/journals/pharmaceutical-quality",
+  "attachments": [{ "name": "pharmaceutical-quality.pdf" }],
+  "evidenceSummary": "<p>Final published evidence summary.</p>",
+  "abstract": "<p>Final published abstract.</p>",
+  "keyPoints": [{ "value": "Quality controls affect dispensing consistency." }],
+  "accessType": "OPEN_ACCESS",
+  "authorName": "Dexa Nigeria Medical Affairs",
+  "publisher": "Dexa Nigeria",
+  "copyrightStatus": "LICENSED",
+  "lastReviewed": "2026-10-01T00:00:00.000Z",
+  "expectedUpdatedAt": "2026-10-01T06:00:00.000Z"
+}
+
+### Delete journal
+DELETE {{baseUrl}}/api/v1/admin/journals/{{journalId}}
+Authorization: Bearer {{authToken}}

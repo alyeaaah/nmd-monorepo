@@ -1,0 +1,157 @@
+import { makeApi } from "@zodios/core";
+import { z } from "zod";
+import { dataResponseSchema, isoDateStringSchema } from "../common";
+import { publicationStatusSchema } from "./products";
+import { journalCategoryOptionDtoSchema } from "./journal-categories";
+
+export const journalIdParamSchema = z
+  .string()
+  .regex(/^\d+$/, "Expected numeric id");
+
+export const journalAccessTypeSchema = z.enum([
+  "OPEN_ACCESS",
+  "HCP_ONLY",
+  "SUBSCRIPTION",
+  "METADATA_SUMMARY",
+]);
+
+export const journalCopyrightStatusSchema = z.enum([
+  "COPYRIGHTED",
+  "LICENSED",
+  "PUBLIC_DOMAIN",
+  "PERMISSION_GRANTED",
+]);
+
+export const journalAttachmentSchema = z.object({
+  id: z.string().optional(),
+  name: z.string().trim().min(1),
+  url: z.string().trim().min(1).optional(),
+  mimeType: z.string().trim().min(1).optional(),
+  sizeBytes: z.number().int().min(0).optional(),
+});
+
+export const journalKeyPointSchema = z.object({
+  value: z.string().trim().min(1, "Key point is required."),
+});
+
+export const journalListQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+  q: z.string().trim().min(1).max(128).optional(),
+  categoryId: journalIdParamSchema.optional(),
+  publicationStatus: publicationStatusSchema.optional(),
+});
+
+const journalBasePayloadSchema = z.object({
+  categoryId: journalIdParamSchema.nullable().optional(),
+  title: z.string().trim().min(1).max(255),
+  sourceUrl: z.string().trim().url().max(500),
+  attachments: z.array(journalAttachmentSchema).min(1).max(5),
+  evidenceSummary: z.string().trim().min(1),
+  abstract: z.string().trim().min(1),
+  keyPoints: z.array(journalKeyPointSchema).min(1).max(10),
+  accessType: journalAccessTypeSchema,
+  authorName: z.string().trim().min(1).max(160),
+  publisher: z.string().trim().min(1).max(160),
+  copyrightStatus: journalCopyrightStatusSchema,
+  lastReviewed: isoDateStringSchema,
+  publicationStatus: publicationStatusSchema.optional(),
+});
+
+export const createJournalRequestSchema = journalBasePayloadSchema;
+export const updateJournalRequestSchema = journalBasePayloadSchema
+  .partial()
+  .extend({ expectedUpdatedAt: isoDateStringSchema.optional() })
+  .refine(
+    (value) => Object.keys(value).length > 0,
+    "At least one field is required",
+  );
+export const publishJournalRequestSchema = journalBasePayloadSchema.extend({
+  expectedUpdatedAt: isoDateStringSchema.optional(),
+});
+
+export const journalDtoSchema = journalBasePayloadSchema.extend({
+  id: z.string(),
+  category: journalCategoryOptionDtoSchema.nullable(),
+  publicationStatus: publicationStatusSchema,
+  contentOwner: z.string().nullable(),
+  publishedAt: isoDateStringSchema.nullable(),
+  createdAt: isoDateStringSchema,
+  updatedAt: isoDateStringSchema,
+  deletedAt: isoDateStringSchema.nullable(),
+});
+
+export const journalListItemDtoSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  categoryId: z.string().nullable(),
+  category: journalCategoryOptionDtoSchema.nullable(),
+  accessType: journalAccessTypeSchema,
+  contentOwner: z.string().nullable(),
+  publicationStatus: publicationStatusSchema,
+  updatedAt: isoDateStringSchema,
+});
+
+export const journalListResponseSchema = z.object({
+  data: z.array(journalListItemDtoSchema),
+  meta: z.object({
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+    total: z.number().int().min(0),
+  }),
+});
+
+export const journalApi = makeApi([
+  {
+    method: "get",
+    path: "/api/v1/admin/journals",
+    alias: "listJournals",
+    parameters: [
+      { name: "query", type: "Query", schema: journalListQuerySchema },
+    ],
+    response: journalListResponseSchema,
+  },
+  {
+    method: "get",
+    path: "/api/v1/admin/journals/:id",
+    alias: "getJournal",
+    response: dataResponseSchema(journalDtoSchema),
+  },
+  {
+    method: "post",
+    path: "/api/v1/admin/journals",
+    alias: "createJournal",
+    parameters: [
+      { name: "body", type: "Body", schema: createJournalRequestSchema },
+    ],
+    response: dataResponseSchema(journalDtoSchema),
+  },
+  {
+    method: "put",
+    path: "/api/v1/admin/journals/:id",
+    alias: "updateJournal",
+    parameters: [
+      { name: "body", type: "Body", schema: updateJournalRequestSchema },
+    ],
+    response: dataResponseSchema(journalDtoSchema),
+  },
+  {
+    method: "delete",
+    path: "/api/v1/admin/journals/:id",
+    alias: "deleteJournal",
+    response: dataResponseSchema(journalDtoSchema),
+  },
+]);
+
+export type CreateJournalRequest = z.infer<typeof createJournalRequestSchema>;
+export type UpdateJournalRequest = z.infer<typeof updateJournalRequestSchema>;
+export type PublishJournalRequest = z.infer<typeof publishJournalRequestSchema>;
+export type JournalAccessType = z.infer<typeof journalAccessTypeSchema>;
+export type JournalCopyrightStatus = z.infer<
+  typeof journalCopyrightStatusSchema
+>;
+
+export type JournalListQuery = z.infer<typeof journalListQuerySchema>;
+export type JournalDto = z.infer<typeof journalDtoSchema>;
+export type JournalListItemDto = z.infer<typeof journalListItemDtoSchema>;
+export type JournalListResponse = z.infer<typeof journalListResponseSchema>;

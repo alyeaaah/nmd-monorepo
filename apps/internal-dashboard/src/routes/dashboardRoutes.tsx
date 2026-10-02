@@ -35,6 +35,12 @@ import { ProductCategoryEditPage } from "../pages/product-categories/ProductCate
 import { NewsCategoryListPage } from "../pages/news-categories/NewsCategoryListPage";
 import { NewsCategoryCreatePage } from "../pages/news-categories/NewsCategoryCreatePage";
 import { NewsCategoryEditPage } from "../pages/news-categories/NewsCategoryEditPage";
+import { JournalListPage } from "../pages/journals/JournalListPage";
+import { JournalCreatePage } from "../pages/journals/JournalCreatePage";
+import { JournalEditPage } from "../pages/journals/JournalEditPage";
+import { JournalCategoryListPage } from "../pages/journal-categories/JournalCategoryListPage";
+import { JournalCategoryCreatePage } from "../pages/journal-categories/JournalCategoryCreatePage";
+import { JournalCategoryEditPage } from "../pages/journal-categories/JournalCategoryEditPage";
 import { dashboardChildRouteItems } from "./dashboardRouteRegistry";
 
 export type DashboardRouteGroup =
@@ -236,10 +242,7 @@ export const dashboardRoutes = [
     permission: "journals.view",
     icon: <BookOutlined />,
     group: "Journal Management",
-    element: blankPage(
-      "Journals",
-      "Journal library management will appear here.",
-    ),
+    element: <JournalListPage />,
   },
   {
     path: "/journal-categories",
@@ -248,10 +251,7 @@ export const dashboardRoutes = [
     permission: "journal_categories.view",
     icon: <FolderOpenOutlined />,
     group: "Journal Management",
-    element: blankPage(
-      "Journal Categories",
-      "Manage journals library categories.",
-    ),
+    element: <JournalCategoryListPage />,
   },
   {
     path: "/premium-content",
@@ -295,6 +295,10 @@ const childRouteElements: Record<
   "/news/:id/edit": <NewsEditPage />,
   "/news-categories/create": <NewsCategoryCreatePage />,
   "/news-categories/:id/edit": <NewsCategoryEditPage />,
+  "/journals/create": <JournalCreatePage />,
+  "/journals/:id/edit": <JournalEditPage />,
+  "/journal-categories/create": <JournalCategoryCreatePage />,
+  "/journal-categories/:id/edit": <JournalCategoryEditPage />,
 };
 
 export const dashboardChildRoutes = dashboardChildRouteItems.map((route) => ({

@@ -27,6 +27,8 @@ export type NewsModel = Prisma.NewsGetPayload<{
 const DEFAULT_NEWS_LIST_QUERY: NewsListQuery = {
   page: 1,
   pageSize: 20,
+  sortBy: "createdAt",
+  sortOrder: "desc",
 };
 
 export class NewsServiceError extends Error {
@@ -82,6 +84,40 @@ function newsWhere(query: NewsListQuery) {
       ? { publicationStatus: query.publicationStatus }
       : {}),
   } satisfies Prisma.NewsWhereInput;
+}
+
+function publicNewsWhere(query: NewsListQuery) {
+  return {
+    ...newsWhere(query),
+    publicationStatus: "PUBLISHED",
+  } satisfies Prisma.NewsWhereInput;
+}
+
+function newsOrderBy(query: NewsListQuery) {
+  const direction = query.sortOrder ?? "desc";
+  if (query.sortBy === "title") {
+    return [
+      { title: direction },
+      { id: "asc" },
+    ] satisfies Prisma.NewsOrderByWithRelationInput[];
+  }
+  if (query.sortBy === "publishedAt") {
+    return [
+      { publishedAt: direction },
+      { createdAt: direction },
+      { id: direction },
+    ] satisfies Prisma.NewsOrderByWithRelationInput[];
+  }
+  if (query.sortBy === "updatedAt") {
+    return [
+      { updatedAt: direction },
+      { id: direction },
+    ] satisfies Prisma.NewsOrderByWithRelationInput[];
+  }
+  return [
+    { createdAt: direction },
+    { id: direction },
+  ] satisfies Prisma.NewsOrderByWithRelationInput[];
 }
 
 function newsData(input: UpdateNewsRequest | CreateNewsRequest) {
@@ -191,7 +227,26 @@ export const newsService = {
       prisma.news.findMany({
         where,
         include: newsInclude,
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        orderBy: newsOrderBy(normalizedQuery),
+        skip: (normalizedQuery.page - 1) * normalizedQuery.pageSize,
+        take: normalizedQuery.pageSize,
+      }),
+      prisma.news.count({ where }),
+    ]);
+    return { news, total };
+  },
+
+  async findPublicPage(
+    query: NewsListQuery = DEFAULT_NEWS_LIST_QUERY,
+  ): Promise<{ news: NewsModel[]; total: number }> {
+    const normalizedQuery = { ...DEFAULT_NEWS_LIST_QUERY, ...query };
+    const where = publicNewsWhere(normalizedQuery);
+
+    const [news, total] = await Promise.all([
+      prisma.news.findMany({
+        where,
+        include: newsInclude,
+        orderBy: newsOrderBy(normalizedQuery),
         skip: (normalizedQuery.page - 1) * normalizedQuery.pageSize,
         take: normalizedQuery.pageSize,
       }),
@@ -203,6 +258,17 @@ export const newsService = {
   findById(id: string): Promise<NewsModel | null> {
     return prisma.news.findFirst({
       where: { id: parseNewsCategoryId(id), deletedAt: null },
+      include: newsInclude,
+    });
+  },
+
+  findPublicById(id: string): Promise<NewsModel | null> {
+    return prisma.news.findFirst({
+      where: {
+        id: parseNewsCategoryId(id),
+        deletedAt: null,
+        publicationStatus: "PUBLISHED",
+      },
       include: newsInclude,
     });
   },
