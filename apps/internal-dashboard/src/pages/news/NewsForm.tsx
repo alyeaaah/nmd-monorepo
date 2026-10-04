@@ -2,7 +2,6 @@ import {
   ArrowLeftOutlined,
   DeleteOutlined,
   PictureOutlined,
-  UploadOutlined,
 } from "@ant-design/icons";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -15,13 +14,12 @@ import {
   Space,
   Tag,
   Typography,
-  Upload,
 } from "antd";
-import type { UploadProps } from "antd";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import type { NewsCategoryOptionDto, NewsDto } from "@repo/shared-schema/v1";
 import { RichTextEditor } from "../../components/RichTextEditor";
+import { FileUploadDropzone } from "../../components/upload/FileUploadDropzone";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
 import {
   toUploadImageError,
@@ -287,18 +285,6 @@ export function NewsForm({
     });
   };
 
-  const uploadProps: UploadProps = {
-    accept: "image/png,image/jpeg",
-    multiple: false,
-    disabled: formDisabled,
-    fileList: [],
-    showUploadList: false,
-    beforeUpload: (file) => {
-      startUpload(file);
-      return Upload.LIST_IGNORE;
-    },
-  };
-
   const categorySelectOptions = (categoryItems as NewsCategoryOptionDto[]).map(
     (category) => ({
       value: category.id,
@@ -454,22 +440,14 @@ export function NewsForm({
                       ) : null}
                     </div>
                   ) : (
-                    <Upload.Dragger
-                      {...uploadProps}
-                      className="product-image-uploader product-image-uploader-wide"
-                    >
-                      <div className="grid min-h-[112px] place-items-center text-center">
-                        <div>
-                          <UploadOutlined className="mb-2 text-[22px] text-[#c93531]" />
-                          <Text className="block text-[13px] font-semibold text-[#c93531]">
-                            Click to upload or drag and drop
-                          </Text>
-                          <Text className="text-[12px] text-slate-400">
-                            PNG, JPG up to 5MB
-                          </Text>
-                        </div>
-                      </div>
-                    </Upload.Dragger>
+                    <FileUploadDropzone
+                      accept="image/png,image/jpeg"
+                      disabled={formDisabled}
+                      hint="PNG, JPG up to 5MB"
+                      onFilesSelected={([file]) => {
+                        if (file) startUpload(file);
+                      }}
+                    />
                   )}
                 </Form.Item>
               )}
@@ -531,6 +509,27 @@ export function NewsForm({
                     value={field.value ?? ""}
                     disabled={formDisabled}
                     placeholder="Input author name"
+                  />
+                </Form.Item>
+              )}
+            />
+            <Controller
+              control={control}
+              name="metaDescription"
+              render={({ field, fieldState }) => (
+                <Form.Item
+                  label="Meta Description"
+                  validateStatus={fieldState.error ? "error" : undefined}
+                  help={fieldState.error?.message}
+                >
+                  <Input.TextArea
+                    {...field}
+                    value={field.value ?? ""}
+                    disabled={formDisabled}
+                    rows={3}
+                    maxLength={300}
+                    showCount
+                    placeholder="Short description used for search engines and social sharing"
                   />
                 </Form.Item>
               )}

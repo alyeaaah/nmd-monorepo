@@ -30,6 +30,9 @@ export const newsFormSchema = z.object({
   content: z
     .preprocess(nullishText, z.string().trim().nullable().optional())
     .transform((value) => value ?? null),
+  metaDescription: z
+    .preprocess(nullishText, z.string().trim().max(300).nullable().optional())
+    .transform((value) => value ?? null),
 });
 
 export const newsPublishFormSchema = newsFormSchema.extend({
@@ -50,6 +53,7 @@ export const defaultNewsFormValues: NewsFormValues = {
   thumbnailUrl: null,
   thumbnailPublicId: null,
   content: null,
+  metaDescription: null,
 };
 
 export function valuesFromNews(news?: NewsDto): NewsFormValues {
@@ -61,6 +65,7 @@ export function valuesFromNews(news?: NewsDto): NewsFormValues {
     thumbnailUrl: news.thumbnailUrl,
     thumbnailPublicId: news.thumbnailPublicId,
     content: news.content,
+    metaDescription: news.metaDescription,
   };
 }
 

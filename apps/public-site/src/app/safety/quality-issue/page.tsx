@@ -7,13 +7,36 @@ export default function QualityIssuePage() {
       title="Submit a product complaint."
       description="Raise a concern about the quality, packaging, or condition of a Dexa product supplied in Nigeria, including suspected counterfeit product."
       tone="brand"
+      submission={{ kind: "report", type: "quality-issue" }}
       fields={[
-        { label: "Full name", placeholder: "Your name" },
-        { label: "Email", placeholder: "you@example.com" },
-        { label: "Phone (optional)", placeholder: "+234 123 456 7890", wide: true },
-        { label: "Product name", placeholder: "Affected product", wide: true },
-        { label: "Batch / lot number (if known)", placeholder: "Input number", wide: true },
-        { label: "Description of suspected reaction", placeholder: "Onset, duration, severity, action taken...", wide: true, textarea: true }
+        { name: "fullName", label: "Full name", placeholder: "Your name" },
+        { name: "email", label: "Email", placeholder: "you@example.com" },
+        {
+          name: "phone",
+          label: "Phone (optional)",
+          placeholder: "+234 123 456 7890",
+          wide: true,
+        },
+        {
+          name: "productName",
+          label: "Product name",
+          placeholder: "Affected product",
+          wide: true,
+        },
+        {
+          name: "batchNumber",
+          label: "Batch / lot number (if known)",
+          placeholder: "Input number",
+          wide: true,
+        },
+        {
+          name: "description",
+          label: "Description of issue",
+          placeholder:
+            "Packaging, appearance, quality concern, or counterfeit suspicion...",
+          wide: true,
+          textarea: true,
+        },
       ]}
     />
   );

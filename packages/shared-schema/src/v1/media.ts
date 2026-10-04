@@ -26,6 +26,16 @@ export const mediaApi = makeApi([
     parameters: [],
     response: uploadMediaResponseSchema,
   },
+  {
+    method: "post",
+    path: "/api/v1/admin/media/medical-attachments",
+    alias: "uploadMedicalAttachment",
+    description:
+      "Upload a medical information attachment (PNG, JPEG, PDF, DOC, DOCX, TXT, or CSV, <=5MB). Multipart form-data with a single `file` field.",
+    requestFormat: "form-data",
+    parameters: [],
+    response: uploadMediaResponseSchema,
+  },
 ]);
 
 export type MediaAssetIdParam = z.infer<typeof mediaAssetIdParamSchema>;

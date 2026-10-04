@@ -36,43 +36,62 @@ enum journal_copyright_status_enum {
   PERMISSION_GRANTED
 }
 
+enum safety_report_type_enum {
+  side_effect   @map("side-effect")
+  quality_issue @map("quality-issue")
+}
+
+enum safety_report_status_enum {
+  new
+  in_progress @map("in-progress")
+  closed
+}
+
+enum safety_medical_status_enum {
+  new
+  responded
+  awaiting_response @map("awaiting-response")
+}
+
 model User {
-  id                   String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  email                String        @unique(map: "IDX_users_email") @db.VarChar(255)
-  name                 String        @db.VarChar(255)
-  avatarUrl            String?       @db.VarChar(512) @map("avatarUrl")
-  passwordHash         String?       @db.VarChar(255) @map("passwordHash")
-  authProvider         String        @default("credentials") @db.VarChar(32) @map("authProvider")
-  googleId             String?       @db.VarChar(255) @map("googleId")
-  passwordResetTokenHash String?     @db.VarChar(255) @map("passwordResetTokenHash")
-  passwordResetExpiresAt DateTime?   @db.Timestamp(6) @map("passwordResetExpiresAt")
-  emailVerifiedAt      DateTime?     @db.Timestamp(6) @map("emailVerifiedAt")
-  createdAt            DateTime      @default(now()) @db.Timestamp(6) @map("created_at")
-  updatedAt            DateTime      @default(now()) @db.Timestamp(6) @map("updated_at")
-  roles                UserRole[]
-  staffProfile         StaffProfile?
+  id                     String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email                  String            @unique(map: "IDX_users_email") @db.VarChar(255)
+  name                   String            @db.VarChar(255)
+  avatarUrl              String?           @map("avatarUrl") @db.VarChar(512)
+  passwordHash           String?           @map("passwordHash") @db.VarChar(255)
+  authProvider           String            @default("credentials") @map("authProvider") @db.VarChar(32)
+  googleId               String?           @map("googleId") @db.VarChar(255)
+  passwordResetTokenHash String?           @map("passwordResetTokenHash") @db.VarChar(255)
+  passwordResetExpiresAt DateTime?         @map("passwordResetExpiresAt") @db.Timestamp(6)
+  emailVerifiedAt        DateTime?         @map("emailVerifiedAt") @db.Timestamp(6)
+  createdAt              DateTime          @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt              DateTime          @default(now()) @map("updated_at") @db.Timestamp(6)
+  roles                  UserRole[]
+  staffProfile           StaffProfile?
+  safetyReportLogs       SafetyReportLog[]
+  safetyMedicalMessages   SafetyReportMedicalConversation[]
 
   @@index([googleId], map: "IDX_users_google_id")
   @@map("users")
 }
 
 model StaffProfile {
-  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId                String   @unique(map: "UQ_staff_profiles_user_id") @db.Uuid @map("user_id")
-  phone                 String?  @db.VarChar(32)
-  isEnabled             Boolean  @default(true) @map("is_enabled")
-  onboardingState       String   @default("waiting") @db.VarChar(16) @map("onboarding_state")
-  invitedAt             DateTime? @db.Timestamp(6) @map("invited_at")
-  invitationTokenHash   String?  @db.VarChar(64) @map("invitation_token_hash")
-  invitationExpiresAt   DateTime? @db.Timestamp(6) @map("invitation_expires_at")
-  invitationConsumedAt  DateTime? @db.Timestamp(6) @map("invitation_consumed_at")
-  acceptedAt            DateTime? @db.Timestamp(6) @map("accepted_at")
-  disabledAt            DateTime? @db.Timestamp(6) @map("disabled_at")
-  removedAt             DateTime? @db.Timestamp(6) @map("removed_at")
-  removalReason         String?  @map("removal_reason")
-  createdAt             DateTime @default(now()) @db.Timestamp(6) @map("created_at")
-  updatedAt             DateTime @default(now()) @db.Timestamp(6) @map("updated_at")
-  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade, map: "FK_staff_profiles_user_id")
+  id                   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId               String    @unique(map: "UQ_staff_profiles_user_id") @map("user_id") @db.Uuid
+  phone                String?   @db.VarChar(32)
+  isEnabled            Boolean   @default(true) @map("is_enabled")
+  onboardingState      String    @default("waiting") @map("onboarding_state") @db.VarChar(16)
+  invitedAt            DateTime? @map("invited_at") @db.Timestamp(6)
+  invitationTokenHash  String?   @map("invitation_token_hash") @db.VarChar(64)
+  invitationExpiresAt  DateTime? @map("invitation_expires_at") @db.Timestamp(6)
+  invitationConsumedAt DateTime? @map("invitation_consumed_at") @db.Timestamp(6)
+  acceptedAt           DateTime? @map("accepted_at") @db.Timestamp(6)
+  disabledAt           DateTime? @map("disabled_at") @db.Timestamp(6)
+  removedAt            DateTime? @map("removed_at") @db.Timestamp(6)
+  removalReason        String?   @map("removal_reason")
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt            DateTime  @default(now()) @map("updated_at") @db.Timestamp(6)
+  user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade, map: "FK_staff_profiles_user_id")
 
   @@index([userId], map: "IDX_staff_profiles_user_id")
   @@index([onboardingState], map: "IDX_staff_profiles_onboarding_state")
@@ -87,8 +106,8 @@ model Role {
   description     String?
   isActive        Boolean          @default(true) @map("is_active")
   isSystem        Boolean          @default(false) @map("is_system")
-  createdAt       DateTime         @default(now()) @db.Timestamp(6) @map("created_at")
-  updatedAt       DateTime         @default(now()) @db.Timestamp(6) @map("updated_at")
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt       DateTime         @default(now()) @map("updated_at") @db.Timestamp(6)
   users           UserRole[]
   rolePermissions RolePermission[]
 
@@ -106,8 +125,8 @@ model Permission {
 }
 
 model UserRole {
-  userId String @db.Uuid @map("user_id")
-  roleId String @db.Uuid @map("role_id")
+  userId String @map("user_id") @db.Uuid
+  roleId String @map("role_id") @db.Uuid
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade, map: "FK_user_roles_user_id")
   role   Role   @relation(fields: [roleId], references: [id], onDelete: Cascade, map: "FK_user_roles_role_id")
 
@@ -118,8 +137,8 @@ model UserRole {
 }
 
 model RolePermission {
-  roleId         String     @db.Uuid @map("role_id")
-  permissionCode String     @db.VarChar(100) @map("permission_code")
+  roleId         String     @map("role_id") @db.Uuid
+  permissionCode String     @map("permission_code") @db.VarChar(100)
   role           Role       @relation(fields: [roleId], references: [id], onDelete: Cascade, map: "FK_role_permissions_role_id")
   permission     Permission @relation(fields: [permissionCode], references: [code], onDelete: Restrict, map: "FK_role_permissions_permission_code")
 
@@ -133,9 +152,9 @@ model ProductCategory {
   name        String    @db.VarChar(48)
   description String?
   status      Boolean   @default(true)
-  createdAt   DateTime  @default(now()) @db.Timestamptz(6) @map("created_at")
-  updatedAt   DateTime  @default(now()) @db.Timestamptz(6) @map("updated_at")
-  deletedAt   DateTime? @db.Timestamptz(6) @map("deleted_at")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
   products    Product[]
 
   @@index([deletedAt], map: "idx_product_categories_deleted_at")
@@ -143,13 +162,13 @@ model ProductCategory {
 }
 
 model NewsCategory {
-  id          BigInt   @id @default(autoincrement())
-  name        String   @db.VarChar(48)
+  id          BigInt    @id @default(autoincrement())
+  name        String    @db.VarChar(48)
   description String?
-  status      Boolean  @default(true)
-  createdAt   DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
-  updatedAt   DateTime @default(now()) @db.Timestamptz(6) @map("updated_at")
-  deletedAt   DateTime? @db.Timestamptz(6) @map("deleted_at")
+  status      Boolean   @default(true)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
   news        News[]
 
   @@index([deletedAt], map: "idx_news_categories_deleted_at")
@@ -157,19 +176,20 @@ model NewsCategory {
 }
 
 model News {
-  id                 BigInt                  @id @default(autoincrement())
-  categoryId         BigInt?                 @map("category_id")
-  title              String                  @db.VarChar(255)
-  author             String?                 @db.VarChar(120)
-  thumbnailUrl       String?                 @map("thumbnail_url")
-  thumbnailPublicId  String?                 @db.VarChar(255) @map("thumbnail_public_id")
-  content            String?
-  publicationStatus  publication_status_enum @default(DRAFT) @map("publication_status")
-  publishedAt        DateTime?               @db.Timestamptz(6) @map("published_at")
-  createdAt          DateTime                @default(now()) @db.Timestamptz(6) @map("created_at")
-  updatedAt          DateTime                @default(now()) @db.Timestamptz(6) @map("updated_at")
-  deletedAt          DateTime?               @db.Timestamptz(6) @map("deleted_at")
-  category           NewsCategory?           @relation(fields: [categoryId], references: [id], onDelete: SetNull, map: "fk_news_category")
+  id                BigInt                  @id @default(autoincrement())
+  categoryId        BigInt?                 @map("category_id")
+  title             String                  @db.VarChar(255)
+  author            String?                 @db.VarChar(120)
+  thumbnailUrl      String?                 @map("thumbnail_url")
+  thumbnailPublicId String?                 @map("thumbnail_public_id") @db.VarChar(255)
+  content           String?
+  metaDescription   String?                 @map("meta_description") @db.VarChar(300)
+  publicationStatus publication_status_enum @default(DRAFT) @map("publication_status")
+  publishedAt       DateTime?               @map("published_at") @db.Timestamptz(6)
+  createdAt         DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime                @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt         DateTime?               @map("deleted_at") @db.Timestamptz(6)
+  category          NewsCategory?           @relation(fields: [categoryId], references: [id], onDelete: SetNull, map: "fk_news_category")
 
   @@index([categoryId], map: "idx_news_category")
   @@index([deletedAt], map: "idx_news_deleted_at")
@@ -178,23 +198,23 @@ model News {
 }
 
 model Product {
-  id                BigInt                   @id @default(autoincrement())
-  categoryId        BigInt?                  @map("category_id")
-  name              String                   @db.VarChar(255)
-  dosageForm        dosage_form_enum?        @map("dosage_form")
-  isActive          Boolean                  @default(true) @map("is_active")
-  publicationStatus publication_status_enum   @default(DRAFT) @map("publication_status")
-  publishedAt       DateTime?                @db.Timestamptz(6) @map("published_at")
+  id                BigInt                  @id @default(autoincrement())
+  categoryId        BigInt?                 @map("category_id")
+  name              String                  @db.VarChar(255)
+  dosageForm        dosage_form_enum?       @map("dosage_form")
+  isActive          Boolean                 @default(true) @map("is_active")
+  publicationStatus publication_status_enum @default(DRAFT) @map("publication_status")
+  publishedAt       DateTime?               @map("published_at") @db.Timestamptz(6)
   indication        String?
   composition       String?
-  package           String?                  @db.VarChar(255)
-  flavour           String?                  @db.VarChar(100)
-  atcClassification String?                  @db.VarChar(50) @map("atc_classification")
-  dosages           Json                     @default("[]") @db.JsonB
-  createdAt         DateTime                 @default(now()) @db.Timestamptz(6) @map("created_at")
-  updatedAt         DateTime                 @default(now()) @db.Timestamptz(6) @map("updated_at")
-  deletedAt         DateTime?                @db.Timestamptz(6) @map("deleted_at")
-  category          ProductCategory?         @relation(fields: [categoryId], references: [id], onDelete: SetNull, map: "fk_products_category")
+  package           String?                 @db.VarChar(255)
+  flavour           String?                 @db.VarChar(100)
+  atcClassification String?                 @map("atc_classification") @db.VarChar(50)
+  dosages           Json                    @default("[]") @db.JsonB
+  createdAt         DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime                @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt         DateTime?               @map("deleted_at") @db.Timestamptz(6)
+  category          ProductCategory?        @relation(fields: [categoryId], references: [id], onDelete: SetNull, map: "fk_products_category")
   images            ProductImage[]
   warnings          ProductWarning[]
 
@@ -208,10 +228,10 @@ model ProductImage {
   id        BigInt   @id @default(autoincrement())
   productId BigInt   @map("product_id")
   imageUrl  String?  @map("image_url")
-  publicId  String?  @db.VarChar(255) @map("public_id")
+  publicId  String?  @map("public_id") @db.VarChar(255)
   isPrimary Boolean  @default(false) @map("is_primary")
   sortOrder Int      @default(0) @map("sort_order")
-  createdAt DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@index([productId], map: "idx_product_images_product")
@@ -221,11 +241,11 @@ model ProductImage {
 model ProductWarning {
   id          BigInt               @id @default(autoincrement())
   productId   BigInt               @map("product_id")
-  labelTitle  String?              @db.VarChar(100) @map("label_title")
+  labelTitle  String?              @map("label_title") @db.VarChar(100)
   status      warning_status_enum?
   description String?
   sortOrder   Int                  @default(0) @map("sort_order")
-  createdAt   DateTime             @default(now()) @db.Timestamptz(6) @map("created_at")
+  createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
   product     Product              @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@index([productId], map: "idx_product_warnings_product")
@@ -237,9 +257,9 @@ model JournalCategory {
   name        String    @db.VarChar(48)
   description String?
   status      Boolean   @default(true)
-  createdAt   DateTime  @default(now()) @db.Timestamptz(6) @map("created_at")
-  updatedAt   DateTime  @default(now()) @db.Timestamptz(6) @map("updated_at")
-  deletedAt   DateTime? @db.Timestamptz(6) @map("deleted_at")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
   journals    Journal[]
 
   @@index([deletedAt], map: "idx_journal_categories_deleted_at")
@@ -250,25 +270,103 @@ model Journal {
   id                BigInt                        @id @default(autoincrement())
   categoryId        BigInt?                       @map("category_id")
   title             String                        @db.VarChar(255)
-  sourceUrl         String                        @db.VarChar(500) @map("source_url")
+  sourceUrl         String                        @map("source_url") @db.VarChar(500)
   attachments       Json                          @default("[]") @db.JsonB
   evidenceSummary   String                        @map("evidence_summary")
   abstract          String
-  keyPoints         Json                          @default("[]") @db.JsonB @map("key_points")
+  keyPoints         Json                          @default("[]") @map("key_points") @db.JsonB
   accessType        journal_access_type_enum      @map("access_type")
-  authorName        String                        @db.VarChar(160) @map("author_name")
+  authorName        String                        @map("author_name") @db.VarChar(160)
   publisher         String                        @db.VarChar(160)
   copyrightStatus   journal_copyright_status_enum @map("copyright_status")
-  lastReviewed      DateTime                      @db.Timestamptz(6) @map("last_reviewed")
+  lastReviewed      DateTime                      @map("last_reviewed") @db.Timestamptz(6)
   publicationStatus publication_status_enum       @default(DRAFT) @map("publication_status")
-  publishedAt       DateTime?                     @db.Timestamptz(6) @map("published_at")
-  createdAt         DateTime                      @default(now()) @db.Timestamptz(6) @map("created_at")
-  updatedAt         DateTime                      @default(now()) @db.Timestamptz(6) @map("updated_at")
-  deletedAt         DateTime?                     @db.Timestamptz(6) @map("deleted_at")
+  publishedAt       DateTime?                     @map("published_at") @db.Timestamptz(6)
+  createdAt         DateTime                      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime                      @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt         DateTime?                     @map("deleted_at") @db.Timestamptz(6)
   category          JournalCategory?              @relation(fields: [categoryId], references: [id], onDelete: SetNull, map: "fk_journals_category")
 
   @@index([categoryId], map: "idx_journals_category")
   @@index([deletedAt], map: "idx_journals_deleted_at")
   @@index([publicationStatus], map: "idx_journals_publication_status")
   @@map("journals")
+}
+
+model SafetyReport {
+  id           BigInt                    @id @default(autoincrement())
+  type         safety_report_type_enum
+  status       safety_report_status_enum @default(new)
+  reporterType String?                   @map("reporter_type") @db.VarChar(80)
+  fullName     String                    @map("full_name") @db.VarChar(160)
+  email        String                    @db.VarChar(255)
+  phone        String?                   @db.VarChar(64)
+  productName  String                    @map("product_name") @db.VarChar(255)
+  batchNumber  String?                   @map("batch_number") @db.VarChar(120)
+  description  String
+  consent      Boolean                   @default(true)
+  createdAt    DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime                  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  logs         SafetyReportLog[]
+
+  @@index([type], map: "idx_safety_reports_type")
+  @@index([status], map: "idx_safety_reports_status")
+  @@index([createdAt], map: "idx_safety_reports_created_at")
+  @@map("safety-reports")
+}
+
+model SafetyReportLog {
+  id             BigInt                     @id @default(autoincrement())
+  safetyReportId BigInt                     @map("safety_report_id")
+  fromStatus     safety_report_status_enum? @map("from_status")
+  toStatus       safety_report_status_enum  @map("to_status")
+  note           String?
+  actorId        String?                    @map("actor_id") @db.Uuid
+  actorName      String?                    @map("actor_name") @db.VarChar(255)
+  createdAt      DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  report         SafetyReport               @relation(fields: [safetyReportId], references: [id], onDelete: Cascade, map: "fk_safety_reports_logs_report")
+  actor          User?                      @relation(fields: [actorId], references: [id], onDelete: SetNull, map: "fk_safety_reports_logs_actor")
+
+  @@index([safetyReportId], map: "idx_safety_reports_logs_report")
+  @@index([actorId], map: "idx_safety_reports_logs_actor")
+  @@index([createdAt], map: "idx_safety_reports_logs_created_at")
+  @@map("safety-reports-logs")
+}
+
+model SafetyReportMedical {
+  id           BigInt                     @id @default(autoincrement())
+  status       safety_medical_status_enum @default(new)
+  reporterType String?                    @map("reporter_type") @db.VarChar(80)
+  fullName     String                     @map("full_name") @db.VarChar(160)
+  email        String                     @db.VarChar(255)
+  phone        String?                    @db.VarChar(64)
+  productName  String?                    @map("product_name") @db.VarChar(255)
+  question     String
+  consent      Boolean                    @default(true)
+  createdAt    DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime                   @default(now()) @map("updated_at") @db.Timestamptz(6)
+  conversations SafetyReportMedicalConversation[]
+
+  @@index([status], map: "idx_safety_reports_medical_status")
+  @@index([createdAt], map: "idx_safety_reports_medical_created_at")
+  @@map("safety-reports-medical")
+}
+
+model SafetyReportMedicalConversation {
+  id              BigInt              @id @default(autoincrement())
+  medicalReportId BigInt              @map("medical_report_id")
+  senderType      String              @map("sender_type") @db.VarChar(32)
+  senderName      String              @map("sender_name") @db.VarChar(255)
+  senderEmail     String?             @map("sender_email") @db.VarChar(255)
+  message         String
+  attachmentUrls  Json                @default("[]") @map("attachment_urls") @db.JsonB
+  actorId         String?             @map("actor_id") @db.Uuid
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  medicalReport   SafetyReportMedical @relation(fields: [medicalReportId], references: [id], onDelete: Cascade, map: "fk_safety_reports_medical_conversation_report")
+  actor           User?               @relation(fields: [actorId], references: [id], onDelete: SetNull, map: "fk_safety_reports_medical_conversation_actor")
+
+  @@index([medicalReportId], map: "idx_safety_reports_medical_conversation_report")
+  @@index([actorId], map: "idx_safety_reports_medical_conversation_actor")
+  @@index([createdAt], map: "idx_safety_reports_medical_conversation_created_at")
+  @@map("safety-reports-medical-conversation")
 }

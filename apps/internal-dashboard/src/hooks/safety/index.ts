@@ -1,0 +1,181 @@
+import { useMemo } from "react";
+import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
+import { ZodiosHooks } from "@zodios/react";
+import type {
+  SafetyMedicalListQuery,
+  SafetyReportListQuery,
+} from "@repo/shared-schema/v1";
+import { createAuthenticatedZodiosClient } from "../../lib/apiClient";
+import { SafetyReportsApiEndpoints } from "./endpoints";
+
+export const SafetyReportsApiClient = createAuthenticatedZodiosClient(
+  SafetyReportsApiEndpoints,
+);
+export const SafetyReportsApiHooks = new ZodiosHooks(
+  "safety-reports",
+  SafetyReportsApiClient,
+);
+
+export const safetyReportKeys = {
+  lists: () => SafetyReportsApiHooks.getKeyByAlias("listSafetyReports"),
+  list: (query: SafetyReportListQuery) =>
+    SafetyReportsApiHooks.getKeyByAlias("listSafetyReports", {
+      queries: query,
+    }),
+  detail: (id: string) =>
+    SafetyReportsApiHooks.getKeyByAlias("getSafetyReport", { params: { id } }),
+  medicalLists: () => SafetyReportsApiHooks.getKeyByAlias("listSafetyMedical"),
+  medicalList: (query: SafetyMedicalListQuery) =>
+    SafetyReportsApiHooks.getKeyByAlias("listSafetyMedical", {
+      queries: query,
+    }),
+  medicalDetail: (id: string) =>
+    SafetyReportsApiHooks.getKeyByAlias("getSafetyMedical", {
+      params: { id },
+    }),
+};
+
+export function normalizeSafetyReportListQuery(
+  query: Partial<SafetyReportListQuery> & Pick<SafetyReportListQuery, "type">,
+): SafetyReportListQuery {
+  return {
+    type: query.type,
+    page: query.page ?? 1,
+    pageSize: query.pageSize ?? 20,
+    sortBy: query.sortBy ?? "createdAt",
+    sortOrder: query.sortOrder ?? "desc",
+    ...(query.q ? { q: query.q } : {}),
+    ...(query.status ? { status: query.status } : {}),
+  };
+}
+
+export function useSafetyReportList(
+  query: Partial<SafetyReportListQuery> & Pick<SafetyReportListQuery, "type">,
+) {
+  const normalizedQuery = useMemo(
+    () => normalizeSafetyReportListQuery(query),
+    [
+      query.page,
+      query.pageSize,
+      query.q,
+      query.sortBy,
+      query.sortOrder,
+      query.status,
+      query.type,
+    ],
+  );
+
+  return SafetyReportsApiHooks.useListSafetyReports(
+    { queries: normalizedQuery },
+    { keepPreviousData: false },
+  );
+}
+
+export function normalizeSafetyMedicalListQuery(
+  query: Partial<SafetyMedicalListQuery> = {},
+): SafetyMedicalListQuery {
+  return {
+    page: query.page ?? 1,
+    pageSize: query.pageSize ?? 20,
+    sortBy: query.sortBy ?? "createdAt",
+    sortOrder: query.sortOrder ?? "desc",
+    ...(query.q ? { q: query.q } : {}),
+    ...(query.status ? { status: query.status } : {}),
+  };
+}
+
+export function useSafetyMedicalList(
+  query: Partial<SafetyMedicalListQuery> = {},
+) {
+  const normalizedQuery = useMemo(
+    () => normalizeSafetyMedicalListQuery(query),
+    [
+      query.page,
+      query.pageSize,
+      query.q,
+      query.sortBy,
+      query.sortOrder,
+      query.status,
+    ],
+  );
+
+  return SafetyReportsApiHooks.useListSafetyMedical(
+    { queries: normalizedQuery },
+    { keepPreviousData: false },
+  );
+}
+
+export function useSafetyMedicalDetail(id?: string) {
+  return SafetyReportsApiHooks.useGetSafetyMedical(
+    { params: { id: id ?? "0" } },
+    { enabled: Boolean(id) },
+  );
+}
+
+export function useSendSafetyMedicalResponse(id: string) {
+  return SafetyReportsApiHooks.useSendSafetyMedicalResponse({
+    params: { id },
+  });
+}
+
+export function useSafetyReportDetail(id?: string) {
+  return SafetyReportsApiHooks.useGetSafetyReport(
+    { params: { id: id ?? "0" } },
+    { enabled: Boolean(id) },
+  );
+}
+
+export function useUpdateSafetyReport(id: string) {
+  return SafetyReportsApiHooks.useUpdateSafetyReport({ params: { id } });
+}
+
+export function useChangeSafetyReportStatus(id: string) {
+  return SafetyReportsApiHooks.useChangeSafetyReportStatus({ params: { id } });
+}
+
+function isSafetyReportQueryPath(queryKey: QueryKey, path: string) {
+  const firstKey = queryKey[0];
+  return Boolean(
+    firstKey &&
+    typeof firstKey === "object" &&
+    "api" in firstKey &&
+    firstKey.api === "safety-reports" &&
+    "path" in firstKey &&
+    firstKey.path === path,
+  );
+}
+
+export function isSafetyReportListQuery(query: Query) {
+  return isSafetyReportQueryPath(
+    query.queryKey,
+    "/api/v1/admin/safety/reports",
+  );
+}
+
+export function isSafetyMedicalListQuery(query: Query) {
+  return isSafetyReportQueryPath(
+    query.queryKey,
+    "/api/v1/admin/safety/medical-information",
+  );
+}
+
+export async function refreshSafetyReportLists(queryClient: QueryClient) {
+  await queryClient.invalidateQueries({ predicate: isSafetyReportListQuery });
+}
+
+export async function refreshSafetyMedicalLists(queryClient: QueryClient) {
+  await queryClient.invalidateQueries({ predicate: isSafetyMedicalListQuery });
+}
+
+export async function refreshAfterSafetyReportMutation(
+  queryClient: QueryClient,
+  reportId?: string,
+) {
+  if (reportId) {
+    await queryClient.invalidateQueries({
+      queryKey: safetyReportKeys.detail(reportId),
+    });
+  }
+
+  await refreshSafetyReportLists(queryClient);
+}

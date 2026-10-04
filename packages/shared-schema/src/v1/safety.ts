@@ -1,0 +1,343 @@
+import { makeApi } from "@zodios/core";
+import { z } from "zod";
+import { dataResponseSchema, isoDateStringSchema } from "../common";
+
+export const safetyReportTypeSchema = z.enum(["side-effect", "quality-issue"]);
+export const safetyReportStatusSchema = z.enum([
+  "new",
+  "in-progress",
+  "closed",
+]);
+export const safetyMedicalStatusSchema = z.enum([
+  "new",
+  "responded",
+  "awaiting-response",
+]);
+export const safetyAccountStatusSchema = z.enum([
+  "registered",
+  "not-registered",
+]);
+
+const reporterSchema = z
+  .enum(["Patient", "Caregiver", "Healthcare professional"])
+  .optional();
+
+const captchaTokenSchema = z.string().trim().min(1, "Captcha verification is required.");
+
+export const createSafetyReportRequestSchema = z.object({
+  type: safetyReportTypeSchema,
+  reporterType: reporterSchema,
+  fullName: z.string().trim().min(1).max(160),
+  email: z.string().trim().email().max(255),
+  phone: z.string().trim().max(64).nullable().optional(),
+  productName: z.string().trim().min(1).max(255),
+  batchNumber: z.string().trim().max(120).nullable().optional(),
+  description: z.string().trim().min(1).max(5000),
+  consent: z.literal(true),
+  captchaToken: captchaTokenSchema,
+});
+
+export const createSafetyMedicalRequestSchema = z.object({
+  reporterType: reporterSchema,
+  fullName: z.string().trim().min(1).max(160),
+  email: z.string().trim().email().max(255),
+  phone: z.string().trim().max(64).nullable().optional(),
+  productName: z.string().trim().max(255).nullable().optional(),
+  question: z.string().trim().min(1).max(5000),
+  consent: z.literal(true),
+  captchaToken: captchaTokenSchema,
+});
+
+export const safetyReportIdParamSchema = z
+  .string()
+  .regex(/^\d+$/, "Expected numeric id");
+
+export const safetyReportListQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+  q: z.string().trim().min(1).max(128).optional(),
+  type: safetyReportTypeSchema,
+  status: safetyReportStatusSchema.optional(),
+  sortBy: z
+    .enum(["createdAt", "updatedAt", "fullName", "productName"])
+    .default("createdAt"),
+  sortOrder: z.enum(["asc", "desc"]).default("desc"),
+});
+
+export const safetyMedicalListQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+  q: z.string().trim().min(1).max(128).optional(),
+  status: safetyMedicalStatusSchema.optional(),
+  sortBy: z
+    .enum(["createdAt", "updatedAt", "fullName", "productName"])
+    .default("createdAt"),
+  sortOrder: z.enum(["asc", "desc"]).default("desc"),
+});
+
+export const updateSafetyReportRequestSchema = z
+  .object({
+    reporterType: z.string().trim().max(80).nullable().optional(),
+    fullName: z.string().trim().min(1).max(160).optional(),
+    email: z.string().trim().email().max(255).optional(),
+    phone: z.string().trim().max(64).nullable().optional(),
+    productName: z.string().trim().min(1).max(255).optional(),
+    batchNumber: z.string().trim().max(120).nullable().optional(),
+    description: z.string().trim().min(1).max(5000).optional(),
+    adminNote: z.string().trim().max(5000).nullable().optional(),
+  })
+  .refine(
+    (value) => Object.keys(value).length > 0,
+    "At least one field is required",
+  );
+
+export const changeSafetyReportStatusRequestSchema = z.object({
+  status: safetyReportStatusSchema,
+  note: z.string().trim().max(5000).nullable().optional(),
+});
+
+export const safetyReportDtoSchema = z.object({
+  id: z.string(),
+  type: safetyReportTypeSchema,
+  status: safetyReportStatusSchema,
+  reporterType: z.string().nullable(),
+  fullName: z.string(),
+  email: z.string(),
+  phone: z.string().nullable(),
+  productName: z.string(),
+  batchNumber: z.string().nullable(),
+  description: z.string(),
+  consent: z.boolean(),
+  createdAt: isoDateStringSchema,
+  updatedAt: isoDateStringSchema,
+});
+
+export const safetyReportLogDtoSchema = z.object({
+  id: z.string(),
+  fromStatus: safetyReportStatusSchema.nullable(),
+  toStatus: safetyReportStatusSchema,
+  note: z.string().nullable(),
+  actorName: z.string().nullable(),
+  createdAt: isoDateStringSchema,
+});
+
+export const safetyReportDetailDtoSchema = safetyReportDtoSchema.extend({
+  logs: z.array(safetyReportLogDtoSchema),
+});
+
+export const safetyReportListItemDtoSchema = safetyReportDtoSchema.pick({
+  id: true,
+  type: true,
+  status: true,
+  reporterType: true,
+  fullName: true,
+  email: true,
+  productName: true,
+  batchNumber: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  accountStatus: safetyAccountStatusSchema,
+});
+
+export const safetyReportListResponseSchema = z.object({
+  data: z.array(safetyReportListItemDtoSchema),
+  meta: z.object({
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+    total: z.number().int().min(0),
+  }),
+});
+
+export const safetyMedicalDtoSchema = z.object({
+  id: z.string(),
+  status: safetyMedicalStatusSchema,
+  reporterType: z.string().nullable(),
+  fullName: z.string(),
+  email: z.string(),
+  phone: z.string().nullable(),
+  productName: z.string().nullable(),
+  question: z.string(),
+  consent: z.boolean(),
+  createdAt: isoDateStringSchema,
+  updatedAt: isoDateStringSchema,
+});
+
+export const safetyMedicalListItemDtoSchema = safetyMedicalDtoSchema.pick({
+  id: true,
+  status: true,
+  reporterType: true,
+  fullName: true,
+  email: true,
+  productName: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  accountStatus: safetyAccountStatusSchema,
+});
+
+export const safetyMedicalConversationDtoSchema = z.object({
+  id: z.string(),
+  senderType: z.enum(["admin", "requester"]),
+  senderName: z.string(),
+  senderEmail: z.string().nullable(),
+  message: z.string(),
+  attachmentUrls: z.array(z.string().url()),
+  createdAt: isoDateStringSchema,
+});
+
+export const safetyMedicalDetailDtoSchema = safetyMedicalDtoSchema.extend({
+  conversations: z.array(safetyMedicalConversationDtoSchema),
+});
+
+export const sendSafetyMedicalResponseRequestSchema = z.object({
+  message: z.string().trim().min(1).max(10000),
+  attachmentUrls: z.array(z.string().trim().url()).max(20).default([]),
+});
+
+export const safetyMedicalListResponseSchema = z.object({
+  data: z.array(safetyMedicalListItemDtoSchema),
+  meta: z.object({
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+    total: z.number().int().min(0),
+  }),
+});
+
+export const publicSafetyApi = makeApi([
+  {
+    method: "post",
+    path: "/api/v1/public/safety/reports",
+    alias: "createSafetyReport",
+    parameters: [
+      { name: "body", type: "Body", schema: createSafetyReportRequestSchema },
+    ],
+    response: dataResponseSchema(safetyReportDtoSchema),
+  },
+  {
+    method: "post",
+    path: "/api/v1/public/safety/medical-information",
+    alias: "createSafetyMedical",
+    parameters: [
+      { name: "body", type: "Body", schema: createSafetyMedicalRequestSchema },
+    ],
+    response: dataResponseSchema(safetyMedicalDtoSchema),
+  },
+]);
+
+export const safetyReportsApi = makeApi([
+  {
+    method: "get",
+    path: "/api/v1/admin/safety/reports",
+    alias: "listSafetyReports",
+    parameters: [
+      { name: "query", type: "Query", schema: safetyReportListQuerySchema },
+    ],
+    response: safetyReportListResponseSchema,
+  },
+  {
+    method: "get",
+    path: "/api/v1/admin/safety/reports/:id",
+    alias: "getSafetyReport",
+    response: dataResponseSchema(safetyReportDetailDtoSchema),
+  },
+  {
+    method: "patch",
+    path: "/api/v1/admin/safety/reports/:id",
+    alias: "updateSafetyReport",
+    parameters: [
+      { name: "body", type: "Body", schema: updateSafetyReportRequestSchema },
+    ],
+    response: dataResponseSchema(safetyReportDetailDtoSchema),
+  },
+  {
+    method: "post",
+    path: "/api/v1/admin/safety/reports/:id/status",
+    alias: "changeSafetyReportStatus",
+    parameters: [
+      {
+        name: "body",
+        type: "Body",
+        schema: changeSafetyReportStatusRequestSchema,
+      },
+    ],
+    response: dataResponseSchema(safetyReportDetailDtoSchema),
+  },
+]);
+
+export const safetyMedicalApi = makeApi([
+  {
+    method: "get",
+    path: "/api/v1/admin/safety/medical-information",
+    alias: "listSafetyMedical",
+    parameters: [
+      { name: "query", type: "Query", schema: safetyMedicalListQuerySchema },
+    ],
+    response: safetyMedicalListResponseSchema,
+  },
+  {
+    method: "get",
+    path: "/api/v1/admin/safety/medical-information/:id",
+    alias: "getSafetyMedical",
+    response: dataResponseSchema(safetyMedicalDetailDtoSchema),
+  },
+  {
+    method: "post",
+    path: "/api/v1/admin/safety/medical-information/:id/respond",
+    alias: "sendSafetyMedicalResponse",
+    parameters: [
+      {
+        name: "body",
+        type: "Body",
+        schema: sendSafetyMedicalResponseRequestSchema,
+      },
+    ],
+    response: dataResponseSchema(safetyMedicalDetailDtoSchema),
+  },
+]);
+
+export type SafetyReportType = z.infer<typeof safetyReportTypeSchema>;
+export type SafetyReportStatus = z.infer<typeof safetyReportStatusSchema>;
+export type SafetyMedicalStatus = z.infer<typeof safetyMedicalStatusSchema>;
+export type SafetyAccountStatus = z.infer<typeof safetyAccountStatusSchema>;
+export type CreateSafetyReportRequest = z.infer<
+  typeof createSafetyReportRequestSchema
+>;
+export type CreateSafetyMedicalRequest = z.infer<
+  typeof createSafetyMedicalRequestSchema
+>;
+export type SafetyReportListQuery = z.infer<typeof safetyReportListQuerySchema>;
+export type SafetyMedicalListQuery = z.infer<
+  typeof safetyMedicalListQuerySchema
+>;
+export type UpdateSafetyReportRequest = z.infer<
+  typeof updateSafetyReportRequestSchema
+>;
+export type ChangeSafetyReportStatusRequest = z.infer<
+  typeof changeSafetyReportStatusRequestSchema
+>;
+export type SafetyReportDto = z.infer<typeof safetyReportDtoSchema>;
+export type SafetyReportLogDto = z.infer<typeof safetyReportLogDtoSchema>;
+export type SafetyReportDetailDto = z.infer<typeof safetyReportDetailDtoSchema>;
+export type SafetyReportListItemDto = z.infer<
+  typeof safetyReportListItemDtoSchema
+>;
+export type SafetyReportListResponse = z.infer<
+  typeof safetyReportListResponseSchema
+>;
+export type SafetyMedicalDto = z.infer<typeof safetyMedicalDtoSchema>;
+export type SafetyMedicalListItemDto = z.infer<
+  typeof safetyMedicalListItemDtoSchema
+>;
+export type SafetyMedicalConversationDto = z.infer<
+  typeof safetyMedicalConversationDtoSchema
+>;
+export type SafetyMedicalDetailDto = z.infer<
+  typeof safetyMedicalDetailDtoSchema
+>;
+export type SendSafetyMedicalResponseRequest = z.infer<
+  typeof sendSafetyMedicalResponseRequestSchema
+>;
+export type SafetyMedicalListResponse = z.infer<
+  typeof safetyMedicalListResponseSchema
+>;

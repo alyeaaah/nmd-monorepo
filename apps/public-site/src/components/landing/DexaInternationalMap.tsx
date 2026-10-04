@@ -1,6 +1,8 @@
 "use client";
 
+import { Divider } from "antd";
 import { useMemo, useState } from "react";
+import { Check } from "react-feather";
 import {
   ComposableMap,
   Geographies,
@@ -74,7 +76,7 @@ const lineCoordinates: Record<MarketKey, [number, number][]> = {
 };
 
 const selectedClass = "border-[#27d8c3] bg-[#123f61] text-white";
-const buttonClass = "grid rounded-xl border border-white/10 bg-[#102f4a] px-4 py-3 text-left text-sm font-black text-white transition hover:border-[#27d8c3] hover:bg-[#123f61]";
+const buttonClass = "grid rounded-xl border border-white/10 bg-[#102f4a] px-4 py-3 text-left text-body-md transition hover:border-[#27d8c3] hover:bg-[#123f61]";
 
 export function DexaInternationalMap() {
   const [selectedKey, setSelectedKey] = useState<MarketKey>("indonesia");
@@ -84,23 +86,30 @@ export function DexaInternationalMap() {
 
   return (
     <div className="rounded-[16px] border border-white/10 bg-[#071729] p-5 shadow-[0_24px_80px_rgba(0,0,0,0.18)]">
-      <div className="relative overflow-hidden rounded-[12px] bg-[#081f33] p-4 text-white/70">
+      <div className="relative overflow-hidden rounded-[12px] bg-[#081f33] text-white/70">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_70%_50%,rgba(26,192,184,0.16),transparent_24%),linear-gradient(135deg,rgba(255,255,255,0.04),transparent)]" />
-        <div className="relative z-[1] flex flex-wrap gap-3 text-[10px] font-black uppercase">
-          {["Headquarters", "Export Market", selectedMarket.name].map((item) => (
-            <span className="rounded-full bg-white/8 px-3 py-2" key={item}>
-              {item}
-            </span>
-          ))}
+        <div className="absolute z-[2] top-4 left-4 bg-[rgba(7,24,39,0.85)] px-4 flex flex-wrap w-fit border !border-white/20 rounded-full gap-3 text-[10px] font-inter tracking-[1.1px] items-center uppercase">
+          <span className="rounded-full bg-white/8 py-2 flex flex-row items-center gap-1" key={'hq'}>
+            <span className="mr-1 !w-2 !h-2 !aspect-square rounded-full !bg-[#C6A15B]"></span>
+            Headquarters
+          </span>
+          <Divider type="vertical" className="!border-white/20" />
+          <span className="rounded-full bg-white/8 py-2 flex flex-row items-center gap-1" key={'em'}>
+            <span className="mr-1 w-2 h-2 !aspect-square rounded-full bg-[#4FD1B5]"></span>
+            Export Market
+          </span>
+          <Divider type="vertical" className="!border-white/20" />
+          <span className="rounded-full bg-white/8 flex flex-row items-center" key={'selected'}>
+            <Check className="h-4" />
+            Selected
+          </span>
         </div>
 
-        <div className="relative z-[1] mt-3 h-[320px]">
+        <div className="relative z-[1] aspect-video w-full p-0">
           <ComposableMap
             projection="geoMercator"
             projectionConfig={{ center: [70, 5], scale: 250 }}
-            width={760}
-            height={360}
-            className="h-full w-full"
+            className="w-full aspect-video p-0"
           >
             <Geographies geography={"https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json"}>
               {({ geographies }) =>
@@ -188,8 +197,11 @@ export function DexaInternationalMap() {
             onClick={() => setSelectedKey(market.key)}
             type="button"
           >
-            {market.name}
-            <span className="mt-1 text-[11px] font-semibold text-white/52">{market.label}</span>
+            <span className="flex items-center gap-1">
+              {selectedKey === market.key ? <Check className="!text-[#4FD1B599]" /> : null}
+              {market.name}
+            </span>
+            <span className="mt-1 text-caption text-[#9FB3C0]">{market.label}</span>
           </button>
         ))}
       </div>

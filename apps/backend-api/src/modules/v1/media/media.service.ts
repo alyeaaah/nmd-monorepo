@@ -1,7 +1,12 @@
 import crypto from "node:crypto";
+import path from "node:path";
 import { env } from "../../../config/env";
 import type { MediaAssetDto } from "@repo/shared-schema";
-import { storageAdapter, type UploadResult } from "./storage-adapter";
+import {
+  storageAdapter,
+  type StorageResourceType,
+  type UploadResult,
+} from "./storage-adapter";
 
 export class MediaServiceError extends Error {
   constructor(
@@ -13,6 +18,13 @@ export class MediaServiceError extends Error {
 }
 
 const ALLOWED_MIME = new Set(["image/png", "image/jpeg"]);
+const ALLOWED_DOCUMENT_EXTENSIONS = new Set([
+  ".pdf",
+  ".txt",
+  ".csv",
+  ".doc",
+  ".docx",
+]);
 
 /**
  * Detect the real image type from the file's magic bytes, independent of the
@@ -41,6 +53,105 @@ export function sniffImageType(
   return null;
 }
 
+function extensionFromName(originalName: string | undefined) {
+  return path.extname(originalName ?? "").toLowerCase();
+}
+
+function filenameStem(originalName: string | undefined) {
+  const parsed = path.parse(originalName ?? "");
+  const stem = parsed.name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
+  return stem || "upload";
+}
+
+function randomAlphaNumeric(length: number) {
+  const alphabet = "0123456789abcdefghijklmnopqrstuvwxyz";
+  let value = "";
+
+  for (let index = 0; index < length; index += 1) {
+    value += alphabet[crypto.randomInt(alphabet.length)];
+  }
+
+  return value;
+}
+
+function cloudinaryFilename(originalName: string | undefined, extension: string) {
+  return `${Date.now()}-${filenameStem(originalName)}-${randomAlphaNumeric(
+    4,
+  )}.${extension}`;
+}
+
+function documentFormat(extension: string) {
+  return extension.replace(".", "");
+}
+
+function isPdf(buffer: Buffer) {
+  return (
+    buffer.length >= 4 &&
+    buffer[0] === 0x25 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x44 &&
+    buffer[3] === 0x46
+  );
+}
+
+function isZipBasedOfficeDocument(buffer: Buffer) {
+  return (
+    buffer.length >= 4 &&
+    buffer[0] === 0x50 &&
+    buffer[1] === 0x4b &&
+    buffer[2] === 0x03 &&
+    buffer[3] === 0x04
+  );
+}
+
+function isLegacyOfficeDocument(buffer: Buffer) {
+  return (
+    buffer.length >= 8 &&
+    buffer[0] === 0xd0 &&
+    buffer[1] === 0xcf &&
+    buffer[2] === 0x11 &&
+    buffer[3] === 0xe0 &&
+    buffer[4] === 0xa1 &&
+    buffer[5] === 0xb1 &&
+    buffer[6] === 0x1a &&
+    buffer[7] === 0xe1
+  );
+}
+
+function isTextLike(buffer: Buffer) {
+  if (buffer.includes(0)) return false;
+  return buffer.every((byte) => {
+    if (byte === 0x09 || byte === 0x0a || byte === 0x0d) return true;
+    return byte >= 0x20 && byte <= 0x7e;
+  });
+}
+
+function sniffDocumentFormat(
+  originalName: string | undefined,
+  buffer: Buffer,
+): string | null {
+  const extension = extensionFromName(originalName);
+  if (!ALLOWED_DOCUMENT_EXTENSIONS.has(extension)) return null;
+
+  if (extension === ".pdf") return isPdf(buffer) ? "pdf" : null;
+  if (extension === ".docx") {
+    return isZipBasedOfficeDocument(buffer) ? "docx" : null;
+  }
+  if (extension === ".doc") {
+    return isLegacyOfficeDocument(buffer) ? "doc" : null;
+  }
+  if (extension === ".txt" || extension === ".csv") {
+    return isTextLike(buffer) ? documentFormat(extension) : null;
+  }
+
+  return null;
+}
+
 export function toMediaAssetDto(result: UploadResult): MediaAssetDto {
   return {
     publicId: result.publicId,
@@ -58,6 +169,13 @@ export const mediaService = {
    * DB row is persisted; the Cloudinary public id is the opaque reference.
    */
   async upload(
+    originalName: string | undefined,
+    buffer: Buffer,
+  ): Promise<UploadResult> {
+    return this.uploadImage(originalName, buffer);
+  },
+
+  async uploadImage(
     originalName: string | undefined,
     buffer: Buffer,
   ): Promise<UploadResult> {
@@ -80,11 +198,56 @@ export const mediaService = {
     }
 
     const extension = mimeType === "image/png" ? "png" : "jpg";
-    const publicId = crypto.randomUUID();
+    const publicId = cloudinaryFilename(originalName, extension);
 
     return storageAdapter.upload({
       buffer,
-      publicId: `${publicId}.${extension}`,
+      publicId,
+      resourceType: "image",
+    });
+  },
+
+  async uploadMedicalAttachment(
+    originalName: string | undefined,
+    buffer: Buffer,
+  ): Promise<UploadResult> {
+    if (buffer.length === 0) {
+      throw new MediaServiceError(400, "Uploaded file is empty");
+    }
+    if (buffer.length > env.MEDIA_MAX_BYTES) {
+      throw new MediaServiceError(
+        413,
+        `File exceeds ${Math.floor(env.MEDIA_MAX_BYTES / 1024 / 1024)}MB limit`,
+      );
+    }
+
+    const imageMimeType = sniffImageType(buffer);
+    if (imageMimeType) {
+      const extension = imageMimeType === "image/png" ? "png" : "jpg";
+      const publicId = cloudinaryFilename(originalName, extension);
+
+      return storageAdapter.upload({
+        buffer,
+        publicId,
+        resourceType: "image",
+      });
+    }
+
+    const format = sniffDocumentFormat(originalName, buffer);
+    if (!format) {
+      throw new MediaServiceError(
+        415,
+        "Only PNG, JPEG, PDF, DOC, DOCX, TXT, and CSV files are allowed",
+      );
+    }
+
+    const publicId = cloudinaryFilename(originalName, format);
+    const resourceType: StorageResourceType = "raw";
+
+    return storageAdapter.upload({
+      buffer,
+      publicId,
+      resourceType,
     });
   },
 

@@ -61,9 +61,10 @@ const premiumCards = [
     imageUrl: IMAGES.doctorPatient
   }
 ];
-const kicker = "m-0 mb-3 inline-flex items-center text-body-xs font-medium uppercase tracking-normal text-white before:block before:h-px before:w-8 before:bg-white/80 before:mr-2";
+const kicker = "m-0 mb-5 inline-flex items-center gap-4 font-[poppins] text-caption font-semibold uppercase text-white/70 before:block before:h-px before:w-10 before:bg-white/55";
 const h1 = "text-heading-2 font-bold text-white";
 const h2 = "text-heading-3 font-semibold text-brand-500";
+const paragraph = "m-0 text-[14px] font-normal leading-5 tracking-[0.15px] text-gray-captionGray";
 const primaryPill = "ds-btn ds-btn-lg ds-btn-primary max-[720px]:w-full";
 const navyPill = "ds-btn ds-btn-lg ds-btn-navy";
 const outlinePill = "ds-btn ds-btn-md ds-btn-outline max-[720px]:w-full";
@@ -71,8 +72,8 @@ const outlinePill = "ds-btn ds-btn-md ds-btn-outline max-[720px]:w-full";
 function SectionHeader({ eyebrow, title }: { eyebrow: string; title: string }) {
   return (
     <div className="text-center">
-      <p className="m-0 text-[10px] font-black uppercase tracking-normal text-[#c8322b]">{eyebrow}</p>
-      <h2 className="m-0 mt-4 font-display text-[clamp(30px,4vw,42px)] font-extrabold leading-tight text-[#07315f]">
+      <p className="text-caption font-medium uppercase mb-4 tracking-[0.4px] text-[#c8322b]">{eyebrow}</p>
+      <h2 className="m-0 text-heading-3 font-semibold text-[#07315f]">
         {title}
       </h2>
     </div>
@@ -82,7 +83,7 @@ function SectionHeader({ eyebrow, title }: { eyebrow: string; title: string }) {
 function LockedNotice({ tone, children }: { tone: "red" | "blue"; children: ReactNode }) {
   return (
     <div
-      className={`mx-auto inline-flex max-w-full items-center justify-center gap-2 rounded-md px-4 py-2 text-[14px] font-semibold ${tone === "red"
+      className={`mx-auto inline-flex max-w-full items-center justify-center gap-2 rounded-md px-4 py-2 text-[14px] font-medium ${tone === "red"
         ? "bg-[#fff0ed] text-[#b92b26]"
         : "bg-[#eaf3ff] text-[#07315f]"
         }`}
@@ -98,21 +99,21 @@ function JournalCard({ tag, title, body }: (typeof journalCards)[number]) {
     <article className="relative min-h-[222px] overflow-hidden rounded-[12px] border-2 border-transparent bg-origin-border px-5 py-5 shadow-[0_18px_36px_rgba(21,49,78,0.04)] [background-clip:padding-box,border-box] [background-image:linear-gradient(#fff,#fff),linear-gradient(180deg,#A52823_0%,#FFFFFF_67.56%)] before:absolute before:inset-x-0 before:top-0 before:h-[92px] before:bg-[repeating-linear-gradient(105deg,rgba(200,50,43,0.12)_0,rgba(200,50,43,0.12)_1px,transparent_1px,transparent_9px)]">
       <div className="relative z-[1]">
         <div className="mb-3 flex items-center justify-between gap-4">
-          <span className="rounded-full border border-[#c8322b] bg-white px-4 py-1 text-[10px] font-black uppercase leading-none tracking-[0.2px] text-[#c8322b]">
+          <span className="rounded-full border border-[#c8322b] bg-white px-4 py-1 text-[10px] font-semibold uppercase leading-none tracking-[0.4px] text-[#c8322b]">
             {tag}
           </span>
           <Bookmark className="text-[21px] text-[#c8322b]" />
         </div>
-        <h3 className="m-0 line-clamp-2 text-[15.5px] font-black leading-snug text-[#c8322b]">
+        <h3 className="m-0 line-clamp-2 text-heading-7 font-semibold font-manrope text-[#c8322b]">
           {title}
         </h3>
-        <p className="mt-3 mb-0 line-clamp-3 text-[13px] font-medium leading-[1.35] text-[#2d3140]">
+        <p className="mt-3 mb-0 line-clamp-3 text-[14px] font-normal leading-5 tracking-[0.15px] text-gray-captionGray">
           {body}
         </p>
-        <p className="mt-4 mb-0 text-[11px] font-medium text-[#07315f]">
+        <p className="mt-4 mb-0 text-[11px] font-medium tracking-[0.15px] text-[#07315f]">
           Dexa Nigeria Medical Affairs
         </p>
-        <p className="mt-3 mb-0 text-[11px] font-medium text-[#07315f]">
+        <p className="mt-3 mb-0 text-[11px] font-medium tracking-[0.15px] text-[#07315f]">
           Clinical Review, 2026
         </p>
       </div>
@@ -136,9 +137,9 @@ function PremiumCard({ title, body, meta, label, imageUrl }: (typeof premiumCard
         </span>
       </div>
       <div className="min-h-[215px] p-6">
-        <h3 className="m-0 text-lg font-black leading-snug text-[#07315f]">{title}</h3>
-        <p className="mt-4 mb-0 text-[13px] font-semibold leading-normal text-[#6d7b8c]">{body}</p>
-        <p className="mt-5 text-[11px] font-bold text-[#9ba8b7]">{meta}</p>
+        <h3 className="m-0 text-heading-7 font-semibold font-manrope text-[#07315f]">{title}</h3>
+        <p className="mt-4 mb-0 text-[14px] font-normal leading-5 tracking-[0.15px] text-gray-captionGray">{body}</p>
+        <p className="mt-5 text-[11px] font-medium tracking-[0.15px] text-[#9ba8b7]">{meta}</p>
       </div>
     </article>
   );
@@ -161,7 +162,7 @@ export default function HcpAccessPage() {
             <h1 className={h1}>
               Access for healthcare professionals in Nigeria.
             </h1>
-            <p className="text-body-lg mt-4 text-white">
+            <p className="mt-6 text-body-md text-white/75">
               Some product information is intended only for healthcare professionals.
               Access is granted after Dexa verifies your professional registration - it
               is never granted automatically on sign-up.
@@ -200,24 +201,24 @@ export default function HcpAccessPage() {
               <PremiumCard key={card.title} {...card} />
             ))}
           </div>
-          <div className="-mt-7 text-center max-[720px]:mt-6">
+          {/* <div className="-mt-7 text-center max-[720px]:mt-6">
             <LockedNotice tone="blue">Full access to all premium content is available to verified HCPs</LockedNotice>
             <div className="mt-5">
               <Link className={navyPill} href="/auth/register?next=/hcp-access">
                 Register For Full Access
               </Link>
             </div>
-          </div>
+          </div> */}
         </LayoutWrapper>
       </section>
 
       <section className="bg-[#fff0f0]">
         <LayoutWrapper className="grid grid-cols-[minmax(0,1fr)_420px] items-center gap-12 py-[72px] max-[1080px]:grid-cols-1">
           <div>
-            <h2 className="m-0 max-w-[420px] font-display text-[clamp(34px,4vw,48px)] font-extrabold leading-tight text-[#b92b26]">
+            <h2 className={`${h2} max-w-[420px]`}>
               Questions about professional access?
             </h2>
-            <p className="mt-5 mb-0 text-[15px] font-semibold leading-normal text-[#4d5662]">
+            <p className={`${paragraph} mt-5`}>
               Our team can help with account, verification and medical information enquiries.
             </p>
           </div>

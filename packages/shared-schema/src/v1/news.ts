@@ -31,6 +31,7 @@ const newsBasePayloadSchema = z.object({
   thumbnailUrl: z.string().trim().min(1).nullable().optional(),
   thumbnailPublicId: z.string().trim().min(1).nullable().optional(),
   content: z.string().trim().min(1).nullable().optional(),
+  metaDescription: z.string().trim().min(1).max(300).nullable().optional(),
   publicationStatus: publicationStatusSchema.optional(),
 });
 
@@ -103,6 +104,7 @@ export const newsDtoSchema = z.object({
   thumbnailUrl: z.string().nullable(),
   thumbnailPublicId: z.string().nullable(),
   content: z.string().nullable(),
+  metaDescription: z.string().nullable(),
   publicationStatus: publicationStatusSchema,
   publishedAt: isoDateStringSchema.nullable(),
   createdAt: isoDateStringSchema,
@@ -117,6 +119,7 @@ export const newsListItemDtoSchema = z.object({
   title: z.string(),
   author: z.string().nullable(),
   thumbnailUrl: z.string().nullable(),
+  metaDescription: z.string().nullable(),
   publicationStatus: publicationStatusSchema,
   publishedAt: isoDateStringSchema.nullable(),
   createdAt: isoDateStringSchema,

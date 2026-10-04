@@ -142,3 +142,25 @@ mediaRouter.post(
     }
   },
 );
+
+mediaRouter.post(
+  "/medical-attachments",
+  requirePermissions("safety_medical_information.update"),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { filename, buffer } = await parseSingleFile(
+        req,
+        env.MEDIA_MAX_BYTES,
+      );
+
+      const asset = await mediaService.uploadMedicalAttachment(
+        filename || undefined,
+        buffer,
+      );
+
+      return res.status(201).json({ data: toMediaAssetDto(asset) });
+    } catch (err) {
+      return handleMediaError(err, res, next);
+    }
+  },
+);

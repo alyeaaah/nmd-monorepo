@@ -136,6 +136,9 @@ function newsData(input: UpdateNewsRequest | CreateNewsRequest) {
       ? { thumbnailPublicId: input.thumbnailPublicId }
       : {}),
     ...(input.content !== undefined ? { content: input.content } : {}),
+    ...(input.metaDescription !== undefined
+      ? { metaDescription: input.metaDescription }
+      : {}),
     ...(input.publicationStatus !== undefined
       ? { publicationStatus: input.publicationStatus }
       : {}),
@@ -192,6 +195,7 @@ export function toNewsDto(news: NewsModel): NewsDto {
     thumbnailUrl: news.thumbnailUrl ?? null,
     thumbnailPublicId: news.thumbnailPublicId ?? null,
     content: news.content ?? null,
+    metaDescription: news.metaDescription ?? null,
     publicationStatus: news.publicationStatus,
     publishedAt: news.publishedAt?.toISOString() ?? null,
     createdAt: news.createdAt.toISOString(),
@@ -208,6 +212,7 @@ export function toNewsListItemDto(news: NewsModel): NewsListItemDto {
     title: news.title,
     author: news.author ?? null,
     thumbnailUrl: news.thumbnailUrl ?? null,
+    metaDescription: news.metaDescription ?? null,
     publicationStatus: news.publicationStatus,
     publishedAt: news.publishedAt?.toISOString() ?? null,
     createdAt: news.createdAt.toISOString(),
@@ -289,6 +294,7 @@ export const newsService = {
             thumbnailUrl: input.thumbnailUrl ?? null,
             thumbnailPublicId: input.thumbnailPublicId ?? null,
             content: input.content ?? null,
+            metaDescription: input.metaDescription ?? null,
             publicationStatus,
             publishedAt: publicationStatus === "PUBLISHED" ? new Date() : null,
           },

@@ -264,6 +264,36 @@ export const dashboardChildRouteItems = [
     title: "Edit Journal Category",
     permissions: ["journal_categories.view", "journal_categories.update"],
   },
+  {
+    path: "/safety/side-effects/:id",
+    parentPath: "/safety/side-effects",
+    title: "Side Effect Report Detail",
+    permissions: ["safety_side_effects.view"],
+  },
+  {
+    path: "/safety/side-effects/:id/edit",
+    parentPath: "/safety/side-effects",
+    title: "Edit Side Effect Report",
+    permissions: ["safety_side_effects.view", "safety_side_effects.update"],
+  },
+  {
+    path: "/safety/quality-issues/:id",
+    parentPath: "/safety/quality-issues",
+    title: "Quality Issue Report Detail",
+    permissions: ["safety_quality_issues.view"],
+  },
+  {
+    path: "/safety/quality-issues/:id/edit",
+    parentPath: "/safety/quality-issues",
+    title: "Edit Quality Issue Report",
+    permissions: ["safety_quality_issues.view", "safety_quality_issues.update"],
+  },
+  {
+    path: "/safety/medical-information/:id",
+    parentPath: "/safety/medical-information",
+    title: "Medical Information Detail",
+    permissions: ["safety_medical_information.view"],
+  },
 ] as const satisfies readonly DashboardChildRouteItem[];
 
 export const defaultDashboardPath = "/overview";

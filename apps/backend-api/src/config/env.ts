@@ -3,36 +3,56 @@ import { z } from "zod";
 
 dotenv.config();
 
-const envSchema = z.object({
-  NODE_ENV: z
-    .enum(["development", "test", "production"])
-    .default("development"),
-  PORT: z.coerce.number().int().positive().default(4000),
-  CORS_ORIGINS: z
-    .string()
-    .optional()
-    .transform((value) =>
-      (value ?? "")
-        .split(",")
-        .map((origin) => origin.trim())
-        .filter(Boolean),
-    ),
-  DATABASE_URL: z.string().url(),
-  DIRECT_URL: z.string().url().optional(),
-  DB_SSL: z
-    .enum(["true", "false"])
-    .default("true")
-    .transform((value) => value === "true"),
-  JWT_SECRET: z.string().min(16),
-  JWT_EXPIRES_IN: z.string().min(1).default("7d"),
-  GOOGLE_CLIENT_ID: z.string().optional(),
-  CLOUDINARY_URL: z.string().min(1),
-  CLOUDINARY_UPLOAD_FOLDER: z.string().min(1).default("GUE/DEXA/UPLOADS"),
-  MEDIA_MAX_BYTES: z.coerce
-    .number()
-    .int()
-    .positive()
-    .default(5 * 1024 * 1024),
-});
+const envSchema = z
+  .object({
+    NODE_ENV: z
+      .enum(["development", "test", "production"])
+      .default("development"),
+    PORT: z.coerce.number().int().positive().default(4000),
+    CORS_ORIGINS: z
+      .string()
+      .optional()
+      .transform((value) =>
+        (value ?? "")
+          .split(",")
+          .map((origin) => origin.trim())
+          .filter(Boolean),
+      ),
+    DATABASE_URL: z.string().url(),
+    DIRECT_URL: z.string().url().optional(),
+    DB_SSL: z
+      .enum(["true", "false"])
+      .default("true")
+      .transform((value) => value === "true"),
+    JWT_SECRET: z.string().min(16),
+    JWT_EXPIRES_IN: z.string().min(1).default("7d"),
+    GOOGLE_CLIENT_ID: z.string().optional(),
+    CLOUDINARY_URL: z.string().min(1),
+    CLOUDINARY_UPLOAD_FOLDER: z.string().min(1).default("GUE/DEXA/UPLOADS"),
+    CAPTCHA_ENABLED: z
+      .enum(["true", "false"])
+      .default("true")
+      .transform((value) => value === "true"),
+    CAPTCHA_SECRET_KEY: z.string().min(1).optional(),
+    CAPTCHA_MIN_SCORE: z.coerce.number().min(0).max(1).default(0.5),
+    MEDIA_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(5 * 1024 * 1024),
+  })
+  .superRefine((value, ctx) => {
+    if (
+      value.NODE_ENV === "production" &&
+      value.CAPTCHA_ENABLED &&
+      !value.CAPTCHA_SECRET_KEY
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["CAPTCHA_SECRET_KEY"],
+        message: "Required in production",
+      });
+    }
+  });
 
 export const env = envSchema.parse(process.env);

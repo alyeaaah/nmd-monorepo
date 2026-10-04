@@ -8,7 +8,6 @@ import {
   TableOutlined,
   UndoOutlined,
   UnorderedListOutlined,
-  UploadOutlined,
 } from "@ant-design/icons";
 import {
   Button,
@@ -20,9 +19,8 @@ import {
   Progress,
   Tooltip,
   Typography,
-  Upload,
 } from "antd";
-import type { MenuProps, UploadProps } from "antd";
+import type { MenuProps } from "antd";
 import type { ReactNode } from "react";
 import {
   forwardRef,
@@ -41,6 +39,7 @@ import {
   validateImageFile,
   type UploadImageError,
 } from "../hooks/media";
+import { FileUploadDropzone } from "./upload/FileUploadDropzone";
 
 type RichTextEditorProps = {
   value?: string | null;
@@ -498,18 +497,6 @@ function RichTextEditorComponent(
     [],
   );
 
-  const imageUploadProps: UploadProps = {
-    accept: "image/png,image/jpeg",
-    multiple: false,
-    disabled: disabled || pendingImageUpload?.status === "uploading",
-    fileList: [],
-    showUploadList: false,
-    beforeUpload: (file) => {
-      startImageUpload(file);
-      return Upload.LIST_IGNORE;
-    },
-  };
-
   useImperativeHandle(ref, () => ({ getEditor: getQuill }), [getQuill]);
 
   return (
@@ -684,22 +671,14 @@ function RichTextEditorComponent(
               </div>
             </div>
           ) : (
-            <Upload.Dragger
-              {...imageUploadProps}
-              className="product-image-uploader product-image-uploader-wide"
-            >
-              <div className="grid min-h-[112px] place-items-center text-center">
-                <div>
-                  <UploadOutlined className="mb-2 text-[22px] text-[#c93531]" />
-                  <Text className="block text-[13px] font-semibold text-[#c93531]">
-                    Click to upload or drag and drop
-                  </Text>
-                  <Text className="text-[12px] text-slate-400">
-                    PNG, JPG up to 5MB
-                  </Text>
-                </div>
-              </div>
-            </Upload.Dragger>
+            <FileUploadDropzone
+              accept="image/png,image/jpeg"
+              disabled={disabled}
+              hint="PNG, JPG up to 5MB"
+              onFilesSelected={([file]) => {
+                if (file) startImageUpload(file);
+              }}
+            />
           )}
         </div>
       </Modal>

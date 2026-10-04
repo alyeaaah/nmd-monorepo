@@ -41,6 +41,11 @@ import { JournalEditPage } from "../pages/journals/JournalEditPage";
 import { JournalCategoryListPage } from "../pages/journal-categories/JournalCategoryListPage";
 import { JournalCategoryCreatePage } from "../pages/journal-categories/JournalCategoryCreatePage";
 import { JournalCategoryEditPage } from "../pages/journal-categories/JournalCategoryEditPage";
+import { SafetyReportDetailPage } from "../pages/safety/SafetyReportDetailPage";
+import { SafetyReportEditPage } from "../pages/safety/SafetyReportEditPage";
+import { SafetyReportListPage } from "../pages/safety/SafetyReportListPage";
+import { SafetyMedicalInformationListPage } from "../pages/safety/SafetyMedicalInformationListPage";
+import { SafetyMedicalInformationDetailPage } from "../pages/safety/SafetyMedicalInformationDetailPage";
 import { dashboardChildRouteItems } from "./dashboardRouteRegistry";
 
 export type DashboardRouteGroup =
@@ -146,10 +151,7 @@ export const dashboardRoutes = [
     permission: "safety_side_effects.view",
     icon: <WarningOutlined />,
     group: "Safety Report",
-    element: blankPage(
-      "Side Effect Reports",
-      "Review and triage submitted side effect reports.",
-    ),
+    element: <SafetyReportListPage type="side-effect" />,
   },
   {
     path: "/safety/quality-issues",
@@ -158,10 +160,7 @@ export const dashboardRoutes = [
     permission: "safety_quality_issues.view",
     icon: <SafetyCertificateOutlined />,
     group: "Safety Report",
-    element: blankPage(
-      "Quality Issue Reports",
-      "Review product quality issue submissions.",
-    ),
+    element: <SafetyReportListPage type="quality-issue" />,
   },
   {
     path: "/safety/medical-information",
@@ -170,10 +169,7 @@ export const dashboardRoutes = [
     permission: "safety_medical_information.view",
     icon: <MedicineBoxOutlined />,
     group: "Safety Report",
-    element: blankPage(
-      "Medical Information Requests",
-      "Track requests for medical information.",
-    ),
+    element: <SafetyMedicalInformationListPage />,
   },
   {
     path: "/spaces",
@@ -299,6 +295,11 @@ const childRouteElements: Record<
   "/journals/:id/edit": <JournalEditPage />,
   "/journal-categories/create": <JournalCategoryCreatePage />,
   "/journal-categories/:id/edit": <JournalCategoryEditPage />,
+  "/safety/side-effects/:id": <SafetyReportDetailPage />,
+  "/safety/side-effects/:id/edit": <SafetyReportEditPage />,
+  "/safety/quality-issues/:id": <SafetyReportDetailPage />,
+  "/safety/quality-issues/:id/edit": <SafetyReportEditPage />,
+  "/safety/medical-information/:id": <SafetyMedicalInformationDetailPage />,
 };
 
 export const dashboardChildRoutes = dashboardChildRouteItems.map((route) => ({

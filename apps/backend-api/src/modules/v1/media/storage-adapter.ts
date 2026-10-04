@@ -10,9 +10,12 @@ export type UploadResult = {
   bytes: number;
 };
 
+export type StorageResourceType = "image" | "raw";
+
 export type UploadInput = {
   buffer: Buffer;
   publicId: string;
+  resourceType?: StorageResourceType;
 };
 
 /**
@@ -24,13 +27,14 @@ export type UploadInput = {
  */
 export const storageAdapter = {
   async upload(input: UploadInput): Promise<UploadResult> {
+    const resourceType = input.resourceType ?? "image";
     const result = await new Promise<UploadResult>((resolve, reject) => {
       cloudinary.uploader
         .upload_stream(
           {
             folder: env.CLOUDINARY_UPLOAD_FOLDER,
             public_id: input.publicId,
-            resource_type: "image",
+            resource_type: resourceType,
           },
           (error, upload) => {
             if (error) return reject(error);
@@ -49,7 +53,10 @@ export const storageAdapter = {
     return result;
   },
 
-  async destroy(publicId: string): Promise<void> {
-    await cloudinary.uploader.destroy(publicId, { resource_type: "image" });
+  async destroy(
+    publicId: string,
+    resourceType: StorageResourceType = "image",
+  ): Promise<void> {
+    await cloudinary.uploader.destroy(publicId, { resource_type: resourceType });
   },
 };

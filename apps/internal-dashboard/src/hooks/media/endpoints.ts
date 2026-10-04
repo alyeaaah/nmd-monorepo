@@ -19,6 +19,19 @@ export const UploadMediaApi = makeEndpoint({
   response: dataResponseSchema(mediaAssetDtoSchema),
 });
 
-export const MediaApiEndpoints = [UploadMediaApi] satisfies [
+export const UploadMedicalAttachmentApi = makeEndpoint({
+  method: "post",
+  path: "/api/v1/admin/media/medical-attachments",
+  alias: "uploadMedicalAttachment",
+  requestFormat: "form-data",
+  parameters: [],
+  response: dataResponseSchema(mediaAssetDtoSchema),
+});
+
+export const MediaApiEndpoints = [
+  UploadMediaApi,
+  UploadMedicalAttachmentApi,
+] satisfies [
   typeof UploadMediaApi,
+  typeof UploadMedicalAttachmentApi,
 ];

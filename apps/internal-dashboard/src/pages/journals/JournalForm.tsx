@@ -2,7 +2,6 @@ import {
   ArrowLeftOutlined,
   DeleteOutlined,
   PlusOutlined,
-  UploadOutlined,
 } from "@ant-design/icons";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -13,11 +12,11 @@ import {
   Select,
   Space,
   Typography,
-  Upload,
 } from "antd";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
 import type { JournalDto } from "@repo/shared-schema/v1";
 import { RichTextEditor } from "../../components/RichTextEditor";
+import { FileUploadDropzone } from "../../components/upload/FileUploadDropzone";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
 import { useJournalCategoryOptions } from "../../hooks/journal-categories";
 import {
@@ -225,39 +224,26 @@ export function JournalForm({
                   validateStatus={fieldState.error ? "error" : undefined}
                   help={fieldState.error?.message}
                 >
-                  <Upload.Dragger
-                    multiple
+                  <FileUploadDropzone
                     accept=".doc,.docx,.pdf,application/pdf"
-                    fileList={[]}
-                    showUploadList={false}
-                    beforeUpload={(file) => {
+                    multiple
+                    disabled={formDisabled || attachments.length >= 5}
+                    hint="Doc, PDF up to 5MB (max 5 files)"
+                    onFilesSelected={(files) => {
                       setValue(
                         "attachments",
                         [
                           ...attachments,
-                          {
+                          ...files.map((file) => ({
                             name: file.name,
                             mimeType: file.type,
                             sizeBytes: file.size,
-                          },
+                          })),
                         ].slice(0, 5),
                         { shouldDirty: true, shouldValidate: true },
                       );
-                      return Upload.LIST_IGNORE;
                     }}
-                  >
-                    <div className="grid min-h-[104px] place-items-center text-center">
-                      <div>
-                        <UploadOutlined className="mb-2 text-[22px] text-[#c93531]" />
-                        <Text className="block text-[13px] font-semibold text-[#c93531]">
-                          Click to upload or drag and drop
-                        </Text>
-                        <Text className="text-[12px] text-slate-400">
-                          Doc, PDF up to 5MB (max 5 files)
-                        </Text>
-                      </div>
-                    </div>
-                  </Upload.Dragger>
+                  />
                   {attachments.length ? (
                     <Space className="mt-3 flex-wrap">
                       {attachments.map((attachment, index) => (

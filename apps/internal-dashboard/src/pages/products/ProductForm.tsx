@@ -2,7 +2,6 @@ import {
   ArrowLeftOutlined,
   DeleteOutlined,
   PlusOutlined,
-  UploadOutlined,
 } from "@ant-design/icons";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -16,9 +15,7 @@ import {
   Switch,
   Tag,
   Typography,
-  Upload,
 } from "antd";
-import type { UploadProps } from "antd";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Controller,
@@ -31,6 +28,7 @@ import type {
   ProductCategoryOptionDto,
   ProductDto,
 } from "@repo/shared-schema/v1";
+import { FileUploadDropzone } from "../../components/upload/FileUploadDropzone";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
 import {
   toUploadImageError,
@@ -349,18 +347,6 @@ export function ProductForm({
     setPendingUploads((current) => current.filter((item) => item.id !== id));
   };
 
-  const imageUploadProps: UploadProps = {
-    accept: "image/png,image/jpeg",
-    multiple: true,
-    disabled: formDisabled || images.fields.length >= MAX_IMAGES,
-    fileList: [],
-    showUploadList: false,
-    beforeUpload: (file) => {
-      startUpload(file);
-      return Upload.LIST_IGNORE;
-    },
-  };
-
   const removeImage = (index: number) => {
     const nextImages = form
       .getValues("images")
@@ -636,28 +622,21 @@ export function ProductForm({
                     </div>
                   ))}
 
-                  <Upload.Dragger
-                    {...imageUploadProps}
-                    className={`product-image-uploader ${images.fields.length || pendingUploads.length
-                      ? "product-image-uploader-compact"
-                      : "product-image-uploader-wide"
-                      }`}
+                  <FileUploadDropzone
+                    accept="image/png,image/jpeg"
+                    multiple
+                    compact={Boolean(images.fields.length || pendingUploads.length)}
                     disabled={
                       formDisabled ||
                       isAnyImageUploading ||
                       images.fields.length >= MAX_IMAGES
                     }
-                  >
-                    <p className="ant-upload-drag-icon !mb-1 max-h-6">
-                      <UploadOutlined className="max-h-6 max-w-6" />
-                    </p>
-                    <p className="ant-upload-text !mb-0 !text-[12px] !font-medium !text-[#b82a24]">
-                      Click to upload or drag and drop
-                    </p>
-                    <p className="ant-upload-hint !text-[10px] !text-[#8a94a6]">
-                      PNG, JPG up to 5MB (max 5 images)
-                    </p>
-                  </Upload.Dragger>
+                    minHeight={104}
+                    hint="PNG, JPG up to 5MB (max 5 images)"
+                    onFilesSelected={(files) => {
+                      files.forEach((file) => startUpload(file));
+                    }}
+                  />
                 </div>
               </Form.Item>
             </div>

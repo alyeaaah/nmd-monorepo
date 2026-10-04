@@ -8,10 +8,15 @@ import { newsRouter } from "./news/news.router";
 import { journalsRouter } from "./journals/journals.router";
 import { journalCategoriesRouter } from "./journal-categories/journal-categories.router";
 import { productsRouter } from "./products/products.router";
+import {
+  safetyMedicalRouter,
+  safetyReportsRouter,
+} from "./safety/safety.router";
 import { publicProductCategoriesRouter } from "./public/product-categories.router";
 import { publicProductsRouter } from "./public/products.router";
 import { publicNewsCategoriesRouter } from "./public/news-categories.router";
 import { publicNewsRouter } from "./public/news.router";
+import { publicSafetyRouter } from "./public/safety.router";
 import { rolesRouter } from "./roles/roles.router";
 import { usersRouter } from "./users/users.router";
 
@@ -28,8 +33,11 @@ v1Router.use("/admin/news", newsRouter);
 v1Router.use("/admin/journals/categories", journalCategoriesRouter);
 v1Router.use("/admin/journals", journalsRouter);
 v1Router.use("/admin/products", productsRouter);
+v1Router.use("/admin/safety/reports", safetyReportsRouter);
+v1Router.use("/admin/safety/medical-information", safetyMedicalRouter);
 v1Router.use("/admin/media", mediaRouter);
 v1Router.use("/public/product-categories", publicProductCategoriesRouter);
 v1Router.use("/public/products", publicProductsRouter);
 v1Router.use("/public/news-categories", publicNewsCategoriesRouter);
 v1Router.use("/public/news", publicNewsRouter);
+v1Router.use("/public/safety", publicSafetyRouter);

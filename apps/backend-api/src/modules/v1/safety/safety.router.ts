@@ -1,0 +1,256 @@
+import type { NextFunction, Request, Response } from "express";
+import { Router } from "express";
+import {
+  requireAuth,
+  requirePermissions,
+} from "../../../middlewares/require-auth";
+import {
+  changeSafetyReportStatusSchema,
+  sendSafetyMedicalResponseRequestSchema,
+  safetyMedicalListQuerySchema,
+  safetyReportIdParamSchema,
+  safetyReportListQuerySchema,
+  updateSafetyReportSchema,
+} from "./safety.schema";
+import {
+  SafetyReportServiceError,
+  safetyMedicalService,
+  safetyReportService,
+  toSafetyMedicalDetailDto,
+  toSafetyReportDetailDto,
+} from "./safety.service";
+
+export const safetyReportsRouter = Router();
+export const safetyMedicalRouter = Router();
+
+function validationError(res: Response, issues: unknown) {
+  return res.status(400).json({ error: "Validation failed", issues });
+}
+
+function permissionForType(
+  type: "side-effect" | "quality-issue",
+  action: "view" | "update",
+) {
+  return type === "side-effect"
+    ? (`safety_side_effects.${action}` as const)
+    : (`safety_quality_issues.${action}` as const);
+}
+
+async function findReportOr404(id: string, res: Response) {
+  const parsedId = safetyReportIdParamSchema.safeParse(id);
+  if (!parsedId.success) {
+    validationError(res, parsedId.error.issues);
+    return null;
+  }
+
+  const report = await safetyReportService.findById(parsedId.data);
+  if (!report) {
+    res.status(404).json({ error: "Safety report not found" });
+    return null;
+  }
+
+  return report;
+}
+
+async function findMedicalReportOr404(id: string, res: Response) {
+  const parsedId = safetyReportIdParamSchema.safeParse(id);
+  if (!parsedId.success) {
+    validationError(res, parsedId.error.issues);
+    return null;
+  }
+
+  const report = await safetyMedicalService.findById(parsedId.data);
+  if (!report) {
+    res.status(404).json({ error: "Medical information request not found" });
+    return null;
+  }
+
+  return report;
+}
+
+function handleSafetyError(err: unknown, res: Response, next: NextFunction) {
+  if (err instanceof SafetyReportServiceError) {
+    return res.status(err.status).json({ error: err.message });
+  }
+
+  return next(err);
+}
+
+safetyReportsRouter.get(
+  "/",
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsed = safetyReportListQuerySchema.safeParse(req.query);
+      if (!parsed.success) return validationError(res, parsed.error.issues);
+
+      return requirePermissions(permissionForType(parsed.data.type, "view"))(
+        req,
+        res,
+        async (err?: unknown) => {
+          if (err) return next(err);
+          const { listItems, total } = await safetyReportService.findPage(
+            parsed.data,
+          );
+          return res.json({
+            data: listItems,
+            meta: {
+              page: parsed.data.page,
+              pageSize: parsed.data.pageSize,
+              total,
+            },
+          });
+        },
+      );
+    } catch (err) {
+      return handleSafetyError(err, res, next);
+    }
+  },
+);
+
+safetyReportsRouter.get(
+  "/:id",
+  requireAuth,
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const report = await findReportOr404(req.params.id, res);
+      if (!report) return;
+
+      const permission = permissionForType(
+        report.type === "side_effect" ? "side-effect" : "quality-issue",
+        "view",
+      );
+      return requirePermissions(permission)(req, res, (err?: unknown) => {
+        if (err) return next(err);
+        return res.json({ data: toSafetyReportDetailDto(report) });
+      });
+    } catch (err) {
+      return handleSafetyError(err, res, next);
+    }
+  },
+);
+
+async function updateReport(req: Request, res: Response, next: NextFunction) {
+  try {
+    const report = await findReportOr404(req.params.id, res);
+    if (!report) return;
+
+    const parsed = updateSafetyReportSchema.safeParse(req.body);
+    if (!parsed.success) return validationError(res, parsed.error.issues);
+
+    const type =
+      report.type === "side_effect" ? "side-effect" : "quality-issue";
+    return requirePermissions(permissionForType(type, "update"))(
+      req,
+      res,
+      async (err?: unknown) => {
+        if (err) return next(err);
+        const updated = await safetyReportService.update(
+          report,
+          parsed.data,
+          req.authContext,
+        );
+        return res.json({ data: toSafetyReportDetailDto(updated) });
+      },
+    );
+  } catch (err) {
+    return handleSafetyError(err, res, next);
+  }
+}
+
+safetyReportsRouter.patch("/:id", updateReport);
+safetyReportsRouter.put("/:id", updateReport);
+
+safetyReportsRouter.post(
+  "/:id/status",
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const report = await findReportOr404(req.params.id, res);
+      if (!report) return;
+
+      const parsed = changeSafetyReportStatusSchema.safeParse(req.body);
+      if (!parsed.success) return validationError(res, parsed.error.issues);
+
+      const type =
+        report.type === "side_effect" ? "side-effect" : "quality-issue";
+      return requirePermissions(permissionForType(type, "update"))(
+        req,
+        res,
+        async (err?: unknown) => {
+          if (err) return next(err);
+          const updated = await safetyReportService.changeStatus(
+            report,
+            parsed.data,
+            req.authContext,
+          );
+          return res.json({ data: toSafetyReportDetailDto(updated) });
+        },
+      );
+    } catch (err) {
+      return handleSafetyError(err, res, next);
+    }
+  },
+);
+
+safetyMedicalRouter.get(
+  "/",
+  requirePermissions("safety_medical_information.view"),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsed = safetyMedicalListQuerySchema.safeParse(req.query);
+      if (!parsed.success) return validationError(res, parsed.error.issues);
+
+      const { listItems, total } = await safetyMedicalService.findPage(
+        parsed.data,
+      );
+      return res.json({
+        data: listItems,
+        meta: {
+          page: parsed.data.page,
+          pageSize: parsed.data.pageSize,
+          total,
+        },
+      });
+    } catch (err) {
+      return handleSafetyError(err, res, next);
+    }
+  },
+);
+
+safetyMedicalRouter.get(
+  "/:id",
+  requirePermissions("safety_medical_information.view"),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const report = await findMedicalReportOr404(req.params.id, res);
+      if (!report) return;
+
+      return res.json({ data: toSafetyMedicalDetailDto(report) });
+    } catch (err) {
+      return handleSafetyError(err, res, next);
+    }
+  },
+);
+
+safetyMedicalRouter.post(
+  "/:id/respond",
+  requirePermissions("safety_medical_information.update"),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const report = await findMedicalReportOr404(req.params.id, res);
+      if (!report) return;
+
+      const parsed = sendSafetyMedicalResponseRequestSchema.safeParse(req.body);
+      if (!parsed.success) return validationError(res, parsed.error.issues);
+
+      const updated = await safetyMedicalService.respond(
+        report,
+        parsed.data,
+        req.authContext,
+      );
+
+      return res.json({ data: toSafetyMedicalDetailDto(updated) });
+    } catch (err) {
+      return handleSafetyError(err, res, next);
+    }
+  },
+);

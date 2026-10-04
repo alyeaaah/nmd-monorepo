@@ -20,6 +20,10 @@ function dashboardDestination(pathSuffix = "") {
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  env: {
+    NEXT_PUBLIC_CAPTCHA_SITE_KEY:
+      process.env.NEXT_PUBLIC_CAPTCHA_SITE_KEY ?? process.env.CAPTCHA_SITE_KEY,
+  },
   // Allow importing/compiling TS source directly from workspace packages
   // (no separate build step needed for @repo/ui during dev).
   transpilePackages: ["@repo/ui", "@repo/shared-schema"],
