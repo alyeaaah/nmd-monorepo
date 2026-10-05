@@ -12,6 +12,7 @@ import { PlaceholderImage } from "@repo/ui/placeholder-image";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { clientEnv } from "@/config/env";
+import { imageResizerDimension } from "@repo/ui";
 
 type NewsDetailPageProps = {
   params: { slug: string };
@@ -132,6 +133,22 @@ export async function generateMetadata({
   return {
     title: `${article.title} | Dexa Nigeria`,
     description: textFromHtml(decodeURIComponent(article.content ?? "")).slice(0, 155),
+    authors: [{ name: article.author ?? "Dexa Nigeria" }],
+    applicationName: "Dexa Nigeria",
+    assets: [
+      article.thumbnailUrl ? imageResizerDimension(article.thumbnailUrl, 300, "w") : ""
+    ],
+    openGraph: {
+      title: `${article.title} | Dexa Nigeria`,
+      description: textFromHtml(decodeURIComponent(article.content ?? "")).slice(0, 155),
+      type: "article",
+      images: [
+        {
+          url: article.thumbnailUrl ? imageResizerDimension(article.thumbnailUrl, 300, "w") : "",
+          alt: article.title,
+        }
+      ],
+    },
   };
 }
 
