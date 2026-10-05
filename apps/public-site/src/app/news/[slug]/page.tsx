@@ -12,7 +12,7 @@ import { PlaceholderImage } from "@repo/ui/placeholder-image";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { clientEnv } from "@/config/env";
-import { imageResizerDimension } from "@repo/ui";
+import { imageResizerDimension } from "@repo/ui/utils/image";
 
 type NewsDetailPageProps = {
   params: { slug: string };
