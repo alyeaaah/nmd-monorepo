@@ -13,7 +13,7 @@ import {
   PlaceholderImage,
   ProductCard,
   type NewsCardProps,
-  type ProductCardProps
+  type ProductCardProps,
 } from "@repo/ui";
 import { InfoCard } from "@/components/landing/InfoCard";
 import { newsArticles, newsHref } from "@/data/news";
@@ -89,9 +89,13 @@ const newsItems: NewsCardProps[] = newsArticles.map((article) => ({
 
 type HomeHeroProps = {
   products?: ProductCardProps[];
+  news?: NewsCardProps[];
 };
 
-export function HomeHero({ products = fallbackProducts }: HomeHeroProps) {
+export function HomeHero({
+  products = fallbackProducts,
+  news = newsItems,
+}: HomeHeroProps) {
   return (
     <div className="overflow-hidden bg-white relative">
       <div className="absolute top-[22%] rounded-full right-0 w-56 h-56 bg-brand-300 blur-[314px]"></div>
@@ -238,12 +242,12 @@ export function HomeHero({ products = fallbackProducts }: HomeHeroProps) {
                 for the Nigerian market.
               </p>
             </div>
-            <a className="inline-flex items-center gap-2 whitespace-nowrap text-body-md font-medium text-brand-500 hover:text-brand-600" href="/products">
+            <a className="inline-flex items-center gap-2 whitespace-nowrap text-body-md font-medium text-brand-500 hover:text-brand-600" href="/news">
               All Updates <ArrowRightOutlined />
             </a>
           </div>
           <div className="grid grid-cols-3 gap-[22px] max-[720px]:grid-cols-1">
-            {newsItems.map((item) => (
+            {news.map((item) => (
               <NewsCard key={item.title} {...item} />
             ))}
           </div>

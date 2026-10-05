@@ -17,6 +17,7 @@
     "./site-footer": "./src/components/SiteFooter.tsx",
     "./theme": "./src/theme/antdTheme.ts",
     "./styles.css": "./src/styles/globals.css",
+    "./utils/image": "./src/utils/image.ts",
     "./assets/icons": "./src/assets/icons/index.tsx",
     "./assets/icons-vite": "./src/assets/icons/icons.vite.tsx"
   },

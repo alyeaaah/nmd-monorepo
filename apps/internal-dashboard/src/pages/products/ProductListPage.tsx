@@ -20,7 +20,6 @@ import { Link, useLocation, useSearchParams } from "react-router-dom";
 import type {
   ProductCategoryOptionDto,
   ProductListItemDto,
-  ProductListQuery,
 } from "@repo/shared-schema/v1";
 import { useAuthSession } from "../../hooks/useAuth";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
@@ -39,6 +38,7 @@ import {
   updateSearchParams,
   type ProductStatusFilter,
 } from "./productListHelpers";
+import { imageResizerDimension } from "@repo/ui/utils/image";
 
 const { Paragraph, Text, Title } = Typography;
 
@@ -50,7 +50,7 @@ const FALLBACK_THUMBNAIL =
 
 function ProductThumbnail({ url, name }: { url: string | null; name: string }) {
   const [failed, setFailed] = useState(false);
-  const src = url && !failed ? url : FALLBACK_THUMBNAIL;
+  const src = url && !failed ? imageResizerDimension(url, 300, "w") : FALLBACK_THUMBNAIL;
 
   return (
     <Avatar

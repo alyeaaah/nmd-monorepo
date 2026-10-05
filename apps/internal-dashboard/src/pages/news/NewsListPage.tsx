@@ -35,6 +35,7 @@ import {
   updateSearchParams,
   type NewsStatusFilter,
 } from "./newsListHelpers";
+import { imageResizerDimension } from "@repo/ui";
 
 const { Paragraph, Text, Title } = Typography;
 
@@ -46,7 +47,7 @@ const FALLBACK_THUMBNAIL =
 
 function NewsThumbnail({ url, title }: { url: string | null; title: string }) {
   const [failed, setFailed] = useState(false);
-  const src = url && !failed ? url : FALLBACK_THUMBNAIL;
+  const src = url && !failed ? imageResizerDimension(url, 300, "w") : FALLBACK_THUMBNAIL;
 
   return (
     <Avatar

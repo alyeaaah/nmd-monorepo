@@ -36,3 +36,4 @@ export {
   encryptSessionHandoff
 } from "./auth/sessionHandoff";
 export type { SessionHandoffPayload } from "./auth/sessionHandoff";
+export { imageResizerDimension } from "./utils/image";
