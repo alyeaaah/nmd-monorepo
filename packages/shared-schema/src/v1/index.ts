@@ -10,6 +10,7 @@ export * from "./journal-categories";
 export * from "./products";
 export * from "./media";
 export * from "./safety";
+export * from "./contact";
 
 export { authApi } from "./auth";
 export { rolesApi } from "./roles";
@@ -25,3 +26,4 @@ export { journalCategoryApi } from "./journal-categories";
 export { productsApi, publicProductsApi } from "./products";
 export { mediaApi } from "./media";
 export { publicSafetyApi, safetyMedicalApi, safetyReportsApi } from "./safety";
+export { publicContactApi } from "./contact";

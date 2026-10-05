@@ -1,0 +1,14 @@
+@baseUrl = http://localhost:4000
+
+### Submit a contact message (public)
+POST {{baseUrl}}/api/v1/public/contact
+Content-Type: application/json
+
+{
+  "fullName": "Amara Okafor",
+  "organization": "Dexa Nigeria Ltd",
+  "topic": "business",
+  "email": "amara.okafor@email.com",
+  "message": "I would like to discuss a potential distribution partnership.",
+  "captchaToken": "captcha-disabled"
+}

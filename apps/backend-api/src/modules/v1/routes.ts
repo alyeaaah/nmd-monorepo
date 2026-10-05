@@ -17,6 +17,7 @@ import { publicProductsRouter } from "./public/products.router";
 import { publicNewsCategoriesRouter } from "./public/news-categories.router";
 import { publicNewsRouter } from "./public/news.router";
 import { publicSafetyRouter } from "./public/safety.router";
+import { publicContactRouter } from "./public/contact.router";
 import { rolesRouter } from "./roles/roles.router";
 import { usersRouter } from "./users/users.router";
 
@@ -41,3 +42,4 @@ v1Router.use("/public/products", publicProductsRouter);
 v1Router.use("/public/news-categories", publicNewsCategoriesRouter);
 v1Router.use("/public/news", publicNewsRouter);
 v1Router.use("/public/safety", publicSafetyRouter);
+v1Router.use("/public/contact", publicContactRouter);
