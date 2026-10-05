@@ -76,4 +76,12 @@ module.exports = {
   corePlugins: {
     preflight: true,
   },
+  safelist: [
+    "text-heading-1",
+    "text-heading-2",
+    "text-heading-3",
+    "text-heading-4",
+    "text-heading-5",
+    "text-heading-6",
+  ],
 };

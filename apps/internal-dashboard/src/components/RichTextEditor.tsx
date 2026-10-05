@@ -31,8 +31,25 @@ import {
   useRef,
   useState,
 } from "react";
-import ReactQuill from "react-quill-new";
+import ReactQuill, { Quill } from "react-quill-new";
 import "react-quill-new/dist/quill.snow.css";
+
+// Heading blot that adds a `text-heading-N` class so stored HTML carries the
+// styling hook chosen from the toolbar (Heading 1/2/3 => text-heading-1/2/3).
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const QuillHeader = Quill.import("formats/header") as any;
+
+class HeadingBlot extends QuillHeader {
+  static create(value: string | number | boolean) {
+    const node = super.create(value) as HTMLElement;
+    if (typeof value === "number") {
+      node.classList.add(`text-heading-${value}`);
+    }
+    return node;
+  }
+}
+
+Quill.register("formats/header", HeadingBlot, true);
 import {
   toUploadImageError,
   uploadProductImage,
@@ -85,6 +102,7 @@ const headingItems: MenuProps["items"] = [
   { key: "1", label: "Heading 1" },
   { key: "2", label: "Heading 2" },
   { key: "3", label: "Heading 3" },
+  { key: "4", label: "Heading 4" },
   { key: "normal", label: "Normal" },
 ];
 

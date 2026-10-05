@@ -84,7 +84,7 @@ export function NewsEditPage() {
   }
 
   const newsData = news.data.data;
-
+  newsData.content && (newsData.content = decodeURIComponent(newsData.content));
   const handleSubmit = async (
     values: NewsFormValues,
     intent: NewsSubmitIntent,
@@ -96,15 +96,15 @@ export function NewsEditPage() {
       const response =
         intent === "publish"
           ? await publishNews.mutateAsync(
-              toPublishNewsRequest(values, {
-                expectedUpdatedAt: newsData.updatedAt ?? undefined,
-              }),
-            )
+            toPublishNewsRequest(values, {
+              expectedUpdatedAt: newsData.updatedAt ?? undefined,
+            }),
+          )
           : await updateNews.mutateAsync(
-              toUpdateNewsRequest(values, {
-                expectedUpdatedAt: newsData.updatedAt ?? undefined,
-              }),
-            );
+            toUpdateNewsRequest(values, {
+              expectedUpdatedAt: newsData.updatedAt ?? undefined,
+            }),
+          );
       queryClient.setQueryData(newsKeys.detail(id), response);
       message.success(
         intent === "publish"

@@ -84,6 +84,34 @@ function textFromHtml(value: string | null) {
     .trim();
 }
 
+// Article body headings render one step smaller than the page's own headings
+// (content h1 -> text-heading-3, h2 -> text-heading-4, and so on).
+const CONTENT_HEADING_CLASS: Record<string, string> = {
+  h1: "text-heading-3",
+  h2: "text-heading-4",
+  h3: "text-heading-5",
+  h4: "text-heading-6",
+  h5: "text-heading-7",
+};
+
+function applyContentHeadingClasses(html: string): string {
+  return html.replace(
+    /<(h[1-5])(\s[^>]*)?>/gi,
+    (match, tag: string, attrs = "") => {
+      const cls = CONTENT_HEADING_CLASS[tag.toLowerCase()];
+      if (!cls) return match;
+      if (/\bclass\s*=/.test(attrs)) {
+        return `<${tag}${attrs.replace(
+          /class\s*=\s*(["'])(.*?)\1/i,
+          (_m: string, q: string, existing: string) =>
+            `class=${q}${existing} ${cls}${q}`
+        )}>`;
+      }
+      return `<${tag}${attrs} class="${cls}">`;
+    }
+  );
+}
+
 function excerptFromArticle(article: NewsListItemDto) {
   return `Read the latest update from ${article.category?.name ?? "Dexa Nigeria"}.`;
 }
@@ -166,8 +194,10 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
             </div>
 
             <div
-              className="news-detail-content mx-0 mt-8 max-w-[100%] break-words"
-              dangerouslySetInnerHTML={{ __html: article.content ?? "" }}
+              className="news-detail-content flex flex-col gap-2  mx-0 mt-8 max-w-[100%] break-words"
+              dangerouslySetInnerHTML={{
+                __html: applyContentHeadingClasses(article.content ?? ""),
+              }}
             />
           </article>
 
