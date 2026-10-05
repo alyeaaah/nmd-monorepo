@@ -13,7 +13,7 @@ import type {
   RegisterInput,
 } from "./auth.schema";
 import { toAuthUser, type AuthResponse } from "./auth.models";
-import { rolesService } from "../roles/roles.service";
+import { DEFAULT_ROLE_NAME, rolesService } from "../roles/roles.service";
 import { env } from "../../../config/env";
 import { resolveAuthContextForUserId } from "../../../middlewares/require-auth";
 import {
@@ -63,13 +63,16 @@ async function createAuthResponse(
   };
 }
 
-async function ensureUserHasRole(user: UserWithAuth, roleName = "user") {
+async function ensureUserHasRole(
+  user: UserWithAuth,
+  roleName = DEFAULT_ROLE_NAME,
+) {
   if (userRoles(user).some((role) => role.name === roleName)) {
     return user;
   }
 
   const role =
-    roleName === "user"
+    roleName === DEFAULT_ROLE_NAME
       ? await rolesService.getDefaultRole()
       : await rolesService.findByName(roleName);
 

@@ -91,8 +91,8 @@ async function fetchPublicCategories(): Promise<CategoryListResponse> {
   return (await response.json()) as CategoryListResponse;
 }
 
-function newsHref(article: Pick<NewsListItemDto, "id">) {
-  return `/news/${article.id}`;
+function newsHref(article: Pick<NewsListItemDto, "slug" | "id">) {
+  return `/news/${article.slug ?? article.id}`;
 }
 
 function formatDate(value: string | null) {

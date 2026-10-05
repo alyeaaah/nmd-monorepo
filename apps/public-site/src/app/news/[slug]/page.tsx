@@ -30,15 +30,20 @@ type NewsListResponse = {
   };
 };
 
-async function fetchPublicNewsDetail(id: string): Promise<NewsDto | null> {
-  const url = new URL(`/api/v1/public/news/${id}`, clientEnv.API_URL);
+async function fetchPublicNewsDetail(slug: string): Promise<NewsDto | null> {
+  const isNumeric = /^\d+$/.test(slug);
+  const basePath = isNumeric
+    ? `/api/v1/public/news/${slug}`
+    : `/api/v1/public/news/slug/${slug}`;
+  const url = new URL(basePath, clientEnv.API_URL);
   const response = await fetch(url, {
     cache: "no-store",
     headers: { Accept: "application/json" },
   });
 
   if (response.status === 404) return null;
-  if (!response.ok) throw new Error(`Unable to fetch public news ${id}`);
+  if (!response.ok)
+    throw new Error(`Unable to fetch public news ${slug}`);
 
   const payload = (await response.json()) as NewsDetailResponse;
   return payload.data;
@@ -83,8 +88,8 @@ function excerptFromArticle(article: NewsListItemDto) {
   return `Read the latest update from ${article.category?.name ?? "Dexa Nigeria"}.`;
 }
 
-function newsHref(article: Pick<NewsListItemDto, "id">) {
-  return `/news/${article.id}`;
+function newsHref(article: Pick<NewsListItemDto, "slug" | "id">) {
+  return `/news/${article.slug ?? article.id}`;
 }
 
 export async function generateMetadata({
@@ -98,12 +103,13 @@ export async function generateMetadata({
 
   return {
     title: `${article.title} | Dexa Nigeria`,
-    description: textFromHtml(article.content).slice(0, 155),
+    description: textFromHtml(decodeURIComponent(article.content ?? "")).slice(0, 155),
   };
 }
 
 export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
   const article = await fetchPublicNewsDetail(params.slug);
+  article?.content && (article.content = decodeURIComponent(article.content));
 
   if (!article) notFound();
 
@@ -120,7 +126,7 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
             <span>&gt;</span>
             <Link href="/news">News & Insights</Link>
             <span>&gt;</span>
-            <span className="text-[#c8322b]">Detail Artikel</span>
+            <span className="text-[#c8322b]">{article.title}</span>
           </nav>
 
           <article>
@@ -160,7 +166,7 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
             </div>
 
             <div
-              className="news-detail-content mx-auto mt-8 max-w-[1050px] text-[20px] font-normal leading-[150%] tracking-normal text-[#7a8796] [&_a]:text-[#18a9c6] [&_h2]:mb-2 [&_h2]:mt-8 [&_h2]:text-[24px] [&_h2]:font-bold [&_h2]:text-[#15314e] [&_h3]:mb-2 [&_h3]:mt-7 [&_h3]:text-[22px] [&_h3]:font-bold [&_h3]:text-[#15314e] [&_img]:my-8 [&_img]:rounded-[12px] [&_img]:w-full [&_p]:mb-6 [&_p]:mt-0"
+              className="news-detail-content mx-0 mt-8 max-w-[100%] break-words"
               dangerouslySetInnerHTML={{ __html: article.content ?? "" }}
             />
           </article>

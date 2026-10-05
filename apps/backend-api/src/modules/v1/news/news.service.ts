@@ -196,6 +196,7 @@ export function toNewsDto(news: NewsModel): NewsDto {
     thumbnailPublicId: news.thumbnailPublicId ?? null,
     content: news.content ?? null,
     metaDescription: news.metaDescription ?? null,
+    slug: news.slug ?? null,
     publicationStatus: news.publicationStatus,
     publishedAt: news.publishedAt?.toISOString() ?? null,
     createdAt: news.createdAt.toISOString(),
@@ -213,6 +214,7 @@ export function toNewsListItemDto(news: NewsModel): NewsListItemDto {
     author: news.author ?? null,
     thumbnailUrl: news.thumbnailUrl ?? null,
     metaDescription: news.metaDescription ?? null,
+    slug: news.slug ?? null,
     publicationStatus: news.publicationStatus,
     publishedAt: news.publishedAt?.toISOString() ?? null,
     createdAt: news.createdAt.toISOString(),
@@ -278,6 +280,17 @@ export const newsService = {
     });
   },
 
+  findPublicBySlug(slug: string): Promise<NewsModel | null> {
+    return prisma.news.findFirst({
+      where: {
+        slug,
+        deletedAt: null,
+        publicationStatus: "PUBLISHED",
+      },
+      include: newsInclude,
+    });
+  },
+
   async create(input: CreateNewsRequest): Promise<NewsModel> {
     return prisma.$transaction(
       async (tx) => {
@@ -286,6 +299,9 @@ export const newsService = {
           requirePublishReady(input);
         }
         const publicationStatus = input.publicationStatus ?? "DRAFT";
+        const slug = input.slug
+          ? `${Date.now()}-${input.slug}`
+          : null;
         const savedNews = await tx.news.create({
           data: {
             categoryId: categoryId(input.categoryId),
@@ -295,6 +311,7 @@ export const newsService = {
             thumbnailPublicId: input.thumbnailPublicId ?? null,
             content: input.content ?? null,
             metaDescription: input.metaDescription ?? null,
+            slug,
             publicationStatus,
             publishedAt: publicationStatus === "PUBLISHED" ? new Date() : null,
           },

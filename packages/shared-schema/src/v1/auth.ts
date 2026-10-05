@@ -3,13 +3,20 @@ import { z } from "zod";
 import { dataResponseSchema, isoDateStringSchema } from "../common";
 import { permissionCodeSchema } from "./permissions";
 
+const passwordWithLetterAndNumberSchema = z
+  .string()
+  .regex(
+    /^(?=.*[A-Za-z])(?=.*[0-9]).+$/,
+    "Password must contain both letters and numbers",
+  );
+
 export const registerRequestSchema = z.object({
   email: z
     .string()
     .email()
     .transform((value) => value.toLowerCase()),
   name: z.string().trim().min(1).max(255),
-  password: z.string().min(8).max(128),
+  password: passwordWithLetterAndNumberSchema.min(8).max(128),
 });
 
 export const loginRequestSchema = z.object({
@@ -17,7 +24,7 @@ export const loginRequestSchema = z.object({
     .string()
     .email()
     .transform((value) => value.toLowerCase()),
-  password: z.string().min(1),
+  password: passwordWithLetterAndNumberSchema.min(6),
 });
 
 export const forgotPasswordRequestSchema = z.object({

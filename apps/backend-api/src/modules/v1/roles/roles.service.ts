@@ -17,6 +17,7 @@ import {
 } from "../rbac/prisma-rbac";
 
 export const DEFAULT_ROLE_NAME = "user";
+export const DEFAULT_ROLE_ID = "a30ef455-dda7-41fc-a440-7474e1ea755c";
 export const ADMIN_ROLE_NAME = "admin";
 export const SUPER_ADMIN_ROLE_NAME = "superadmin";
 export const DEFAULT_ROLES = [
@@ -263,11 +264,14 @@ export const rolesService = {
   },
 
   async getDefaultRole(): Promise<RoleWithPermissions> {
-    const existing = await this.findByName(DEFAULT_ROLE_NAME);
+    const existing =
+      (await this.findById(DEFAULT_ROLE_ID)) ??
+      (await this.findByName(DEFAULT_ROLE_NAME));
     if (existing) return existing;
 
     return prisma.role.create({
       data: {
+        id: DEFAULT_ROLE_ID,
         name: DEFAULT_ROLE_NAME,
         label: "User",
         isSystem: true,

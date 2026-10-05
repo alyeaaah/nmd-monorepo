@@ -33,6 +33,9 @@ export const newsFormSchema = z.object({
   metaDescription: z
     .preprocess(nullishText, z.string().trim().max(300).nullable().optional())
     .transform((value) => value ?? null),
+  slug: z
+    .preprocess(nullishText, z.string().trim().max(512).nullable().optional())
+    .transform((value) => value ?? null),
 });
 
 export const newsPublishFormSchema = newsFormSchema.extend({
@@ -54,6 +57,7 @@ export const defaultNewsFormValues: NewsFormValues = {
   thumbnailPublicId: null,
   content: null,
   metaDescription: null,
+  slug: null,
 };
 
 export function valuesFromNews(news?: NewsDto): NewsFormValues {
@@ -66,7 +70,22 @@ export function valuesFromNews(news?: NewsDto): NewsFormValues {
     thumbnailPublicId: news.thumbnailPublicId,
     content: news.content,
     metaDescription: news.metaDescription,
+    slug: news.slug,
   };
+}
+
+/**
+ * Builds a slug from the title, keeping dashes between words.
+ * Spaces and symbols are collapsed into a single dash; the timestamp prefix
+ * is added server-side when the news is created.
+ */
+export function createSlug(title: string): string {
+  return title
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .replace(/-+/g, "-");
 }
 
 export function assessPublishReadiness(values: NewsFormValues) {
@@ -82,7 +101,7 @@ export function toCreateNewsRequest(
   publicationStatus: "DRAFT" | "PUBLISHED",
 ): z.infer<typeof createNewsRequestSchema> {
   return createNewsRequestSchema.parse({
-    ...values,
+    ...encodeNewsPayload(values),
     publicationStatus,
   });
 }
@@ -92,7 +111,7 @@ export function toUpdateNewsRequest(
   options: { expectedUpdatedAt?: string } = {},
 ): z.infer<typeof updateNewsRequestSchema> {
   return updateNewsRequestSchema.parse({
-    ...values,
+    ...encodeNewsPayload(values),
     publicationStatus: "DRAFT",
     expectedUpdatedAt: options.expectedUpdatedAt,
   });
@@ -103,7 +122,14 @@ export function toPublishNewsRequest(
   options: { expectedUpdatedAt?: string } = {},
 ): z.infer<typeof publishNewsRequestSchema> {
   return publishNewsRequestSchema.parse({
-    ...values,
+    ...encodeNewsPayload(values),
     expectedUpdatedAt: options.expectedUpdatedAt,
   });
+}
+
+function encodeNewsPayload(values: NewsFormValues): NewsFormValues {
+  return {
+    ...values,
+    content: values.content ? encodeURIComponent(values.content) : values.content,
+  };
 }

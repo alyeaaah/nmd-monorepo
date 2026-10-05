@@ -36,6 +36,23 @@ publicNewsRouter.get(
 );
 
 publicNewsRouter.get(
+  "/slug/:slug",
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const slug = req.params.slug;
+      if (!slug) return validationError(res, ["slug is required"]);
+
+      const news = await newsService.findPublicBySlug(slug);
+      if (!news) return res.status(404).json({ error: "News not found" });
+
+      return res.json({ data: toNewsDto(news) });
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+publicNewsRouter.get(
   "/:id",
   async (req: Request, res: Response, next: NextFunction) => {
     try {

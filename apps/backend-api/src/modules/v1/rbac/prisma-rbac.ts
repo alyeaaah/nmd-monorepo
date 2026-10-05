@@ -36,7 +36,13 @@ export function rolePermissions(role: RoleWithPermissions) {
 }
 
 export function userRoles(user: UserWithAuth): RoleWithPermissions[] {
-  return user.roles.map((join) => join.role);
+  const now = new Date();
+  return user.roles
+    .filter(
+      (join) =>
+        join.startedAt <= now && (!join.expiredAt || join.expiredAt > now),
+    )
+    .map((join) => join.role);
 }
 
 export function txOrPrisma(tx?: PrismaTx) {

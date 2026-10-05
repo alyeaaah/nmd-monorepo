@@ -125,14 +125,17 @@ model Permission {
 }
 
 model UserRole {
-  userId String @map("user_id") @db.Uuid
-  roleId String @map("role_id") @db.Uuid
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade, map: "FK_user_roles_user_id")
-  role   Role   @relation(fields: [roleId], references: [id], onDelete: Cascade, map: "FK_user_roles_role_id")
+  userId    String    @map("user_id") @db.Uuid
+  roleId    String    @map("role_id") @db.Uuid
+  startedAt DateTime  @default(now()) @map("started_at") @db.Timestamp(6)
+  expiredAt DateTime? @map("expired_at") @db.Timestamp(6)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade, map: "FK_user_roles_user_id")
+  role      Role      @relation(fields: [roleId], references: [id], onDelete: Cascade, map: "FK_user_roles_role_id")
 
   @@id([userId, roleId], map: "PK_user_roles")
   @@index([userId], map: "IDX_user_roles_user_id")
   @@index([roleId], map: "IDX_user_roles_role_id")
+  @@index([startedAt, expiredAt], map: "IDX_user_roles_validity")
   @@map("user_roles")
 }
 
@@ -184,6 +187,7 @@ model News {
   thumbnailPublicId String?                 @map("thumbnail_public_id") @db.VarChar(255)
   content           String?
   metaDescription   String?                 @map("meta_description") @db.VarChar(300)
+  slug              String?                 @map("slug") @db.VarChar(512)
   publicationStatus publication_status_enum @default(DRAFT) @map("publication_status")
   publishedAt       DateTime?               @map("published_at") @db.Timestamptz(6)
   createdAt         DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -194,6 +198,7 @@ model News {
   @@index([categoryId], map: "idx_news_category")
   @@index([deletedAt], map: "idx_news_deleted_at")
   @@index([publicationStatus], map: "idx_news_publication_status")
+  @@index([slug], map: "idx_news_slug")
   @@map("news")
 }
 

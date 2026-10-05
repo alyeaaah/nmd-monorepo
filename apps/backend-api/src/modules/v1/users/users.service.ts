@@ -237,6 +237,8 @@ async function countEligibleStaffAssignments(tx: PrismaTx, roleName: string) {
     JOIN "roles" r ON r."id" = ur."role_id"
     JOIN "staff_profiles" sp ON sp."user_id" = u."id"
     WHERE r."name" = ${roleName}
+      AND ur."started_at" <= CURRENT_TIMESTAMP
+      AND (ur."expired_at" IS NULL OR ur."expired_at" > CURRENT_TIMESTAMP)
       AND sp."is_enabled" = TRUE
       AND sp."onboarding_state" = 'active'
       AND sp."removed_at" IS NULL

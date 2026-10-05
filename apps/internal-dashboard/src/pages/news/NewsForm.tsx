@@ -30,6 +30,7 @@ import {
 import { useNewsCategoryOptions } from "../../hooks/news-categories";
 import {
   assessPublishReadiness,
+  createSlug,
   newsFormSchema,
   valuesFromNews,
   type NewsFormValues,
@@ -490,6 +491,13 @@ export function NewsForm({
                     {...field}
                     disabled={formDisabled}
                     placeholder="Input news title"
+                    onChange={(event) => {
+                      field.onChange(event);
+                      setValue("slug", createSlug(event.target.value), {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      });
+                    }}
                   />
                 </Form.Item>
               )}

@@ -1,4 +1,5 @@
 const { z } = require("zod");
+const path = require("node:path");
 
 const nextEnv = z
   .object({
@@ -28,6 +29,14 @@ const nextConfig = {
   // (no separate build step needed for @repo/ui during dev).
   transpilePackages: ["@repo/ui", "@repo/shared-schema"],
   webpack(config) {
+    config.resolve.alias = {
+      ...config.resolve.alias,
+      "@repo/shared-schema": path.resolve(
+        __dirname,
+        "../../packages/shared-schema/src",
+      ),
+    };
+
     const fileLoaderRule = config.module.rules.find((rule) =>
       rule.test?.test?.(".svg")
     );
