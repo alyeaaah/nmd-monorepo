@@ -48,13 +48,6 @@ function handleProductCategoryError(
   return next(err);
 }
 
-function canAccessCategoryOptions(req: Request) {
-  const permissions = new Set(req.authContext?.permissions ?? []);
-  return (
-    permissions.has("products.create") || permissions.has("products.update")
-  );
-}
-
 productCategoriesRouter.get(
   "/",
   requirePermissions("product_categories.view"),
@@ -82,13 +75,9 @@ productCategoriesRouter.get(
 
 productCategoriesRouter.get(
   "/options",
-  requirePermissions("products.view"),
+  requirePermissions("product_categories.view"),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      if (!canAccessCategoryOptions(req)) {
-        return res.status(403).json({ error: "Insufficient permissions" });
-      }
-
       const parsed = productCategoryListQuerySchema.safeParse(req.query);
       if (!parsed.success) return validationError(res, parsed.error.issues);
 

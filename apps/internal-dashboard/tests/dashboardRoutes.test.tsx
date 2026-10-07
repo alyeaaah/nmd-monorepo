@@ -15,14 +15,14 @@ const can =
     grants.includes(permission);
 
 test("all matrix destinations are distinct and dashboard paths are basename-relative", () => {
-  assert.equal(dashboardRouteItems.length, 17);
+  assert.equal(dashboardRouteItems.length, 16);
   assert.equal(
     new Set(dashboardRouteItems.map((route) => route.path)).size,
-    17,
+    16,
   );
   assert.equal(
     new Set(dashboardRouteItems.map((route) => route.title)).size,
-    17,
+    16,
   );
   assert.ok(
     dashboardRouteItems.every((route) => !route.path.startsWith("/dashboard")),

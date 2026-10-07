@@ -154,15 +154,8 @@ export const dashboardRouteItems = [
   {
     path: "/premium-content",
     label: "Premium Content",
-    title: "Premium Content",
+    title: "Premium Content Management",
     permission: "premium_content.view",
-    group: "Premium Content Management",
-  },
-  {
-    path: "/premium-content-categories",
-    label: "Category",
-    title: "Premium Content Categories",
-    permission: "premium_content_categories.view",
     group: "Premium Content Management",
   },
 ] as const satisfies readonly DashboardRouteItem[];
@@ -263,6 +256,18 @@ export const dashboardChildRouteItems = [
     parentPath: "/journal-categories",
     title: "Edit Journal Category",
     permissions: ["journal_categories.view", "journal_categories.update"],
+  },
+  {
+    path: "/premium-content/create",
+    parentPath: "/premium-content",
+    title: "Add Premium Content",
+    permissions: ["premium_content.view", "premium_content.create"],
+  },
+  {
+    path: "/premium-content/:id/edit",
+    parentPath: "/premium-content",
+    title: "Edit Premium Content",
+    permissions: ["premium_content.view", "premium_content.update"],
   },
   {
     path: "/safety/side-effects/:id",
@@ -381,15 +386,7 @@ export const dashboardSidebarSections: SidebarSection[] = [
           { type: "leaf", path: "/journal-categories" },
         ],
       },
-      {
-        type: "parent",
-        key: "premium-content-management",
-        label: "Premium content Management",
-        children: [
-          { type: "leaf", path: "/premium-content" },
-          { type: "leaf", path: "/premium-content-categories" },
-        ],
-      },
+      { type: "leaf", path: "/premium-content" },
     ],
   },
 ];

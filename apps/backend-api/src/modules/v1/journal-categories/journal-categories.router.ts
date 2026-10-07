@@ -48,13 +48,6 @@ function handleJournalCategoryError(
   return next(err);
 }
 
-function canAccessCategoryOptions(req: Request) {
-  const permissions = new Set(req.authContext?.permissions ?? []);
-  return (
-    permissions.has("journals.create") || permissions.has("journals.update")
-  );
-}
-
 journalCategoriesRouter.get(
   "/",
   requirePermissions("journal_categories.view"),
@@ -82,13 +75,9 @@ journalCategoriesRouter.get(
 
 journalCategoriesRouter.get(
   "/options",
-  requirePermissions("journals.view"),
+  requirePermissions("journal_categories.view"),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      if (!canAccessCategoryOptions(req)) {
-        return res.status(403).json({ error: "Insufficient permissions" });
-      }
-
       const parsed = journalCategoryListQuerySchema.safeParse(req.query);
       if (!parsed.success) return validationError(res, parsed.error.issues);
 

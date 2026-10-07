@@ -83,8 +83,10 @@ export async function resolveAuthContextForUserId(
     include: userAuthInclude,
   });
   if (!user) return null;
+console.log("UUSERRR-----", user.roles?.[0]?.role?.rolePermissions);
 
   const eligibleForStaffGrants = hasEligibleStaffProfile(user.staffProfile);
+  console.log("eligibleForStaffGrants", eligibleForStaffGrants, user.staffProfile);
   const activeRoles = eligibleForStaffGrants
     ? userRoles(user).filter((role) => role.isActive)
     : [];

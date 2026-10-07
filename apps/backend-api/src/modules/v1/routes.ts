@@ -8,6 +8,7 @@ import { newsRouter } from "./news/news.router";
 import { journalsRouter } from "./journals/journals.router";
 import { journalCategoriesRouter } from "./journal-categories/journal-categories.router";
 import { productsRouter } from "./products/products.router";
+import { premiumContentsRouter } from "./premium-contents/premium-contents.router";
 import {
   safetyMedicalRouter,
   safetyReportsRouter,
@@ -34,6 +35,7 @@ v1Router.use("/admin/news", newsRouter);
 v1Router.use("/admin/journals/categories", journalCategoriesRouter);
 v1Router.use("/admin/journals", journalsRouter);
 v1Router.use("/admin/products", productsRouter);
+v1Router.use("/admin/premium-contents", premiumContentsRouter);
 v1Router.use("/admin/safety/reports", safetyReportsRouter);
 v1Router.use("/admin/safety/medical-information", safetyMedicalRouter);
 v1Router.use("/admin/media", mediaRouter);

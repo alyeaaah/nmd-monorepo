@@ -87,6 +87,29 @@ async function ensureUserHasRole(
   });
 }
 
+async function ensureUserHasStaffProfile(user: UserWithAuth) {
+  if (user.staffProfile) {
+    return user;
+  }
+
+  const now = new Date();
+  await prisma.staffProfile.create({
+    data: {
+      userId: user.id,
+      isEnabled: true,
+      onboardingState: "waiting",
+      invitedAt: now,
+      acceptedAt: null,
+      disabledAt: null,
+    },
+  });
+
+  return prisma.user.findUniqueOrThrow({
+    where: { id: user.id },
+    include: userAuthInclude,
+  });
+}
+
 function hashResetToken(token: string) {
   return crypto.createHash("sha256").update(token).digest("hex");
 }
@@ -106,7 +129,7 @@ export const authService = {
 
     const passwordHash = await bcrypt.hash(input.password, 12);
     const defaultRole = await rolesService.getDefaultRole();
-    const user = await prisma.user.create({
+    const created = await prisma.user.create({
       data: {
         email: input.email,
         name: input.name,
@@ -116,6 +139,8 @@ export const authService = {
       },
       include: userAuthInclude,
     });
+
+    const user = await ensureUserHasStaffProfile(created);
 
     return createAuthResponse(user);
   },
@@ -138,6 +163,7 @@ export const authService = {
     }
 
     user = await ensureUserHasRole(user);
+    user = await ensureUserHasStaffProfile(user);
     return createAuthResponse(user);
   },
 
@@ -305,7 +331,9 @@ export const authService = {
       });
     }
 
-    return createAuthResponse(await ensureUserHasRole(user));
+    user = await ensureUserHasRole(user);
+    user = await ensureUserHasStaffProfile(user);
+    return createAuthResponse(user);
   },
 
   async findUserFromToken(token: string) {

@@ -1,0 +1,130 @@
+@baseUrl = http://localhost:4000
+@authToken = replace-with-staff-jwt
+@premiumContentId = 1
+
+### List premium contents
+GET {{baseUrl}}/api/v1/admin/premium-contents?page=1&pageSize=20
+Authorization: Bearer {{authToken}}
+
+### List premium contents with filters
+GET {{baseUrl}}/api/v1/admin/premium-contents?q=cardiology&type=ARTICLE&publicationStatus=DRAFT&page=1&pageSize=20
+Authorization: Bearer {{authToken}}
+
+### Get premium content by id
+GET {{baseUrl}}/api/v1/admin/premium-contents/{{premiumContentId}}
+Authorization: Bearer {{authToken}}
+
+### Create article draft
+POST {{baseUrl}}/api/v1/admin/premium-contents
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "type": "ARTICLE",
+  "title": "Cardiology Advancements: Multi-Target Therapy in Hypertension",
+  "author": "Prof. Oladipo Johnson",
+  "thumbnailUrl": "https://example.com/premium/cardiology.jpg",
+  "thumbnailPublicId": "premium/cardiology",
+  "content": "Draft clinical article content.",
+  "readingTimeMinutes": 8,
+  "publicationStatus": "DRAFT"
+}
+
+### Create video draft
+POST {{baseUrl}}/api/v1/admin/premium-contents
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "type": "VIDEO",
+  "title": "Clinical Application of Bioactive Fractions in Respiratory Care",
+  "author": "Dr. Maya Hartono",
+  "thumbnailUrl": "https://example.com/premium/respiratory.jpg",
+  "thumbnailPublicId": "premium/respiratory",
+  "videoUrl": "https://example.com/premium/respiratory.mp4",
+  "videoPublicId": "premium/respiratory-video",
+  "shortDescription": "Evidence-based respiratory care guidance for HCPs.",
+  "durationMinutes": 12,
+  "publicationStatus": "DRAFT"
+}
+
+### Create and publish article
+POST {{baseUrl}}/api/v1/admin/premium-contents
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "type": "ARTICLE",
+  "title": "Immunomodulators in Pediatrics: Nigeria Healthcare Guidelines",
+  "author": "Dr. Chioma Nwachukwu",
+  "thumbnailUrl": "https://example.com/premium/pediatrics.jpg",
+  "thumbnailPublicId": "premium/pediatrics",
+  "content": "Final article content for HCPs.",
+  "readingTimeMinutes": 10,
+  "accessType": "HCP_ONLY",
+  "contentOwner": "Dexa Nigeria Medical Affairs",
+  "copyrightStatus": "CLEARED_FOR_PUBLICATION",
+  "lastReviewed": "2026-09-12T00:00:00.000Z",
+  "source": "Nigerian Cardiac Society Clinical Practice Guidelines 2025",
+  "publicationStatus": "PUBLISHED"
+}
+
+### Update premium content as draft
+PUT {{baseUrl}}/api/v1/admin/premium-contents/{{premiumContentId}}
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "type": "VIDEO",
+  "title": "Optimizing PCI Outcomes in Nigeria",
+  "author": "Editorial Team",
+  "thumbnailUrl": "https://example.com/premium/pci.jpg",
+  "thumbnailPublicId": "premium/pci",
+  "videoUrl": "https://example.com/premium/pci.mp4",
+  "videoPublicId": "premium/pci-video",
+  "shortDescription": "Evidence-based PCI guidance for safer procedures.",
+  "durationMinutes": 12,
+  "accessType": "HCP_ONLY",
+  "contentOwner": "Dexa Nigeria Medical Affairs",
+  "copyrightStatus": "CLEARED_FOR_PUBLICATION",
+  "lastReviewed": "2026-09-12T00:00:00.000Z",
+  "source": "Nigerian Cardiac Society Clinical Practice Guidelines 2025",
+  "publicationStatus": "DRAFT",
+  "expectedUpdatedAt": "2026-10-06T03:00:00.000Z"
+}
+
+### Patch premium content title
+PATCH {{baseUrl}}/api/v1/admin/premium-contents/{{premiumContentId}}
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "title": "Updated premium content title"
+}
+
+### Publish premium content
+POST {{baseUrl}}/api/v1/admin/premium-contents/{{premiumContentId}}/publish
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "type": "VIDEO",
+  "title": "Optimizing PCI Outcomes in Nigeria",
+  "author": "Editorial Team",
+  "thumbnailUrl": "https://example.com/premium/pci.jpg",
+  "thumbnailPublicId": "premium/pci",
+  "videoUrl": "https://example.com/premium/pci.mp4",
+  "videoPublicId": "premium/pci-video",
+  "shortDescription": "Evidence-based PCI guidance for safer procedures.",
+  "durationMinutes": 12,
+  "accessType": "HCP_ONLY",
+  "contentOwner": "Dexa Nigeria Medical Affairs",
+  "copyrightStatus": "CLEARED_FOR_PUBLICATION",
+  "lastReviewed": "2026-09-12T00:00:00.000Z",
+  "source": "Nigerian Cardiac Society Clinical Practice Guidelines 2025",
+  "expectedUpdatedAt": "2026-10-06T03:00:00.000Z"
+}
+
+### Delete premium content
+DELETE {{baseUrl}}/api/v1/admin/premium-contents/{{premiumContentId}}
+Authorization: Bearer {{authToken}}

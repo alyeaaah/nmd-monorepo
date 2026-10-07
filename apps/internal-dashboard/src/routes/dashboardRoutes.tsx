@@ -46,6 +46,9 @@ import { SafetyReportEditPage } from "../pages/safety/SafetyReportEditPage";
 import { SafetyReportListPage } from "../pages/safety/SafetyReportListPage";
 import { SafetyMedicalInformationListPage } from "../pages/safety/SafetyMedicalInformationListPage";
 import { SafetyMedicalInformationDetailPage } from "../pages/safety/SafetyMedicalInformationDetailPage";
+import { PremiumContentListPage } from "../pages/premium-contents/PremiumContentListPage";
+import { PremiumContentCreatePage } from "../pages/premium-contents/PremiumContentCreatePage";
+import { PremiumContentEditPage } from "../pages/premium-contents/PremiumContentEditPage";
 import { dashboardChildRouteItems } from "./dashboardRouteRegistry";
 
 export type DashboardRouteGroup =
@@ -252,26 +255,11 @@ export const dashboardRoutes = [
   {
     path: "/premium-content",
     label: "Premium Content",
-    title: "Premium Content",
+    title: "Premium Content Management",
     permission: "premium_content.view",
     icon: <FileProtectOutlined />,
     group: "Premium Content Management",
-    element: blankPage(
-      "Premium Content",
-      "Premium content management will appear here.",
-    ),
-  },
-  {
-    path: "/premium-content-categories",
-    label: "Category",
-    title: "Premium Content Categories",
-    permission: "premium_content_categories.view",
-    icon: <FolderOpenOutlined />,
-    group: "Premium Content Management",
-    element: blankPage(
-      "Premium Content Categories",
-      "Manage premium content categories.",
-    ),
+    element: <PremiumContentListPage />,
   },
 ] as const satisfies readonly DashboardRouteDefinition[];
 
@@ -295,6 +283,8 @@ const childRouteElements: Record<
   "/journals/:id/edit": <JournalEditPage />,
   "/journal-categories/create": <JournalCategoryCreatePage />,
   "/journal-categories/:id/edit": <JournalCategoryEditPage />,
+  "/premium-content/create": <PremiumContentCreatePage />,
+  "/premium-content/:id/edit": <PremiumContentEditPage />,
   "/safety/side-effects/:id": <SafetyReportDetailPage />,
   "/safety/side-effects/:id/edit": <SafetyReportEditPage />,
   "/safety/quality-issues/:id": <SafetyReportDetailPage />,
@@ -397,16 +387,7 @@ export const dashboardSidebarSections: SidebarSection[] = [
           { type: "leaf", path: "/journal-categories" },
         ],
       },
-      {
-        type: "parent",
-        key: "premium-content-management",
-        label: "Premium content Management",
-        icon: routeByPath.get("/premium-content")?.icon,
-        children: [
-          { type: "leaf", path: "/premium-content" },
-          { type: "leaf", path: "/premium-content-categories" },
-        ],
-      },
+      { type: "leaf", path: "/premium-content" },
     ],
   },
 ];

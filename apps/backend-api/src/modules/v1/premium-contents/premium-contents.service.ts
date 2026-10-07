@@ -1,0 +1,355 @@
+import { Prisma } from "../../../generated/prisma/client";
+import { prisma } from "../../../config/prisma";
+import type {
+  CreatePremiumContentRequest,
+  PremiumContentDto,
+  PremiumContentListItemDto,
+  PremiumContentListQuery,
+  PublishPremiumContentRequest,
+  UpdatePremiumContentRequest,
+} from "@repo/shared-schema";
+
+export type PremiumContentModel = Prisma.PremiumContentGetPayload<object>;
+
+const DEFAULT_PREMIUM_CONTENT_LIST_QUERY: PremiumContentListQuery = {
+  page: 1,
+  pageSize: 20,
+  sortBy: "createdAt",
+  sortOrder: "desc",
+};
+
+export class PremiumContentServiceError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+function premiumContentId(id: bigint | number | string | null | undefined) {
+  return id == null ? null : id.toString();
+}
+
+function parsePremiumContentId(id: string) {
+  return BigInt(id);
+}
+
+function expectedDate(expectedUpdatedAt?: string) {
+  if (!expectedUpdatedAt) return null;
+  const date = new Date(expectedUpdatedAt);
+  if (Number.isNaN(date.getTime())) {
+    throw new PremiumContentServiceError(400, "Invalid expectedUpdatedAt");
+  }
+  return date;
+}
+
+function reviewedDate(value?: string | null) {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    throw new PremiumContentServiceError(400, "Invalid lastReviewed");
+  }
+  return date;
+}
+
+function premiumContentWhere(query: PremiumContentListQuery) {
+  return {
+    deletedAt: null,
+    ...(query.q
+      ? { title: { contains: query.q, mode: Prisma.QueryMode.insensitive } }
+      : {}),
+    ...(query.type !== undefined ? { type: query.type } : {}),
+    ...(query.publicationStatus !== undefined
+      ? { publicationStatus: query.publicationStatus }
+      : {}),
+  } satisfies Prisma.PremiumContentWhereInput;
+}
+
+function premiumContentOrderBy(query: PremiumContentListQuery) {
+  const direction = query.sortOrder ?? "desc";
+  if (query.sortBy === "title") {
+    return [
+      { title: direction },
+      { id: "asc" },
+    ] satisfies Prisma.PremiumContentOrderByWithRelationInput[];
+  }
+  if (query.sortBy === "publishedAt") {
+    return [
+      { publishedAt: direction },
+      { createdAt: direction },
+      { id: direction },
+    ] satisfies Prisma.PremiumContentOrderByWithRelationInput[];
+  }
+  if (query.sortBy === "updatedAt") {
+    return [
+      { updatedAt: direction },
+      { id: direction },
+    ] satisfies Prisma.PremiumContentOrderByWithRelationInput[];
+  }
+  return [
+    { createdAt: direction },
+    { id: direction },
+  ] satisfies Prisma.PremiumContentOrderByWithRelationInput[];
+}
+
+function premiumContentData(
+  input:
+    | CreatePremiumContentRequest
+    | UpdatePremiumContentRequest
+    | PublishPremiumContentRequest,
+) {
+  const isDraftUpdate = input.publicationStatus === "DRAFT";
+  const lastReviewed = reviewedDate(input.lastReviewed);
+
+  return {
+    ...(input.type !== undefined ? { type: input.type } : {}),
+    ...(input.title !== undefined ? { title: input.title } : {}),
+    ...(input.author !== undefined ? { author: input.author } : {}),
+    ...(input.thumbnailUrl !== undefined
+      ? { thumbnailUrl: input.thumbnailUrl }
+      : {}),
+    ...(input.thumbnailPublicId !== undefined
+      ? { thumbnailPublicId: input.thumbnailPublicId }
+      : {}),
+    ...(input.content !== undefined ? { content: input.content } : {}),
+    ...(input.videoUrl !== undefined ? { videoUrl: input.videoUrl } : {}),
+    ...(input.videoPublicId !== undefined
+      ? { videoPublicId: input.videoPublicId }
+      : {}),
+    ...(input.shortDescription !== undefined
+      ? { shortDescription: input.shortDescription }
+      : {}),
+    ...(input.durationMinutes !== undefined
+      ? { durationMinutes: input.durationMinutes }
+      : {}),
+    ...(input.readingTimeMinutes !== undefined
+      ? { readingTimeMinutes: input.readingTimeMinutes }
+      : {}),
+    ...(input.accessType !== undefined ? { accessType: input.accessType } : {}),
+    ...(input.contentOwner !== undefined
+      ? { contentOwner: input.contentOwner }
+      : {}),
+    ...(input.copyrightStatus !== undefined
+      ? { copyrightStatus: input.copyrightStatus }
+      : {}),
+    ...(lastReviewed !== undefined ? { lastReviewed } : {}),
+    ...(input.source !== undefined ? { source: input.source } : {}),
+    ...(input.publicationStatus !== undefined
+      ? { publicationStatus: input.publicationStatus }
+      : {}),
+    ...(isDraftUpdate ? { publishedAt: null } : {}),
+  } satisfies Prisma.PremiumContentUpdateInput;
+}
+
+async function atomicPremiumContentUpdate(
+  tx: Prisma.TransactionClient,
+  premiumContent: PremiumContentModel,
+  input: UpdatePremiumContentRequest | PublishPremiumContentRequest,
+  data: Prisma.PremiumContentUpdateInput,
+) {
+  const expected = expectedDate(input.expectedUpdatedAt);
+  const nextExpectedMillisecond = expected
+    ? new Date(expected.getTime() + 1)
+    : null;
+  const where = {
+    id: premiumContent.id,
+    deletedAt: null,
+    ...(expected && nextExpectedMillisecond
+      ? { updatedAt: { gte: expected, lt: nextExpectedMillisecond } }
+      : {}),
+  };
+  const result = await tx.premiumContent.updateMany({
+    where,
+    data: { ...data, updatedAt: new Date() },
+  });
+  if (result.count !== 1) {
+    throw new PremiumContentServiceError(
+      409,
+      "Premium content was modified by another user; reload and retry",
+    );
+  }
+}
+
+async function reloadPremiumContent(
+  id: bigint,
+  tx: Prisma.TransactionClient | typeof prisma = prisma,
+) {
+  return tx.premiumContent.findUniqueOrThrow({
+    where: { id },
+  });
+}
+
+function lastReviewedIso(value: Date | null) {
+  return value?.toISOString() ?? null;
+}
+
+export function toPremiumContentDto(
+  premiumContent: PremiumContentModel,
+): PremiumContentDto {
+  return {
+    id: premiumContentId(premiumContent.id) ?? "",
+    type: premiumContent.type,
+    title: premiumContent.title,
+    author: premiumContent.author ?? null,
+    thumbnailUrl: premiumContent.thumbnailUrl ?? null,
+    thumbnailPublicId: premiumContent.thumbnailPublicId ?? null,
+    content: premiumContent.content ?? null,
+    videoUrl: premiumContent.videoUrl ?? null,
+    videoPublicId: premiumContent.videoPublicId ?? null,
+    shortDescription: premiumContent.shortDescription ?? null,
+    durationMinutes: premiumContent.durationMinutes ?? null,
+    readingTimeMinutes: premiumContent.readingTimeMinutes ?? null,
+    accessType: premiumContent.accessType ?? null,
+    contentOwner: premiumContent.contentOwner ?? null,
+    copyrightStatus: premiumContent.copyrightStatus ?? null,
+    lastReviewed: lastReviewedIso(premiumContent.lastReviewed),
+    source: premiumContent.source ?? null,
+    publicationStatus: premiumContent.publicationStatus,
+    publishedAt: premiumContent.publishedAt?.toISOString() ?? null,
+    createdAt: premiumContent.createdAt.toISOString(),
+    updatedAt: premiumContent.updatedAt.toISOString(),
+    deletedAt: premiumContent.deletedAt?.toISOString() ?? null,
+  };
+}
+
+export function toPremiumContentListItemDto(
+  premiumContent: PremiumContentModel,
+): PremiumContentListItemDto {
+  const dto = toPremiumContentDto(premiumContent);
+  const { content, videoUrl, videoPublicId, shortDescription, ...listItem } =
+    dto;
+  return listItem;
+}
+
+export const premiumContentService = {
+  async findPage(
+    query: PremiumContentListQuery = DEFAULT_PREMIUM_CONTENT_LIST_QUERY,
+  ): Promise<{ premiumContents: PremiumContentModel[]; total: number }> {
+    const normalizedQuery = {
+      ...DEFAULT_PREMIUM_CONTENT_LIST_QUERY,
+      ...query,
+    };
+    const where = premiumContentWhere(normalizedQuery);
+
+    const [premiumContents, total] = await Promise.all([
+      prisma.premiumContent.findMany({
+        where,
+        orderBy: premiumContentOrderBy(normalizedQuery),
+        skip: (normalizedQuery.page - 1) * normalizedQuery.pageSize,
+        take: normalizedQuery.pageSize,
+      }),
+      prisma.premiumContent.count({ where }),
+    ]);
+    return { premiumContents, total };
+  },
+
+  findById(id: string): Promise<PremiumContentModel | null> {
+    return prisma.premiumContent.findFirst({
+      where: { id: parsePremiumContentId(id), deletedAt: null },
+    });
+  },
+
+  async create(input: CreatePremiumContentRequest): Promise<PremiumContentModel> {
+    return prisma.$transaction(
+      async (tx) => {
+        if (input.publicationStatus === "PUBLISHED") {
+          requirePublishReady(input);
+        }
+        const publicationStatus = input.publicationStatus ?? "DRAFT";
+        const savedPremiumContent = await tx.premiumContent.create({
+          data: {
+            type: input.type,
+            title: input.title,
+            author: input.author ?? null,
+            thumbnailUrl: input.thumbnailUrl ?? null,
+            thumbnailPublicId: input.thumbnailPublicId ?? null,
+            content: input.content ?? null,
+            videoUrl: input.videoUrl ?? null,
+            videoPublicId: input.videoPublicId ?? null,
+            shortDescription: input.shortDescription ?? null,
+            durationMinutes: input.durationMinutes ?? null,
+            readingTimeMinutes: input.readingTimeMinutes ?? null,
+            accessType: input.accessType ?? null,
+            contentOwner: input.contentOwner ?? null,
+            copyrightStatus: input.copyrightStatus ?? null,
+            lastReviewed: reviewedDate(input.lastReviewed) ?? null,
+            source: input.source ?? null,
+            publicationStatus,
+            publishedAt: publicationStatus === "PUBLISHED" ? new Date() : null,
+          },
+        });
+
+        return reloadPremiumContent(savedPremiumContent.id, tx);
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+  },
+
+  async update(
+    premiumContent: PremiumContentModel,
+    input: UpdatePremiumContentRequest,
+  ): Promise<PremiumContentModel> {
+    return prisma.$transaction(
+      async (tx) => {
+        await atomicPremiumContentUpdate(
+          tx,
+          premiumContent,
+          input,
+          premiumContentData(input),
+        );
+        return reloadPremiumContent(premiumContent.id, tx);
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+  },
+
+  async publish(
+    premiumContent: PremiumContentModel,
+    input: PublishPremiumContentRequest,
+  ): Promise<PremiumContentModel> {
+    return prisma.$transaction(
+      async (tx) => {
+        requirePublishReady(input);
+        await atomicPremiumContentUpdate(tx, premiumContent, input, {
+          ...premiumContentData(input),
+          publicationStatus: "PUBLISHED",
+          publishedAt: new Date(),
+        });
+        return reloadPremiumContent(premiumContent.id, tx);
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+  },
+
+  softDelete(premiumContent: PremiumContentModel): Promise<PremiumContentModel> {
+    return prisma.premiumContent.update({
+      where: { id: premiumContent.id },
+      data: { deletedAt: new Date() },
+    });
+  },
+};
+
+function requirePublishReady(
+  input: CreatePremiumContentRequest | PublishPremiumContentRequest,
+) {
+  const commonReady =
+    !!input.thumbnailUrl &&
+    !!input.accessType &&
+    !!input.contentOwner &&
+    !!input.copyrightStatus &&
+    !!input.lastReviewed &&
+    !!input.source;
+  const typeReady =
+    input.type === "VIDEO"
+      ? !!input.videoUrl && !!input.shortDescription && !!input.durationMinutes
+      : !!input.content && !!input.readingTimeMinutes;
+
+  if (!commonReady || !typeReady) {
+    throw new PremiumContentServiceError(
+      400,
+      "Published premium content requires media, access, ownership, review, source, and content details",
+    );
+  }
+}

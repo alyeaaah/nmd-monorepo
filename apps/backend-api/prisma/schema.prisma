@@ -36,6 +36,24 @@ enum journal_copyright_status_enum {
   PERMISSION_GRANTED
 }
 
+enum premium_content_type_enum {
+  ARTICLE
+  VIDEO
+}
+
+enum premium_content_access_type_enum {
+  HCP_ONLY
+  SUBSCRIPTION
+  INVITED_HCP
+}
+
+enum premium_content_copyright_status_enum {
+  CLEARED_FOR_PUBLICATION
+  LICENSED
+  PERMISSION_GRANTED
+  INTERNAL_USE_ONLY
+}
+
 enum safety_report_type_enum {
   side_effect   @map("side-effect")
   quality_issue @map("quality-issue")
@@ -54,22 +72,22 @@ enum safety_medical_status_enum {
 }
 
 model User {
-  id                     String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  email                  String            @unique(map: "IDX_users_email") @db.VarChar(255)
-  name                   String            @db.VarChar(255)
-  avatarUrl              String?           @map("avatarUrl") @db.VarChar(512)
-  passwordHash           String?           @map("passwordHash") @db.VarChar(255)
-  authProvider           String            @default("credentials") @map("authProvider") @db.VarChar(32)
-  googleId               String?           @map("googleId") @db.VarChar(255)
-  passwordResetTokenHash String?           @map("passwordResetTokenHash") @db.VarChar(255)
-  passwordResetExpiresAt DateTime?         @map("passwordResetExpiresAt") @db.Timestamp(6)
-  emailVerifiedAt        DateTime?         @map("emailVerifiedAt") @db.Timestamp(6)
-  createdAt              DateTime          @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt              DateTime          @default(now()) @map("updated_at") @db.Timestamp(6)
+  id                     String                            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email                  String                            @unique(map: "IDX_users_email") @db.VarChar(255)
+  name                   String                            @db.VarChar(255)
+  avatarUrl              String?                           @map("avatarUrl") @db.VarChar(512)
+  passwordHash           String?                           @map("passwordHash") @db.VarChar(255)
+  authProvider           String                            @default("credentials") @map("authProvider") @db.VarChar(32)
+  googleId               String?                           @map("googleId") @db.VarChar(255)
+  passwordResetTokenHash String?                           @map("passwordResetTokenHash") @db.VarChar(255)
+  passwordResetExpiresAt DateTime?                         @map("passwordResetExpiresAt") @db.Timestamp(6)
+  emailVerifiedAt        DateTime?                         @map("emailVerifiedAt") @db.Timestamp(6)
+  createdAt              DateTime                          @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt              DateTime                          @default(now()) @map("updated_at") @db.Timestamp(6)
   roles                  UserRole[]
   staffProfile           StaffProfile?
   safetyReportLogs       SafetyReportLog[]
-  safetyMedicalMessages   SafetyReportMedicalConversation[]
+  safetyMedicalMessages  SafetyReportMedicalConversation[]
 
   @@index([googleId], map: "IDX_users_google_id")
   @@map("users")
@@ -298,6 +316,36 @@ model Journal {
   @@map("journals")
 }
 
+model PremiumContent {
+  id                 BigInt                                 @id @default(autoincrement())
+  type               premium_content_type_enum
+  title              String                                 @db.VarChar(255)
+  author             String?                                @db.VarChar(160)
+  thumbnailUrl       String?                                @map("thumbnail_url")
+  thumbnailPublicId  String?                                @map("thumbnail_public_id") @db.VarChar(255)
+  content            String?
+  videoUrl           String?                                @map("video_url")
+  videoPublicId      String?                                @map("video_public_id") @db.VarChar(255)
+  shortDescription   String?                                @map("short_description")
+  durationMinutes    Int?                                   @map("duration_minutes")
+  readingTimeMinutes Int?                                   @map("reading_time_minutes")
+  accessType         premium_content_access_type_enum?      @map("access_type")
+  contentOwner       String?                                @map("content_owner") @db.VarChar(160)
+  copyrightStatus    premium_content_copyright_status_enum? @map("copyright_status")
+  lastReviewed       DateTime?                              @map("last_reviewed") @db.Timestamptz(6)
+  source             String?                                @db.VarChar(255)
+  publicationStatus  publication_status_enum                @default(DRAFT) @map("publication_status")
+  publishedAt        DateTime?                              @map("published_at") @db.Timestamptz(6)
+  createdAt          DateTime                               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime                               @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt          DateTime?                              @map("deleted_at") @db.Timestamptz(6)
+
+  @@index([deletedAt], map: "idx_premium_contents_deleted_at")
+  @@index([publicationStatus], map: "idx_premium_contents_publication_status")
+  @@index([type], map: "idx_premium_contents_type")
+  @@map("premium_contents")
+}
+
 model SafetyReport {
   id           BigInt                    @id @default(autoincrement())
   type         safety_report_type_enum
@@ -339,17 +387,17 @@ model SafetyReportLog {
 }
 
 model SafetyReportMedical {
-  id           BigInt                     @id @default(autoincrement())
-  status       safety_medical_status_enum @default(new)
-  reporterType String?                    @map("reporter_type") @db.VarChar(80)
-  fullName     String                     @map("full_name") @db.VarChar(160)
-  email        String                     @db.VarChar(255)
-  phone        String?                    @db.VarChar(64)
-  productName  String?                    @map("product_name") @db.VarChar(255)
-  question     String
-  consent      Boolean                    @default(true)
-  createdAt    DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime                   @default(now()) @map("updated_at") @db.Timestamptz(6)
+  id            BigInt                            @id @default(autoincrement())
+  status        safety_medical_status_enum        @default(new)
+  reporterType  String?                           @map("reporter_type") @db.VarChar(80)
+  fullName      String                            @map("full_name") @db.VarChar(160)
+  email         String                            @db.VarChar(255)
+  phone         String?                           @db.VarChar(64)
+  productName   String?                           @map("product_name") @db.VarChar(255)
+  question      String
+  consent       Boolean                           @default(true)
+  createdAt     DateTime                          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime                          @default(now()) @map("updated_at") @db.Timestamptz(6)
   conversations SafetyReportMedicalConversation[]
 
   @@index([status], map: "idx_safety_reports_medical_status")
@@ -384,14 +432,14 @@ enum contact_submission_topic_enum {
 }
 
 model ContactSubmission {
-  id            BigInt                        @id @default(autoincrement())
-  fullName      String                       @map("full_name") @db.VarChar(160)
-  organization  String?                      @map("organization") @db.VarChar(255)
-  topic         contact_submission_topic_enum
-  email         String                       @db.VarChar(255)
-  message       String
-  createdAt     DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt     DateTime                     @default(now()) @map("updated_at") @db.Timestamptz(6)
+  id           BigInt                        @id @default(autoincrement())
+  fullName     String                        @map("full_name") @db.VarChar(160)
+  organization String?                       @map("organization") @db.VarChar(255)
+  topic        contact_submission_topic_enum
+  email        String                        @db.VarChar(255)
+  message      String
+  createdAt    DateTime                      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime                      @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   @@index([topic], map: "idx_contact_submissions_topic")
   @@index([createdAt], map: "idx_contact_submissions_created_at")

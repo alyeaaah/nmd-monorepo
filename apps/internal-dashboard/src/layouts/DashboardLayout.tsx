@@ -12,12 +12,7 @@ const { Sider, Content } = Layout;
 
 export function DashboardLayout() {
   const location = useLocation();
-  const { user, signOut } = useAuthSession();
-
-  const handleSignOut = () => {
-    signOut();
-    window.location.href = publicLoginUrl("", { resetSession: true });
-  };
+  const { user } = useAuthSession();
 
   return (
     <Layout style={{ minHeight: "100vh" }}>
@@ -34,7 +29,9 @@ export function DashboardLayout() {
         onSignIn={() => {
           window.location.href = publicLoginUrl();
         }}
-        onSignOut={handleSignOut}
+        onPortalClick={() => {
+          window.location.href = env.DASHBOARD_URL;
+        }}
       />
       <Layout>
         <Sider width={220} theme="light">

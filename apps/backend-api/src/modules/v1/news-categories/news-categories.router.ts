@@ -48,13 +48,6 @@ function handleNewsCategoryError(
   return next(err);
 }
 
-function canAccessCategoryOptions(req: Request) {
-  const permissions = new Set(req.authContext?.permissions ?? []);
-  return (
-    permissions.has("news.create") || permissions.has("news.update")
-  );
-}
-
 newsCategoriesRouter.get(
   "/",
   requirePermissions("news_categories.view"),
@@ -82,13 +75,9 @@ newsCategoriesRouter.get(
 
 newsCategoriesRouter.get(
   "/options",
-  requirePermissions("news.view"),
+  requirePermissions("news_categories.view"),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      if (!canAccessCategoryOptions(req)) {
-        return res.status(403).json({ error: "Insufficient permissions" });
-      }
-
       const parsed = newsCategoryListQuerySchema.safeParse(req.query);
       if (!parsed.success) return validationError(res, parsed.error.issues);
 
