@@ -150,7 +150,6 @@ export function TopNavbar({
   const content = (
     <>
       <div className="inline-flex shrink-0 items-center [&_img]:h-auto [&_img]:w-[74px]">{logo}</div>
-
       <nav
         className="flex flex-1 items-center justify-center gap-7 text-[#00264d] [&_svg]:text-[9px] max-[1080px]:order-3 max-[1080px]:basis-full max-[1080px]:justify-start max-[1080px]:overflow-x-auto max-[1080px]:pb-1"
         aria-label="Primary navigation"

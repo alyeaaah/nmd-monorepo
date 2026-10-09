@@ -1,7 +1,10 @@
 import { useMemo } from "react";
 import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
 import { ZodiosHooks } from "@zodios/react";
-import type { PremiumContentListQuery } from "@repo/shared-schema/v1";
+import type {
+  HcpPremiumContentListQuery,
+  PremiumContentListQuery,
+} from "@repo/shared-schema/v1";
 import { createAuthenticatedZodiosClient } from "../../lib/apiClient";
 import { PremiumContentApiEndpoints } from "./endpoints";
 
@@ -61,6 +64,44 @@ export function usePremiumContentList(
   return PremiumContentApiHooks.useListPremiumContents(
     { queries: normalizedQuery },
     { keepPreviousData: false },
+  );
+}
+
+export function normalizeHcpPremiumContentListQuery(
+  query: Partial<HcpPremiumContentListQuery> = {},
+): HcpPremiumContentListQuery {
+  return {
+    page: query.page ?? 1,
+    pageSize: query.pageSize ?? 9,
+    sort: query.sort ?? "newest",
+    ...(query.q ? { q: query.q } : {}),
+    ...(query.therapeuticArea
+      ? { therapeuticArea: query.therapeuticArea }
+      : {}),
+    ...(query.type ? { type: query.type } : {}),
+    ...(query.year ? { year: query.year } : {}),
+  };
+}
+
+export function useHcpPremiumContentList(
+  query: Partial<HcpPremiumContentListQuery> = {},
+) {
+  const normalizedQuery = useMemo(
+    () => normalizeHcpPremiumContentListQuery(query),
+    [
+      query.page,
+      query.pageSize,
+      query.q,
+      query.therapeuticArea,
+      query.type,
+      query.year,
+      query.sort,
+    ],
+  );
+
+  return PremiumContentApiHooks.useListHcpPremiumContents(
+    { queries: normalizedQuery },
+    { keepPreviousData: true },
   );
 }
 

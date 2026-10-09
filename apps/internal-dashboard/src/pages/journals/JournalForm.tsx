@@ -324,7 +324,7 @@ export function JournalForm({
                       required
                       validateStatus={fieldState.error ? "error" : undefined}
                       help={fieldState.error?.message}
-                      className="rounded-lg border border-[#b7d8fb] px-4 pt-3"
+                      className="rounded-lg border border-[#b7d8fb] px-4 py-2 mt-2"
                     >
                       <div className="flex gap-2">
                         <Input
@@ -334,6 +334,8 @@ export function JournalForm({
                         />
                         {keyPoints.fields.length > 1 ? (
                           <Button
+                            size="small"
+                            className="rounded-full aspect-square"
                             danger
                             icon={<DeleteOutlined />}
                             onClick={() => keyPoints.remove(index)}

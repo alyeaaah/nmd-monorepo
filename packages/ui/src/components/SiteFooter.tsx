@@ -8,6 +8,7 @@ import {
 export type SiteFooterProps = {
   className?: string;
   showAskDexaButton?: boolean;
+  askDexaIconSrc?: string;
 };
 
 const footerColumns = [
@@ -50,6 +51,7 @@ const contactItems = [
 export function SiteFooter({
   className = "",
   showAskDexaButton = true,
+  askDexaIconSrc = "/assets/icons/chat.svg",
 }: SiteFooterProps) {
   return (
     <footer className={`relative bg-[#811814] text-white/70 ${className}`}>
@@ -165,9 +167,14 @@ export function SiteFooter({
       </div>
       {showAskDexaButton ? (
         <button
-          className="ds-btn ds-btn-md ds-btn-primary fixed bottom-6 right-8 z-20 shadow-[0_14px_34px_rgba(67,9,9,0.28)] max-[720px]:bottom-[18px] max-[720px]:right-[18px]"
+          className="ds-btn ds-btn-md px-4 ds-btn-primary fixed bottom-6 right-8 z-20 shadow-[0_14px_34px_rgba(67,9,9,0.28)] max-[720px]:bottom-[18px] max-[720px]:right-[18px]"
           type="button"
         >
+          <img
+            src={askDexaIconSrc}
+            alt="Chat icon"
+            className="mr-2 inline-block h-6 w-6 p-1 bg-white rounded-full p-[2px] object-contain"
+          />
           Ask Dexa
         </button>
       ) : null}

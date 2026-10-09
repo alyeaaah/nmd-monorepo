@@ -32,6 +32,16 @@ export const premiumContentListQuerySchema = z.object({
   sortOrder: z.enum(["asc", "desc"]).default("desc"),
 });
 
+export const hcpPremiumContentListQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(9),
+  q: z.string().trim().min(1).max(128).optional(),
+  therapeuticArea: z.string().trim().min(1).max(255).optional(),
+  type: premiumContentTypeSchema.optional(),
+  year: z.coerce.number().int().min(1900).max(3000).optional(),
+  sort: z.enum(["newest", "oldest", "title"]).default("newest"),
+});
+
 const premiumContentBasePayloadSchema = z.object({
   type: premiumContentTypeSchema,
   title: z.string().trim().min(1).max(255),
@@ -179,7 +189,6 @@ export const premiumContentListItemDtoSchema = premiumContentDtoSchema.omit({
   content: true,
   videoUrl: true,
   videoPublicId: true,
-  shortDescription: true,
 });
 
 export const premiumContentListResponseSchema = z.object({
@@ -191,6 +200,14 @@ export const premiumContentListResponseSchema = z.object({
   }),
 });
 
+export const hcpPremiumContentListResponseSchema =
+  premiumContentListResponseSchema.extend({
+    filters: z.object({
+      therapeuticAreas: z.array(z.string()),
+      years: z.array(z.number().int()),
+    }),
+  });
+
 export const premiumContentApi = makeApi([
   {
     method: "get",
@@ -200,6 +217,19 @@ export const premiumContentApi = makeApi([
       { name: "query", type: "Query", schema: premiumContentListQuerySchema },
     ],
     response: premiumContentListResponseSchema,
+  },
+  {
+    method: "get",
+    path: "/api/v1/hcp/premium-contents",
+    alias: "listHcpPremiumContents",
+    parameters: [
+      {
+        name: "query",
+        type: "Query",
+        schema: hcpPremiumContentListQuerySchema,
+      },
+    ],
+    response: hcpPremiumContentListResponseSchema,
   },
   {
     method: "get",
@@ -286,10 +316,16 @@ export type PublishPremiumContentRequest = z.infer<
 export type PremiumContentListQuery = z.infer<
   typeof premiumContentListQuerySchema
 >;
+export type HcpPremiumContentListQuery = z.infer<
+  typeof hcpPremiumContentListQuerySchema
+>;
 export type PremiumContentDto = z.infer<typeof premiumContentDtoSchema>;
 export type PremiumContentListItemDto = z.infer<
   typeof premiumContentListItemDtoSchema
 >;
 export type PremiumContentListResponse = z.infer<
   typeof premiumContentListResponseSchema
+>;
+export type HcpPremiumContentListResponse = z.infer<
+  typeof hcpPremiumContentListResponseSchema
 >;

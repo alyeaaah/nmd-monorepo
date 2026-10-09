@@ -2,6 +2,9 @@ import { Prisma } from "../../../generated/prisma/client";
 import { prisma } from "../../../config/prisma";
 import type {
   CreateJournalRequest,
+  HcpJournalDetailDto,
+  HcpJournalListItemDto,
+  HcpJournalListQuery,
   JournalDto,
   JournalListItemDto,
   JournalListQuery,
@@ -26,6 +29,12 @@ export type JournalModel = Prisma.JournalGetPayload<{
 const DEFAULT_JOURNAL_LIST_QUERY: JournalListQuery = {
   page: 1,
   pageSize: 20,
+};
+
+const DEFAULT_HCP_JOURNAL_LIST_QUERY: HcpJournalListQuery = {
+  page: 1,
+  pageSize: 9,
+  sort: "newest",
 };
 
 export class JournalServiceError extends Error {
@@ -54,12 +63,8 @@ function expectedDate(expectedUpdatedAt?: string) {
   return date;
 }
 
-/**
- * Encodes free-text rich content (highlight summary and abstract) as a URI
- * component before persisting, so that markup and special characters are
- * stored safely. Decoded back when read via decodeJournalContent.
- */
 function encodeContent(value: string): string {
+  if (isEncodedContent(value)) return value;
   return encodeURIComponent(value);
 }
 
@@ -70,6 +75,14 @@ function decodeContent(value: string | null): string | null {
   } catch {
     // Fall back to the raw stored value if it was not encoded.
     return value;
+  }
+}
+
+function isEncodedContent(value: string): boolean {
+  try {
+    return encodeURIComponent(decodeURIComponent(value)) === value;
+  } catch {
+    return false;
   }
 }
 
@@ -112,6 +125,87 @@ function journalWhere(query: JournalListQuery) {
       ? { publicationStatus: query.publicationStatus }
       : {}),
   } satisfies Prisma.JournalWhereInput;
+}
+
+function hcpJournalWhere(query: HcpJournalListQuery) {
+  const textSearch = query.q
+    ? {
+        OR: [
+          { title: { contains: query.q, mode: Prisma.QueryMode.insensitive } },
+          {
+            evidenceSummary: {
+              contains: query.q,
+              mode: Prisma.QueryMode.insensitive,
+            },
+          },
+          {
+            abstract: {
+              contains: query.q,
+              mode: Prisma.QueryMode.insensitive,
+            },
+          },
+          {
+            authorName: {
+              contains: query.q,
+              mode: Prisma.QueryMode.insensitive,
+            },
+          },
+          {
+            publisher: {
+              contains: query.q,
+              mode: Prisma.QueryMode.insensitive,
+            },
+          },
+          {
+            category: {
+              is: {
+                name: {
+                  contains: query.q,
+                  mode: Prisma.QueryMode.insensitive,
+                },
+              },
+            },
+          },
+        ],
+      }
+    : {};
+
+  const yearStart = query.year ? new Date(Date.UTC(query.year, 0, 1)) : null;
+  const yearEnd = query.year ? new Date(Date.UTC(query.year + 1, 0, 1)) : null;
+
+  return {
+    deletedAt: null,
+    publicationStatus: "PUBLISHED",
+    ...textSearch,
+    ...(query.categoryId !== undefined
+      ? { categoryId: categoryId(query.categoryId) }
+      : {}),
+    ...(query.accessType !== undefined ? { accessType: query.accessType } : {}),
+    ...(yearStart && yearEnd
+      ? { publishedAt: { gte: yearStart, lt: yearEnd } }
+      : {}),
+  } satisfies Prisma.JournalWhereInput;
+}
+
+function hcpJournalOrderBy(query: HcpJournalListQuery) {
+  if (query.sort === "title") {
+    return [
+      { title: "asc" },
+      { id: "asc" },
+    ] satisfies Prisma.JournalOrderByWithRelationInput[];
+  }
+  if (query.sort === "oldest") {
+    return [
+      { publishedAt: "asc" },
+      { createdAt: "asc" },
+      { id: "asc" },
+    ] satisfies Prisma.JournalOrderByWithRelationInput[];
+  }
+  return [
+    { publishedAt: "desc" },
+    { createdAt: "desc" },
+    { id: "desc" },
+  ] satisfies Prisma.JournalOrderByWithRelationInput[];
 }
 
 function journalData(input: UpdateJournalRequest | CreateJournalRequest) {
@@ -234,6 +328,63 @@ export function toJournalListItemDto(journal: JournalModel): JournalListItemDto 
   };
 }
 
+function plainTextExcerpt(value: string | null, maxLength = 180) {
+  const text = (decodeContent(value) ?? "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (text.length <= maxLength) return text;
+  return `${text.slice(0, maxLength - 3).trim()}...`;
+}
+
+export function toHcpJournalListItemDto(
+  journal: JournalModel,
+): HcpJournalListItemDto {
+  const publishedOrUpdated = journal.publishedAt ?? journal.updatedAt;
+  return {
+    id: journalId(journal.id) ?? "",
+    title: journal.title,
+    categoryId: journalCategoryId(journal.categoryId),
+    category: journal.category
+      ? toJournalCategoryOptionDto(journal.category)
+      : null,
+    accessType: journal.accessType,
+    contentOwner: journal.authorName,
+    summary:
+      plainTextExcerpt(journal.evidenceSummary) ||
+      plainTextExcerpt(journal.abstract),
+    sourceLabel: journal.publisher,
+    year: publishedOrUpdated.getUTCFullYear(),
+    publishedAt: journal.publishedAt?.toISOString() ?? null,
+    updatedAt: journal.updatedAt.toISOString(),
+  };
+}
+
+export function toHcpJournalDetailDto(
+  journal: JournalModel,
+): HcpJournalDetailDto {
+  const journalDto = toJournalDto(journal);
+  return {
+    id: journalDto.id,
+    categoryId: journalDto.categoryId,
+    category: journalDto.category,
+    title: journalDto.title,
+    sourceUrl: journalDto.sourceUrl,
+    attachments: journalDto.attachments,
+    evidenceSummary: journalDto.evidenceSummary,
+    abstract: journalDto.abstract,
+    keyPoints: journalDto.keyPoints,
+    accessType: journalDto.accessType,
+    authorName: journalDto.authorName,
+    publisher: journalDto.publisher,
+    copyrightStatus: journalDto.copyrightStatus,
+    lastReviewed: journalDto.lastReviewed,
+    publishedAt: journalDto.publishedAt,
+    updatedAt: journalDto.updatedAt,
+  };
+}
+
 export const journalService = {
   async findPage(
     query: JournalListQuery = DEFAULT_JOURNAL_LIST_QUERY,
@@ -254,9 +405,53 @@ export const journalService = {
     return { journals, total };
   },
 
+  async findHcpPage(
+    query: HcpJournalListQuery = DEFAULT_HCP_JOURNAL_LIST_QUERY,
+  ): Promise<{ journals: JournalModel[]; total: number; years: number[] }> {
+    const normalizedQuery = { ...DEFAULT_HCP_JOURNAL_LIST_QUERY, ...query };
+    const where = hcpJournalWhere(normalizedQuery);
+
+    const [journals, total, publishedDates] = await Promise.all([
+      prisma.journal.findMany({
+        where,
+        include: journalInclude,
+        orderBy: hcpJournalOrderBy(normalizedQuery),
+        skip: (normalizedQuery.page - 1) * normalizedQuery.pageSize,
+        take: normalizedQuery.pageSize,
+      }),
+      prisma.journal.count({ where }),
+      prisma.journal.findMany({
+        where: { deletedAt: null, publicationStatus: "PUBLISHED" },
+        select: { publishedAt: true, updatedAt: true },
+        orderBy: [{ publishedAt: "desc" }, { updatedAt: "desc" }],
+      }),
+    ]);
+
+    const years = [
+      ...new Set(
+        publishedDates.map((journal) =>
+          (journal.publishedAt ?? journal.updatedAt).getUTCFullYear(),
+        ),
+      ),
+    ].sort((a, b) => b - a);
+
+    return { journals, total, years };
+  },
+
   findById(id: string): Promise<JournalModel | null> {
     return prisma.journal.findFirst({
       where: { id: parseJournalCategoryId(id), deletedAt: null },
+      include: journalInclude,
+    });
+  },
+
+  findPublishedById(id: string): Promise<JournalModel | null> {
+    return prisma.journal.findFirst({
+      where: {
+        id: parseJournalCategoryId(id),
+        deletedAt: null,
+        publicationStatus: "PUBLISHED",
+      },
       include: journalInclude,
     });
   },

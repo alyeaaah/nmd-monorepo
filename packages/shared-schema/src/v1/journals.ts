@@ -42,6 +42,18 @@ export const journalListQuerySchema = z.object({
   publicationStatus: publicationStatusSchema.optional(),
 });
 
+export const hcpJournalSortSchema = z.enum(["newest", "oldest", "title"]);
+
+export const hcpJournalListQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(9),
+  q: z.string().trim().min(1).max(128).optional(),
+  categoryId: journalIdParamSchema.optional(),
+  accessType: journalAccessTypeSchema.optional(),
+  year: z.coerce.number().int().min(1900).max(3000).optional(),
+  sort: hcpJournalSortSchema.default("newest"),
+});
+
 const journalBasePayloadSchema = z.object({
   categoryId: journalIdParamSchema.nullable().optional(),
   title: z.string().trim().min(1).max(255),
@@ -101,6 +113,51 @@ export const journalListResponseSchema = z.object({
   }),
 });
 
+export const hcpJournalListItemDtoSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  categoryId: z.string().nullable(),
+  category: journalCategoryOptionDtoSchema.nullable(),
+  accessType: journalAccessTypeSchema,
+  contentOwner: z.string().nullable(),
+  summary: z.string(),
+  sourceLabel: z.string(),
+  year: z.number().int().nullable(),
+  publishedAt: isoDateStringSchema.nullable(),
+  updatedAt: isoDateStringSchema,
+});
+
+export const hcpJournalListResponseSchema = z.object({
+  data: z.array(hcpJournalListItemDtoSchema),
+  meta: z.object({
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+    total: z.number().int().min(0),
+  }),
+  filters: z.object({
+    years: z.array(z.number().int()),
+  }),
+});
+
+export const hcpJournalDetailDtoSchema = journalDtoSchema.pick({
+  id: true,
+  categoryId: true,
+  category: true,
+  title: true,
+  sourceUrl: true,
+  attachments: true,
+  evidenceSummary: true,
+  abstract: true,
+  keyPoints: true,
+  accessType: true,
+  authorName: true,
+  publisher: true,
+  copyrightStatus: true,
+  lastReviewed: true,
+  publishedAt: true,
+  updatedAt: true,
+});
+
 export const journalApi = makeApi([
   {
     method: "get",
@@ -143,6 +200,24 @@ export const journalApi = makeApi([
   },
 ]);
 
+export const hcpJournalApi = makeApi([
+  {
+    method: "get",
+    path: "/api/v1/hcp/journals",
+    alias: "listHcpJournals",
+    parameters: [
+      { name: "query", type: "Query", schema: hcpJournalListQuerySchema },
+    ],
+    response: hcpJournalListResponseSchema,
+  },
+  {
+    method: "get",
+    path: "/api/v1/hcp/journals/:id",
+    alias: "getHcpJournal",
+    response: dataResponseSchema(hcpJournalDetailDtoSchema),
+  },
+]);
+
 export type CreateJournalRequest = z.infer<typeof createJournalRequestSchema>;
 export type UpdateJournalRequest = z.infer<typeof updateJournalRequestSchema>;
 export type PublishJournalRequest = z.infer<typeof publishJournalRequestSchema>;
@@ -152,6 +227,10 @@ export type JournalCopyrightStatus = z.infer<
 >;
 
 export type JournalListQuery = z.infer<typeof journalListQuerySchema>;
+export type HcpJournalListQuery = z.infer<typeof hcpJournalListQuerySchema>;
 export type JournalDto = z.infer<typeof journalDtoSchema>;
 export type JournalListItemDto = z.infer<typeof journalListItemDtoSchema>;
 export type JournalListResponse = z.infer<typeof journalListResponseSchema>;
+export type HcpJournalListItemDto = z.infer<typeof hcpJournalListItemDtoSchema>;
+export type HcpJournalListResponse = z.infer<typeof hcpJournalListResponseSchema>;
+export type HcpJournalDetailDto = z.infer<typeof hcpJournalDetailDtoSchema>;

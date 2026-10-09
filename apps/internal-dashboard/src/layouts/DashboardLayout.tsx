@@ -2,7 +2,7 @@ import React from "react";
 import { Layout } from "antd";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { SiteFooter, TopNavbar } from "@repo/ui";
-import { ViteIconLogo } from "@repo/ui/assets/icons-vite";
+import { ViteChatIconUrl, ViteIconLogo } from "@repo/ui/assets/icons-vite";
 import { SideMenuNavbar } from "../components/SideMenuNavbar";
 import { useAuthSession } from "../hooks/useAuth";
 import { env } from "../config/env";
@@ -41,7 +41,7 @@ export function DashboardLayout() {
           <Outlet />
         </Content>
       </Layout>
-      <SiteFooter />
+      <SiteFooter askDexaIconSrc={ViteChatIconUrl} />
     </Layout>
   );
 }

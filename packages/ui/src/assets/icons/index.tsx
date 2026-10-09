@@ -1,9 +1,14 @@
 /// <reference path="../../svg.d.ts" />
 
 import type { ComponentPropsWithoutRef } from "react";
+import IconChatAsset from "./chat.svg?url";
 import IconLogoAsset from "./logo.svg?url";
 
 type StaticAsset = string | { src: string };
+
+const chatAsset = IconChatAsset as unknown as StaticAsset;
+export const IconChatUrl =
+  typeof chatAsset === "string" ? chatAsset : chatAsset.src;
 
 const logoAsset = IconLogoAsset as unknown as StaticAsset;
 const iconLogoSrc = typeof logoAsset === "string" ? logoAsset : logoAsset.src;

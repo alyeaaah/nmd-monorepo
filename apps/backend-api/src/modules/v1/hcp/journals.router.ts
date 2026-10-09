@@ -1,0 +1,74 @@
+import type { NextFunction, Request, Response } from "express";
+import { Router } from "express";
+import {
+  hcpJournalListQuerySchema,
+  journalIdParamSchema,
+} from "@repo/shared-schema";
+import { requirePermissions } from "../../../middlewares/require-auth";
+import {
+  JournalServiceError,
+  journalService,
+  toHcpJournalDetailDto,
+  toHcpJournalListItemDto,
+} from "../journals/journals.service";
+
+export const hcpJournalsRouter = Router();
+
+function validationError(res: Response, issues: unknown) {
+  return res.status(400).json({ error: "Validation failed", issues });
+}
+
+function handleJournalError(err: unknown, res: Response, next: NextFunction) {
+  if (err instanceof JournalServiceError) {
+    return res.status(err.status).json({ error: err.message });
+  }
+
+  return next(err);
+}
+
+hcpJournalsRouter.get(
+  "/",
+  requirePermissions("journals.view"),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsed = hcpJournalListQuerySchema.safeParse(req.query);
+      if (!parsed.success) return validationError(res, parsed.error.issues);
+
+      const { journals, total, years } = await journalService.findHcpPage(
+        parsed.data,
+      );
+      return res.json({
+        data: journals.map(toHcpJournalListItemDto),
+        meta: {
+          page: parsed.data.page,
+          pageSize: parsed.data.pageSize,
+          total,
+        },
+        filters: { years },
+      });
+    } catch (err) {
+      return handleJournalError(err, res, next);
+    }
+  },
+);
+
+hcpJournalsRouter.get(
+  "/:id",
+  requirePermissions("journals.view"),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const id = req.params.id;
+      if (!id) return validationError(res, [{ message: "Journal id is required" }]);
+
+      const parsedId = journalIdParamSchema.safeParse(id);
+      if (!parsedId.success) return validationError(res, parsedId.error.issues);
+
+      const journal = await journalService.findPublishedById(parsedId.data);
+      if (!journal) return res.status(404).json({ error: "Journal not found" });
+
+      return res.json({ data: toHcpJournalDetailDto(journal) });
+    } catch (err) {
+      return handleJournalError(err, res, next);
+    }
+  },
+);

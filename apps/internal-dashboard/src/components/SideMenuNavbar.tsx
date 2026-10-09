@@ -50,7 +50,7 @@ export function SideMenuNavbar() {
                 {
                   key: route.path,
                   icon: route.icon,
-                  label: route.label
+                  label: node.label ?? route.label
                 }
               ];
             }
@@ -58,7 +58,7 @@ export function SideMenuNavbar() {
             const visibleChildren = node.children.flatMap((child): MenuItem[] => {
               const route = routeByPath.get(child.path);
               if (!route || !can(route.permission)) return [];
-              return [{ key: route.path, label: route.label }];
+              return [{ key: route.path, label: child.label ?? route.label }];
             });
 
             if (visibleChildren.length === 0) return [];

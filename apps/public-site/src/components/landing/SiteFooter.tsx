@@ -1,1 +1,6 @@
-export { SiteFooter } from "@repo/ui/site-footer";
+import { SiteFooter as SharedSiteFooter, type SiteFooterProps } from "@repo/ui/site-footer";
+import { IconChatUrl } from "@repo/ui/assets/icons";
+
+export function SiteFooter(props: SiteFooterProps) {
+  return <SharedSiteFooter askDexaIconSrc={IconChatUrl} {...props} />;
+}

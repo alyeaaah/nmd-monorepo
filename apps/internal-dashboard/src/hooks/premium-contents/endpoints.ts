@@ -3,6 +3,8 @@ import { z } from "zod";
 import {
   createPremiumContentRequestSchema,
   dataResponseSchema,
+  hcpPremiumContentListQuerySchema,
+  hcpPremiumContentListResponseSchema,
   premiumContentDtoSchema,
   premiumContentListQuerySchema,
   premiumContentListResponseSchema,
@@ -12,6 +14,7 @@ import {
 
 const premiumContentIdSchema = z.string().regex(/^\d+$/, "Expected numeric id");
 const premiumContentListQueryShape = premiumContentListQuerySchema.shape;
+const hcpPremiumContentListQueryShape = hcpPremiumContentListQuerySchema.shape;
 
 const ListPremiumContentsApi = makeEndpoint({
   method: "get",
@@ -86,6 +89,25 @@ const DeletePremiumContentApi = makeEndpoint({
   response: dataResponseSchema(premiumContentDtoSchema),
 });
 
+const ListHcpPremiumContentsApi = makeEndpoint({
+  method: "get",
+  path: "/api/v1/hcp/premium-contents",
+  alias: "listHcpPremiumContents",
+  parameters: parametersBuilder()
+    .addQuery("q", hcpPremiumContentListQueryShape.q)
+    .addQuery(
+      "therapeuticArea",
+      hcpPremiumContentListQueryShape.therapeuticArea,
+    )
+    .addQuery("type", hcpPremiumContentListQueryShape.type)
+    .addQuery("year", hcpPremiumContentListQueryShape.year)
+    .addQuery("sort", hcpPremiumContentListQueryShape.sort)
+    .addQuery("page", hcpPremiumContentListQueryShape.page)
+    .addQuery("pageSize", hcpPremiumContentListQueryShape.pageSize)
+    .build(),
+  response: hcpPremiumContentListResponseSchema,
+});
+
 export const PremiumContentApiEndpoints = [
   ListPremiumContentsApi,
   GetPremiumContentApi,
@@ -94,6 +116,7 @@ export const PremiumContentApiEndpoints = [
   PatchPremiumContentApi,
   PublishPremiumContentApi,
   DeletePremiumContentApi,
+  ListHcpPremiumContentsApi,
 ] satisfies [
   typeof ListPremiumContentsApi,
   typeof GetPremiumContentApi,
@@ -102,4 +125,5 @@ export const PremiumContentApiEndpoints = [
   typeof PatchPremiumContentApi,
   typeof PublishPremiumContentApi,
   typeof DeletePremiumContentApi,
+  typeof ListHcpPremiumContentsApi,
 ];

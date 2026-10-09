@@ -54,6 +54,12 @@ enum premium_content_copyright_status_enum {
   INTERNAL_USE_ONLY
 }
 
+enum bookmark_content_type_enum {
+  NEWS
+  PREMIUM_CONTENT
+  JOURNAL
+}
+
 enum safety_report_type_enum {
   side_effect   @map("side-effect")
   quality_issue @map("quality-issue")
@@ -86,6 +92,7 @@ model User {
   updatedAt              DateTime                          @default(now()) @map("updated_at") @db.Timestamp(6)
   roles                  UserRole[]
   staffProfile           StaffProfile?
+  bookmarks              Bookmark[]
   safetyReportLogs       SafetyReportLog[]
   safetyMedicalMessages  SafetyReportMedicalConversation[]
 
@@ -344,6 +351,22 @@ model PremiumContent {
   @@index([publicationStatus], map: "idx_premium_contents_publication_status")
   @@index([type], map: "idx_premium_contents_type")
   @@map("premium_contents")
+}
+
+model Bookmark {
+  id          BigInt                     @id @default(autoincrement())
+  userId      String                     @map("user_id") @db.Uuid
+  contentType bookmark_content_type_enum @map("content_type")
+  contentId   BigInt                     @map("content_id")
+  createdAt   DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  deletedAt   DateTime?                  @map("deleted_at") @db.Timestamptz(6)
+  user        User                       @relation(fields: [userId], references: [id], onDelete: Cascade, map: "fk_bookmarks_user")
+
+  @@index([userId], map: "idx_bookmarks_user")
+  @@index([contentType, contentId], map: "idx_bookmarks_content")
+  @@index([createdAt], map: "idx_bookmarks_created_at")
+  @@index([deletedAt], map: "idx_bookmarks_deleted_at")
+  @@map("bookmarks")
 }
 
 model SafetyReport {

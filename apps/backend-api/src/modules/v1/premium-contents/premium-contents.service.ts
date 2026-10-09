@@ -2,6 +2,7 @@ import { Prisma } from "../../../generated/prisma/client";
 import { prisma } from "../../../config/prisma";
 import type {
   CreatePremiumContentRequest,
+  HcpPremiumContentListQuery,
   PremiumContentDto,
   PremiumContentListItemDto,
   PremiumContentListQuery,
@@ -16,6 +17,12 @@ const DEFAULT_PREMIUM_CONTENT_LIST_QUERY: PremiumContentListQuery = {
   pageSize: 20,
   sortBy: "createdAt",
   sortOrder: "desc",
+};
+
+const DEFAULT_HCP_PREMIUM_CONTENT_LIST_QUERY: HcpPremiumContentListQuery = {
+  page: 1,
+  pageSize: 9,
+  sort: "newest",
 };
 
 export class PremiumContentServiceError extends Error {
@@ -89,6 +96,56 @@ function premiumContentOrderBy(query: PremiumContentListQuery) {
     ] satisfies Prisma.PremiumContentOrderByWithRelationInput[];
   }
   return [
+    { createdAt: direction },
+    { id: direction },
+  ] satisfies Prisma.PremiumContentOrderByWithRelationInput[];
+}
+
+function hcpPremiumContentWhere(query: HcpPremiumContentListQuery) {
+  const publishedAt =
+    query.year !== undefined
+      ? {
+          gte: new Date(Date.UTC(query.year, 0, 1)),
+          lt: new Date(Date.UTC(query.year + 1, 0, 1)),
+        }
+      : undefined;
+
+  return {
+    deletedAt: null,
+    publicationStatus: "PUBLISHED",
+    ...(query.q
+      ? {
+          OR: [
+            { title: { contains: query.q, mode: Prisma.QueryMode.insensitive } },
+            {
+              shortDescription: {
+                contains: query.q,
+                mode: Prisma.QueryMode.insensitive,
+              },
+            },
+            { source: { contains: query.q, mode: Prisma.QueryMode.insensitive } },
+          ],
+        }
+      : {}),
+    ...(query.type !== undefined ? { type: query.type } : {}),
+    ...(query.therapeuticArea !== undefined
+      ? { source: query.therapeuticArea }
+      : {}),
+    ...(publishedAt ? { publishedAt } : {}),
+  } satisfies Prisma.PremiumContentWhereInput;
+}
+
+function hcpPremiumContentOrderBy(query: HcpPremiumContentListQuery) {
+  if (query.sort === "title") {
+    return [
+      { title: "asc" },
+      { id: "asc" },
+    ] satisfies Prisma.PremiumContentOrderByWithRelationInput[];
+  }
+
+  const direction = query.sort === "oldest" ? "asc" : "desc";
+  return [
+    { publishedAt: direction },
     { createdAt: direction },
     { id: direction },
   ] satisfies Prisma.PremiumContentOrderByWithRelationInput[];
@@ -218,8 +275,7 @@ export function toPremiumContentListItemDto(
   premiumContent: PremiumContentModel,
 ): PremiumContentListItemDto {
   const dto = toPremiumContentDto(premiumContent);
-  const { content, videoUrl, videoPublicId, shortDescription, ...listItem } =
-    dto;
+  const { content, videoUrl, videoPublicId, ...listItem } = dto;
   return listItem;
 }
 
@@ -243,6 +299,56 @@ export const premiumContentService = {
       prisma.premiumContent.count({ where }),
     ]);
     return { premiumContents, total };
+  },
+
+  async findHcpPage(
+    query: HcpPremiumContentListQuery = DEFAULT_HCP_PREMIUM_CONTENT_LIST_QUERY,
+  ): Promise<{
+    premiumContents: PremiumContentModel[];
+    total: number;
+    therapeuticAreas: string[];
+    years: number[];
+  }> {
+    const normalizedQuery = {
+      ...DEFAULT_HCP_PREMIUM_CONTENT_LIST_QUERY,
+      ...query,
+    };
+    const where = hcpPremiumContentWhere(normalizedQuery);
+    const publishedWhere = {
+      deletedAt: null,
+      publicationStatus: "PUBLISHED",
+    } satisfies Prisma.PremiumContentWhereInput;
+
+    const [premiumContents, total, filterRows] = await Promise.all([
+      prisma.premiumContent.findMany({
+        where,
+        orderBy: hcpPremiumContentOrderBy(normalizedQuery),
+        skip: (normalizedQuery.page - 1) * normalizedQuery.pageSize,
+        take: normalizedQuery.pageSize,
+      }),
+      prisma.premiumContent.count({ where }),
+      prisma.premiumContent.findMany({
+        where: publishedWhere,
+        select: { source: true, publishedAt: true },
+      }),
+    ]);
+
+    const therapeuticAreas = Array.from(
+      new Set(
+        filterRows
+          .map((row) => row.source)
+          .filter((source): source is string => Boolean(source)),
+      ),
+    ).sort((a, b) => a.localeCompare(b));
+    const years = Array.from(
+      new Set(
+        filterRows
+          .map((row) => row.publishedAt?.getUTCFullYear())
+          .filter((year): year is number => Boolean(year)),
+      ),
+    ).sort((a, b) => b - a);
+
+    return { premiumContents, total, therapeuticAreas, years };
   },
 
   findById(id: string): Promise<PremiumContentModel | null> {

@@ -15,14 +15,14 @@ const can =
     grants.includes(permission);
 
 test("all matrix destinations are distinct and dashboard paths are basename-relative", () => {
-  assert.equal(dashboardRouteItems.length, 16);
+  assert.equal(dashboardRouteItems.length, 22);
   assert.equal(
     new Set(dashboardRouteItems.map((route) => route.path)).size,
-    16,
+    22,
   );
   assert.equal(
     new Set(dashboardRouteItems.map((route) => route.title)).size,
-    16,
+    22,
   );
   assert.ok(
     dashboardRouteItems.every((route) => !route.path.startsWith("/dashboard")),
@@ -42,6 +42,13 @@ test("all matrix destinations are distinct and dashboard paths are basename-rela
   assert.ok(
     dashboardRouteItems.some(
       (route) => route.path === "/news" && route.permission === "news.view",
+    ),
+  );
+  assert.ok(
+    dashboardRouteItems.some(
+      (route) =>
+        route.path === "/hcp/premium-content" &&
+        route.permission === "premium_content.view",
     ),
   );
 });
@@ -92,12 +99,17 @@ test("create and edit child routes keep parent selection and require view plus a
   assert.equal(sidebarPathForLocation("/products/12/edit"), "/products");
 });
 
-test("product-only and category-only menus hide other leaves and empty sections", () => {
+test("management menus require write access beyond view permission", () => {
   const product = visibleDashboardSidebarSections(can("products.view"));
-  assert.equal(product.length, 1);
-  assert.equal(product[0].title, "Content Management");
-  assert.equal(product[0].nodes.length, 1);
-  const productNode = product[0].nodes[0];
+  assert.deepEqual(product, []);
+
+  const writableProduct = visibleDashboardSidebarSections(
+    can("products.view", "products.update"),
+  );
+  assert.equal(writableProduct.length, 1);
+  assert.equal(writableProduct[0].title, "Content Management");
+  assert.equal(writableProduct[0].nodes.length, 1);
+  const productNode = writableProduct[0].nodes[0];
   assert.equal(productNode.type, "parent");
   if (productNode.type === "parent") {
     assert.deepEqual(
@@ -107,7 +119,7 @@ test("product-only and category-only menus hide other leaves and empty sections"
   }
 
   const category = visibleDashboardSidebarSections(
-    can("product_categories.view"),
+    can("product_categories.view", "product_categories.create"),
   );
   const categoryNode = category[0].nodes[0];
   assert.equal(categoryNode.type, "parent");
@@ -119,15 +131,54 @@ test("product-only and category-only menus hide other leaves and empty sections"
   }
 });
 
+test("HCP Access menu exposes view-only portal items separately from management", () => {
+  const hcpSections = visibleDashboardSidebarSections(
+    can(
+      "dashboard.view",
+      "journals.view",
+      "premium_content.view",
+      "spaces.view",
+      "ai_assistant.view",
+    ),
+  );
+
+  assert.equal(hcpSections.length, 1);
+  assert.equal(hcpSections[0].title, "HCP Access");
+  assert.deepEqual(
+    hcpSections[0].nodes.map((node) => {
+      assert.equal(node.type, "leaf");
+      return node.type === "leaf" ? [node.path, node.label] : null;
+    }),
+    [
+      ["/hcp/overview", undefined],
+      ["/hcp/journals", undefined],
+      ["/hcp/premium-content", undefined],
+      ["/hcp/spaces", undefined],
+      ["/hcp/dexan-ai", undefined],
+      ["/hcp/profile", undefined],
+    ],
+  );
+});
+
 test("default navigation follows visible sidebar order and no grants return no access", () => {
-  assert.equal(firstAccessibleDashboardPath(can("products.view")), "/products");
+  assert.equal(firstAccessibleDashboardPath(can("products.view")), null);
   assert.equal(
-    firstAccessibleDashboardPath(can("roles.view", "products.view")),
-    "/roles",
+    firstAccessibleDashboardPath(can("products.view", "products.update")),
+    "/products",
   );
   assert.equal(
-    firstAccessibleDashboardPath(can("dashboard.view", "roles.view")),
+    firstAccessibleDashboardPath(can("roles.view", "products.view")),
+    null,
+  );
+  assert.equal(
+    firstAccessibleDashboardPath(can("dashboard.view", "roles.view", "roles.update")),
     "/overview",
+  );
+  assert.equal(
+    firstAccessibleDashboardPath(
+      can("dashboard.view", "journals.view", "premium_content.view"),
+    ),
+    "/hcp/overview",
   );
   assert.equal(firstAccessibleDashboardPath(can()), null);
   assert.deepEqual(visibleDashboardSidebarSections(can()), []);

@@ -6,6 +6,7 @@ import {
   FileProtectOutlined,
   FolderOpenOutlined,
   MedicineBoxOutlined,
+  ProfileOutlined,
   ProductOutlined,
   ReadOutlined,
   RobotOutlined,
@@ -49,10 +50,15 @@ import { SafetyMedicalInformationDetailPage } from "../pages/safety/SafetyMedica
 import { PremiumContentListPage } from "../pages/premium-contents/PremiumContentListPage";
 import { PremiumContentCreatePage } from "../pages/premium-contents/PremiumContentCreatePage";
 import { PremiumContentEditPage } from "../pages/premium-contents/PremiumContentEditPage";
+import { HcpPremiumContentPage } from "../pages/premium-contents/HcpPremiumContentPage";
+import { HcpOverviewPage } from "../pages/hcp-overview/HcpOverviewPage";
+import { HcpJournalLibraryPage } from "../pages/hcp-journals/HcpJournalLibraryPage";
+import { HcpJournalDetailPage } from "../pages/hcp-journals/HcpJournalDetailPage";
 import { dashboardChildRouteItems } from "./dashboardRouteRegistry";
 
 export type DashboardRouteGroup =
   | "Admin Management"
+  | "HCP Access"
   | "HCP Access Request"
   | "Safety Report"
   | "Spaces"
@@ -83,6 +89,7 @@ export type DashboardChildRouteDefinition = {
 export type SidebarLeaf = {
   type: "leaf";
   path: (typeof dashboardRoutes)[number]["path"];
+  label?: string;
 };
 
 export type SidebarParent = {
@@ -96,7 +103,7 @@ export type SidebarParent = {
 export type SidebarNode = SidebarLeaf | SidebarParent;
 
 export type SidebarSection = {
-  title: "Admin Management" | "Content Management";
+  title: "Admin Management" | "Content Management" | "HCP Access";
   nodes: SidebarNode[];
 };
 
@@ -115,6 +122,69 @@ export const dashboardRoutes = [
     element: blankPage(
       "Dashboard",
       "A snapshot of operational activity will appear here.",
+    ),
+  },
+  {
+    path: "/hcp/overview",
+    label: "Overview",
+    title: "HCP Overview",
+    permission: "dashboard.view",
+    icon: <SolutionOutlined />,
+    group: "HCP Access",
+    element: <HcpOverviewPage />,
+  },
+  {
+    path: "/hcp/journals",
+    label: "Journal library",
+    title: "HCP Journal Library",
+    permission: "journals.view",
+    icon: <BookOutlined />,
+    group: "HCP Access",
+    element: <HcpJournalLibraryPage />,
+  },
+  {
+    path: "/hcp/premium-content",
+    label: "Premium content",
+    title: "HCP Premium Content",
+    permission: "premium_content.view",
+    icon: <FileProtectOutlined />,
+    group: "HCP Access",
+    element: <HcpPremiumContentPage />,
+  },
+  {
+    path: "/hcp/spaces",
+    label: "Spaces",
+    title: "HCP Spaces",
+    permission: "spaces.view",
+    icon: <AppstoreOutlined />,
+    group: "HCP Access",
+    element: blankPage(
+      "Spaces",
+      "HCP community and collaboration spaces will appear here.",
+    ),
+  },
+  {
+    path: "/hcp/dexan-ai",
+    label: "Dexan AI",
+    title: "Dexan AI",
+    permission: "ai_assistant.view",
+    icon: <RobotOutlined />,
+    group: "HCP Access",
+    element: blankPage(
+      "Dexan AI",
+      "AI-assisted medical affairs support for HCPs will appear here.",
+    ),
+  },
+  {
+    path: "/hcp/profile",
+    label: "Profile",
+    title: "HCP Profile",
+    permission: "dashboard.view",
+    icon: <ProfileOutlined />,
+    group: "HCP Access",
+    element: blankPage(
+      "Profile",
+      "Healthcare professional profile details will appear here.",
     ),
   },
   {
@@ -281,6 +351,7 @@ const childRouteElements: Record<
   "/news-categories/:id/edit": <NewsCategoryEditPage />,
   "/journals/create": <JournalCreatePage />,
   "/journals/:id/edit": <JournalEditPage />,
+  "/hcp/journals/:id": <HcpJournalDetailPage />,
   "/journal-categories/create": <JournalCategoryCreatePage />,
   "/journal-categories/:id/edit": <JournalCategoryEditPage />,
   "/premium-content/create": <PremiumContentCreatePage />,
@@ -355,6 +426,17 @@ export const dashboardSidebarSections: SidebarSection[] = [
     ],
   },
   {
+    title: "HCP Access",
+    nodes: [
+      { type: "leaf", path: "/hcp/overview" },
+      { type: "leaf", path: "/hcp/journals" },
+      { type: "leaf", path: "/hcp/premium-content" },
+      { type: "leaf", path: "/hcp/spaces" },
+      { type: "leaf", path: "/hcp/dexan-ai" },
+      { type: "leaf", path: "/hcp/profile" },
+    ],
+  },
+  {
     title: "Content Management",
     nodes: [
       {
@@ -392,19 +474,61 @@ export const dashboardSidebarSections: SidebarSection[] = [
   },
 ];
 
+function resourceForPermission(permission: PermissionCode) {
+  return permission.split(".")[0];
+}
+
+function hasWriteAccessForRoute(
+  route: DashboardRouteDefinition,
+  canAccess: (permission: PermissionCode) => boolean,
+) {
+  const resource = resourceForPermission(route.permission);
+  return (["create", "update", "delete"] as const).some((action) =>
+    canAccess(`${resource}.${action}` as PermissionCode),
+  );
+}
+
+function hasAnyManagementWrite(canAccess: (permission: PermissionCode) => boolean) {
+  const resources = new Set(
+    dashboardRoutes
+      .map((route) => resourceForPermission(route.permission))
+      .filter((resource) => resource !== "dashboard"),
+  );
+
+  return [...resources].some((resource) =>
+    (["create", "update", "delete"] as const).some((action) =>
+      canAccess(`${resource}.${action}` as PermissionCode),
+    ),
+  );
+}
+
 export function visibleDashboardSidebarSections(
   canAccess: (permission: PermissionCode) => boolean,
 ): SidebarSection[] {
   return dashboardSidebarSections.flatMap((section) => {
+    const isManagementSection =
+      section.title === "Admin Management" ||
+      section.title === "Content Management";
     const nodes = section.nodes.flatMap((node): SidebarNode[] => {
       if (node.type === "leaf") {
         const route = routeByPath.get(node.path);
-        return route && canAccess(route.permission) ? [node] : [];
+        if (!route || !canAccess(route.permission)) return [];
+        if (isManagementSection && route.path === "/overview") {
+          return hasAnyManagementWrite(canAccess) ? [node] : [];
+        }
+        if (isManagementSection && !hasWriteAccessForRoute(route, canAccess)) {
+          return [];
+        }
+        return [node];
       }
 
       const children = node.children.filter((child) => {
         const route = routeByPath.get(child.path);
-        return route && canAccess(route.permission);
+        return (
+          route &&
+          canAccess(route.permission) &&
+          (!isManagementSection || hasWriteAccessForRoute(route, canAccess))
+        );
       });
       return children.length > 0 ? [{ ...node, children }] : [];
     });
@@ -431,6 +555,7 @@ export function firstAccessibleDashboardPath(
 
 export const dashboardRouteGroups = [
   "Admin Management",
+  "HCP Access",
   "HCP Access Request",
   "Safety Report",
   "Spaces",

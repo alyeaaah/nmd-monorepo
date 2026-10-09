@@ -67,8 +67,8 @@ export function valuesFromJournal(journal?: JournalDto): JournalFormValues {
     title: journal.title,
     sourceUrl: journal.sourceUrl,
     attachments: journal.attachments,
-    evidenceSummary: journal.evidenceSummary,
-    abstract: journal.abstract,
+    evidenceSummary: decodeRichTextContent(journal.evidenceSummary),
+    abstract: decodeRichTextContent(journal.abstract),
     keyPoints: journal.keyPoints,
     accessType: journal.accessType,
     authorName: journal.authorName,
@@ -84,6 +84,8 @@ export function toCreateJournalRequest(
 ): z.infer<typeof createJournalRequestSchema> {
   return createJournalRequestSchema.parse({
     ...values,
+    evidenceSummary: encodeRichTextContent(values.evidenceSummary),
+    abstract: encodeRichTextContent(values.abstract),
     accessType: values.accessType,
     copyrightStatus: values.copyrightStatus,
     lastReviewed: toIsoDateTime(values.lastReviewed),
@@ -97,6 +99,8 @@ export function toUpdateJournalRequest(
 ): z.infer<typeof updateJournalRequestSchema> {
   return updateJournalRequestSchema.parse({
     ...values,
+    evidenceSummary: encodeRichTextContent(values.evidenceSummary),
+    abstract: encodeRichTextContent(values.abstract),
     accessType: values.accessType,
     copyrightStatus: values.copyrightStatus,
     lastReviewed: toIsoDateTime(values.lastReviewed),
@@ -111,12 +115,26 @@ export function toPublishJournalRequest(
 ): z.infer<typeof publishJournalRequestSchema> {
   return publishJournalRequestSchema.parse({
     ...values,
+    evidenceSummary: encodeRichTextContent(values.evidenceSummary),
+    abstract: encodeRichTextContent(values.abstract),
     accessType: values.accessType,
     copyrightStatus: values.copyrightStatus,
     lastReviewed: toIsoDateTime(values.lastReviewed),
     publicationStatus: "PUBLISHED",
     expectedUpdatedAt: options.expectedUpdatedAt,
   });
+}
+
+function encodeRichTextContent(value: string): string {
+  return encodeURIComponent(value);
+}
+
+function decodeRichTextContent(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
 }
 
 function toIsoDateTime(value: string): string {
