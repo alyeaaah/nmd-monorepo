@@ -92,6 +92,7 @@ model User {
   updatedAt              DateTime                          @default(now()) @map("updated_at") @db.Timestamp(6)
   roles                  UserRole[]
   staffProfile           StaffProfile?
+  hcpProfile             HcpProfile?
   bookmarks              Bookmark[]
   safetyReportLogs       SafetyReportLog[]
   safetyMedicalMessages  SafetyReportMedicalConversation[]
@@ -122,6 +123,31 @@ model StaffProfile {
   @@index([onboardingState], map: "IDX_staff_profiles_onboarding_state")
   @@index([invitationTokenHash], map: "IDX_staff_profiles_invitation_token_hash")
   @@map("staff_profiles")
+}
+
+model HcpProfile {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId                String    @unique(map: "UQ_hcp_profiles_user_id") @map("user_id") @db.Uuid
+  professionalTitle     String    @map("professional_title") @db.VarChar(64)
+  specialists           String[]  @default([]) @db.Text
+  licenseNumber         String    @map("license_number") @db.VarChar(120)
+  phone                 String?   @db.VarChar(64)
+  institution           String    @db.VarChar(255)
+  country               String    @db.VarChar(120)
+  fullAddress           String?   @map("full_address")
+  verificationStatus    String    @default("pending") @map("verification_status") @db.VarChar(24)
+  submittedAt           DateTime  @default(now()) @map("submitted_at") @db.Timestamp(6)
+  verifiedAt            DateTime? @map("verified_at") @db.Timestamp(6)
+  rejectedAt            DateTime? @map("rejected_at") @db.Timestamp(6)
+  rejectionReason       String?   @map("rejection_reason")
+  consentedToVerify     Boolean   @default(false) @map("consented_to_verify")
+  acceptedPrivacyNotice Boolean   @default(false) @map("accepted_privacy_notice")
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt             DateTime  @default(now()) @map("updated_at") @db.Timestamp(6)
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade, map: "FK_hcp_profiles_user_id")
+
+  @@index([verificationStatus], map: "IDX_hcp_profiles_verification_status")
+  @@map("hcp_profiles")
 }
 
 model Role {

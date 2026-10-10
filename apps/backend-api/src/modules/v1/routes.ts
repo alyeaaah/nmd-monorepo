@@ -23,6 +23,7 @@ import { rolesRouter } from "./roles/roles.router";
 import { usersRouter } from "./users/users.router";
 import { hcpJournalsRouter } from "./hcp/journals.router";
 import { hcpPremiumContentsRouter } from "./hcp/premium-contents.router";
+import { hcpProfileRouter } from "./hcp/profile.router";
 import { bookmarksRouter } from "./bookmarks/bookmarks.router";
 
 export const v1Router = Router();
@@ -45,6 +46,7 @@ v1Router.use("/admin/safety/medical-information", safetyMedicalRouter);
 v1Router.use("/admin/media", mediaRouter);
 v1Router.use("/hcp/journals", hcpJournalsRouter);
 v1Router.use("/hcp/premium-contents", hcpPremiumContentsRouter);
+v1Router.use("/hcp/profile", hcpProfileRouter);
 v1Router.use("/public/product-categories", publicProductCategoriesRouter);
 v1Router.use("/public/products", publicProductsRouter);
 v1Router.use("/public/news-categories", publicNewsCategoriesRouter);

@@ -52,6 +52,7 @@ import { PremiumContentCreatePage } from "../pages/premium-contents/PremiumConte
 import { PremiumContentEditPage } from "../pages/premium-contents/PremiumContentEditPage";
 import { HcpPremiumContentPage } from "../pages/premium-contents/HcpPremiumContentPage";
 import { HcpOverviewPage } from "../pages/hcp-overview/HcpOverviewPage";
+import { HcpProfilePage } from "../pages/hcp-profile/HcpProfilePage";
 import { HcpJournalLibraryPage } from "../pages/hcp-journals/HcpJournalLibraryPage";
 import { HcpJournalDetailPage } from "../pages/hcp-journals/HcpJournalDetailPage";
 import { dashboardChildRouteItems } from "./dashboardRouteRegistry";
@@ -182,10 +183,7 @@ export const dashboardRoutes = [
     permission: "dashboard.view",
     icon: <ProfileOutlined />,
     group: "HCP Access",
-    element: blankPage(
-      "Profile",
-      "Healthcare professional profile details will appear here.",
-    ),
+    element: <HcpProfilePage />,
   },
   {
     path: "/users",
