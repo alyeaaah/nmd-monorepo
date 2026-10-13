@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { ZodiosHooks } from "@zodios/react";
-import { submitHcpProfileRequestSchema } from "@repo/shared-schema/v1";
-import type { SubmitHcpProfileRequest } from "@repo/shared-schema/v1";
+import { submitHcpProfileRequestSchema } from "@repo/shared-schema";
+import type { SubmitHcpProfileRequest } from "@repo/shared-schema";
 import { createAuthenticatedZodiosClient } from "../../lib/apiClient";
 import { authKeys } from "../useAuth";
 import { HcpProfileApiEndpoints } from "./endpoints";

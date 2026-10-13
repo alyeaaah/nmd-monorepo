@@ -22,7 +22,7 @@ import type {
   HcpProfessionalTitle,
   HcpProfileDto,
   SubmitHcpProfileRequest,
-} from "@repo/shared-schema/v1";
+} from "@repo/shared-schema";
 import { useHcpProfile, useSubmitHcpProfile } from "../../hooks/hcp-profile";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
 
