@@ -16,6 +16,14 @@ function motionSpeed(element: Element) {
   return speed && /^(?:\d+(?:\.\d+)?)(?:ms|s)$/.test(speed) ? speed : undefined;
 }
 
+function motionTimeMs(value: string) {
+  const duration = value.split(",")[0]?.trim();
+  if (!duration) return 0;
+  return duration.endsWith("ms")
+    ? Number.parseFloat(duration)
+    : Number.parseFloat(duration) * 1000;
+}
+
 function applyMotion(
   element: HTMLElement,
   direction: keyof typeof motionClasses,
@@ -40,6 +48,24 @@ function revealSection(section: Element) {
       applyMotion(element, direction, motionSpeed(element) ?? sectionSpeed);
       element.style.animationDelay = `${index * 230}ms`;
     }
+  });
+
+  section.querySelectorAll<HTMLElement>("[data-timeline]").forEach((timeline) => {
+    const progress = timeline.querySelector<HTMLElement>("[data-timeline-progress]");
+    const steps = Array.from(timeline.querySelectorAll<HTMLElement>("[data-timeline-step]"));
+    if (!progress || steps.length === 0) return;
+
+    progress.classList.add("motion-safe:animate-timeline-progress");
+
+    const timelineDelay = motionTimeMs(window.getComputedStyle(timeline).animationDelay);
+    const progressDuration = motionTimeMs(window.getComputedStyle(progress).animationDuration);
+    progress.style.animationDelay = `${timelineDelay}ms`;
+
+    steps.forEach((step, index) => {
+      step.classList.add("motion-safe:animate-timeline-step-color");
+      const markerProgress = index / steps.length;
+      step.style.animationDelay = `${timelineDelay + progressDuration * markerProgress}ms`;
+    });
   });
 
   section.querySelectorAll(itemSelector).forEach((item, index) => {

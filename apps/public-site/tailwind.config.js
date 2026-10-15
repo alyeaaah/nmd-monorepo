@@ -81,6 +81,14 @@ module.exports = {
           from: { opacity: "0", transform: "translate3d(-32px, 0, 0)" },
           to: { opacity: "1", transform: "translate3d(0, 0, 0)" },
         },
+        "timeline-progress": {
+          from: { transform: "scaleX(0)" },
+          to: { transform: "scaleX(1)" },
+        },
+        "timeline-step-color": {
+          from: { filter: "grayscale(1) opacity(0.5)" },
+          to: { filter: "grayscale(0) opacity(1)" },
+        },
       },
       animation: {
         "fade-slide-up":
@@ -89,6 +97,8 @@ module.exports = {
           "fade-slide-left 640ms cubic-bezier(0.22, 1, 0.36, 1) both",
         "fade-slide-right":
           "fade-slide-right 640ms cubic-bezier(0.22, 1, 0.36, 1) both",
+        "timeline-progress": "timeline-progress 6s linear both",
+        "timeline-step-color": "timeline-step-color 600ms ease both",
       },
       borderRadius: {
         DEFAULT: "8px",

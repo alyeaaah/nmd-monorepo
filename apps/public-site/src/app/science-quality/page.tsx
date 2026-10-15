@@ -73,19 +73,19 @@ const secondaryPill = "ds-btn ds-btn-md ds-btn-white max-[720px]:w-full";
 export default function ScienceQualityPage() {
   return (
     <div className="overflow-hidden bg-[#f4f8fb]">
-      <section data-motion="left" className="bg-[#061f35] bg-[radial-gradient(circle_at_18%_20%,rgba(31,73,103,0.42),transparent_28%)] text-white">
+      <section data-motion="up" className="bg-[#061f35] bg-[radial-gradient(circle_at_18%_20%,rgba(31,73,103,0.42),transparent_28%)] text-white">
         <LayoutWrapper className="grid grid-cols-[minmax(0,1.1fr)_minmax(360px,0.9fr)] gap-9 pt-[120px] pb-[76px] max-[1080px]:grid-cols-1 max-[720px]:gap-9 max-[720px]:py-[62px]">
           <div>
-            <p className={`${kicker} text-white/80`}>Science & Quality</p>
-            <h1 className={h1}>The science and standards behind every product.</h1>
+            <p data-motion="up" className={`${kicker} text-white/80`}>Science & Quality</p>
+            <h1 data-motion="up" className={h1}>The science and standards behind every product.</h1>
           </div>
           <div className="flex flex-col justify-between">
-            <p className="m-0 text-body-md text-white/70">
+            <p data-motion="up" className="m-0 text-body-md text-white/70">
               Every medicine we bring to Nigeria is shaped by Dexa Group's research,
               manufactured to international standards, and released only after rigorous
               quality checks.
             </p>
-            <div className="flex flex-wrap gap-4 max-[720px]:grid">
+            <div data-motion="up" className="flex flex-wrap gap-4 max-[720px]:grid">
               <a className={primaryPill} href="#process">
                 See How It Works <ArrowRightOutlined />
               </a>
@@ -94,9 +94,17 @@ export default function ScienceQualityPage() {
               </a>
             </div>
           </div>
-          <div className="relative col-span-full mt-[38px] grid grid-cols-5 gap-0 before:absolute before:left-0 before:top-2.5 before:h-0.5 before:w-full before:bg-[linear-gradient(90deg,#11a8c7,rgba(17,168,199,0.24))] max-[1080px]:grid-cols-3 max-[1080px]:gap-y-7 max-[720px]:grid-cols-1 max-[720px]:before:hidden">
+          <div data-motion="up" data-timeline className="relative col-span-full mt-[38px] grid grid-cols-5 gap-0 max-[1080px]:grid-cols-3 max-[1080px]:gap-y-7 max-[720px]:grid-cols-1">
+            <span
+              data-timeline-progress
+              className="absolute left-0 top-[9px] h-1 w-full origin-left bg-[linear-gradient(90deg,#11a8c7,rgba(17,168,199,0.24))] max-[720px]:hidden"
+            />
             {timeline.map((item, index) => (
-              <div className="relative grid gap-2.5 pt-[34px] text-white/75" key={item}>
+              <div
+                data-timeline-step
+                className="relative grid gap-2.5 pt-[34px] text-white/75 grayscale motion-reduce:grayscale-0"
+                key={item}
+              >
                 <span className={`absolute left-0 top-1 h-3.5 w-3.5 rounded-full ${index === timeline.length - 1 ? "bg-[#16a285]" : "bg-[#12b3d4]"}`} />
                 <small className="text-[11px] font-inter font-semibold uppercase text-white/45 tracking-[1.76px]">Step {index + 1}</small>
                 <strong className="text-[14.5px] font-inter font-semibold">{item}</strong>
