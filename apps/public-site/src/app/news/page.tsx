@@ -143,7 +143,7 @@ export default async function NewsPage({ searchParams }: NewsPageProps) {
 
   return (
     <div className="overflow-hidden bg-[#f4f8fb]">
-      <section className="bg-[#061f35] text-white">
+      <section data-motion="left" className="bg-[#061f35] text-white">
         <LayoutWrapper className="py-[70px] pb-[76px]">
           <div className="max-w-[50%] max-md:w-full flex flex-col gap-3">
             <p className="inline-flex items-center gap-3 text-white/75 text-manrope font-semibold text-sm tracking-[2.3px] uppercase before:block before:h-px before:w-10 before:bg-[#19a9c7]">
@@ -160,7 +160,7 @@ export default async function NewsPage({ searchParams }: NewsPageProps) {
         </LayoutWrapper>
       </section>
 
-      <section>
+      <section data-motion="up">
         <LayoutWrapper className="py-[74px] pb-[94px]">
           <div className="mb-8 flex flex-wrap items-center justify-between gap-5 border-b border-[#15314e17] pb-5">
             <NewsSearchBox categoryId={categoryId} defaultValue={q} />

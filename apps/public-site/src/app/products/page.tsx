@@ -143,7 +143,7 @@ export default async function ProductsPage({
 
   return (
     <div className="overflow-hidden bg-white">
-      <section className="relative min-h-[515px] overflow-hidden bg-[#8f8a83] text-white">
+      <section data-motion="right" className="relative min-h-[515px] overflow-hidden bg-[#8f8a83] text-white">
         <div className="absolute top-0 left-0 w-full">
           <img src={IMAGES.productHero} alt="Product hero image" className="w-full h-full object-cover" />
         </div>
@@ -179,7 +179,7 @@ export default async function ProductsPage({
         </LayoutWrapper>
       </section>
 
-      <section id="portfolio">
+      <section data-motion="up" id="portfolio">
         <LayoutWrapper>
           <div className="py-[48px] pb-[82px]">
             <p className="m-0 mb-3 text-caption font-medium tracking-[0.4px] text-gray-darkCharcoal uppercase">Published Portfolio</p>

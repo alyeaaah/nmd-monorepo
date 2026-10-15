@@ -69,7 +69,7 @@ const primaryPill = "ds-btn ds-btn-md ds-btn-primary max-[720px]:w-full font-[ra
 export default function OurImpactPage() {
   return (
     <div className="overflow-hidden bg-[#f4f8fb]">
-      <section className="bg-[#061f35] bg-[radial-gradient(circle_at_18%_20%,rgba(31,73,103,0.42),transparent_28%)] text-white">
+      <section data-motion="left" className="bg-[#061f35] bg-[radial-gradient(circle_at_18%_20%,rgba(31,73,103,0.42),transparent_28%)] text-white">
         <LayoutWrapper className="grid grid-cols-[minmax(0,0.95fr)_minmax(430px,1.05fr)] items-center gap-[88px] py-[84px] pb-[86px] max-[1080px]:grid-cols-1 max-[720px]:py-[62px]">
           <div className="max-w-[560px]">
             <p className={`${kicker} text-white/80`}>Our Impact</p>
@@ -91,7 +91,7 @@ export default function OurImpactPage() {
         </LayoutWrapper>
       </section>
 
-      <section id="principles">
+      <section data-motion="up" id="principles">
         <LayoutWrapper className="py-[88px]">
           <div className="border-b border-[#15314e1f] pb-[34px]">
             <p className={`${kicker} !text-gray-darkCharcoal before:!hidden`}>Our principles</p>
@@ -109,7 +109,7 @@ export default function OurImpactPage() {
         </LayoutWrapper>
       </section>
 
-      <section>
+      <section data-motion="up">
         <LayoutWrapper className="pt-5 pb-[84px]">
           <div className="border-b border-[#15314e1f] pb-[34px]">
             <p className={`${kicker} before:!hidden !text-gray-darkCharcoal`}>How this looks in practice</p>

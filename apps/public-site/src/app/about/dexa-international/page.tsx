@@ -80,7 +80,7 @@ function CompanyCard({ company, index }: { company: (typeof companies)[number]; 
 export default function DexaInternationalPage() {
   return (
     <div className="overflow-hidden bg-white">
-      <section className="bg-[#06213a] text-white">
+      <section data-motion="left" className="bg-[#06213a] text-white">
         <LayoutWrapper className="grid grid-cols-[minmax(260px,0.42fr)_minmax(0,0.9fr)] gap-[54px] py-[54px] pb-[72px] max-[1080px]:grid-cols-1">
           <div className="pt-8">
             <p className="m-0 mb-5 inline-flex items-center gap-4 font-[poppins] text-caption font-semibold uppercase text-white/70 before:block before:h-px before:w-10 before:bg-white/55">Dexa International</p>
@@ -116,7 +116,7 @@ export default function DexaInternationalPage() {
         </LayoutWrapper>
       </section>
 
-      <section className="bg-[#fff7f7]">
+      <section data-motion="up" className="bg-[#fff7f7]">
         <LayoutWrapper className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)] gap-14 py-[70px] max-[900px]:grid-cols-1">
           <div>
             <p className={kicker}>Our parent company</p>
@@ -129,7 +129,7 @@ export default function DexaInternationalPage() {
         </LayoutWrapper>
       </section>
 
-      <section>
+      <section data-motion="up">
         <LayoutWrapper className="py-[78px]">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-8 max-[720px]:grid-cols-1">
             <div>
@@ -149,7 +149,7 @@ export default function DexaInternationalPage() {
         </LayoutWrapper>
       </section>
 
-      <section className="bg-[#f4f8fb] py-[72px]">
+      <section data-motion="right" className="bg-[#f4f8fb] py-[72px]">
         <LayoutWrapper className="grid grid-cols-[minmax(360px,1fr)_minmax(0,0.95fr)] items-center gap-[76px] max-[900px]:grid-cols-1">
           <img className="h-auto aspect-video w-full rounded-[16px] object-cover" src={IMAGES.scientistMicroscope} alt="Dexa research laboratory" />
           <div>
@@ -164,7 +164,7 @@ export default function DexaInternationalPage() {
         </LayoutWrapper>
       </section>
 
-      <section>
+      <section data-motion="up">
         <LayoutWrapper className="py-[76px]">
           <p className={kicker}>How we operate</p>
           <h2 className={`${heading} text-brand-500 max-w-[40%] max-md:max-w-full`}>From production floor to patient — every step held to standard.</h2>
@@ -193,7 +193,7 @@ export default function DexaInternationalPage() {
         </LayoutWrapper>
       </section>
 
-      <section className="bg-[#e8f4ff] py-[78px]">
+      <section data-motion="up" className="bg-[#e8f4ff] py-[78px]">
         <LayoutWrapper>
           <p className={kicker}>Our companies</p>
           <h2 className={`${heading} text-navy-500 max-w-[50%] max-md:max-w-full`}>The group behind Dexa in Nigeria.</h2>

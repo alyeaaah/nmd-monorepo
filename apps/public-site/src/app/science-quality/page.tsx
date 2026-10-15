@@ -73,7 +73,7 @@ const secondaryPill = "ds-btn ds-btn-md ds-btn-white max-[720px]:w-full";
 export default function ScienceQualityPage() {
   return (
     <div className="overflow-hidden bg-[#f4f8fb]">
-      <section className="bg-[#061f35] bg-[radial-gradient(circle_at_18%_20%,rgba(31,73,103,0.42),transparent_28%)] text-white">
+      <section data-motion="left" className="bg-[#061f35] bg-[radial-gradient(circle_at_18%_20%,rgba(31,73,103,0.42),transparent_28%)] text-white">
         <LayoutWrapper className="grid grid-cols-[minmax(0,1.1fr)_minmax(360px,0.9fr)] gap-9 pt-[120px] pb-[76px] max-[1080px]:grid-cols-1 max-[720px]:gap-9 max-[720px]:py-[62px]">
           <div>
             <p className={`${kicker} text-white/80`}>Science & Quality</p>
@@ -106,7 +106,7 @@ export default function ScienceQualityPage() {
         </LayoutWrapper>
       </section>
 
-      <section>
+      <section data-motion="up">
         <LayoutWrapper className="py-16">
           <div className="border-b border-[#15314e1f] pb-[34px]">
             <p className={`${kicker} !text-gray-darkCharcoal before:!hidden`}>What underpins our products</p>
@@ -124,7 +124,7 @@ export default function ScienceQualityPage() {
         </LayoutWrapper>
       </section>
 
-      <section>
+      <section data-motion="right">
         <LayoutWrapper className="grid grid-cols-[minmax(360px,1fr)_minmax(0,1fr)] items-center gap-[70px] py-[72px] pb-24 max-[1080px]:grid-cols-1">
           <img src={IMAGES.scientist} alt="science" className="rounded-3xl" />
           <div>
@@ -143,7 +143,7 @@ export default function ScienceQualityPage() {
         </LayoutWrapper>
       </section>
 
-      <section id="process">
+      <section data-motion="up" id="process">
         <LayoutWrapper className="py-[88px]">
           <div className="border-b border-[#15314e1f] pb-[34px]">
             <p className={`${kicker} !text-gray-darkCharcoal before:!hidden`}>From lab to patient</p>

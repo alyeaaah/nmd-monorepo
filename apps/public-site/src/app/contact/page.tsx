@@ -46,7 +46,7 @@ const paragraph = "text-body-md text-gray-darkCharcoal";
 export default function ContactPage() {
   return (
     <div className="overflow-hidden bg-[#f4f8fb]">
-      <section className="bg-[#061f35] text-white">
+      <section data-motion="left" className="bg-[#061f35] text-white">
         <LayoutWrapper className="py-[92px] pb-[82px] max-[720px]:py-16">
           <p className={`${kicker} text-white/80`}>Contact</p>
           <h1 className={h1}>
@@ -72,7 +72,7 @@ export default function ContactPage() {
         </LayoutWrapper>
       </section>
 
-      <section className="bg-[#f4f8fb]">
+      <section data-motion="up" className="bg-[#f4f8fb]">
         <LayoutWrapper className="grid min-h-[760px] place-items-center py-[108px] max-[720px]:min-h-0 max-[720px]:py-[60px]">
           <div className="grid w-[min(100%,600px)] gap-8">
             <div>

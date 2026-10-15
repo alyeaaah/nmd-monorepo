@@ -84,7 +84,7 @@ function PhotoPanel({
 export default function DexaNigeriaPage() {
   return (
     <div className="overflow-hidden bg-[#f3f7fc]">
-      <section className="bg-[#a52823] text-white">
+      <section data-motion="left" className="bg-[#a52823] text-white">
         <LayoutWrapper className="grid grid-cols-[minmax(320px,0.94fr)_minmax(0,1fr)] items-center gap-16 py-[72px] pb-[84px] max-[1080px]:grid-cols-1 max-[720px]:gap-9 max-[720px]:py-12">
           <PhotoPanel
             alt="Healthcare professional speaking with a patient in a pharmacy"
@@ -118,7 +118,7 @@ export default function DexaNigeriaPage() {
         </LayoutWrapper>
       </section>
 
-      <section>
+      <section data-motion="up">
         <LayoutWrapper className="grid grid-cols-[minmax(0,1fr)_minmax(320px,1fr)] items-center gap-16 py-[88px] max-[1080px]:grid-cols-1 max-[720px]:py-14">
           <div>
             <p className="max-w-[548px] text-[16px] font-normal leading-6 tracking-[0.15px] text-[#333333]">
@@ -145,7 +145,7 @@ export default function DexaNigeriaPage() {
         </LayoutWrapper>
       </section>
 
-      <section className="bg-white py-[82px] max-[720px]:py-14">
+      <section data-motion="up" className="bg-white py-[82px] max-[720px]:py-14">
         <LayoutWrapper>
           <p className={kicker}>What we do</p>
           <h2 className={`${h2} max-w-[50%] max-md:max-w-full`}>What we do in the Nigerian healthcare market.</h2>
@@ -161,7 +161,7 @@ export default function DexaNigeriaPage() {
         </LayoutWrapper>
       </section>
 
-      <section>
+      <section data-motion="up">
         <LayoutWrapper className="grid grid-cols-[minmax(320px,1fr)_minmax(0,1fr)] items-center gap-16 py-[88px] max-[1080px]:grid-cols-1 max-[720px]:py-14">
           <PhotoPanel
             alt="Healthcare professional discussing medicine information with a patient"
@@ -183,7 +183,7 @@ export default function DexaNigeriaPage() {
         </LayoutWrapper>
       </section>
 
-      <section className="bg-white py-[76px] max-[720px]:py-14">
+      <section data-motion="up" className="bg-white py-[76px] max-[720px]:py-14">
         <LayoutWrapper>
           <p className={kicker}>Who we serve</p>
           <h2 className={h2}>Who we serve in Nigeria.</h2>
@@ -201,7 +201,7 @@ export default function DexaNigeriaPage() {
         </LayoutWrapper>
       </section>
 
-      <section className="bg-[#e6eff9]">
+      <section data-motion="right" className="bg-[#e6eff9]">
         <LayoutWrapper className="grid grid-cols-[minmax(0,1fr)_minmax(320px,0.65fr)] gap-12 py-[70px] max-[900px]:grid-cols-1 max-[720px]:py-14">
           <div>
             <p className={kicker}>Part of Dexa Group</p>

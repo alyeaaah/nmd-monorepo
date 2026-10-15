@@ -276,7 +276,7 @@ export function SafetyPublicFormPage({
             <input type="hidden" {...register("type")} />
           ) : null}
           <input type="hidden" {...register("captchaToken")} />
-          <label className="mb-5 block">
+          <label className="mb-5 block" data-motion="left">
             <span className="mb-2 block text-sm text-gray-darkCharcoal">
               Who is reporting?
             </span>
@@ -300,6 +300,7 @@ export function SafetyPublicFormPage({
             {fields.map((field) => (
               <label
                 className={field.wide ? "block md:col-span-2" : "block"}
+                data-motion="left"
                 key={field.label}
               >
                 <span className="mb-2 block text-sm text-gray-darkCharcoal">
@@ -337,7 +338,7 @@ export function SafetyPublicFormPage({
             ))}
           </div>
 
-          <label className="mt-5 flex items-start gap-3 text-xs font-medium leading-5 text-[#75849a]">
+          <label className="mt-5 flex items-start gap-3 text-xs font-medium leading-5 text-[#75849a]" data-motion="left">
             <input
               className="mt-1 h-4 w-4 rounded border-[#9aa7b7]"
               type="checkbox"

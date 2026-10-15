@@ -68,6 +68,28 @@ module.exports = {
         caption: ["12px", { lineHeight: "16px", fontWeight: "400" }],
         overline: ["10px", { lineHeight: "16px", fontWeight: "700" }],
       },
+      keyframes: {
+        "fade-slide-up": {
+          from: { opacity: "0", transform: "translate3d(0, 24px, 0)" },
+          to: { opacity: "1", transform: "translate3d(0, 0, 0)" },
+        },
+        "fade-slide-left": {
+          from: { opacity: "0", transform: "translate3d(32px, 0, 0)" },
+          to: { opacity: "1", transform: "translate3d(0, 0, 0)" },
+        },
+        "fade-slide-right": {
+          from: { opacity: "0", transform: "translate3d(-32px, 0, 0)" },
+          to: { opacity: "1", transform: "translate3d(0, 0, 0)" },
+        },
+      },
+      animation: {
+        "fade-slide-up":
+          "fade-slide-up 640ms cubic-bezier(0.22, 1, 0.36, 1) both",
+        "fade-slide-left":
+          "fade-slide-left 640ms cubic-bezier(0.22, 1, 0.36, 1) both",
+        "fade-slide-right":
+          "fade-slide-right 640ms cubic-bezier(0.22, 1, 0.36, 1) both",
+      },
       borderRadius: {
         DEFAULT: "8px",
         lg: "12px",

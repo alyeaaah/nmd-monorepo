@@ -110,7 +110,7 @@ export function HomeHero({
           alt="Illustration of a pharmacist handing a box of medicine to a patient"
         />
         <LayoutWrapper className="relative z-[2] flex min-h-[720px] items-center py-[110px] text-white max-[720px]:items-start">
-          <div className="max-w-[60%]">
+          <div className="max-w-[60%]" data-motion="left">
             <p className="m-0 mb-[46px] flex items-center gap-[18px] align-middle font-sans text-[12px] font-medium uppercase leading-[16px] tracking-[0.4px] text-white/85 before:block before:h-1 before:w-[46px] before:bg-white before:content-[''] max-[720px]:mb-8 max-[720px]:before:w-9">
               Dexa in Nigeria
             </p>
@@ -168,7 +168,7 @@ export function HomeHero({
 
       <section id="quality">
         <LayoutWrapper className="grid grid-cols-[minmax(0,0.88fr)_minmax(340px,1fr)] items-center gap-[72px] py-[42px] pb-24 max-[1080px]:grid-cols-1 max-[720px]:gap-[30px] max-[720px]:pb-[68px]">
-          <div className="max-w-[520px]">
+          <div className="max-w-[520px]" data-motion="right" data-motion-delay="5s">
             <p className={kicker}>Science & Quality</p>
             <h2 className={h2}>Research and quality you can verify</h2>
             <p className={bodyText}>
@@ -180,17 +180,17 @@ export function HomeHero({
               How We Assure Quality
             </a>
           </div>
-          <img src={IMAGES.scientistMicroscope} alt="Quality assurance image placeholder" className="rounded-3xl overflow-hidden" />
+          <img src={IMAGES.scientistMicroscope} alt="Quality assurance image placeholder" className="rounded-3xl overflow-hidden" data-motion="right" data-motion-delay="5s" />
         </LayoutWrapper>
       </section>
 
       <section id="impact">
         <LayoutWrapper className="grid grid-cols-[minmax(340px,1fr)_minmax(0,0.9fr)] items-center gap-[72px] py-[42px] pb-24 max-[1080px]:grid-cols-1 max-[720px]:gap-[30px] max-[720px]:pb-[68px]">
-          <div className="max-[720px]:order-2">
+          <div className="max-[720px]:order-2" data-motion="right" data-motion-delay="5s" >
             <img src={IMAGES.doctorPatient} alt="Quality assurance image placeholder" className="rounded-3xl overflow-hidden" />
 
           </div>
-          <div className="max-w-[520px]">
+          <div className="max-w-[520px]" data-motion="right" data-motion-delay="5s" >
             <p className={kicker}>Our Impact</p>
             <h2 className={h2}>What we stand for in Nigeria</h2>
             <p className={bodyText}>
@@ -207,7 +207,7 @@ export function HomeHero({
 
       <section className="mt-2.5 bg-[linear-gradient(110deg,rgba(200,50,43,0.92),rgba(44,19,36,0.98))] text-white relative" id="safety">
         <img src={IMAGES.sirine} alt="sirine" className="absolute top-0 right-0 w-fit h-full object-cover " />
-        <LayoutWrapper className="py-[70px]">
+        <LayoutWrapper className="py-[70px]" data-motion="left">
           <p className={`${kicker} !text-white/80`}>Safety</p>
           <h2 className={`${h2} !text-white`}>
             Report a concern or request information
@@ -233,7 +233,7 @@ export function HomeHero({
 
       <section id="news">
         <LayoutWrapper className="pt-16 pb-[104px] max-[720px]:pb-[74px]">
-          <div className="mb-[16px] flex items-end justify-between gap-8 max-[720px]:flex-col max-[720px]:items-start">
+          <div className="mb-[16px] flex items-end justify-between gap-8 max-[720px]:flex-col max-[720px]:items-start" data-motion="left">
             <div>
               <p className={kicker}>News & Insights</p>
               <h2 className={h2}>Latest from Dexa in Nigeria</h2>
@@ -256,7 +256,7 @@ export function HomeHero({
 
       <section id="about" className="bg-navy-100">
         <LayoutWrapper className="grid grid-cols-[minmax(0,1.1fr)_minmax(300px,0.9fr)] items-center gap-20 py-[78px] max-[1080px]:grid-cols-1">
-          <div>
+          <div data-motion="left">
             <p className={kicker}>Part Of Dexa Group</p>
             <h2 className="text-heading-3 font-semibold ">
               Five decades of pharmaceutical expertise. One mission.
@@ -267,7 +267,7 @@ export function HomeHero({
               our founding in Indonesia in 1969.
             </p>
           </div>
-          <dl className="m-0">
+          <dl className="m-0" data-motion="right">
             <div>
               <dt className="text-[11px] uppercase text-navy-500 font-bold tracking-[1.84px] font-[raleway]">Established</dt>
               <dd className="mt-2 mb-6 border-b border-navy-500 pb-6 text-body-md font-[inter]">Indonesia, 1969</dd>
