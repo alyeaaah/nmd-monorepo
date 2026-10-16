@@ -124,8 +124,12 @@ export function JournalListPage() {
       title: "TITLE",
       dataIndex: "title",
       key: "title",
+      width: 320,
       render: (title: string) => (
-        <Text strong className="text-[14px] leading-5 text-[#111827]">
+        <Text
+          strong
+          className="block whitespace-normal break-words text-[14px] leading-5 text-[#111827] [overflow-wrap:anywhere]"
+        >
           {title}
         </Text>
       ),
@@ -254,6 +258,7 @@ export function JournalListPage() {
         ) : null}
 
         <Table
+          className="[&_.ant-table-thead>tr>th]:!font-display [&_.ant-table-thead>tr>th]:!text-[13px] [&_.ant-table-thead>tr>th]:!font-bold [&_.ant-table-tbody>tr>td]:!font-sans [&_.ant-table-tbody>tr>td]:!text-[14px] [&_.ant-table-tbody>tr>td]:!font-normal [&_.ant-table-tbody>tr>td_.ant-typography]:!font-sans [&_.ant-table-tbody>tr>td_.ant-typography]:!text-[14px] [&_.ant-table-tbody>tr>td_.ant-typography]:!font-normal"
           rowKey="id"
           columns={columns}
           dataSource={rows}

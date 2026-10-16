@@ -231,9 +231,12 @@ export function PremiumContentListPage() {
       title: "Title",
       dataIndex: "title",
       key: "title",
-      ellipsis: true,
+      width: 320,
       render: (title: string) => (
-        <Text strong className="text-[13px] text-[#111827]">
+        <Text
+          strong
+          className="block whitespace-normal break-words text-[13px] leading-5 text-[#111827] [overflow-wrap:anywhere]"
+        >
           {title}
         </Text>
       ),
@@ -353,6 +356,7 @@ export function PremiumContentListPage() {
         </div>
 
         <Table
+          className="[&_.ant-table-thead>tr>th]:!font-display [&_.ant-table-thead>tr>th]:!text-[13px] [&_.ant-table-thead>tr>th]:!font-bold [&_.ant-table-tbody>tr>td]:!font-sans [&_.ant-table-tbody>tr>td]:!text-[14px] [&_.ant-table-tbody>tr>td]:!font-normal [&_.ant-table-tbody>tr>td_.ant-typography]:!font-sans [&_.ant-table-tbody>tr>td_.ant-typography]:!text-[14px] [&_.ant-table-tbody>tr>td_.ant-typography]:!font-normal"
           rowKey="id"
           columns={columns}
           dataSource={rows}
