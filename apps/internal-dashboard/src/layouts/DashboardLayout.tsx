@@ -20,6 +20,10 @@ export function DashboardLayout() {
     setMobileMenuOpen(false);
   }, [location.pathname]);
 
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  }, [location.key]);
+
   return (
     <Layout style={{ minHeight: "100vh" }}>
       <TopNavbar
