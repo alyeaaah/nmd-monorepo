@@ -110,7 +110,7 @@ export function HomeHero({
           alt="Illustration of a pharmacist handing a box of medicine to a patient"
         />
         <LayoutWrapper className="relative z-[2] flex min-h-[720px] items-center py-[110px] text-white max-md:items-start">
-          <div className="max-w-[60%] max-md:w-full max-md:max-w-full" data-motion="left">
+          <div className="max-w-[60%] max-md:w-full max-md:max-w-full" data-motion="right">
             <p className="m-0 mb-[46px] flex items-center gap-[18px] align-middle font-sans text-[12px] font-medium uppercase leading-[16px] tracking-[0.4px] text-white/85 before:block before:h-1 before:w-[46px] before:bg-white before:content-[''] max-md:mb-8 max-md:before:w-9">
               Dexa in Nigeria
             </p>

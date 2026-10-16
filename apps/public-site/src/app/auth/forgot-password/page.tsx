@@ -1,10 +1,11 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Alert, Button, Form, Input, Typography } from "antd";
+import { Alert, Form, Input, Typography } from "antd";
 import Link from "next/link";
 import { Controller, useForm } from "react-hook-form";
 import { forgotPasswordRequestSchema, type ForgotPasswordRequest } from "@repo/shared-schema/v1/auth";
+import { Button } from "@/components/Button";
 import { AuthShell } from "../../(auth)/AuthShell";
 import { getAuthErrorMessage } from "../../(auth)/authErrors";
 import { AuthApiHooks } from "@/hooks/auth";
@@ -74,13 +75,12 @@ export default function ForgotPasswordPage() {
         />
 
         <Button
-          type="primary"
-          htmlType="submit"
-          size="large"
-          block
-          loading={forgotPasswordIsPending || isSubmitting}
+          className="w-full"
+          disabled={forgotPasswordIsPending || isSubmitting}
+          size="lg"
+          type="submit"
         >
-          Send reset link
+          {forgotPasswordIsPending || isSubmitting ? "Sending..." : "Send reset link"}
         </Button>
       </Form>
       <Text type="secondary">

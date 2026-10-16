@@ -122,6 +122,10 @@ function LoginForm() {
     error: googleAuthError,
     isPending: googleAuthIsPending,
   } = AuthApiHooks.useGoogleAuth();
+  const {
+    mutateAsync: resendVerification,
+    isPending: resendVerificationIsPending,
+  } = AuthApiHooks.useResendVerification();
   const [showPassword, setShowPassword] = useState(false);
   const [showRegisterPassword, setShowRegisterPassword] = useState(false);
   const [googleScriptReady, setGoogleScriptReady] = useState(false);
@@ -129,6 +133,8 @@ function LoginForm() {
     searchParams.get("mode") === "register" ? "register" : "login",
   );
   const [registerSuccess, setRegisterSuccess] = useState(false);
+  const [registeredEmail, setRegisteredEmail] = useState("");
+  const [resendMessage, setResendMessage] = useState("");
   const next = searchParams.get("next");
   const resetSession = searchParams.get("resetSession");
 
@@ -180,11 +186,15 @@ function LoginForm() {
       removeCookie("auth_user");
       return;
     }
+    console.log(resetSession, "resetSession");
 
     const token = getSessionToken();
-    if (!token) return;
+    if (token) {
+      void redirectWithSession(token, readStoredUser(), next);
+    }
+    console.log(token, "token");
 
-    void redirectWithSession(token, readStoredUser(), next);
+    if (!token) return;
   }, [next, redirectWithSession, resetSession]);
 
   const onSubmit = async (values: LoginRequest) => {
@@ -200,6 +210,8 @@ function LoginForm() {
 
   const onRegisterSubmit = async (values: RegisterRequest) => {
     setRegisterSuccess(false);
+    setRegisteredEmail(values.email);
+    setResendMessage("");
     await register(values)
       .then(() => {
         resetRegisterForm();
@@ -208,6 +220,16 @@ function LoginForm() {
       .catch((error) => {
         console.error("Registration failed:", error);
       });
+  };
+
+  const onResendVerification = async () => {
+    if (!registeredEmail) return;
+    try {
+      const response = await resendVerification({ email: registeredEmail });
+      setResendMessage(response.data.message);
+    } catch (error) {
+      setResendMessage(getAuthErrorMessage(error));
+    }
   };
 
   return (
@@ -241,22 +263,20 @@ function LoginForm() {
           <div className="mb-8 grid rounded-full bg-[#edf1f5] p-1">
             <div className="grid grid-cols-2">
               <button
-                className={`h-12 rounded-full text-body-sm font-inter font-medium transition ${
-                  activeTab === "login"
-                    ? "bg-[#b92b26] text-white shadow-md"
-                    : "text-[#66758a] hover:text-[#b92b26]"
-                }`}
+                className={`h-12 rounded-full text-body-sm font-inter font-medium transition ${activeTab === "login"
+                  ? "bg-[#b92b26] text-white shadow-md"
+                  : "text-[#66758a] hover:text-[#b92b26]"
+                  }`}
                 onClick={() => setActiveTab("login")}
                 type="button"
               >
                 Sign in
               </button>
               <button
-                className={`h-12 rounded-full text-body-sm font-inter font-medium transition ${
-                  activeTab === "register"
-                    ? "bg-[#b92b26] text-white shadow-md"
-                    : "text-[#66758a] hover:text-[#b92b26]"
-                }`}
+                className={`h-12 rounded-full text-body-sm font-inter font-medium transition ${activeTab === "register"
+                  ? "bg-[#b92b26] text-white shadow-md"
+                  : "text-[#66758a] hover:text-[#b92b26]"
+                  }`}
                 onClick={() => setActiveTab("register")}
                 type="button"
               >
@@ -369,6 +389,7 @@ function LoginForm() {
                   type="success"
                   showIcon
                   message="Please check your email to verify your account"
+                  description={registeredEmail}
                 />
               ) : null}
 
@@ -378,6 +399,22 @@ function LoginForm() {
                   showIcon
                   message={getAuthErrorMessage(registerError)}
                 />
+              ) : null}
+
+              {registeredEmail ? (
+                <div className="grid gap-2 text-body-sm text-gray-captionGray">
+                  {resendMessage ? <span>{resendMessage}</span> : null}
+                  <button
+                    className="w-fit border-0 bg-transparent p-0 font-semibold text-brand-500"
+                    disabled={resendVerificationIsPending}
+                    onClick={() => void onResendVerification()}
+                    type="button"
+                  >
+                    {resendVerificationIsPending
+                      ? "Sending verification email..."
+                      : "Resend verification email"}
+                  </button>
+                </div>
               ) : null}
 
               {googleAuthIsError ? (

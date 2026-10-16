@@ -13,15 +13,24 @@ interface AuthShellProps {
 
 export function AuthShell({ title, subtitle, children }: AuthShellProps) {
   return (
-    <section className="grid min-h-[calc(100vh_-_160px)] place-items-center px-0 py-6">
-      <div className="grid w-[min(100%,420px)] gap-4">
-        <Text strong>MyCompany</Text>
-        <Card className="rounded-lg shadow-[0_20px_60px_rgba(15,23,42,0.1)] [&_.ant-card-body]:p-8 max-sm:[&_.ant-card-body]:p-6" bordered={false}>
-          <Title level={2}>{title}</Title>
-          <Text type="secondary">{subtitle}</Text>
-          <div className="mt-6 grid gap-5 [&_.ant-form-item]:mb-0 [&_.ant-form]:grid [&_.ant-form]:gap-4">{children}</div>
-        </Card>
-      </div>
+    <section className="grid min-h-[calc(100vh_-_80px)] place-items-center bg-[#f3f6fc] px-5 py-8 sm:px-6 sm:py-12">
+      <Card
+        variant="borderless"
+        className="w-full max-w-[460px] rounded-lg shadow-none [&_.ant-card-body]:p-5 sm:[&_.ant-card-body]:p-7"
+      >
+        <Title
+          level={2}
+          className="!mb-1 !font-poppins !text-xl !font-medium !text-[#b62924]"
+        >
+          {title}
+        </Title>
+        <Text className="block !font-poppins !text-xs !leading-5 !text-[#4f5969]">
+          {subtitle}
+        </Text>
+        <div className="mt-4 grid gap-4 [&_.ant-alert]:rounded-md [&_.ant-form-item]:mb-0 [&_.ant-form]:grid [&_.ant-form]:gap-4">
+          {children}
+        </div>
+      </Card>
     </section>
   );
 }

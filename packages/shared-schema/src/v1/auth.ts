@@ -34,6 +34,29 @@ export const forgotPasswordRequestSchema = z.object({
     .transform((value) => value.toLowerCase()),
 });
 
+export const resetPasswordRequestSchema = z.object({
+  token: z.string().min(32).max(256),
+  password: z
+    .string()
+    .min(8, "Password must contain at least 8 characters")
+    .max(128)
+    .regex(/[A-Z]/, "Password must contain an uppercase letter")
+    .regex(/[a-z]/, "Password must contain a lowercase letter")
+    .regex(/[0-9]/, "Password must contain a number")
+    .regex(/[^A-Za-z0-9]/, "Password must contain a special character"),
+});
+
+export const verifyEmailRequestSchema = z.object({
+  token: z.string().min(32).max(256),
+});
+
+export const resendVerificationRequestSchema = z.object({
+  email: z
+    .string()
+    .email()
+    .transform((value) => value.toLowerCase()),
+});
+
 export const acceptStaffInvitationRequestSchema = z.object({
   token: z.string().min(32).max(256),
   password: z.string().min(8).max(128).optional(),
@@ -64,6 +87,10 @@ export const forgotPasswordResponseDtoSchema = z.object({
   resetToken: z.string().optional(),
 });
 
+export const authMessageResponseDtoSchema = z.object({
+  message: z.string(),
+});
+
 export const staffInvitationResponseDtoSchema = z.object({
   message: z.string(),
   inviteToken: z.string().optional(),
@@ -76,7 +103,7 @@ export const authApi = makeApi([
     path: "/api/v1/auth/register",
     alias: "register",
     parameters: [{ name: "body", type: "Body", schema: registerRequestSchema }],
-    response: dataResponseSchema(authResponseDtoSchema),
+    response: dataResponseSchema(authMessageResponseDtoSchema),
   },
   {
     method: "post",
@@ -93,6 +120,37 @@ export const authApi = makeApi([
       { name: "body", type: "Body", schema: forgotPasswordRequestSchema },
     ],
     response: dataResponseSchema(forgotPasswordResponseDtoSchema),
+  },
+  {
+    method: "post",
+    path: "/api/v1/auth/reset-password",
+    alias: "resetPassword",
+    parameters: [
+      { name: "body", type: "Body", schema: resetPasswordRequestSchema },
+    ],
+    response: dataResponseSchema(authMessageResponseDtoSchema),
+  },
+  {
+    method: "post",
+    path: "/api/v1/auth/verify-email",
+    alias: "verifyEmail",
+    parameters: [
+      { name: "body", type: "Body", schema: verifyEmailRequestSchema },
+    ],
+    response: dataResponseSchema(authMessageResponseDtoSchema),
+  },
+  {
+    method: "post",
+    path: "/api/v1/auth/resend-verification",
+    alias: "resendVerification",
+    parameters: [
+      {
+        name: "body",
+        type: "Body",
+        schema: resendVerificationRequestSchema,
+      },
+    ],
+    response: dataResponseSchema(authMessageResponseDtoSchema),
   },
   {
     method: "post",
@@ -127,6 +185,11 @@ export const authApi = makeApi([
 export type RegisterRequest = z.infer<typeof registerRequestSchema>;
 export type LoginRequest = z.infer<typeof loginRequestSchema>;
 export type ForgotPasswordRequest = z.infer<typeof forgotPasswordRequestSchema>;
+export type ResetPasswordRequest = z.infer<typeof resetPasswordRequestSchema>;
+export type VerifyEmailRequest = z.infer<typeof verifyEmailRequestSchema>;
+export type ResendVerificationRequest = z.infer<
+  typeof resendVerificationRequestSchema
+>;
 export type AcceptStaffInvitationRequest = z.infer<
   typeof acceptStaffInvitationRequestSchema
 >;
@@ -135,6 +198,9 @@ export type AuthUserDto = z.infer<typeof authUserDtoSchema>;
 export type AuthResponseDto = z.infer<typeof authResponseDtoSchema>;
 export type ForgotPasswordResponseDto = z.infer<
   typeof forgotPasswordResponseDtoSchema
+>;
+export type AuthMessageResponseDto = z.infer<
+  typeof authMessageResponseDtoSchema
 >;
 export type StaffInvitationResponseDto = z.infer<
   typeof staffInvitationResponseDtoSchema

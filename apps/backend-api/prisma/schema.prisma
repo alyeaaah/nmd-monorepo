@@ -87,6 +87,8 @@ model User {
   googleId               String?                           @map("googleId") @db.VarChar(255)
   passwordResetTokenHash String?                           @map("passwordResetTokenHash") @db.VarChar(255)
   passwordResetExpiresAt DateTime?                         @map("passwordResetExpiresAt") @db.Timestamp(6)
+  emailVerificationTokenHash String?                       @map("emailVerificationTokenHash") @db.VarChar(255)
+  emailVerificationExpiresAt DateTime?                     @map("emailVerificationExpiresAt") @db.Timestamp(6)
   emailVerifiedAt        DateTime?                         @map("emailVerifiedAt") @db.Timestamp(6)
   createdAt              DateTime                          @default(now()) @map("created_at") @db.Timestamp(6)
   updatedAt              DateTime                          @default(now()) @map("updated_at") @db.Timestamp(6)
@@ -98,6 +100,7 @@ model User {
   safetyMedicalMessages  SafetyReportMedicalConversation[]
 
   @@index([googleId], map: "IDX_users_google_id")
+  @@index([emailVerificationTokenHash], map: "IDX_users_email_verification_token_hash")
   @@map("users")
 }
 

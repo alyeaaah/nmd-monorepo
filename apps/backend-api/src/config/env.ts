@@ -27,6 +27,16 @@ const envSchema = z
     JWT_SECRET: z.string().min(16),
     JWT_EXPIRES_IN: z.string().min(1).default("7d"),
     GOOGLE_CLIENT_ID: z.string().optional(),
+    PUBLIC_SITE_URL: z.string().url().default("http://localhost:5173"),
+    SMTP_HOST: z.string().min(1).optional(),
+    SMTP_PORT: z.coerce.number().int().positive().default(465),
+    SMTP_SECURE: z
+      .enum(["true", "false"])
+      .default("true")
+      .transform((value) => value === "true"),
+    SMTP_USERNAME: z.string().min(1).optional(),
+    SMTP_PASSWORD: z.string().min(1).optional(),
+    SMTP_FROM: z.string().min(1).optional(),
     CLOUDINARY_URL: z.string().min(1),
     CLOUDINARY_UPLOAD_FOLDER: z.string().min(1).default("GUE/DEXA/UPLOADS"),
     CAPTCHA_ENABLED: z
@@ -51,6 +61,34 @@ const envSchema = z
         code: z.ZodIssueCode.custom,
         path: ["CAPTCHA_SECRET_KEY"],
         message: "Required in production",
+      });
+    }
+
+    const smtpValues = [value.SMTP_HOST, value.SMTP_USERNAME, value.SMTP_PASSWORD];
+    if (smtpValues.some(Boolean) && !smtpValues.every(Boolean)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["SMTP_HOST"],
+        message: "SMTP_HOST, SMTP_USERNAME, and SMTP_PASSWORD must be configured together",
+      });
+    }
+
+    if (value.NODE_ENV === "production" && !smtpValues.every(Boolean)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["SMTP_HOST"],
+        message: "SMTP configuration is required in production",
+      });
+    }
+
+    if (
+      value.NODE_ENV === "production" &&
+      ["localhost", "127.0.0.1"].includes(new URL(value.PUBLIC_SITE_URL).hostname)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["PUBLIC_SITE_URL"],
+        message: "A deployed public-site URL is required in production",
       });
     }
   });

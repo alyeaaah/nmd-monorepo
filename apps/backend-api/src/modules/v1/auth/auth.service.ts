@@ -11,6 +11,9 @@ import type {
   GoogleAuthInput,
   LoginInput,
   RegisterInput,
+  ResendVerificationInput,
+  ResetPasswordInput,
+  VerifyEmailInput,
 } from "./auth.schema";
 import { toAuthUser, type AuthResponse } from "./auth.models";
 import { DEFAULT_ROLE_NAME, rolesService } from "../roles/roles.service";
@@ -21,8 +24,13 @@ import {
   userRoles,
   type UserWithAuth,
 } from "../rbac/prisma-rbac";
+import {
+  sendEmailVerification,
+  sendPasswordResetEmail,
+} from "../notifications/email.service";
 
 const PASSWORD_RESET_TTL_MS = 1000 * 60 * 30;
+const EMAIL_VERIFICATION_TTL_MS = 1000 * 60 * 60 * 24;
 
 export class AuthError extends Error {
   constructor(
@@ -110,16 +118,36 @@ async function ensureUserHasStaffProfile(user: UserWithAuth) {
   });
 }
 
-function hashResetToken(token: string) {
-  return crypto.createHash("sha256").update(token).digest("hex");
-}
-
 function hashOpaqueToken(token: string) {
   return crypto.createHash("sha256").update(token).digest("hex");
 }
 
+function publicUrl(path: string, token: string, email?: string) {
+  const url = new URL(path, env.PUBLIC_SITE_URL);
+  url.searchParams.set("token", token);
+  if (email) url.searchParams.set("email", email);
+  return url.toString();
+}
+
+async function issueEmailVerification(user: Pick<UserWithAuth, "id" | "email" | "name">) {
+  const verificationToken = crypto.randomBytes(32).toString("hex");
+  await prisma.user.update({
+    where: { id: user.id },
+    data: {
+      emailVerificationTokenHash: hashOpaqueToken(verificationToken),
+      emailVerificationExpiresAt: new Date(Date.now() + EMAIL_VERIFICATION_TTL_MS),
+    },
+  });
+
+  await sendEmailVerification({
+    to: user.email,
+    name: user.name,
+    verificationUrl: publicUrl("/auth/verify-email", verificationToken),
+  });
+}
+
 export const authService = {
-  async register(input: RegisterInput): Promise<AuthResponse> {
+  async register(input: RegisterInput) {
     const existing = await prisma.user.findUnique({
       where: { email: input.email },
     });
@@ -142,7 +170,16 @@ export const authService = {
 
     const user = await ensureUserHasStaffProfile(created);
 
-    return createAuthResponse(user);
+    try {
+      await issueEmailVerification(user);
+    } catch {
+      throw new AuthError(
+        503,
+        "Account created, but the verification email could not be sent. Please request a new verification email.",
+      );
+    }
+
+    return { message: "Registration successful. Check your email to verify your account." };
   },
 
   async login(input: LoginInput): Promise<AuthResponse> {
@@ -151,7 +188,7 @@ export const authService = {
       include: userAuthInclude,
     });
     if (!user?.passwordHash) {
-      throw new AuthError(401, "1Invalid email or password");
+      throw new AuthError(401, "Invalid email or password");
     }
 
     const passwordMatches = await bcrypt.compare(
@@ -160,6 +197,9 @@ export const authService = {
     );
     if (!passwordMatches) {
       throw new AuthError(401, "Invalid email or password");
+    }
+    if (!user.emailVerifiedAt) {
+      throw new AuthError(403, "Please verify your email before signing in");
     }
 
     user = await ensureUserHasRole(user);
@@ -184,16 +224,81 @@ export const authService = {
     await prisma.user.update({
       where: { id: user.id },
       data: {
-        passwordResetTokenHash: hashResetToken(resetToken),
+        passwordResetTokenHash: hashOpaqueToken(resetToken),
         passwordResetExpiresAt: new Date(Date.now() + PASSWORD_RESET_TTL_MS),
       },
     });
 
-    // There is no mailer module yet; expose this only in non-production for local testing.
-    if (env.NODE_ENV !== "production") {
-      response.resetToken = resetToken;
+    try {
+      await sendPasswordResetEmail({
+        to: user.email,
+        name: user.name,
+        resetUrl: publicUrl("/auth/reset-password", resetToken, user.email),
+      });
+    } catch {
+      throw new AuthError(503, "Password reset email could not be sent. Please try again.");
     }
 
+    return response;
+  },
+
+  async resetPassword(input: ResetPasswordInput) {
+    const tokenHash = hashOpaqueToken(input.token);
+    const passwordHash = await bcrypt.hash(input.password, 12);
+    const result = await prisma.user.updateMany({
+      where: {
+        passwordResetTokenHash: tokenHash,
+        passwordResetExpiresAt: { gt: new Date() },
+      },
+      data: {
+        passwordHash,
+        passwordResetTokenHash: null,
+        passwordResetExpiresAt: null,
+      },
+    });
+
+    if (result.count !== 1) {
+      throw new AuthError(400, "Invalid or expired password reset link");
+    }
+
+    return { message: "Password updated successfully. You can now sign in." };
+  },
+
+  async verifyEmail(input: VerifyEmailInput) {
+    const tokenHash = hashOpaqueToken(input.token);
+    const result = await prisma.user.updateMany({
+      where: {
+        emailVerificationTokenHash: tokenHash,
+        emailVerificationExpiresAt: { gt: new Date() },
+      },
+      data: {
+        emailVerifiedAt: new Date(),
+        emailVerificationTokenHash: null,
+        emailVerificationExpiresAt: null,
+      },
+    });
+
+    if (result.count !== 1) {
+      throw new AuthError(400, "Invalid or expired email verification link");
+    }
+
+    return { message: "Email verified successfully. You can now sign in." };
+  },
+
+  async resendVerification(input: ResendVerificationInput) {
+    const response = {
+      message: "If the account exists and is not verified, a verification email will be sent.",
+    };
+    const user = await prisma.user.findUnique({ where: { email: input.email } });
+    if (!user || user.emailVerifiedAt || user.authProvider === "google") {
+      return response;
+    }
+
+    try {
+      await issueEmailVerification(user);
+    } catch {
+      throw new AuthError(503, "Verification email could not be sent. Please try again.");
+    }
     return response;
   },
 
@@ -312,6 +417,12 @@ export const authService = {
           emailVerifiedAt: payload.email_verified
             ? (user.emailVerifiedAt ?? new Date())
             : user.emailVerifiedAt,
+          emailVerificationTokenHash: payload.email_verified
+            ? null
+            : user.emailVerificationTokenHash,
+          emailVerificationExpiresAt: payload.email_verified
+            ? null
+            : user.emailVerificationExpiresAt,
         },
         include: userAuthInclude,
       });

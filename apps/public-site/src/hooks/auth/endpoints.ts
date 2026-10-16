@@ -2,12 +2,16 @@ import { makeEndpoint, parametersBuilder } from "@zodios/core";
 import { dataResponseSchema } from "@repo/shared-schema";
 import {
   authResponseDtoSchema,
+  authMessageResponseDtoSchema,
   authUserDtoSchema,
   forgotPasswordRequestSchema,
   forgotPasswordResponseDtoSchema,
   googleAuthRequestSchema,
   loginRequestSchema,
   registerRequestSchema,
+  resendVerificationRequestSchema,
+  resetPasswordRequestSchema,
+  verifyEmailRequestSchema,
 } from "@repo/shared-schema/v1/auth";
 
 const RegisterApi = makeEndpoint({
@@ -15,7 +19,7 @@ const RegisterApi = makeEndpoint({
   method: "post",
   path: "/api/v1/auth/register",
   parameters: parametersBuilder().addBody(registerRequestSchema).build(),
-  response: dataResponseSchema(authResponseDtoSchema),
+  response: dataResponseSchema(authMessageResponseDtoSchema),
 });
 
 const LoginApi = makeEndpoint({
@@ -32,6 +36,30 @@ const ForgotPasswordApi = makeEndpoint({
   path: "/api/v1/auth/forgot-password",
   parameters: parametersBuilder().addBody(forgotPasswordRequestSchema).build(),
   response: dataResponseSchema(forgotPasswordResponseDtoSchema),
+});
+
+const ResetPasswordApi = makeEndpoint({
+  alias: "resetPassword",
+  method: "post",
+  path: "/api/v1/auth/reset-password",
+  parameters: parametersBuilder().addBody(resetPasswordRequestSchema).build(),
+  response: dataResponseSchema(authMessageResponseDtoSchema),
+});
+
+const VerifyEmailApi = makeEndpoint({
+  alias: "verifyEmail",
+  method: "post",
+  path: "/api/v1/auth/verify-email",
+  parameters: parametersBuilder().addBody(verifyEmailRequestSchema).build(),
+  response: dataResponseSchema(authMessageResponseDtoSchema),
+});
+
+const ResendVerificationApi = makeEndpoint({
+  alias: "resendVerification",
+  method: "post",
+  path: "/api/v1/auth/resend-verification",
+  parameters: parametersBuilder().addBody(resendVerificationRequestSchema).build(),
+  response: dataResponseSchema(authMessageResponseDtoSchema),
 });
 
 const GoogleAuthApi = makeEndpoint({
@@ -53,6 +81,9 @@ export const endpoints = {
   RegisterApi,
   LoginApi,
   ForgotPasswordApi,
+  ResetPasswordApi,
+  VerifyEmailApi,
+  ResendVerificationApi,
   GoogleAuthApi,
   MeApi,
 };
@@ -61,12 +92,18 @@ export const AuthApiEndpoints = [
   endpoints.RegisterApi,
   endpoints.LoginApi,
   endpoints.ForgotPasswordApi,
+  endpoints.ResetPasswordApi,
+  endpoints.VerifyEmailApi,
+  endpoints.ResendVerificationApi,
   endpoints.GoogleAuthApi,
   endpoints.MeApi,
 ] satisfies [
   typeof endpoints.RegisterApi,
   typeof endpoints.LoginApi,
   typeof endpoints.ForgotPasswordApi,
+  typeof endpoints.ResetPasswordApi,
+  typeof endpoints.VerifyEmailApi,
+  typeof endpoints.ResendVerificationApi,
   typeof endpoints.GoogleAuthApi,
   typeof endpoints.MeApi,
 ];

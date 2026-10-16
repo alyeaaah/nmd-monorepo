@@ -4,6 +4,9 @@ export {
   googleAuthRequestSchema as googleAuthSchema,
   loginRequestSchema as loginSchema,
   registerRequestSchema as registerSchema,
+  resendVerificationRequestSchema as resendVerificationSchema,
+  resetPasswordRequestSchema as resetPasswordSchema,
+  verifyEmailRequestSchema as verifyEmailSchema,
 } from "@repo/shared-schema";
 
 export type {
@@ -12,4 +15,7 @@ export type {
   GoogleAuthRequest as GoogleAuthInput,
   LoginRequest as LoginInput,
   RegisterRequest as RegisterInput,
+  ResendVerificationRequest as ResendVerificationInput,
+  ResetPasswordRequest as ResetPasswordInput,
+  VerifyEmailRequest as VerifyEmailInput,
 } from "@repo/shared-schema";

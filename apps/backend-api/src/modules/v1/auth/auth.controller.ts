@@ -8,6 +8,9 @@ import {
   googleAuthSchema,
   loginSchema,
   registerSchema,
+  resendVerificationSchema,
+  resetPasswordSchema,
+  verifyEmailSchema,
 } from "./auth.schema";
 
 function validationError(res: Response, issues: unknown) {
@@ -53,6 +56,42 @@ export const authController = {
       if (!parsed.success) return validationError(res, parsed.error.issues);
 
       const data = await authService.forgotPassword(parsed.data);
+      return res.json({ data });
+    } catch (err) {
+      return handleAuthError(err, next, res);
+    }
+  },
+
+  async resetPassword(req: Request, res: Response, next: NextFunction) {
+    try {
+      const parsed = resetPasswordSchema.safeParse(req.body);
+      if (!parsed.success) return validationError(res, parsed.error.issues);
+
+      const data = await authService.resetPassword(parsed.data);
+      return res.json({ data });
+    } catch (err) {
+      return handleAuthError(err, next, res);
+    }
+  },
+
+  async verifyEmail(req: Request, res: Response, next: NextFunction) {
+    try {
+      const parsed = verifyEmailSchema.safeParse(req.body);
+      if (!parsed.success) return validationError(res, parsed.error.issues);
+
+      const data = await authService.verifyEmail(parsed.data);
+      return res.json({ data });
+    } catch (err) {
+      return handleAuthError(err, next, res);
+    }
+  },
+
+  async resendVerification(req: Request, res: Response, next: NextFunction) {
+    try {
+      const parsed = resendVerificationSchema.safeParse(req.body);
+      if (!parsed.success) return validationError(res, parsed.error.issues);
+
+      const data = await authService.resendVerification(parsed.data);
       return res.json({ data });
     } catch (err) {
       return handleAuthError(err, next, res);
