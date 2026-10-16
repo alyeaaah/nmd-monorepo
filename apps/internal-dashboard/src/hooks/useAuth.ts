@@ -130,21 +130,11 @@ export function useLogin() {
 }
 
 export function useRegister() {
-  const queryClient = useQueryClient();
-
   return useMutation({
     mutationFn: async (values: RegisterRequest) => {
       const payload = registerRequestSchema.parse(values);
       const response = await authClient.register(payload);
-      return {
-        ...response.data,
-        user: withPermissionDefaults(response.data.user)
-      };
-    },
-    onSuccess: (data) => {
-      setSessionToken(data.token);
-      clearProtectedQueryCaches();
-      queryClient.setQueryData(authKeys.me, data.user);
+      return response.data;
     }
   });
 }
