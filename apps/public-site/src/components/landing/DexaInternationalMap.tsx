@@ -189,7 +189,7 @@ export function DexaInternationalMap() {
         </div>
       </div>
 
-      <div className="mt-4 grid grid-cols-3 gap-3 max-[720px]:grid-cols-1">
+      <div className="mt-4 grid grid-cols-3 gap-3 max-md:grid-cols-1">
         {markets.map((market) => (
           <button
             className={`${buttonClass} ${selectedKey === market.key ? selectedClass : ""}`}

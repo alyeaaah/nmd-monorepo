@@ -32,7 +32,7 @@ export function SiteNavbar() {
           : undefined
       }
       renderContentWrapper={(children) => (
-        <LayoutWrapper className="flex min-h-16 items-center justify-between gap-6 py-0 max-[1080px]:h-auto max-[1080px]:flex-wrap max-[1080px]:py-3.5">
+        <LayoutWrapper className="flex min-h-16 items-center justify-between gap-6 py-0 max-lg:h-auto max-lg:flex-wrap max-lg:py-3.5">
           {children}
         </LayoutWrapper>
       )}

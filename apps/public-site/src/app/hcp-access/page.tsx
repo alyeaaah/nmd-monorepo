@@ -65,9 +65,9 @@ const kicker = "m-0 mb-5 inline-flex items-center gap-4 font-[poppins] text-capt
 const h1 = "text-heading-2 font-bold text-white";
 const h2 = "text-heading-3 font-semibold text-brand-500";
 const paragraph = "m-0 text-[14px] font-normal leading-5 tracking-[0.15px] text-gray-captionGray";
-const primaryPill = "ds-btn ds-btn-lg ds-btn-primary max-[720px]:w-full";
+const primaryPill = "ds-btn ds-btn-lg ds-btn-primary max-md:w-full";
 const navyPill = "ds-btn ds-btn-lg ds-btn-navy";
-const outlinePill = "ds-btn ds-btn-md ds-btn-outline max-[720px]:w-full";
+const outlinePill = "ds-btn ds-btn-md ds-btn-outline max-md:w-full";
 
 function SectionHeader({ eyebrow, title }: { eyebrow: string; title: string }) {
   return (
@@ -149,12 +149,12 @@ export default function HcpAccessPage() {
   return (
     <div className="overflow-hidden bg-white">
       <section className="relative min-h-[515px] overflow-hidden bg-[#0b2245] text-white">
-        <div className="absolute inset-y-0 right-0 w-[56%] max-[900px]:w-full">
+        <div className="absolute inset-y-0 right-0 w-[56%] max-lg:w-full">
           <img src={IMAGES.researchers} alt="Impact" className="h-full w-full object-cover" />
         </div>
         <div className="absolute inset-0 bg-[linear-gradient(90deg,#414c79_0%,rgba(19,31,72,0.94)_36%,rgba(19,31,72,0.68)_64%,rgba(19,31,72,0.16)_100%)]" />
-        <LayoutWrapper className="relative z-[1] py-[82px] max-[720px]:py-16">
-          <div className="w-[50%] max-[1080px]:w-[60%] max-[720px]:w-full">
+        <LayoutWrapper className="relative z-[1] py-[82px] max-md:py-16">
+          <div className="w-[50%] max-lg:w-[60%] max-md:w-full">
 
             <p className={kicker}>
               Healthcare Professionals
@@ -177,12 +177,12 @@ export default function HcpAccessPage() {
       <section className="bg-[#f3f7fb] py-[64px] pb-[78px]">
         <LayoutWrapper>
           <SectionHeader eyebrow="Exclusive HCP Resource" title="Explore Our Journal Library" />
-          <div className="mt-9 grid grid-cols-3 gap-6 max-[1080px]:grid-cols-2 max-[720px]:grid-cols-1">
+          <div className="mt-9 grid grid-cols-3 gap-6 max-lg:grid-cols-2 max-md:grid-cols-1">
             {journalCards.map((card) => (
               <JournalCard key={card.title} {...card} />
             ))}
           </div>
-          {/* <div className="-mt-7 text-center max-[720px]:mt-6">
+          {/* <div className="-mt-7 text-center max-md:mt-6">
             <LockedNotice tone="red">Full access to clinical journals is available to verified HCPs</LockedNotice>
             <div className="mt-5">
               <Link className={navyPill} href="/auth/register?next=/hcp-access">
@@ -196,12 +196,12 @@ export default function HcpAccessPage() {
       <section className="bg-white py-[78px] pb-[88px]">
         <LayoutWrapper>
           <SectionHeader eyebrow="Premium HCP Content" title="Access Premium Content" />
-          <div className="mt-9 grid grid-cols-3 gap-6 max-[1080px]:grid-cols-2 max-[720px]:grid-cols-1">
+          <div className="mt-9 grid grid-cols-3 gap-6 max-lg:grid-cols-2 max-md:grid-cols-1">
             {premiumCards.map((card) => (
               <PremiumCard key={card.title} {...card} />
             ))}
           </div>
-          {/* <div className="-mt-7 text-center max-[720px]:mt-6">
+          {/* <div className="-mt-7 text-center max-md:mt-6">
             <LockedNotice tone="blue">Full access to all premium content is available to verified HCPs</LockedNotice>
             <div className="mt-5">
               <Link className={navyPill} href="/auth/register?next=/hcp-access">
@@ -213,7 +213,7 @@ export default function HcpAccessPage() {
       </section>
 
       <section className="bg-[#fff0f0]">
-        <LayoutWrapper className="grid grid-cols-[minmax(0,1fr)_420px] items-center gap-12 py-[72px] max-[1080px]:grid-cols-1">
+        <LayoutWrapper className="grid grid-cols-[minmax(0,1fr)_420px] items-center gap-12 py-[72px] max-lg:grid-cols-1">
           <div>
             <h2 className={`${h2} max-w-[420px]`}>
               Questions about professional access?

@@ -288,6 +288,7 @@ export function JournalCategoryListPage() {
           rowKey="id"
           columns={columns}
           dataSource={categories.isError ? [] : rows}
+          scroll={{ x: "max-content" }}
           loading={isInitialLoading}
           locale={{ emptyText: emptyDescription }}
           pagination={{

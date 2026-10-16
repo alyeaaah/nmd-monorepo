@@ -47,7 +47,7 @@ export default function ContactPage() {
   return (
     <div className="overflow-hidden bg-[#f4f8fb]">
       <section data-motion="left" className="bg-[#061f35] text-white">
-        <LayoutWrapper className="py-[92px] pb-[82px] max-[720px]:py-16">
+        <LayoutWrapper className="py-[92px] pb-[82px] max-md:py-16">
           <p className={`${kicker} text-white/80`}>Contact</p>
           <h1 className={h1}>
             Get in touch with Dexa in Nigeria.
@@ -58,7 +58,7 @@ export default function ContactPage() {
             channels; everything else can be sent through the form below.
           </p>
 
-          <div className="mt-12 grid grid-cols-4 gap-[38px] border-y border-white/10 py-[26px] pb-[34px] max-[1080px]:grid-cols-2 max-[720px]:grid-cols-1">
+          <div className="mt-12 grid grid-cols-4 gap-[38px] border-y border-white/10 py-[26px] pb-[34px] max-lg:grid-cols-2 max-md:grid-cols-1">
             {contactChannels.map((channel) => (
               <article className="grid grid-cols-[28px_minmax(0,1fr)] gap-[18px]" key={channel.title}>
                 <div className="pt-0.5 text-xl text-white/90">{channel.icon}</div>
@@ -73,7 +73,7 @@ export default function ContactPage() {
       </section>
 
       <section data-motion="up" className="bg-[#f4f8fb]">
-        <LayoutWrapper className="grid min-h-[760px] place-items-center py-[108px] max-[720px]:min-h-0 max-[720px]:py-[60px]">
+        <LayoutWrapper className="grid min-h-[760px] place-items-center py-[108px] max-md:min-h-0 max-md:py-[60px]">
           <div className="grid w-[min(100%,600px)] gap-8">
             <div>
               <h2 className={h2}>Send us a message</h2>

@@ -64,13 +64,13 @@ const h1 = "text-heading-2 font-bold text-white";
 const h2 = "text-heading-3 font-semibold text-brand-500";
 
 const paragraph = "text-body-md text-gray-darkCharcoal";
-const primaryPill = "ds-btn ds-btn-md ds-btn-primary max-[720px]:w-full font-[raleway]";
+const primaryPill = "ds-btn ds-btn-md ds-btn-primary max-md:w-full font-[raleway]";
 
 export default function OurImpactPage() {
   return (
     <div className="overflow-hidden bg-[#f4f8fb]">
       <section data-motion="left" className="bg-[#061f35] bg-[radial-gradient(circle_at_18%_20%,rgba(31,73,103,0.42),transparent_28%)] text-white">
-        <LayoutWrapper className="grid grid-cols-[minmax(0,0.95fr)_minmax(430px,1.05fr)] items-center gap-[88px] py-[84px] pb-[86px] max-[1080px]:grid-cols-1 max-[720px]:py-[62px]">
+        <LayoutWrapper className="grid grid-cols-[minmax(0,0.95fr)_minmax(430px,1.05fr)] items-center gap-[88px] py-[84px] pb-[86px] max-lg:grid-cols-1 max-md:py-[62px]">
           <div className="max-w-[560px]">
             <p className={`${kicker} text-white/80`}>Our Impact</p>
             <h1 className={h1}>
@@ -97,7 +97,7 @@ export default function OurImpactPage() {
             <p className={`${kicker} !text-gray-darkCharcoal before:!hidden`}>Our principles</p>
             <h2 className={h2}>What drives us</h2>
           </div>
-          <div className="grid grid-cols-4 gap-6 pt-[34px] max-[1080px]:grid-cols-2 max-[720px]:grid-cols-1">
+          <div className="grid grid-cols-4 gap-6 pt-[34px] max-lg:grid-cols-2 max-md:grid-cols-1">
             {principles.map((item, index) => (
               <article className="min-h-[204px] rounded-[18px] border border-[#15314e1c] bg-white/85 p-7 shadow-[0_16px_38px_rgba(21,49,78,0.05)]" key={item.title}>
                 <span className="text-[12px] font-medium uppercase text-[#c8322b]">{String(index + 1).padStart(2, "0")}</span>
@@ -116,8 +116,8 @@ export default function OurImpactPage() {
             <h2 className={h2}>How we put it into action</h2>
           </div>
 
-          <div className="grid grid-cols-[minmax(390px,0.95fr)_minmax(0,1.05fr)] items-center gap-[72px] pt-[38px] max-[1080px]:grid-cols-1">
-            <div className="grid grid-cols-2 h-full items-end gap-[18px] max-[720px]:grid-cols-1">
+          <div className="grid grid-cols-[minmax(390px,0.95fr)_minmax(0,1.05fr)] items-center gap-[72px] pt-[38px] max-lg:grid-cols-1">
+            <div className="grid grid-cols-2 h-full items-end gap-[18px] max-md:grid-cols-1">
               <div className="h-full flex">
                 <img src={IMAGES.doctorNurse} alt="Clinical Review" className="rounded-3xl mb-8 object-cover" />
               </div>
@@ -127,7 +127,7 @@ export default function OurImpactPage() {
             </div>
             <div className="grid gap-[22px]">
               {actions.map((item) => (
-                <article className="grid grid-cols-[48px_minmax(0,1fr)] items-center gap-[18px] rounded-[18px] border border-[#15314e1c] bg-white p-6 shadow-[0_16px_34px_rgba(21,49,78,0.05)] max-[720px]:grid-cols-1" key={item.title}>
+                <article className="grid grid-cols-[48px_minmax(0,1fr)] items-center gap-[18px] rounded-[18px] border border-[#15314e1c] bg-white p-6 shadow-[0_16px_34px_rgba(21,49,78,0.05)] max-md:grid-cols-1" key={item.title}>
                   <div className="grid h-[42px] w-[42px] place-items-center rounded-full bg-[#fde9e8] text-xl text-[#c8322b]">{item.icon}</div>
                   <div className="gap-1 flex flex-col">
                     <h3 className="text-heading-7 font-[raleway]">{item.title}</h3>
@@ -138,7 +138,7 @@ export default function OurImpactPage() {
             </div>
           </div>
 
-          <div className="mt-[72px] grid grid-cols-[0.72fr_1.28fr] gap-12 border-t border-[#15314e1f] pt-[30px] max-[1080px]:grid-cols-1">
+          <div className="mt-[72px] grid grid-cols-[0.72fr_1.28fr] gap-12 border-t border-[#15314e1f] pt-[30px] max-lg:grid-cols-1">
             <p className={`${kicker} !text-gray-darkCharcoal before:!hidden !items-start`}>Looking ahead</p>
             <p className={'text-body-md text-gray-bodyText'}>
               We're actively building our presence in Nigeria. As local programmes,

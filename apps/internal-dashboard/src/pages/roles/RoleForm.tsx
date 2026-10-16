@@ -186,6 +186,7 @@ export function RoleForm({
   return (
     <FormProvider {...form}>
       <Card
+        className="[&_.ant-card-head-wrapper]:flex-wrap [&_.ant-card-head-wrapper]:gap-3 [&_.ant-card-extra]:ml-0"
         title={
           <Space>
             <Button icon={<ArrowLeftOutlined />} onClick={() => confirmIfDirty(onBack)} />

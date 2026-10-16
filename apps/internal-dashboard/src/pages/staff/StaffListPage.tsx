@@ -352,6 +352,7 @@ export function StaffListPage() {
           rowKey="id"
           columns={columns}
           dataSource={staffList.isError ? [] : rows}
+          scroll={{ x: "max-content" }}
           loading={isInitialLoading}
           locale={{ emptyText: emptyDescription }}
           pagination={{

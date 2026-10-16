@@ -198,11 +198,11 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
               </div>
             </header>
 
-            <div className="mt-8 overflow-hidden rounded-[12px] max-[720px]:[&>div]:min-h-[300px]">
+            <div className="mt-8 overflow-hidden rounded-[12px] max-md:[&>div]:min-h-[300px]">
               {article.thumbnailUrl ? (
                 <img
                   alt={article.title}
-                  className="min-h-[460px] w-full object-cover max-[720px]:min-h-[300px]"
+                  className="min-h-[460px] w-full object-cover max-md:min-h-[300px]"
                   src={article.thumbnailUrl}
                 />
               ) : (
@@ -231,7 +231,7 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
                   All updates <ArrowRightOutlined />
                 </Link>
               </div>
-              <div className="grid grid-cols-3 gap-6 max-[900px]:grid-cols-1">
+              <div className="grid grid-cols-3 gap-6 max-lg:grid-cols-1">
                 {relatedArticles.map((item) => (
                   <NewsCard
                     date={formatDate(item.publishedAt ?? item.createdAt)}

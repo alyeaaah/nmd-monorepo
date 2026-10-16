@@ -259,17 +259,17 @@ export function HcpJournalDetailPage() {
             {specRows(data).map((row) => (
               <div
                 key={row.label}
-                className="grid grid-cols-[1fr_1.25fr] gap-4 text-[14px]"
+                className="grid gap-1 text-[14px] sm:grid-cols-[1fr_1.25fr] sm:gap-4"
               >
                 <Text className="text-slate-500">{row.label}</Text>
-                <Text className="text-right font-semibold text-[#101828]">
+                <Text className="font-semibold text-[#101828] sm:text-right">
                   {row.value}
                 </Text>
               </div>
             ))}
           </div>
           <div className="my-5 h-px bg-[#d9e2ea]" />
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <Button
               type="primary"
               className="!h-10 !rounded-full !border-none !bg-[#aaf2c2] !text-[#11743c] shadow-none"

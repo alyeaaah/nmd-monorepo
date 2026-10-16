@@ -292,6 +292,7 @@ export function RoleListPage() {
           rowKey="id"
           columns={columns}
           dataSource={roles.isError ? [] : rows}
+          scroll={{ x: "max-content" }}
           loading={isInitialLoading}
           locale={{ emptyText: emptyDescription }}
           pagination={{

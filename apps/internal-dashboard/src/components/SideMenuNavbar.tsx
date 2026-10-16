@@ -20,7 +20,11 @@ const routeByPath = new Map(dashboardRoutes.map((route) => [route.path, route]))
  * part of @repo/ui: it is specific to the dashboard's own routes/IA and has
  * no reuse value in public-site, unlike TopNavbar.
  */
-export function SideMenuNavbar() {
+type SideMenuNavbarProps = {
+  onNavigate?: () => void;
+};
+
+export function SideMenuNavbar({ onNavigate }: SideMenuNavbarProps = {}) {
   const location = useLocation();
   const navigate = useNavigate();
   const { can, isLoading, signOut } = useAuthSession();
@@ -98,7 +102,10 @@ export function SideMenuNavbar() {
         openKeys={openKeys}
         onOpenChange={(keys) => setExpandedKeys(keys)}
         items={visibleItems}
-        onClick={({ key }) => navigate(String(key))}
+        onClick={({ key }) => {
+          navigate(String(key));
+          onNavigate?.();
+        }}
       />
       <Button
         className="dashboard-sidebar-logout"

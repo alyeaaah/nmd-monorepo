@@ -116,7 +116,7 @@ export default async function ProductDetailPage({
           <span className="text-[#c8322b]">{product.name}</span>
         </nav>
 
-        <section className="grid grid-cols-[minmax(340px,0.82fr)_minmax(0,1.18fr)] gap-10 max-[980px]:grid-cols-1">
+        <section className="grid grid-cols-[minmax(340px,0.82fr)_minmax(0,1.18fr)] gap-10 max-lg:grid-cols-1">
           <div>
             <div className="grid min-h-[360px] place-items-center rounded-[14px] bg-[#f4f9fc] p-8">
               {imageUrl ? (
@@ -201,7 +201,7 @@ export default async function ProductDetailPage({
           <p className="mb-3 mt-0 text-[12px] font-semibold italic text-[#c8322b]">
             * For detailed product information, see package insert.
           </p>
-          <div className="grid grid-cols-3 gap-5 max-[900px]:grid-cols-1">
+          <div className="grid grid-cols-3 gap-5 max-lg:grid-cols-1">
             {product.dosages.map((dosage) => (
               <article className="rounded-[12px] bg-[#effbf5] p-6" key={dosage.id}>
                 <h3 className="m-0 mb-3 text-[14px] font-black text-[#00895e]">
@@ -217,7 +217,7 @@ export default async function ProductDetailPage({
 
         <section className="mt-14">
           <h2 className={labelClass}>Warning</h2>
-          <div className="grid grid-cols-2 gap-5 max-[900px]:grid-cols-1">
+          <div className="grid grid-cols-2 gap-5 max-lg:grid-cols-1">
             {product.warnings.map((warning, index) => {
               const Icon = warningIcons[index % warningIcons.length];
               const status = formatWarningStatus(warning.status);

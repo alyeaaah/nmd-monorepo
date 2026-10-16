@@ -1,5 +1,6 @@
-import React from "react";
-import { Layout } from "antd";
+import { useEffect, useState } from "react";
+import { MenuOutlined } from "@ant-design/icons";
+import { Button, Drawer, Layout } from "antd";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { SiteFooter, TopNavbar } from "@repo/ui";
 import { ViteChatIconUrl, ViteIconLogo } from "@repo/ui/assets/icons-vite";
@@ -13,6 +14,11 @@ const { Sider, Content } = Layout;
 export function DashboardLayout() {
   const location = useLocation();
   const { user } = useAuthSession();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [location.pathname]);
 
   return (
     <Layout style={{ minHeight: "100vh" }}>
@@ -34,13 +40,34 @@ export function DashboardLayout() {
         }}
       />
       <Layout>
-        <Sider width={220} theme="light">
+        <Sider width={220} theme="light" className="!hidden lg:!block">
           <SideMenuNavbar />
         </Sider>
-        <Content style={{ padding: 24 }}>
-          <Outlet />
-        </Content>
+        <Layout className="min-w-0">
+          <div className="flex items-center border-b border-slate-200 bg-white px-4 py-3 lg:hidden">
+            <Button
+              aria-label="Open dashboard navigation"
+              icon={<MenuOutlined />}
+              onClick={() => setMobileMenuOpen(true)}
+            >
+              Menu
+            </Button>
+          </div>
+          <Content className="min-w-0 !p-4 sm:!p-6">
+            <Outlet />
+          </Content>
+        </Layout>
       </Layout>
+      <Drawer
+        open={mobileMenuOpen}
+        placement="left"
+        title="Dashboard navigation"
+        width="min(86vw, 300px)"
+        styles={{ body: { padding: 0 } }}
+        onClose={() => setMobileMenuOpen(false)}
+      >
+        <SideMenuNavbar onNavigate={() => setMobileMenuOpen(false)} />
+      </Drawer>
       <SiteFooter askDexaIconSrc={ViteChatIconUrl} />
     </Layout>
   );

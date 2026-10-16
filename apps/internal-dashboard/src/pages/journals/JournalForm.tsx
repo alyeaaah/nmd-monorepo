@@ -107,7 +107,7 @@ export function JournalForm({
         />
       ) : null}
 
-      <div className="flex min-h-[58px] items-center justify-between gap-4 rounded-2xl bg-white px-5 py-3">
+      <div className="flex min-h-[58px] flex-col items-stretch justify-between gap-4 rounded-2xl bg-white px-5 py-3 sm:flex-row sm:items-center">
         <div className="flex items-center gap-4">
           <Button
             className="!h-9 !w-9 !rounded !border-0 !bg-[#b82a24] !text-white"
@@ -118,7 +118,7 @@ export function JournalForm({
             {title}
           </h2>
         </div>
-        <div className="flex flex-wrap justify-end gap-3">
+        <div className="grid gap-3 sm:flex sm:flex-wrap sm:justify-end">
           <Button
             className="!h-9 !min-w-[110px] !rounded-full !border-[#b82a24] !font-semibold !text-[#b82a24]"
             onClick={onCancel}

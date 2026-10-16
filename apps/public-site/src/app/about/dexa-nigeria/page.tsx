@@ -85,10 +85,10 @@ export default function DexaNigeriaPage() {
   return (
     <div className="overflow-hidden bg-[#f3f7fc]">
       <section data-motion="left" className="bg-[#a52823] text-white">
-        <LayoutWrapper className="grid grid-cols-[minmax(320px,0.94fr)_minmax(0,1fr)] items-center gap-16 py-[72px] pb-[84px] max-[1080px]:grid-cols-1 max-[720px]:gap-9 max-[720px]:py-12">
+        <LayoutWrapper className="grid grid-cols-[minmax(320px,0.94fr)_minmax(0,1fr)] items-center gap-16 py-[72px] pb-[84px] max-lg:grid-cols-1 max-md:gap-9 max-md:py-12">
           <PhotoPanel
             alt="Healthcare professional speaking with a patient in a pharmacy"
-            className="min-h-[438px] max-[720px]:min-h-[300px]"
+            className="min-h-[438px] max-md:min-h-[300px]"
             src={IMAGES.doctorPatient}
           />
           <div>
@@ -102,7 +102,7 @@ export default function DexaNigeriaPage() {
               Dexa in Nigeria brings quality-assured medicines and health products
               to patients, healthcare professionals, and pharmacies across the country.
             </p>
-            <div className="mt-9 grid max-w-[520px] grid-cols-3 gap-8 max-[720px]:grid-cols-1">
+            <div className="mt-9 grid max-w-[520px] grid-cols-3 gap-8 max-md:grid-cols-1">
               {[
                 ["Parent Group", "Dexa Group"],
                 ["Group Headquarters", "Indonesia"],
@@ -119,14 +119,14 @@ export default function DexaNigeriaPage() {
       </section>
 
       <section data-motion="up">
-        <LayoutWrapper className="grid grid-cols-[minmax(0,1fr)_minmax(320px,1fr)] items-center gap-16 py-[88px] max-[1080px]:grid-cols-1 max-[720px]:py-14">
+        <LayoutWrapper className="grid grid-cols-[minmax(0,1fr)_minmax(320px,1fr)] items-center gap-16 py-[88px] max-lg:grid-cols-1 max-md:py-14">
           <div>
             <p className="max-w-[548px] text-[16px] font-normal leading-6 tracking-[0.15px] text-[#333333]">
               As part of Dexa Group, we provide access to rigorously tested medicines
               and health products, backed by decades of pharmaceutical research,
               manufacturing, and quality systems.
             </p>
-            <div className="mt-8 grid max-w-[548px] grid-cols-2 gap-5 max-[720px]:grid-cols-1">
+            <div className="mt-8 grid max-w-[548px] grid-cols-2 gap-5 max-md:grid-cols-1">
               <div className="border-t border-[#dce4e7] pt-5">
                 <h3 className="m-0 mb-2 font-display text-heading-7 font-bold capitalize text-[#a52823]">Patients</h3>
                 <p className={paragraph}>People across Nigeria who depend on safe, effective medicines and health products.</p>
@@ -139,18 +139,18 @@ export default function DexaNigeriaPage() {
           </div>
           <PhotoPanel
             alt="Healthcare professionals reviewing clinical information"
-            className="min-h-[438px] max-[720px]:min-h-[300px]"
+            className="min-h-[438px] max-md:min-h-[300px]"
             src={IMAGES.doctorNurse}
           />
         </LayoutWrapper>
       </section>
 
-      <section data-motion="up" className="bg-white py-[82px] max-[720px]:py-14">
+      <section data-motion="up" className="bg-white py-[82px] max-md:py-14">
         <LayoutWrapper>
           <p className={kicker}>What we do</p>
           <h2 className={`${h2} max-w-[50%] max-md:max-w-full`}>What we do in the Nigerian healthcare market.</h2>
           <p className="mt-4 text-body-md text-gray-bodyText">Three areas define our presence and commitment in Nigeria.</p>
-          <div className="mt-8 grid grid-cols-3 gap-6 max-[1080px]:grid-cols-2 max-[720px]:grid-cols-1">
+          <div className="mt-8 grid grid-cols-3 gap-6 max-lg:grid-cols-2 max-md:grid-cols-1">
             {workAreas.map((area) => (
               <article className={cardClass} key={area.title}>
                 <h3 className="m-0 mb-2 text-heading-7 font-semibold font-manrope text-[#17304d]">{area.title}</h3>
@@ -162,10 +162,10 @@ export default function DexaNigeriaPage() {
       </section>
 
       <section data-motion="up">
-        <LayoutWrapper className="grid grid-cols-[minmax(320px,1fr)_minmax(0,1fr)] items-center gap-16 py-[88px] max-[1080px]:grid-cols-1 max-[720px]:py-14">
+        <LayoutWrapper className="grid grid-cols-[minmax(320px,1fr)_minmax(0,1fr)] items-center gap-16 py-[88px] max-lg:grid-cols-1 max-md:py-14">
           <PhotoPanel
             alt="Healthcare professional discussing medicine information with a patient"
-            className="min-h-[548px] max-[720px]:min-h-[320px]"
+            className="min-h-[548px] max-md:min-h-[320px]"
             src={IMAGES.doctorPatient}
           />
           <div>
@@ -183,11 +183,11 @@ export default function DexaNigeriaPage() {
         </LayoutWrapper>
       </section>
 
-      <section data-motion="up" className="bg-white py-[76px] max-[720px]:py-14">
+      <section data-motion="up" className="bg-white py-[76px] max-md:py-14">
         <LayoutWrapper>
           <p className={kicker}>Who we serve</p>
           <h2 className={h2}>Who we serve in Nigeria.</h2>
-          <div className="mt-8 grid grid-cols-3 gap-8 border-t border-[#dce4e7] pt-6 max-[900px]:grid-cols-1">
+          <div className="mt-8 grid grid-cols-3 gap-8 border-t border-[#dce4e7] pt-6 max-lg:grid-cols-1">
             {audiences.map((audience) => (
               <article key={audience.title}>
                 <h3 className="m-0 mb-2 text-heading-7 font-semibold font-manrope text-[#17304d]">{audience.title}</h3>
@@ -202,7 +202,7 @@ export default function DexaNigeriaPage() {
       </section>
 
       <section data-motion="right" className="bg-[#e6eff9]">
-        <LayoutWrapper className="grid grid-cols-[minmax(0,1fr)_minmax(320px,0.65fr)] gap-12 py-[70px] max-[900px]:grid-cols-1 max-[720px]:py-14">
+        <LayoutWrapper className="grid grid-cols-[minmax(0,1fr)_minmax(320px,0.65fr)] gap-12 py-[70px] max-lg:grid-cols-1 max-md:py-14">
           <div>
             <p className={kicker}>Part of Dexa Group</p>
             <h2 className={`${h2} text-navy-500`}>

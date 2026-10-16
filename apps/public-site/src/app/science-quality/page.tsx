@@ -67,14 +67,14 @@ const h1 = "text-heading-2 font-bold text-white";
 const h2 = "text-heading-3 font-semibold text-brand-500";
 
 const paragraph = "text-body-md text-gray-darkCharcoal";
-const primaryPill = "ds-btn ds-btn-md ds-btn-primary max-[720px]:w-full";
-const secondaryPill = "ds-btn ds-btn-md ds-btn-white max-[720px]:w-full";
+const primaryPill = "ds-btn ds-btn-md ds-btn-primary max-md:w-full";
+const secondaryPill = "ds-btn ds-btn-md ds-btn-white max-md:w-full";
 
 export default function ScienceQualityPage() {
   return (
     <div className="overflow-hidden bg-[#f4f8fb]">
       <section data-motion="up" className="bg-[#061f35] bg-[radial-gradient(circle_at_18%_20%,rgba(31,73,103,0.42),transparent_28%)] text-white">
-        <LayoutWrapper className="grid grid-cols-[minmax(0,1.1fr)_minmax(360px,0.9fr)] gap-9 pt-[120px] pb-[76px] max-[1080px]:grid-cols-1 max-[720px]:gap-9 max-[720px]:py-[62px]">
+        <LayoutWrapper className="grid grid-cols-[minmax(0,1.1fr)_minmax(360px,0.9fr)] gap-9 pt-[120px] pb-[76px] max-lg:grid-cols-1 max-md:gap-9 max-md:py-[62px]">
           <div>
             <p data-motion="up" className={`${kicker} text-white/80`}>Science & Quality</p>
             <h1 data-motion="up" className={h1}>The science and standards behind every product.</h1>
@@ -85,7 +85,7 @@ export default function ScienceQualityPage() {
               manufactured to international standards, and released only after rigorous
               quality checks.
             </p>
-            <div data-motion="up" className="flex flex-wrap gap-4 max-[720px]:grid">
+            <div data-motion="up" className="flex flex-wrap gap-4 max-md:grid">
               <a className={primaryPill} href="#process">
                 See How It Works <ArrowRightOutlined />
               </a>
@@ -94,10 +94,10 @@ export default function ScienceQualityPage() {
               </a>
             </div>
           </div>
-          <div data-motion="up" data-timeline className="relative col-span-full mt-[38px] grid grid-cols-5 gap-0 max-[1080px]:grid-cols-3 max-[1080px]:gap-y-7 max-[720px]:grid-cols-1">
+          <div data-motion="up" data-timeline className="relative col-span-full mt-[38px] grid grid-cols-5 gap-0 max-lg:grid-cols-3 max-lg:gap-y-7 max-md:grid-cols-1">
             <span
               data-timeline-progress
-              className="absolute left-0 top-[9px] h-1 w-full origin-left bg-[linear-gradient(90deg,#11a8c7,rgba(17,168,199,0.24))] max-[720px]:hidden"
+              className="absolute left-0 top-[9px] h-1 w-full origin-left bg-[linear-gradient(90deg,#11a8c7,rgba(17,168,199,0.24))] max-md:hidden"
             />
             {timeline.map((item, index) => (
               <div
@@ -120,7 +120,7 @@ export default function ScienceQualityPage() {
             <p className={`${kicker} !text-gray-darkCharcoal before:!hidden`}>What underpins our products</p>
             <h2 className={h2}>Four disciplines. One standard.</h2>
           </div>
-          <div className="grid grid-cols-4 gap-6 pt-[34px] max-[1080px]:grid-cols-2 max-[720px]:grid-cols-1">
+          <div className="grid grid-cols-4 gap-6 pt-[34px] max-lg:grid-cols-2 max-md:grid-cols-1">
             {disciplines.map((item) => (
               <article className="min-h-[204px] rounded-[18px] border border-[#15314e1c] bg-white/85 p-7 shadow-[0_16px_38px_rgba(21,49,78,0.05)]" key={item.title}>
                 <div className="grid h-[42px] w-[42px] place-items-center rounded-full bg-[#edf4f7] text-xl text-[#607386]">{item.icon}</div>
@@ -133,7 +133,7 @@ export default function ScienceQualityPage() {
       </section>
 
       <section data-motion="right">
-        <LayoutWrapper className="grid grid-cols-[minmax(360px,1fr)_minmax(0,1fr)] items-center gap-[70px] py-[72px] pb-24 max-[1080px]:grid-cols-1">
+        <LayoutWrapper className="grid grid-cols-[minmax(360px,1fr)_minmax(0,1fr)] items-center gap-[70px] py-[72px] pb-24 max-lg:grid-cols-1">
           <img src={IMAGES.scientist} alt="science" className="rounded-3xl" />
           <div>
             <p className={`${kicker} !text-gray-darkCharcoal before:!hidden`}>Our research arm</p>
@@ -157,7 +157,7 @@ export default function ScienceQualityPage() {
             <p className={`${kicker} !text-gray-darkCharcoal before:!hidden`}>From lab to patient</p>
             <h2 className={h2}>How a product reaches Nigeria</h2>
           </div>
-          <div className="grid grid-cols-4 gap-6 pt-[34px] max-[1080px]:grid-cols-2 max-[720px]:grid-cols-1">
+          <div className="grid grid-cols-4 gap-6 pt-[34px] max-lg:grid-cols-2 max-md:grid-cols-1">
             {processSteps.map((step, index) => (
               <article className="min-h-[204px] rounded-[18px] border border-[#15314e1c] bg-white/85 p-7 shadow-[0_16px_38px_rgba(21,49,78,0.05)]" key={step.title}>
                 <span className="font-manrope font-semibold text-[13px] text-[#008D9C]">Step {index + 1}</span>

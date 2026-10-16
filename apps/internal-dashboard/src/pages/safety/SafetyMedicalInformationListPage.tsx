@@ -199,6 +199,7 @@ export function SafetyMedicalInformationListPage() {
           rowKey="id"
           columns={columns}
           dataSource={rows}
+          scroll={{ x: "max-content" }}
           loading={isInitialLoading}
           pagination={{
             current: query.page,

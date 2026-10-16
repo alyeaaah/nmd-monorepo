@@ -81,7 +81,7 @@ export default function DexaInternationalPage() {
   return (
     <div className="overflow-hidden bg-white">
       <section data-motion="left" className="bg-[#06213a] text-white">
-        <LayoutWrapper className="grid grid-cols-[minmax(260px,0.42fr)_minmax(0,0.9fr)] gap-[54px] py-[54px] pb-[72px] max-[1080px]:grid-cols-1">
+        <LayoutWrapper className="grid grid-cols-[minmax(260px,0.42fr)_minmax(0,0.9fr)] gap-[54px] py-[54px] pb-[72px] max-lg:grid-cols-1">
           <div className="pt-8">
             <p className="m-0 mb-5 inline-flex items-center gap-4 font-[poppins] text-caption font-semibold uppercase text-white/70 before:block before:h-px before:w-10 before:bg-white/55">Dexa International</p>
             <h1 className={`${heading} text-white`}>
@@ -117,7 +117,7 @@ export default function DexaInternationalPage() {
       </section>
 
       <section data-motion="up" className="bg-[#fff7f7]">
-        <LayoutWrapper className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)] gap-14 py-[70px] max-[900px]:grid-cols-1">
+        <LayoutWrapper className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)] gap-14 py-[70px] max-lg:grid-cols-1">
           <div>
             <p className={kicker}>Our parent company</p>
             <h2 className={`${heading} text-brand-500`}>Built on research. Driven by quality. Delivered worldwide.</h2>
@@ -131,7 +131,7 @@ export default function DexaInternationalPage() {
 
       <section data-motion="up">
         <LayoutWrapper className="py-[78px]">
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-8 max-[720px]:grid-cols-1">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-8 max-md:grid-cols-1">
             <div>
               <p className={kicker}>Recognition</p>
               <h2 className={`${heading} text-brand-500 max-w-[50%] max-md:max-w-full`}>Awards earned over five decades.</h2>
@@ -141,7 +141,7 @@ export default function DexaInternationalPage() {
               See All Awards <ExportOutlined />
             </a>
           </div>
-          <div className="mt-10 grid grid-cols-2 gap-x-16 gap-y-7 max-[900px]:grid-cols-1">
+          <div className="mt-10 grid grid-cols-2 gap-x-16 gap-y-7 max-lg:grid-cols-1">
             {awards.map((award) => (
               <AwardItem item={award} key={award[1]} />
             ))}
@@ -150,7 +150,7 @@ export default function DexaInternationalPage() {
       </section>
 
       <section data-motion="right" className="bg-[#f4f8fb] py-[72px]">
-        <LayoutWrapper className="grid grid-cols-[minmax(360px,1fr)_minmax(0,0.95fr)] items-center gap-[76px] max-[900px]:grid-cols-1">
+        <LayoutWrapper className="grid grid-cols-[minmax(360px,1fr)_minmax(0,0.95fr)] items-center gap-[76px] max-lg:grid-cols-1">
           <img className="h-auto aspect-video w-full rounded-[16px] object-cover" src={IMAGES.scientistMicroscope} alt="Dexa research laboratory" />
           <div>
             <p className={`${kicker} text-[#17a9c5]`}>Research</p>
@@ -168,7 +168,7 @@ export default function DexaInternationalPage() {
         <LayoutWrapper className="py-[76px]">
           <p className={kicker}>How we operate</p>
           <h2 className={`${heading} text-brand-500 max-w-[40%] max-md:max-w-full`}>From production floor to patient — every step held to standard.</h2>
-          <div className="mt-10 grid grid-cols-[minmax(360px,0.95fr)_minmax(0,0.85fr)] gap-10 max-[900px]:grid-cols-1">
+          <div className="mt-10 grid grid-cols-[minmax(360px,0.95fr)_minmax(0,0.85fr)] gap-10 max-lg:grid-cols-1">
             <div>
               <img className="h-auto aspect-video w-full rounded-[16px] object-cover" src={IMAGES.scientist} alt="Dexa production facility" />
               <h3 className="mt-5 mb-2 text-heading-7 font-semibold font-manrope text-[#243548]">Production And Compliance</h3>
@@ -176,8 +176,8 @@ export default function DexaInternationalPage() {
             </div>
             <div className="grid content-center gap-4">
               {operatingNotes.map((note) => (
-                <article className="grid grid-cols-[92px_minmax(0,1fr)] gap-4 rounded-[16px] bg-[#f3f7fb] p-4 max-[520px]:grid-cols-1" key={note.title}>
-                  <img className="h-20 w-20 rounded-[8px] object-cover max-[520px]:mx-auto" src={note.imageUrl} alt={note.title} />
+                <article className="grid grid-cols-[92px_minmax(0,1fr)] gap-4 rounded-[16px] bg-[#f3f7fb] p-4 max-sm:grid-cols-1" key={note.title}>
+                  <img className="h-20 w-20 rounded-[8px] object-cover max-sm:mx-auto" src={note.imageUrl} alt={note.title} />
                   <div>
                     <h3 className="m-0 mb-2 text-heading-7 font-semibold font-manrope text-[#243548]">{note.title}</h3>
                     <p className={paragraph}>{note.body}</p>
@@ -201,9 +201,9 @@ export default function DexaInternationalPage() {
             Dexa Group comprises five companies, each specialising in distinct segments
             of pharmaceutical and health-product development.
           </p>
-          <div className="mt-9 grid grid-cols-6 gap-6 max-[1080px]:grid-cols-2 max-[720px]:grid-cols-1">
+          <div className="mt-9 grid grid-cols-6 gap-6 max-lg:grid-cols-2 max-md:grid-cols-1">
             {companies.map((company, index) => (
-              <div className={index < 2 ? "col-span-3 max-[1080px]:col-span-1" : "col-span-2 max-[1080px]:col-span-1"} key={company[0]}>
+              <div className={index < 2 ? "col-span-3 max-lg:col-span-1" : "col-span-2 max-lg:col-span-1"} key={company[0]}>
                 <CompanyCard company={company} index={index} />
               </div>
             ))}

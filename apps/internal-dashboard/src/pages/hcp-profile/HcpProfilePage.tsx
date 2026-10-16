@@ -356,7 +356,7 @@ function RequestForm({ profile }: { profile: HcpProfileDto }) {
           htmlType="submit"
           type="primary"
           loading={submitProfile.isLoading}
-          className="!h-11 !min-w-[260px] !rounded-full !bg-[#b72b27] !font-bold"
+          className="!h-11 w-full !rounded-full !bg-[#b72b27] !font-bold sm:w-auto sm:!min-w-[260px]"
         >
           Submit Request
         </Button>

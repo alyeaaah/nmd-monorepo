@@ -549,18 +549,30 @@ function GoogleSignInButton({
   useEffect(() => {
     if (!googleScriptReady || !buttonRef.current || !window.google) return;
 
-    buttonRef.current.innerHTML = "";
     window.google.accounts.id.initialize({
       client_id: clientEnv.GOOGLE_CLIENT_ID,
       callback: onCredential,
     });
-    window.google.accounts.id.renderButton(buttonRef.current, {
-      shape: "pill",
-      size: "large",
-      text,
-      theme: "outline",
-      width: "448",
-    });
+
+    const buttonElement = buttonRef.current;
+    const renderButton = () => {
+      const width = Math.min(448, Math.floor(buttonElement.clientWidth));
+      if (width <= 0) return;
+
+      buttonElement.innerHTML = "";
+      window.google?.accounts.id.renderButton(buttonElement, {
+        shape: "pill",
+        size: "large",
+        text,
+        theme: "outline",
+        width: String(width),
+      });
+    };
+
+    renderButton();
+    const resizeObserver = new ResizeObserver(renderButton);
+    resizeObserver.observe(buttonElement);
+    return () => resizeObserver.disconnect();
   }, [googleScriptReady, onCredential, text]);
 
   if (disabled) {
@@ -577,7 +589,7 @@ function GoogleSignInButton({
 
   return (
     <div className="flex min-h-11 w-full justify-center overflow-hidden rounded-full">
-      <div ref={buttonRef} />
+      <div ref={buttonRef} className="w-full" />
     </div>
   );
 }

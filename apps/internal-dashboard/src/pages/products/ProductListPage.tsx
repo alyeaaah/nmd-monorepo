@@ -389,6 +389,7 @@ export function ProductListPage() {
           rowKey="id"
           columns={columns}
           dataSource={productList.isError ? [] : rows}
+          scroll={{ x: "max-content" }}
           loading={isInitialLoading}
           locale={{ emptyText: emptyDescription }}
           pagination={{

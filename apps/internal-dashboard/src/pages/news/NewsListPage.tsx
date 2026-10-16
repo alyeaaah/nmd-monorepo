@@ -380,6 +380,7 @@ export function NewsListPage() {
           rowKey="id"
           columns={columns}
           dataSource={rows}
+          scroll={{ x: "max-content" }}
           loading={isInitialLoading}
           size="middle"
           pagination={{

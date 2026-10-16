@@ -257,6 +257,7 @@ export function JournalListPage() {
           rowKey="id"
           columns={columns}
           dataSource={rows}
+          scroll={{ x: "max-content" }}
           loading={journalList.isFetching || isInitialLoading}
           pagination={{
             current: query.page,

@@ -8,7 +8,7 @@ import type {
 } from "react";
 
 const sizeClasses = {
-  xl: "h-[60px] min-w-[112px] gap-2 px-[30px] py-1.5 text-[20px] font-semibold",
+  xl: "h-12 lg:h-[60px] lg:min-w-[112px] gap-2 px-[30px] py-1.5 lg:text-[20px] text-[16px] font-semibold",
   lg: "h-12 gap-3 px-6 text-[16px] font-bold",
   md: "h-9 min-w-[54px] gap-1.5 px-[18px] text-[14px] font-semibold"
 } as const;

@@ -21,8 +21,8 @@ export const metadata: Metadata = {
   description: "Explore medicines and health products supplied to the Nigerian market by Dexa."
 };
 
-const primaryPill = "ds-btn ds-btn-md ds-btn-primary max-[720px]:w-full";
-const secondaryPill = "ds-btn ds-btn-md ds-btn-white max-[720px]:w-full";
+const primaryPill = "ds-btn ds-btn-md ds-btn-primary max-md:w-full";
+const secondaryPill = "ds-btn ds-btn-md ds-btn-white max-md:w-full";
 const PAGE_SIZE = 6;
 
 type ProductsPageProps = {
@@ -149,11 +149,11 @@ export default async function ProductsPage({
         </div>
         <LayoutWrapper>
           <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(74,74,74,0.78)_0%,rgba(74,74,74,0.56)_42%,rgba(74,74,74,0.12)_100%)]" />
-          <div className="relative z-[1] py-[82px] max-[720px]:py-16 w-[60%] max-md:w-full">
+          <div className="relative z-[1] py-[82px] max-md:py-16 w-[60%] max-md:w-full">
             <p className=" m-0 mb-7 inline-flex items-center text-caption font-medium uppercase tracking-[0.4px] before:block before:h-px before:w-8 before:bg-white/80 before:mr-2">
               Products in Nigeria
             </p>
-            <h1 className="m-0 text-heading-1 font-bold text-white">
+            <h1 className="m-0 text-[40px] leading-[48px] font-bold text-white sm:text-[48px] sm:leading-[58px] lg:text-heading-1">
               Medicines and health products available in Nigeria
             </h1>
             <p className="mt-7 text-body-md">
@@ -167,7 +167,7 @@ export default async function ProductsPage({
                 approved labelling or advice from a qualified healthcare professional.
               </span>
             </div>
-            <div className="mt-8 flex flex-1wrap gap-4 max-[720px]:grid !font-semibold">
+            <div className="mt-8 flex flex-1wrap gap-4 max-md:grid !font-semibold">
               <Link className={primaryPill + " !font-semibold"} href="#portfolio">
                 Explore Our Product <ArrowRightOutlined />
               </Link>
@@ -237,7 +237,7 @@ export default async function ProductsPage({
             </div>
 
             {productsResponse.data.length > 0 ? (
-              <div className="mt-8 grid grid-cols-3 gap-5 max-[1080px]:grid-cols-2 max-[720px]:grid-cols-1">
+              <div className="mt-8 grid grid-cols-3 gap-5 max-lg:grid-cols-2 max-md:grid-cols-1">
                 {productsResponse.data.map((product) => (
                   <ProductCard
                     category={product.category?.name ?? "Product"}

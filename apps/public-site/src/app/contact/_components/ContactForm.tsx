@@ -135,13 +135,13 @@ export function ContactForm() {
 
   return (
     <form
-      className="w-[min(100%,600px)] rounded-[18px] border border-[#15314e1f] bg-white px-[42px] py-10 shadow-[0_18px_42px_rgba(21,49,78,0.05)] max-[720px]:px-[22px] max-[720px]:py-[30px]"
+      className="w-[min(100%,600px)] rounded-[18px] border border-[#15314e1f] bg-white px-[42px] py-10 shadow-[0_18px_42px_rgba(21,49,78,0.05)] max-md:px-[22px] max-md:py-[30px]"
       onSubmit={handleFormSubmit}
       noValidate
     >
       <input type="hidden" {...register("captchaToken")} />
 
-      <div className="grid grid-cols-2 gap-[18px] max-[720px]:grid-cols-1">
+      <div className="grid grid-cols-2 gap-[18px] max-md:grid-cols-1">
         <label className="grid gap-2 text-[15px] font-bold text-[#2e3743]">
           <span>Full name</span>
           <input

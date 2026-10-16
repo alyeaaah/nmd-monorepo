@@ -356,6 +356,7 @@ export function PremiumContentListPage() {
           rowKey="id"
           columns={columns}
           dataSource={rows}
+          scroll={{ x: "max-content" }}
           loading={isInitialLoading}
           size="middle"
           pagination={{
