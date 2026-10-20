@@ -55,6 +55,8 @@ import { HcpOverviewPage } from "../pages/hcp-overview/HcpOverviewPage";
 import { HcpProfilePage } from "../pages/hcp-profile/HcpProfilePage";
 import { HcpJournalLibraryPage } from "../pages/hcp-journals/HcpJournalLibraryPage";
 import { HcpJournalDetailPage } from "../pages/hcp-journals/HcpJournalDetailPage";
+import { HcpRequestListPage } from "../pages/hcp-requests/HcpRequestListPage";
+import { HcpRequestDetailPage } from "../pages/hcp-requests/HcpRequestDetailPage";
 import { dashboardChildRouteItems } from "./dashboardRouteRegistry";
 
 export type DashboardRouteGroup =
@@ -129,7 +131,7 @@ export const dashboardRoutes = [
     path: "/hcp/overview",
     label: "Overview",
     title: "HCP Overview",
-    permission: "dashboard.view",
+    permission: "hcp_dashboard.view",
     icon: <SolutionOutlined />,
     group: "HCP Access",
     element: <HcpOverviewPage />,
@@ -138,7 +140,7 @@ export const dashboardRoutes = [
     path: "/hcp/journals",
     label: "Journal library",
     title: "HCP Journal Library",
-    permission: "journals.view",
+    permission: "hcp_journals.view",
     icon: <BookOutlined />,
     group: "HCP Access",
     element: <HcpJournalLibraryPage />,
@@ -147,7 +149,7 @@ export const dashboardRoutes = [
     path: "/hcp/premium-content",
     label: "Premium content",
     title: "HCP Premium Content",
-    permission: "premium_content.view",
+    permission: "hcp_premium_content.view",
     icon: <FileProtectOutlined />,
     group: "HCP Access",
     element: <HcpPremiumContentPage />,
@@ -180,7 +182,7 @@ export const dashboardRoutes = [
     path: "/hcp/profile",
     label: "Profile",
     title: "HCP Profile",
-    permission: "dashboard.view",
+    permission: "hcp_profile.view",
     icon: <ProfileOutlined />,
     group: "HCP Access",
     element: <HcpProfilePage />,
@@ -210,10 +212,7 @@ export const dashboardRoutes = [
     permission: "hcp_requests.view",
     icon: <SolutionOutlined />,
     group: "HCP Access Request",
-    element: blankPage(
-      "HCP Access Request",
-      "Review healthcare professional access requests.",
-    ),
+    element: <HcpRequestListPage />,
   },
   {
     path: "/safety/side-effects",
@@ -335,6 +334,7 @@ const childRouteElements: Record<
   (typeof dashboardChildRouteItems)[number]["path"],
   ReactNode
 > = {
+  "/hcp-requests/:id": <HcpRequestDetailPage />,
   "/users/create": <StaffCreatePage />,
   "/users/:id/edit": <StaffEditPage />,
   "/roles/create": <RoleCreatePage />,
@@ -486,7 +486,9 @@ function hasWriteAccessForRoute(
   );
 }
 
-function hasAnyManagementWrite(canAccess: (permission: PermissionCode) => boolean) {
+function hasAnyManagementWrite(
+  canAccess: (permission: PermissionCode) => boolean,
+) {
   const resources = new Set(
     dashboardRoutes
       .map((route) => resourceForPermission(route.permission))

@@ -11,8 +11,8 @@ ALTER TABLE "permissions"
   ADD CONSTRAINT "CHK_permissions_code"
   CHECK ("code" = "resource" || '.' || "action");
 
-ALTER TABLE "staff_profiles"
-  ADD CONSTRAINT "CHK_staff_profiles_onboarding_state"
+ALTER TABLE "user_profiles"
+  ADD CONSTRAINT "CHK_user_profiles_onboarding_state"
   CHECK ("onboarding_state" IN ('waiting', 'active', 'inactive'));
 
 -- Prisma can represent a normal btree index on deleted_at, but not the

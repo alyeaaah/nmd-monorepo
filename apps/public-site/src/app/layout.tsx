@@ -5,6 +5,7 @@ import "./globals.css";
 import { Providers } from "./providers";
 import { SiteNavbar } from "@/components/SiteNavbar";
 import { ScrollReveal } from "@/components/ScrollReveal";
+import { NavigationProgress } from "@/components/NavigationProgress";
 
 const poppins = Poppins({
   subsets: ["latin"],
@@ -56,6 +57,7 @@ export default function RootLayout({
       </head>
       <body style={{ fontFamily: "var(--font-poppins), sans-serif" }}>
         <Providers>
+          <NavigationProgress />
           <SiteNavbar />
           <ScrollReveal />
           <main>{children}</main>

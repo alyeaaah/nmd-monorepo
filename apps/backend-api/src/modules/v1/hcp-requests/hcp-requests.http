@@ -1,0 +1,38 @@
+@baseUrl = http://localhost:4000
+@authToken =
+@requestId =
+
+### List HCP access requests
+GET {{baseUrl}}/api/v1/admin/hcp-requests?page=1&pageSize=20&status=pending
+Authorization: Bearer {{authToken}}
+
+### Search HCP access requests
+GET {{baseUrl}}/api/v1/admin/hcp-requests?page=1&pageSize=20&q=hospital
+Authorization: Bearer {{authToken}}
+
+### Get pending HCP access request counter for the admin side menu
+GET {{baseUrl}}/api/v1/admin/hcp-requests/counter
+Authorization: Bearer {{authToken}}
+
+### Get HCP access request detail
+GET {{baseUrl}}/api/v1/admin/hcp-requests/{{requestId}}
+Authorization: Bearer {{authToken}}
+
+### Approve HCP access request
+PATCH {{baseUrl}}/api/v1/admin/hcp-requests/{{requestId}}/decision
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "status": "verified"
+}
+
+### Reject HCP access request
+PATCH {{baseUrl}}/api/v1/admin/hcp-requests/{{requestId}}/decision
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "status": "rejected",
+  "reason": "Professional registration could not be verified."
+}

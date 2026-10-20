@@ -59,21 +59,21 @@ export const dashboardRouteItems = [
     path: "/hcp/overview",
     label: "Overview",
     title: "HCP Overview",
-    permission: "dashboard.view",
+    permission: "hcp_dashboard.view",
     group: "HCP Access",
   },
   {
     path: "/hcp/journals",
     label: "Journal library",
     title: "HCP Journal Library",
-    permission: "journals.view",
+    permission: "hcp_journals.view",
     group: "HCP Access",
   },
   {
     path: "/hcp/premium-content",
     label: "Premium content",
     title: "HCP Premium Content",
-    permission: "premium_content.view",
+    permission: "hcp_premium_content.view",
     group: "HCP Access",
   },
   {
@@ -94,7 +94,7 @@ export const dashboardRouteItems = [
     path: "/hcp/profile",
     label: "Profile",
     title: "HCP Profile",
-    permission: "dashboard.view",
+    permission: "hcp_profile.view",
     group: "HCP Access",
   },
   {
@@ -205,6 +205,12 @@ export const dashboardRouteItems = [
 ] as const satisfies readonly DashboardRouteItem[];
 
 export const dashboardChildRouteItems = [
+  {
+    path: "/hcp-requests/:id",
+    parentPath: "/hcp-requests",
+    title: "HCP Access Request Detail",
+    permissions: ["hcp_requests.view"],
+  },
   {
     path: "/users/create",
     parentPath: "/users",
@@ -466,7 +472,9 @@ function hasWriteAccessForRoute(
   );
 }
 
-function hasAnyManagementWrite(canAccess: (permission: PermissionCode) => boolean) {
+function hasAnyManagementWrite(
+  canAccess: (permission: PermissionCode) => boolean,
+) {
   const resources = new Set(
     dashboardRouteItems
       .map((route) => resourceForPermission(route.permission))

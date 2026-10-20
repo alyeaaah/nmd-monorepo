@@ -38,8 +38,9 @@ export async function fixtureUser(
       roles: {
         create: roles.map((role) => ({ roleId: role.id })),
       },
-      staffProfile: {
+      profile: {
         create: {
+          hasStaffProfile: true,
           isEnabled: staffState !== "inactive",
           onboardingState: staffState,
           invitedAt: new Date(),

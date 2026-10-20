@@ -31,14 +31,27 @@ import {
 
 const PASSWORD_RESET_TTL_MS = 1000 * 60 * 30;
 const EMAIL_VERIFICATION_TTL_MS = 1000 * 60 * 60 * 24;
+const EMAIL_VERIFICATION_RESEND_COOLDOWNS_SECONDS = [60, 120, 30 * 60] as const;
 
 export class AuthError extends Error {
   constructor(
     public readonly statusCode: number,
     message: string,
+    public readonly retryAfterSeconds?: number,
   ) {
     super(message);
   }
+}
+
+async function createUserWithDefaultRole(data: Prisma.UserCreateInput) {
+  const defaultRole = await rolesService.getDefaultRole();
+  return prisma.user.create({
+    data: {
+      ...data,
+      roles: { create: { roleId: defaultRole.id } },
+    },
+    include: userAuthInclude,
+  });
 }
 
 function signToken(user: Pick<UserWithAuth, "id" | "email" | "name">) {
@@ -86,32 +99,16 @@ async function ensureUserHasRole(
 
   if (!role) return user;
 
-  await prisma.userRole.create({
-    data: { userId: user.id, roleId: role.id },
-  });
-  return prisma.user.findUniqueOrThrow({
-    where: { id: user.id },
-    include: userAuthInclude,
-  });
-}
-
-async function ensureUserHasStaffProfile(user: UserWithAuth) {
-  if (user.staffProfile) {
-    return user;
-  }
-
-  const now = new Date();
-  await prisma.staffProfile.create({
-    data: {
-      userId: user.id,
-      isEnabled: true,
-      onboardingState: "waiting",
-      invitedAt: now,
-      acceptedAt: null,
-      disabledAt: null,
+  await prisma.userRole.upsert({
+    where: {
+      userId_roleId: { userId: user.id, roleId: role.id },
+    },
+    create: { userId: user.id, roleId: role.id },
+    update: {
+      startedAt: new Date(),
+      expiredAt: null,
     },
   });
-
   return prisma.user.findUniqueOrThrow({
     where: { id: user.id },
     include: userAuthInclude,
@@ -129,21 +126,86 @@ function publicUrl(path: string, token: string, email?: string) {
   return url.toString();
 }
 
-async function issueEmailVerification(user: Pick<UserWithAuth, "id" | "email" | "name">) {
+function verificationResendCooldownSeconds(sentCount: number) {
+  return EMAIL_VERIFICATION_RESEND_COOLDOWNS_SECONDS[
+    Math.min(sentCount, EMAIL_VERIFICATION_RESEND_COOLDOWNS_SECONDS.length - 1)
+  ];
+}
+
+function remainingCooldownSeconds(availableAt: Date | null) {
+  if (!availableAt) return 0;
+  return Math.max(0, Math.ceil((availableAt.getTime() - Date.now()) / 1000));
+}
+
+async function issueEmailVerification(
+  user: Pick<
+    UserWithAuth,
+    | "id"
+    | "email"
+    | "name"
+    | "emailVerificationTokenHash"
+    | "emailVerificationExpiresAt"
+    | "emailVerificationResendCount"
+    | "emailVerificationResendAvailableAt"
+  >,
+) {
   const verificationToken = crypto.randomBytes(32).toString("hex");
-  await prisma.user.update({
-    where: { id: user.id },
+  const tokenHash = hashOpaqueToken(verificationToken);
+  const retryAfterSeconds = verificationResendCooldownSeconds(
+    user.emailVerificationResendCount,
+  );
+  const resendAvailableAt = new Date(Date.now() + retryAfterSeconds * 1000);
+  const reserved = await prisma.user.updateMany({
+    where: {
+      id: user.id,
+      emailVerifiedAt: null,
+      emailVerificationResendCount: user.emailVerificationResendCount,
+      OR: [
+        { emailVerificationResendAvailableAt: null },
+        { emailVerificationResendAvailableAt: { lte: new Date() } },
+      ],
+    },
     data: {
-      emailVerificationTokenHash: hashOpaqueToken(verificationToken),
+      emailVerificationTokenHash: tokenHash,
       emailVerificationExpiresAt: new Date(Date.now() + EMAIL_VERIFICATION_TTL_MS),
+      emailVerificationResendCount: { increment: 1 },
+      emailVerificationResendAvailableAt: resendAvailableAt,
     },
   });
 
-  await sendEmailVerification({
-    to: user.email,
-    name: user.name,
-    verificationUrl: publicUrl("/auth/verify-email", verificationToken),
-  });
+  if (reserved.count !== 1) {
+    const current = await prisma.user.findUnique({ where: { id: user.id } });
+    const remaining = remainingCooldownSeconds(
+      current?.emailVerificationResendAvailableAt ?? null,
+    );
+    throw new AuthError(
+      429,
+      `Please wait ${remaining || 1} seconds before requesting another verification email.`,
+      remaining || 1,
+    );
+  }
+
+  try {
+    await sendEmailVerification({
+      to: user.email,
+      name: user.name,
+      verificationUrl: publicUrl("/auth/verify-email", verificationToken),
+    });
+  } catch (error) {
+    await prisma.user.updateMany({
+      where: { id: user.id, emailVerificationTokenHash: tokenHash },
+      data: {
+        emailVerificationTokenHash: user.emailVerificationTokenHash,
+        emailVerificationExpiresAt: user.emailVerificationExpiresAt,
+        emailVerificationResendCount: user.emailVerificationResendCount,
+        emailVerificationResendAvailableAt:
+          user.emailVerificationResendAvailableAt,
+      },
+    });
+    throw error;
+  }
+
+  return retryAfterSeconds;
 }
 
 export const authService = {
@@ -156,30 +218,28 @@ export const authService = {
     }
 
     const passwordHash = await bcrypt.hash(input.password, 12);
-    const defaultRole = await rolesService.getDefaultRole();
-    const created = await prisma.user.create({
-      data: {
-        email: input.email,
-        name: input.name,
-        passwordHash,
-        authProvider: "credentials",
-        roles: { create: { roleId: defaultRole.id } },
-      },
-      include: userAuthInclude,
+    const created = await createUserWithDefaultRole({
+      email: input.email,
+      name: input.name,
+      passwordHash,
+      authProvider: "credentials",
     });
 
-    const user = await ensureUserHasStaffProfile(created);
+    const user = created;
 
     try {
-      await issueEmailVerification(user);
-    } catch {
+      const retryAfterSeconds = await issueEmailVerification(user);
+      return {
+        message: "Registration successful. Check your email to verify your account.",
+        retryAfterSeconds,
+      };
+    } catch (error) {
+      if (error instanceof AuthError) throw error;
       throw new AuthError(
         503,
         "Account created, but the verification email could not be sent. Please request a new verification email.",
       );
     }
-
-    return { message: "Registration successful. Check your email to verify your account." };
   },
 
   async login(input: LoginInput): Promise<AuthResponse> {
@@ -203,7 +263,6 @@ export const authService = {
     }
 
     user = await ensureUserHasRole(user);
-    user = await ensureUserHasStaffProfile(user);
     return createAuthResponse(user);
   },
 
@@ -275,6 +334,8 @@ export const authService = {
         emailVerifiedAt: new Date(),
         emailVerificationTokenHash: null,
         emailVerificationExpiresAt: null,
+        emailVerificationResendCount: 0,
+        emailVerificationResendAvailableAt: null,
       },
     });
 
@@ -288,6 +349,7 @@ export const authService = {
   async resendVerification(input: ResendVerificationInput) {
     const response = {
       message: "If the account exists and is not verified, a verification email will be sent.",
+      retryAfterSeconds: 60,
     };
     const user = await prisma.user.findUnique({ where: { email: input.email } });
     if (!user || user.emailVerifiedAt || user.authProvider === "google") {
@@ -295,8 +357,9 @@ export const authService = {
     }
 
     try {
-      await issueEmailVerification(user);
-    } catch {
+      response.retryAfterSeconds = await issueEmailVerification(user);
+    } catch (error) {
+      if (error instanceof AuthError) throw error;
       throw new AuthError(503, "Verification email could not be sent. Please try again.");
     }
     return response;
@@ -311,12 +374,13 @@ export const authService = {
       async (tx) => {
         const [lockedProfile] = await tx.$queryRaw<{ id: string }[]>`
           SELECT "id"
-          FROM "staff_profiles"
+          FROM "user_profiles"
           WHERE "invitation_token_hash" = ${tokenHash}
+            AND "has_staff_profile" = TRUE
           FOR UPDATE
         `;
         const profile = lockedProfile
-          ? await tx.staffProfile.findUnique({
+          ? await tx.userProfile.findUnique({
               where: { id: lockedProfile.id },
               include: { user: { include: userAuthInclude } },
             })
@@ -359,7 +423,7 @@ export const authService = {
             emailVerifiedAt: profile.user.emailVerifiedAt ?? new Date(),
           },
         });
-        await tx.staffProfile.update({
+        await tx.userProfile.update({
           where: { id: profile.id },
           data: {
             onboardingState: "active",
@@ -423,27 +487,27 @@ export const authService = {
           emailVerificationExpiresAt: payload.email_verified
             ? null
             : user.emailVerificationExpiresAt,
+          emailVerificationResendCount: payload.email_verified
+            ? 0
+            : user.emailVerificationResendCount,
+          emailVerificationResendAvailableAt: payload.email_verified
+            ? null
+            : user.emailVerificationResendAvailableAt,
         },
         include: userAuthInclude,
       });
     } else {
-      const defaultRole = await rolesService.getDefaultRole();
-      user = await prisma.user.create({
-        data: {
-          email,
-          name: payload.name ?? email.split("@")[0],
-          avatarUrl: payload.picture ?? null,
-          authProvider: "google",
-          googleId: payload.sub,
-          emailVerifiedAt: payload.email_verified ? new Date() : null,
-          roles: { create: { roleId: defaultRole.id } },
-        },
-        include: userAuthInclude,
+      user = await createUserWithDefaultRole({
+        email,
+        name: payload.name ?? email.split("@")[0],
+        avatarUrl: payload.picture ?? null,
+        authProvider: "google",
+        googleId: payload.sub,
+        emailVerifiedAt: payload.email_verified ? new Date() : null,
       });
     }
 
     user = await ensureUserHasRole(user);
-    user = await ensureUserHasStaffProfile(user);
     return createAuthResponse(user);
   },
 

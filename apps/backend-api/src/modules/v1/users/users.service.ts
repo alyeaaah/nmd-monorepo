@@ -24,7 +24,7 @@ import {
   userRoles,
   type PrismaTx,
   type RoleWithPermissions,
-  type StaffProfileModel,
+  type UserProfileModel,
   type UserWithAuth,
 } from "../rbac/prisma-rbac";
 
@@ -210,10 +210,11 @@ async function ensureEmailAvailable(
   }
 }
 
-function isEligibleStaffProfile(profile?: StaffProfileModel | null) {
+function isEligibleStaffProfile(profile?: UserProfileModel | null) {
   return (
     !!profile &&
-    profile.isEnabled &&
+    profile.hasStaffProfile &&
+    profile.isEnabled === true &&
     profile.onboardingState === "active" &&
     !profile.removedAt
   );
@@ -235,10 +236,11 @@ async function countEligibleStaffAssignments(tx: PrismaTx, roleName: string) {
     FROM "users" u
     JOIN "user_roles" ur ON ur."user_id" = u."id"
     JOIN "roles" r ON r."id" = ur."role_id"
-    JOIN "staff_profiles" sp ON sp."user_id" = u."id"
+    JOIN "user_profiles" sp ON sp."user_id" = u."id"
     WHERE r."name" = ${roleName}
       AND ur."started_at" <= CURRENT_TIMESTAMP
       AND (ur."expired_at" IS NULL OR ur."expired_at" > CURRENT_TIMESTAMP)
+      AND sp."has_staff_profile" = TRUE
       AND sp."is_enabled" = TRUE
       AND sp."onboarding_state" = 'active'
       AND sp."removed_at" IS NULL
@@ -251,14 +253,14 @@ async function assertReservedEligibilityRemains(
   currentRoles: RoleWithPermissions[],
   currentEligible: boolean,
   nextRoleNames: string[],
-  nextProfile: StaffProfileModel | { isEnabled: boolean; onboardingState: string; removedAt: Date | null },
+  nextProfile: UserProfileModel | { isEnabled: boolean; onboardingState: string; removedAt: Date | null },
 ) {
   const checks = [
     { roleName: ADMIN_ROLE_NAME, label: "admin" },
     { roleName: SUPER_ADMIN_ROLE_NAME, label: "superadmin" },
   ];
   const currentRoleNames = new Set(currentRoles.map((role) => role.name));
-  const nextEligible = isEligibleStaffProfile(nextProfile as StaffProfileModel);
+  const nextEligible = isEligibleStaffProfile(nextProfile as UserProfileModel);
 
   for (const check of checks) {
     if (
@@ -293,7 +295,7 @@ function assertNotSelfEligibilityMutation(
 }
 
 export function staffStatus(
-  profile: StaffProfileModel,
+  profile: UserProfileModel,
 ): StaffUserDto["staffStatus"] {
   if (
     !profile.isEnabled ||
@@ -305,12 +307,12 @@ export function staffStatus(
   return profile.onboardingState === "active" ? "Active" : "Waiting";
 }
 
-function toStaffProfileDto(profile: StaffProfileModel): StaffProfileDto {
+function toStaffProfileDto(profile: UserProfileModel): StaffProfileDto {
   return {
     id: profile.id,
     userId: profile.userId,
     phone: profile.phone ?? null,
-    isEnabled: profile.isEnabled,
+    isEnabled: profile.isEnabled === true,
     onboardingState: profile.onboardingState as StaffOnboardingState,
     staffStatus: staffStatus(profile),
     invitedAt: profile.invitedAt?.toISOString() ?? null,
@@ -324,7 +326,7 @@ function toStaffProfileDto(profile: StaffProfileModel): StaffProfileDto {
 }
 
 export function toUserDto(user: UserWithAuth): StaffUserDto {
-  if (!user.staffProfile) {
+  if (!user.profile?.hasStaffProfile) {
     throw new UserServiceError(
       500,
       "Staff profile is required for staff responses",
@@ -332,7 +334,7 @@ export function toUserDto(user: UserWithAuth): StaffUserDto {
   }
 
   const roles = userRoles(user);
-  const staffProfile = toStaffProfileDto(user.staffProfile);
+  const staffProfile = toStaffProfileDto(user.profile);
 
   return {
     id: user.id,
@@ -355,7 +357,10 @@ export function toUserDto(user: UserWithAuth): StaffUserDto {
 
 async function loadStaffUser(tx: PrismaTx, id: string) {
   return tx.user.findFirst({
-    where: { id, staffProfile: { is: { removedAt: null } } },
+    where: {
+      id,
+      profile: { is: { hasStaffProfile: true, removedAt: null } },
+    },
     include: userAuthInclude,
   });
 }
@@ -375,8 +380,9 @@ export const usersService = {
     query: StaffListQuery,
   ): Promise<{ users: UserWithAuth[]; total: number }> {
     const where: Prisma.UserWhereInput = {
-      staffProfile: {
+      profile: {
         is: {
+          hasStaffProfile: true,
           removedAt: null,
           ...(query.status === "Active"
             ? { isEnabled: true, onboardingState: "active" }
@@ -486,8 +492,9 @@ export const usersService = {
               roles: {
                 create: roles.map((role) => ({ roleId: role.id })),
               },
-              staffProfile: {
+              profile: {
                 create: {
+                  hasStaffProfile: true,
                   phone: input.phone ?? null,
                   isEnabled: initialStatus !== "Inactive",
                   onboardingState: initialState,
@@ -523,16 +530,16 @@ export const usersService = {
           await lockReservedRoleRows(tx);
           await tx.$queryRaw`SELECT "id" FROM "users" WHERE "id" = ${userId} FOR UPDATE`;
           const user = await loadStaffUser(tx, userId);
-          if (!user || !user.staffProfile) throw new UserServiceError(404, "User not found");
+          if (!user?.profile?.hasStaffProfile) throw new UserServiceError(404, "User not found");
 
           const originalRoles = userRoles(user);
-          const wasEligibleStaff = isEligibleStaffProfile(user.staffProfile);
+          const wasEligibleStaff = isEligibleStaffProfile(user.profile);
           const changesEligibility =
             input.roles !== undefined || input.staffStatus !== undefined;
           if (changesEligibility) assertNotSelfEligibilityMutation(userId, actor);
 
           const userData: Prisma.UserUpdateInput = {};
-          let profileData: Prisma.StaffProfileUpdateInput = {};
+          let profileData: Prisma.UserProfileUpdateInput = {};
           if (input.email !== undefined) {
             await ensureEmailAvailable(tx, input.email, user.id);
             if (input.email !== user.email) {
@@ -555,14 +562,14 @@ export const usersService = {
             profileData.isEnabled = input.staffStatus !== "Inactive";
             profileData.disabledAt =
               input.staffStatus === "Inactive"
-                ? (user.staffProfile.disabledAt ?? new Date())
+                ? (user.profile.disabledAt ?? new Date())
                 : null;
             if (input.staffStatus === "Waiting") {
               profileData.acceptedAt = null;
               profileData = { ...profileData, ...issueStaffInvitationData().data };
             }
             if (input.staffStatus === "Active") {
-              profileData.acceptedAt = user.staffProfile.acceptedAt ?? new Date();
+              profileData.acceptedAt = user.profile.acceptedAt ?? new Date();
               profileData = { ...profileData, ...clearStaffInvitationData() };
             }
             if (input.staffStatus === "Inactive") {
@@ -579,7 +586,7 @@ export const usersService = {
             assertActorCanCoverGrants(nextRoles, actor);
           }
 
-          const nextProfile = { ...user.staffProfile, ...profileData } as StaffProfileModel;
+          const nextProfile = { ...user.profile, ...profileData } as UserProfileModel;
           await assertReservedEligibilityRemains(
             tx,
             originalRoles,
@@ -592,7 +599,7 @@ export const usersService = {
             await tx.user.update({ where: { id: userId }, data: userData });
           }
           if (Object.keys(profileData).length > 0) {
-            await tx.staffProfile.update({
+            await tx.userProfile.update({
               where: { userId },
               data: profileData,
             });
@@ -615,11 +622,11 @@ export const usersService = {
       async (tx) => {
         await tx.$queryRaw`SELECT "id" FROM "users" WHERE "id" = ${userId} FOR UPDATE`;
         const user = await loadStaffUser(tx, userId);
-        if (!user?.staffProfile) throw new UserServiceError(404, "User not found");
-        if (!user.staffProfile.isEnabled) {
+        if (!user?.profile?.hasStaffProfile) throw new UserServiceError(404, "User not found");
+        if (!user.profile.isEnabled) {
           throw new UserServiceError(409, "Inactive staff cannot be invited");
         }
-        if (user.staffProfile.onboardingState !== "waiting") {
+        if (user.profile.onboardingState !== "waiting") {
           throw new UserServiceError(
             409,
             "Only waiting staff can receive an onboarding invitation",
@@ -627,7 +634,7 @@ export const usersService = {
         }
 
         const invitation = issueStaffInvitationData();
-        await tx.staffProfile.update({
+        await tx.userProfile.update({
           where: { userId },
           data: invitation.data,
         });
@@ -647,7 +654,7 @@ export const usersService = {
         await lockReservedRoleRows(tx);
         await tx.$queryRaw`SELECT "id" FROM "users" WHERE "id" = ${userId} FOR UPDATE`;
         const user = await loadStaffUser(tx, userId);
-        if (!user?.staffProfile) throw new UserServiceError(404, "User not found");
+        if (!user?.profile?.hasStaffProfile) throw new UserServiceError(404, "User not found");
 
         assertNotSelfEligibilityMutation(userId, actor);
         const currentRoles = userRoles(user);
@@ -656,21 +663,21 @@ export const usersService = {
         assertActorCanCoverGrants(currentRoles, actor);
 
         const nextProfile = {
-          ...user.staffProfile,
+          ...user.profile,
           isEnabled: false,
           onboardingState: "inactive",
-          disabledAt: user.staffProfile.disabledAt ?? new Date(),
+          disabledAt: user.profile.disabledAt ?? new Date(),
           removedAt: new Date(),
           removalReason: reason ?? null,
-        } as StaffProfileModel;
+        } as UserProfileModel;
         await assertReservedEligibilityRemains(
           tx,
           currentRoles,
-          isEligibleStaffProfile(user.staffProfile),
+          isEligibleStaffProfile(user.profile),
           currentRoleNames,
           nextProfile,
         );
-        await tx.staffProfile.update({
+        await tx.userProfile.update({
           where: { userId },
           data: {
             isEnabled: false,
@@ -687,6 +694,52 @@ export const usersService = {
     );
   },
 
+  async hardDelete(
+    userId: string,
+    actor: Pick<AuthContext, "roleNames" | "user">,
+  ): Promise<{ id: string; deleted: true }> {
+    if (!actor.roleNames.includes(SUPER_ADMIN_ROLE_NAME)) {
+      throw new UserServiceError(403, "Only superadmins can hard delete users");
+    }
+    if (actor.user.id === userId) {
+      throw new UserServiceError(409, "You cannot hard delete your own account");
+    }
+
+    return prisma.$transaction(
+      async (tx) => {
+        await lockReservedRoleRows(tx);
+        await tx.$queryRaw`SELECT "id" FROM "users" WHERE "id" = ${userId} FOR UPDATE`;
+
+        const user = await tx.user.findUnique({
+          where: { id: userId },
+          include: userAuthInclude,
+        });
+        if (!user) throw new UserServiceError(404, "User not found");
+
+        const roles = userRoles(user);
+        if (
+          isEligibleStaffProfile(user.profile) &&
+          roles.some((role) => role.name === SUPER_ADMIN_ROLE_NAME)
+        ) {
+          const eligibleSuperadmins = await countEligibleStaffAssignments(
+            tx,
+            SUPER_ADMIN_ROLE_NAME,
+          );
+          if (eligibleSuperadmins <= 1) {
+            throw new UserServiceError(
+              409,
+              "At least one eligible superadmin must remain",
+            );
+          }
+        }
+
+        await tx.user.delete({ where: { id: userId } });
+        return { id: userId, deleted: true as const };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+  },
+
   async setRoles(
     user: UserWithAuth,
     roleNames: string[],
@@ -697,7 +750,7 @@ export const usersService = {
         await lockReservedRoleRows(tx);
         await tx.$queryRaw`SELECT "id" FROM "users" WHERE "id" = ${user.id} FOR UPDATE`;
         const persistedUser = await loadStaffUser(tx, user.id);
-        if (!persistedUser?.staffProfile) throw new UserServiceError(404, "User not found");
+        if (!persistedUser?.profile?.hasStaffProfile) throw new UserServiceError(404, "User not found");
 
         assertNotSelfEligibilityMutation(persistedUser.id, actor);
         const uniqueRoleNames = [...new Set(roleNames)];
@@ -710,9 +763,9 @@ export const usersService = {
         await assertReservedEligibilityRemains(
           tx,
           currentRoles,
-          isEligibleStaffProfile(persistedUser.staffProfile),
+          isEligibleStaffProfile(persistedUser.profile),
           uniqueRoleNames,
-          persistedUser.staffProfile,
+          persistedUser.profile,
         );
         await replaceUserRoles(tx, persistedUser.id, roles);
         return tx.user.findUniqueOrThrow({

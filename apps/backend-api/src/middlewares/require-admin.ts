@@ -19,3 +19,24 @@ export async function requireAdmin(req: Request, res: Response, next: NextFuncti
     return next(err);
   }
 }
+
+export async function requireSuperAdmin(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const context = await resolveAuthContext(req);
+    if (!context) {
+      return res.status(401).json({ error: "Invalid or missing bearer token" });
+    }
+
+    if (!context.roleNames.includes(SUPER_ADMIN_ROLE_NAME)) {
+      return res.status(403).json({ error: "Superadmin role required" });
+    }
+
+    return next();
+  } catch (err) {
+    return next(err);
+  }
+}

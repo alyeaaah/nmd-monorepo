@@ -15,6 +15,7 @@
     "./placeholder-image": "./src/components/PlaceholderImage.tsx",
     "./product-card": "./src/components/ProductCard.tsx",
     "./site-footer": "./src/components/SiteFooter.tsx",
+    "./button": "./src/components/Button.tsx",
     "./theme": "./src/theme/antdTheme.ts",
     "./styles.css": "./src/styles/globals.css",
     "./utils/image": "./src/utils/image.ts",

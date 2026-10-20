@@ -28,7 +28,7 @@ function handlePremiumContentError(
 
 hcpPremiumContentsRouter.get(
   "/",
-  requirePermissions("premium_content.view"),
+  requirePermissions("hcp_premium_content.view"),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const parsed = hcpPremiumContentListQuerySchema.safeParse(req.query);

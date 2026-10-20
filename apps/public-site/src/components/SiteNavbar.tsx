@@ -6,6 +6,7 @@ import { IconLogo, TopNavbar } from "@repo/ui";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { clientEnv } from "@/config/env";
 import { useAuthSession } from "@/hooks/auth";
+import { startNavigationProgress } from "@/components/NavigationProgress";
 
 export function SiteNavbar() {
   const router = useRouter();
@@ -22,7 +23,10 @@ export function SiteNavbar() {
       }
       activeKey={pathname ?? "/"}
       renderLink={(item, children) => <Link href={item.url ?? item.href ?? item.key}>{children}</Link>}
-      onSignIn={() => router.push("/hcp-access")}
+      onSignIn={() => {
+        startNavigationProgress();
+        router.push("/hcp-access");
+      }}
       onPortalClick={() => {
         window.location.href = clientEnv.DASHBOARD_URL;
       }}

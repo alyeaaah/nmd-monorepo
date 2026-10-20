@@ -2,6 +2,7 @@ interface ApiErrorResponse {
   response?: {
     data?: {
       error?: string;
+      retryAfterSeconds?: number;
     };
   };
 }
@@ -18,5 +19,13 @@ export function getAuthErrorMessage(error: unknown) {
 
   const apiError = error as ApiErrorResponse;
   return apiError.response?.data?.error ?? "Something went wrong. Please try again.";
+}
+
+export function getAuthRetryAfterSeconds(error: unknown) {
+  const retryAfterSeconds = (error as ApiErrorResponse).response?.data
+    ?.retryAfterSeconds;
+  return typeof retryAfterSeconds === "number" && retryAfterSeconds > 0
+    ? retryAfterSeconds
+    : 0;
 }
 

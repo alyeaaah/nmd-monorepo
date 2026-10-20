@@ -13,7 +13,7 @@ export const userAuthInclude = {
       },
     },
   },
-  staffProfile: true,
+  profile: true,
 } satisfies Prisma.UserInclude;
 
 export type PrismaTx = Omit<
@@ -29,7 +29,7 @@ export type UserWithAuth = Prisma.UserGetPayload<{
   include: typeof userAuthInclude;
 }>;
 
-export type StaffProfileModel = Prisma.StaffProfileGetPayload<object>;
+export type UserProfileModel = Prisma.UserProfileGetPayload<object>;
 
 export function rolePermissions(role: RoleWithPermissions) {
   return role.rolePermissions ?? [];

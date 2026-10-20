@@ -14,7 +14,10 @@ import type {
 } from "@repo/shared-schema/v1/auth";
 import { AuthApiHooks } from "@/hooks/auth";
 import { endpoints as authEndpoints } from "@/hooks/auth/endpoints";
-import { getAuthErrorMessage } from "../../(auth)/authErrors";
+import {
+  getAuthErrorMessage,
+  getAuthRetryAfterSeconds,
+} from "../../(auth)/authErrors";
 import { clientEnv } from "@/config/env";
 import {
   clearSessionToken,
@@ -135,8 +138,35 @@ function LoginForm() {
   const [registerSuccess, setRegisterSuccess] = useState(false);
   const [registeredEmail, setRegisteredEmail] = useState("");
   const [resendMessage, setResendMessage] = useState("");
+  const [resendAvailableAt, setResendAvailableAt] = useState<number | null>(null);
+  const [resendCooldownSeconds, setResendCooldownSeconds] = useState(0);
   const next = searchParams.get("next");
   const resetSession = searchParams.get("resetSession");
+
+  const startResendCooldown = useCallback((seconds: number) => {
+    const normalizedSeconds = Math.max(0, Math.ceil(seconds));
+    setResendCooldownSeconds(normalizedSeconds);
+    setResendAvailableAt(
+      normalizedSeconds > 0 ? Date.now() + normalizedSeconds * 1000 : null,
+    );
+  }, []);
+
+  useEffect(() => {
+    if (!resendAvailableAt) return;
+
+    const updateCountdown = () => {
+      const remaining = Math.max(
+        0,
+        Math.ceil((resendAvailableAt - Date.now()) / 1000),
+      );
+      setResendCooldownSeconds(remaining);
+      if (remaining === 0) setResendAvailableAt(null);
+    };
+
+    updateCountdown();
+    const interval = window.setInterval(updateCountdown, 1000);
+    return () => window.clearInterval(interval);
+  }, [resendAvailableAt]);
 
   const redirectWithSession = useCallback(
     async (token: string, user: unknown, returnPath: string | null) => {
@@ -213,9 +243,10 @@ function LoginForm() {
     setRegisteredEmail(values.email);
     setResendMessage("");
     await register(values)
-      .then(() => {
+      .then((response) => {
         resetRegisterForm();
         setRegisterSuccess(true);
+        startResendCooldown(response.data.retryAfterSeconds ?? 60);
       })
       .catch((error) => {
         console.error("Registration failed:", error);
@@ -227,10 +258,17 @@ function LoginForm() {
     try {
       const response = await resendVerification({ email: registeredEmail });
       setResendMessage(response.data.message);
+      startResendCooldown(response.data.retryAfterSeconds ?? 60);
     } catch (error) {
       setResendMessage(getAuthErrorMessage(error));
+      const retryAfterSeconds = getAuthRetryAfterSeconds(error);
+      if (retryAfterSeconds > 0) startResendCooldown(retryAfterSeconds);
     }
   };
+
+  const resendCountdownLabel = `${Math.floor(resendCooldownSeconds / 60)}:${String(
+    resendCooldownSeconds % 60,
+  ).padStart(2, "0")}`;
 
   return (
     <div className="min-h-[calc(100vh-64px)] bg-white text-[#0d1b2f]">
@@ -405,14 +443,18 @@ function LoginForm() {
                 <div className="grid gap-2 text-body-sm text-gray-captionGray">
                   {resendMessage ? <span>{resendMessage}</span> : null}
                   <button
-                    className="w-fit border-0 bg-transparent p-0 font-semibold text-brand-500"
-                    disabled={resendVerificationIsPending}
+                    className="w-fit border-0 bg-transparent p-0 font-semibold text-brand-500 disabled:cursor-not-allowed disabled:text-gray-captionGray"
+                    disabled={
+                      resendVerificationIsPending || resendCooldownSeconds > 0
+                    }
                     onClick={() => void onResendVerification()}
                     type="button"
                   >
                     {resendVerificationIsPending
                       ? "Sending verification email..."
-                      : "Resend verification email"}
+                      : resendCooldownSeconds > 0
+                        ? `Resend verification email in ${resendCountdownLabel}`
+                        : ""}
                   </button>
                 </div>
               ) : null}

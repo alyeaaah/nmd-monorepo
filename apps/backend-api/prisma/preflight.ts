@@ -10,7 +10,7 @@ const expectedTables = new Set([
   "products",
   "role_permissions",
   "roles",
-  "staff_profiles",
+  "user_profiles",
   "typeorm_migrations",
   "user_roles",
   "users",

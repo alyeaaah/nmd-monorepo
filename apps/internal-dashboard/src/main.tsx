@@ -5,6 +5,7 @@ import { ConfigProvider } from "antd";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { antdTheme } from "@repo/ui/theme";
 import { queryClient } from "./lib/queryClient";
+import { GlobalLoadingProvider } from "./components/GlobalLoadingOverlay";
 import "@repo/ui/styles.css";
 import "./index.css";
 import App from "./App";
@@ -17,9 +18,11 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <ConfigProvider theme={antdTheme}>
       <QueryClientProvider client={queryClient}>
-        <BrowserRouter basename="/dashboard">
-          <App />
-        </BrowserRouter>
+        <GlobalLoadingProvider>
+          <BrowserRouter basename="/dashboard">
+            <App />
+          </BrowserRouter>
+        </GlobalLoadingProvider>
       </QueryClientProvider>
     </ConfigProvider>
   </React.StrictMode>

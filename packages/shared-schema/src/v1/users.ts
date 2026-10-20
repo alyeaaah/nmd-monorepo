@@ -142,6 +142,13 @@ export const staffRoleOptionDtoSchema = z.object({
   isSystem: z.boolean(),
 });
 
+export const hardDeleteUserResponseSchema = dataResponseSchema(
+  z.object({
+    id: z.string().uuid(),
+    deleted: z.literal(true),
+  }),
+);
+
 export const usersApi = makeApi([
   {
     method: "get",
@@ -175,6 +182,12 @@ export const usersApi = makeApi([
       { name: "body", type: "Body", schema: updateStaffRequestSchema },
     ],
     response: dataResponseSchema(staffUserDtoSchema),
+  },
+  {
+    method: "delete",
+    path: "/api/v1/admin/staff/:id/hard-delete",
+    alias: "hardDeleteUser",
+    response: hardDeleteUserResponseSchema,
   },
   {
     method: "delete",

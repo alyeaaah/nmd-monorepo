@@ -19,7 +19,15 @@ function validationError(res: Response, issues: unknown) {
 
 function handleAuthError(err: unknown, next: NextFunction, res: Response) {
   if (err instanceof AuthError) {
-    return res.status(err.statusCode).json({ error: err.message });
+    if (err.retryAfterSeconds !== undefined) {
+      res.setHeader("Retry-After", String(err.retryAfterSeconds));
+    }
+    return res.status(err.statusCode).json({
+      error: err.message,
+      ...(err.retryAfterSeconds !== undefined
+        ? { retryAfterSeconds: err.retryAfterSeconds }
+        : {}),
+    });
   }
 
   return next(err);

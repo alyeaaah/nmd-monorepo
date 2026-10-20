@@ -3,29 +3,11 @@ import type {
   SubmitHcpProfileRequest,
 } from "@repo/shared-schema";
 import { prisma } from "../../../config/prisma";
+import type { Prisma } from "../../../generated/prisma/client";
 
-type UserWithHcpProfile = Awaited<
-  ReturnType<typeof prisma.user.findUnique>
-> & {
-  hcpProfile?: {
-    id: string;
-    userId: string;
-    professionalTitle: string;
-    specialists: string[];
-    licenseNumber: string;
-    phone: string | null;
-    institution: string;
-    country: string;
-    fullAddress: string | null;
-    verificationStatus: string;
-    submittedAt: Date;
-    verifiedAt: Date | null;
-    rejectedAt: Date | null;
-    rejectionReason: string | null;
-    createdAt: Date;
-    updatedAt: Date;
-  } | null;
-};
+type UserWithProfile = Prisma.UserGetPayload<{
+  include: { profile: true };
+}>;
 
 function status(value: string | null | undefined): HcpProfileDto["verificationStatus"] {
   if (value === "pending" || value === "verified" || value === "rejected") {
@@ -34,14 +16,14 @@ function status(value: string | null | undefined): HcpProfileDto["verificationSt
   return "not_submitted";
 }
 
-export function toHcpProfileDto(user: UserWithHcpProfile): HcpProfileDto {
-  const profile = user?.hcpProfile;
+export function toHcpProfileDto(user: UserWithProfile): HcpProfileDto {
+  const profile = user.profile?.hasHcpProfile ? user.profile : null;
 
   return {
     id: profile?.id ?? null,
-    userId: user?.id ?? "",
-    fullName: user?.name ?? "",
-    email: user?.email ?? "",
+    userId: user.id,
+    fullName: user.name,
+    email: user.email,
     professionalTitle:
       (profile?.professionalTitle as HcpProfileDto["professionalTitle"]) ?? null,
     specialists: profile?.specialists ?? [],
@@ -51,12 +33,12 @@ export function toHcpProfileDto(user: UserWithHcpProfile): HcpProfileDto {
     country: profile?.country ?? null,
     fullAddress: profile?.fullAddress ?? null,
     verificationStatus: status(profile?.verificationStatus),
-    submittedAt: profile?.submittedAt.toISOString() ?? null,
+    submittedAt: profile?.submittedAt?.toISOString() ?? null,
     verifiedAt: profile?.verifiedAt?.toISOString() ?? null,
     rejectedAt: profile?.rejectedAt?.toISOString() ?? null,
     rejectionReason: profile?.rejectionReason ?? null,
-    createdAt: profile?.createdAt.toISOString() ?? null,
-    updatedAt: profile?.updatedAt.toISOString() ?? null,
+    createdAt: profile?.hcpCreatedAt?.toISOString() ?? null,
+    updatedAt: profile?.hcpUpdatedAt?.toISOString() ?? null,
   };
 }
 
@@ -73,7 +55,7 @@ export const hcpProfileService = {
   async get(userId: string) {
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      include: { hcpProfile: true },
+      include: { profile: true },
     });
     if (!user) throw new HcpProfileServiceError(404, "User not found");
 
@@ -83,20 +65,22 @@ export const hcpProfileService = {
   async submit(userId: string, input: SubmitHcpProfileRequest) {
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      include: { hcpProfile: true },
+      include: { profile: true },
     });
     if (!user) throw new HcpProfileServiceError(404, "User not found");
-    if (user.hcpProfile?.verificationStatus === "verified") {
+    if (user.profile?.hasHcpProfile && user.profile.verificationStatus === "verified") {
       throw new HcpProfileServiceError(
         409,
         "Verified professional profiles cannot be resubmitted.",
       );
     }
 
-    const profile = await prisma.hcpProfile.upsert({
+    const now = new Date();
+    const profile = await prisma.userProfile.upsert({
       where: { userId },
       create: {
         userId,
+        hasHcpProfile: true,
         professionalTitle: input.professionalTitle,
         specialists:
           input.professionalTitle === "Doctor" ? input.specialists : [],
@@ -106,10 +90,14 @@ export const hcpProfileService = {
         country: input.country,
         fullAddress: input.fullAddress ?? null,
         verificationStatus: "pending",
+        submittedAt: now,
         consentedToVerify: input.consentedToVerify,
         acceptedPrivacyNotice: input.acceptedPrivacyNotice,
+        hcpCreatedAt: now,
+        hcpUpdatedAt: now,
       },
       update: {
+        hasHcpProfile: true,
         professionalTitle: input.professionalTitle,
         specialists:
           input.professionalTitle === "Doctor" ? input.specialists : [],
@@ -119,15 +107,16 @@ export const hcpProfileService = {
         country: input.country,
         fullAddress: input.fullAddress ?? null,
         verificationStatus: "pending",
-        submittedAt: new Date(),
+        submittedAt: now,
         rejectedAt: null,
         rejectionReason: null,
         consentedToVerify: input.consentedToVerify,
         acceptedPrivacyNotice: input.acceptedPrivacyNotice,
-        updatedAt: new Date(),
+        hcpCreatedAt: user.profile?.hcpCreatedAt ?? now,
+        hcpUpdatedAt: now,
       },
     });
 
-    return toHcpProfileDto({ ...user, hcpProfile: profile });
+    return toHcpProfileDto({ ...user, profile });
   },
 };

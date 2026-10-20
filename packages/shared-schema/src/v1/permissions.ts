@@ -4,106 +4,151 @@ import { dataResponseSchema } from "../common";
 
 const permissionResources = {
   dashboard: {
+    parentGroup: "administrator-dashboard",
     label: "Dashboard",
     grouping: "Dashboard",
     displayOrder: 10,
     actions: ["view"] as const
   },
   cms_staff: {
+    parentGroup: "administrator-dashboard",
     label: "CMS Staff",
     grouping: "Admin Management",
     displayOrder: 20,
     actions: ["view", "create", "update", "delete"] as const
   },
   roles: {
+    parentGroup: "administrator-dashboard",
     label: "Role Management",
     grouping: "Admin Management",
     displayOrder: 30,
     actions: ["view", "create", "update", "delete"] as const
   },
   hcp_requests: {
+    parentGroup: "administrator-dashboard",
     label: "HCP Access Request",
     grouping: "HCP Access Request",
     displayOrder: 40,
     actions: ["view", "update"] as const
   },
   safety_side_effects: {
+    parentGroup: "administrator-dashboard",
     label: "Side Effect",
     grouping: "Safety Report",
     displayOrder: 50,
     actions: ["view", "update"] as const
   },
   safety_quality_issues: {
+    parentGroup: "administrator-dashboard",
     label: "Quality Issue",
     grouping: "Safety Report",
     displayOrder: 60,
     actions: ["view", "update"] as const
   },
   safety_medical_information: {
+    parentGroup: "administrator-dashboard",
     label: "Request Medical Information",
     grouping: "Safety Report",
     displayOrder: 70,
     actions: ["view", "update"] as const
   },
   spaces: {
+    parentGroup: "hcp-dashboard",
     label: "Spaces",
     grouping: "Spaces",
     displayOrder: 80,
     actions: ["view", "update"] as const
   },
   ai_assistant: {
+    parentGroup: "hcp-dashboard",
     label: "AI Assistant",
     grouping: "AI Assistant",
     displayOrder: 90,
     actions: ["view", "update"] as const
   },
   products: {
+    parentGroup: "administrator-dashboard",
     label: "Product",
     grouping: "Product Management",
     displayOrder: 100,
     actions: ["view", "create", "update", "delete"] as const
   },
   product_categories: {
+    parentGroup: "administrator-dashboard",
     label: "Category",
     grouping: "Product Management",
     displayOrder: 110,
     actions: ["view", "create", "update", "delete"] as const
   },
   news: {
+    parentGroup: "administrator-dashboard",
     label: "News & Insight",
     grouping: "News & Insight",
     displayOrder: 120,
     actions: ["view", "create", "update", "delete"] as const
   },
   news_categories: {
+    parentGroup: "administrator-dashboard",
     label: "Category",
     grouping: "News & Insight",
     displayOrder: 130,
     actions: ["view", "create", "update", "delete"] as const
   },
   journals: {
+    parentGroup: "administrator-dashboard",
     label: "Journal",
     grouping: "Journal Library",
     displayOrder: 140,
     actions: ["view", "create", "update", "delete"] as const
   },
   journal_categories: {
+    parentGroup: "administrator-dashboard",
     label: "Category",
     grouping: "Journal Library",
     displayOrder: 150,
     actions: ["view", "create", "update", "delete"] as const
   },
   premium_content: {
+    parentGroup: "administrator-dashboard",
     label: "Premium content",
     grouping: "Premium content",
     displayOrder: 160,
     actions: ["view", "create", "update", "delete"] as const
   },
   premium_content_categories: {
+    parentGroup: "administrator-dashboard",
     label: "Category",
     grouping: "Premium content",
     displayOrder: 170,
     actions: ["view", "create", "update", "delete"] as const
+  },
+  hcp_dashboard: {
+    parentGroup: "hcp-dashboard",
+    label: "Overview",
+    grouping: "HCP Access",
+    displayOrder: 180,
+    actions: ["view"] as const
+  },
+  hcp_journals: {
+    parentGroup: "hcp-dashboard",
+    label: "Journal library",
+    grouping: "HCP Access",
+    displayOrder: 190,
+    actions: ["view"] as const
+  },
+  hcp_premium_content: {
+    parentGroup: "hcp-dashboard",
+    label: "Premium content",
+    grouping: "HCP Access",
+    displayOrder: 200,
+    actions: ["view"] as const
+  },
+  hcp_profile: {
+    parentGroup: "hcp-dashboard",
+    label: "Profile",
+    grouping: "HCP Access",
+    displayOrder: 210,
+    actions: ["view", "update"] as const
   }
 } as const;
 
@@ -119,6 +164,7 @@ export type PermissionCode = {
 type PermissionCatalogue = {
   [TResource in PermissionResource]: {
     resource: TResource;
+    parentGroup: (typeof permissionResources)[TResource]["parentGroup"];
     label: (typeof permissionResources)[TResource]["label"];
     grouping: (typeof permissionResources)[TResource]["grouping"];
     displayOrder: (typeof permissionResources)[TResource]["displayOrder"];
@@ -242,6 +288,26 @@ export const permissionCatalogue: PermissionCatalogue = {
       "premium_content_categories.update",
       "premium_content_categories.delete"
     ]
+  },
+  hcp_dashboard: {
+    ...permissionResources.hcp_dashboard,
+    resource: "hcp_dashboard",
+    codes: ["hcp_dashboard.view"]
+  },
+  hcp_journals: {
+    ...permissionResources.hcp_journals,
+    resource: "hcp_journals",
+    codes: ["hcp_journals.view"]
+  },
+  hcp_premium_content: {
+    ...permissionResources.hcp_premium_content,
+    resource: "hcp_premium_content",
+    codes: ["hcp_premium_content.view"]
+  },
+  hcp_profile: {
+    ...permissionResources.hcp_profile,
+    resource: "hcp_profile",
+    codes: ["hcp_profile.view", "hcp_profile.update"]
   }
 };
 
@@ -255,6 +321,7 @@ export const permissionCodeSchema = z.enum(
 
 export const permissionCatalogueItemSchema = z.object({
   resource: z.string(),
+  parentGroup: z.enum(["administrator-dashboard", "hcp-dashboard"]),
   label: z.string(),
   grouping: z.string(),
   displayOrder: z.number().int(),

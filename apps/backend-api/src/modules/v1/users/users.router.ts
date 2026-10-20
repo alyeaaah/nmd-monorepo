@@ -1,6 +1,7 @@
 import { Router, Request, Response, NextFunction } from "express";
 import { z } from "zod";
 import { requirePermissions } from "../../../middlewares/require-auth";
+import { requireSuperAdmin } from "../../../middlewares/require-admin";
 import { toUserDto, UserServiceError, usersService } from "./users.service";
 import {
   createUserSchema,
@@ -12,6 +13,7 @@ import {
 } from "./users.schema";
 
 export const usersRouter = Router();
+export const hardDeleteUsersRouter = Router();
 const userIdSchema = z.string().uuid();
 
 function validationError(res: Response, issues: unknown) {
@@ -158,6 +160,32 @@ usersRouter.patch(
         req.authContext,
       );
       return res.json({ data: toUserDto(updatedUser) });
+    } catch (err) {
+      return handleUserServiceError(err, res, next);
+    }
+  },
+);
+
+hardDeleteUsersRouter.delete(
+  "/:id/hard-delete",
+  requirePermissions("cms_staff.delete"),
+  requireSuperAdmin,
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsedId = userIdSchema.safeParse(req.params.id);
+      if (!parsedId.success) return validationError(res, parsedId.error.issues);
+
+      if (!req.authContext) {
+        return res
+          .status(401)
+          .json({ error: "Invalid or missing bearer token" });
+      }
+
+      const result = await usersService.hardDelete(
+        parsedId.data,
+        req.authContext,
+      );
+      return res.json({ data: result });
     } catch (err) {
       return handleUserServiceError(err, res, next);
     }

@@ -10,6 +10,8 @@ import {
   permissionCodes,
 } from "@repo/shared-schema";
 import type { Role } from "../src/generated/prisma/client";
+import { resolveAuthContextForUserId } from "../src/middlewares/require-auth";
+import { DEFAULT_HCP_PERMISSIONS } from "../src/modules/v1/roles/roles.service";
 
 const roleWithPermissions = {
   rolePermissions: true,
@@ -66,7 +68,7 @@ test(
       const suffix = randomUUID().slice(0, 8);
       const adminRole = await loadRole("admin");
       const superAdminRole = await loadRoleWithPermissions("superadmin");
-      const defaultRole = await loadRole("user");
+      const defaultRole = await loadRole("hcp_access");
       const viewerRole = await fixtureRole(`viewer_${suffix}`, [
         "products.view",
       ]);
@@ -106,6 +108,64 @@ test(
       const { token: noGrantToken } = await fixtureUser([defaultRole]);
 
       await t.test(
+        "only superadmin can hard delete a user and all account profiles",
+        async () => {
+          const { user: target } = await fixtureUser([defaultRole]);
+          await prisma.userProfile.update({
+            where: { userId: target.id },
+            data: {
+              hasHcpProfile: true,
+              professionalTitle: "Doctor",
+              specialists: ["General Practice"],
+              licenseNumber: `TEST-${target.id}`,
+              institution: "Test Institution",
+              country: "Nigeria",
+              consentedToVerify: true,
+              acceptedPrivacyNotice: true,
+              verificationStatus: "pending",
+              submittedAt: new Date(),
+              hcpCreatedAt: new Date(),
+              hcpUpdatedAt: new Date(),
+            },
+          });
+
+          assert.equal(
+            (
+              await request(
+                `/api/v1/admin/staff/${target.id}/hard-delete`,
+                adminTokenA,
+                "DELETE",
+              )
+            ).status,
+            403,
+          );
+
+          const deleted = await request(
+            `/api/v1/admin/staff/${target.id}/hard-delete`,
+            superAdminActorToken,
+            "DELETE",
+          );
+          assert.equal(deleted.status, 200);
+          assert.deepEqual(deleted.body.data, {
+            id: target.id,
+            deleted: true,
+          });
+          assert.equal(
+            await prisma.user.count({ where: { id: target.id } }),
+            0,
+          );
+          assert.equal(
+            await prisma.userProfile.count({ where: { userId: target.id } }),
+            0,
+          );
+          assert.equal(
+            await prisma.userRole.count({ where: { userId: target.id } }),
+            0,
+          );
+        },
+      );
+
+      await t.test(
         "database catalogue equals shared keys and rejects invalid assignments",
         async () => {
           const rows = await prisma.$queryRaw<{ code: string }[]>`
@@ -115,7 +175,7 @@ test(
             rows.map((row) => row.code),
             [...permissionCodes].sort(),
           );
-          assert.equal(permissionCodes.length, 53);
+          assert.equal(permissionCodes.length, 58);
           assert.equal(superAdminRole.isSystem, true);
           assert.equal(superAdminRole.isActive, true);
           assert.deepEqual(
@@ -172,7 +232,7 @@ test(
       );
 
       await t.test(
-        "missing/invalid identities fail closed; public registration has no grants",
+        "missing identities fail closed and new public users receive only HCP access",
         async () => {
           assert.equal((await request("/api/v1/users")).status, 401);
           assert.equal(
@@ -183,28 +243,22 @@ test(
             (await request("/api/v1/users", viewerToken)).status,
             403,
           );
-          const registered = await request(
-            "/api/v1/auth/register",
-            undefined,
-            "POST",
-            {
-              name: "Registration Fixture",
+          const publicUser = await prisma.user.create({
+            data: {
               email: `${randomUUID()}@example.invalid`,
-              password: randomUUID(),
+              name: "Registration Fixture",
+              authProvider: "credentials",
+              roles: { create: { roleId: defaultRole.id } },
             },
+          });
+          const context = await resolveAuthContextForUserId(publicUser.id);
+          assert.deepEqual(context?.roleNames, ["hcp_access"]);
+          assert.deepEqual(
+            context?.permissions,
+            [...DEFAULT_HCP_PERMISSIONS].sort(),
           );
-          assert.equal(registered.status, 201);
-          assert.deepEqual(registered.body.data.user.roles, ["user"]);
-          assert.deepEqual(registered.body.data.user.permissions, []);
-          assert.equal(
-            (
-              await request(
-                "/api/v1/admin/products",
-                registered.body.data.token,
-              )
-            ).status,
-            403,
-          );
+          assert.equal(context?.user.profile, null);
+          assert.equal(context?.permissions.includes("products.view"), false);
         },
       );
 
@@ -527,7 +581,7 @@ test(
                 adminTokenA,
                 "PUT",
                 {
-                  roles: ["user", "superadmin"],
+                  roles: ["hcp_access", "superadmin"],
                 },
               )
             ).status,
@@ -582,7 +636,7 @@ test(
                 superAdminToken,
                 "PUT",
                 {
-                  roles: ["user", "superadmin"],
+                  roles: ["hcp_access", "superadmin"],
                 },
               )
             ).status,
@@ -595,7 +649,7 @@ test(
                 superAdminToken,
                 "PUT",
                 {
-                  roles: ["user"],
+                  roles: ["hcp_access"],
                 },
               )
             ).status,
@@ -619,7 +673,7 @@ test(
                 superAdminToken,
                 "PUT",
                 {
-                  roles: ["user"],
+                  roles: ["hcp_access"],
                 },
               )
             ).status,
@@ -632,7 +686,7 @@ test(
                 superAdminToken,
                 "PUT",
                 {
-                  roles: ["user"],
+                  roles: ["hcp_access"],
                 },
               )
             ).status,
@@ -656,7 +710,7 @@ test(
                 adminTokenA,
                 "PUT",
                 {
-                  roles: ["user"],
+                  roles: ["hcp_access"],
                 },
               )
             ).status,
@@ -672,13 +726,13 @@ test(
               `/api/v1/users/${adminA.id}/roles`,
               superAdminActorToken,
               "PUT",
-              { roles: ["user"] },
+              { roles: ["hcp_access"] },
             ),
             request(
               `/api/v1/users/${adminB.id}/roles`,
               superAdminActorToken,
               "PUT",
-              { roles: ["user"] },
+              { roles: ["hcp_access"] },
             ),
           ]);
           assert.deepEqual(
@@ -689,9 +743,10 @@ test(
           SELECT COUNT(*)::int AS count
          FROM user_roles ur
          JOIN roles r ON r.id = ur.role_id
-         JOIN staff_profiles sp ON sp.user_id = ur.user_id
+         JOIN user_profiles sp ON sp.user_id = ur.user_id
          WHERE r.name = 'admin'
            AND sp.is_enabled = TRUE
+           AND sp.has_staff_profile = TRUE
            AND sp.onboarding_state = 'active'
            AND sp.removed_at IS NULL
         `;

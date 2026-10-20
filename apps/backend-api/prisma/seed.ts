@@ -23,6 +23,11 @@ const permissions = [
   ["spaces.update", "spaces", "update"],
   ["ai_assistant.view", "ai_assistant", "view"],
   ["ai_assistant.update", "ai_assistant", "update"],
+  ["hcp_dashboard.view", "hcp_dashboard", "view"],
+  ["hcp_journals.view", "hcp_journals", "view"],
+  ["hcp_premium_content.view", "hcp_premium_content", "view"],
+  ["hcp_profile.view", "hcp_profile", "view"],
+  ["hcp_profile.update", "hcp_profile", "update"],
   ["products.view", "products", "view"],
   ["products.create", "products", "create"],
   ["products.update", "products", "update"],
@@ -47,6 +52,14 @@ const permissions = [
   ["journal_categories.create", "journal_categories", "create"],
   ["journal_categories.update", "journal_categories", "update"],
   ["journal_categories.delete", "journal_categories", "delete"],
+  ["premium_content.view", "premium_content", "view"],
+  ["premium_content.create", "premium_content", "create"],
+  ["premium_content.update", "premium_content", "update"],
+  ["premium_content.delete", "premium_content", "delete"],
+  ["premium_content_categories.view", "premium_content_categories", "view"],
+  ["premium_content_categories.create", "premium_content_categories", "create"],
+  ["premium_content_categories.update", "premium_content_categories", "update"],
+  ["premium_content_categories.delete", "premium_content_categories", "delete"],
 ] as const;
 
 const superadminId = "7b6a2483-fb7a-4e2a-b3c9-78e4a5d99e57";
@@ -62,7 +75,7 @@ async function main() {
     await client.query("BEGIN");
     await client.query(`
       INSERT INTO "roles" ("name", "label", "is_active", "is_system")
-      VALUES ('admin', 'Admin', TRUE, TRUE), ('user', 'User', TRUE, TRUE)
+      VALUES ('admin', 'Admin', TRUE, TRUE), ('hcp_access', 'HCP Access', TRUE, TRUE)
       ON CONFLICT ("name") DO UPDATE SET "is_system" = TRUE
     `);
 
@@ -94,6 +107,24 @@ async function main() {
       FROM "roles"
       CROSS JOIN "permissions"
       WHERE "roles"."name" IN ('admin', 'superadmin')
+      ON CONFLICT ("role_id", "permission_code") DO NOTHING
+    `);
+
+    await client.query(`
+      INSERT INTO "role_permissions" ("role_id", "permission_code")
+      SELECT "roles"."id", "permissions"."code"
+      FROM "roles"
+      CROSS JOIN "permissions"
+      WHERE "roles"."name" = 'hcp_access'
+        AND "permissions"."code" IN (
+          'hcp_dashboard.view',
+          'hcp_journals.view',
+          'hcp_premium_content.view',
+          'hcp_profile.view',
+          'hcp_profile.update',
+          'spaces.view',
+          'ai_assistant.view'
+        )
       ON CONFLICT ("role_id", "permission_code") DO NOTHING
     `);
 

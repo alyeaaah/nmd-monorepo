@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
 import { submitHcpProfileRequestSchema } from "@repo/shared-schema";
-import { requireAuth } from "../../../middlewares/require-auth";
+import { requirePermissions } from "../../../middlewares/require-auth";
 import {
   HcpProfileServiceError,
   hcpProfileService,
@@ -31,7 +31,7 @@ function handleHcpProfileError(
 
 hcpProfileRouter.get(
   "/",
-  requireAuth,
+  requirePermissions("hcp_profile.view"),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const userId = currentUserId(req);
@@ -47,7 +47,7 @@ hcpProfileRouter.get(
 
 hcpProfileRouter.put(
   "/",
-  requireAuth,
+  requirePermissions("hcp_profile.update"),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const userId = currentUserId(req);

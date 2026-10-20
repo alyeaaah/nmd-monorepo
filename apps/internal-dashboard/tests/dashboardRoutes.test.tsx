@@ -48,7 +48,7 @@ test("all matrix destinations are distinct and dashboard paths are basename-rela
     dashboardRouteItems.some(
       (route) =>
         route.path === "/hcp/premium-content" &&
-        route.permission === "premium_content.view",
+        route.permission === "hcp_premium_content.view",
     ),
   );
 });
@@ -134,9 +134,10 @@ test("management menus require write access beyond view permission", () => {
 test("HCP Access menu exposes view-only portal items separately from management", () => {
   const hcpSections = visibleDashboardSidebarSections(
     can(
-      "dashboard.view",
-      "journals.view",
-      "premium_content.view",
+      "hcp_dashboard.view",
+      "hcp_journals.view",
+      "hcp_premium_content.view",
+      "hcp_profile.view",
       "spaces.view",
       "ai_assistant.view",
     ),
@@ -176,7 +177,11 @@ test("default navigation follows visible sidebar order and no grants return no a
   );
   assert.equal(
     firstAccessibleDashboardPath(
-      can("dashboard.view", "journals.view", "premium_content.view"),
+      can(
+        "hcp_dashboard.view",
+        "hcp_journals.view",
+        "hcp_premium_content.view",
+      ),
     ),
     "/hcp/overview",
   );

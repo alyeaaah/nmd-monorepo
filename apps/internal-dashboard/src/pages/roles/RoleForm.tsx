@@ -380,6 +380,7 @@ function PermissionMatrix({
   items: Array<{
     resource: string;
     label: string;
+    parentGroup: "administrator-dashboard" | "hcp-dashboard";
     grouping: string;
     displayOrder: number;
     actions: Array<"view" | "create" | "update" | "delete">;
@@ -387,36 +388,45 @@ function PermissionMatrix({
   }>;
 }) {
   const groupedItems = useMemo(() => {
-    const groups = new Map<string, typeof items>();
+    const groups = new Map<string, Map<string, typeof items>>();
     [...items]
       .sort((a, b) => a.displayOrder - b.displayOrder)
       .forEach((item) => {
-        const current = groups.get(item.grouping) ?? [];
+        const parent = groups.get(item.parentGroup) ?? new Map<string, typeof items>();
+        const current = parent.get(item.grouping) ?? [];
         current.push(item);
-        groups.set(item.grouping, current);
+        parent.set(item.grouping, current);
+        groups.set(item.parentGroup, parent);
       });
     return [...groups.entries()];
   }, [items]);
 
   return (
     <div className="grid gap-6">
-      {groupedItems.map(([grouping, resources]) => (
-        <div key={grouping} className="grid gap-2">
-          <Text strong className="!text-[#b72b27]">
-            {grouping}
+      {groupedItems.map(([parentGroup, groups]) => (
+        <div key={parentGroup} className="grid gap-4">
+          <Text strong className="!text-base !capitalize !text-[#092a40]">
+            {parentGroup.replace("-", " ")}
           </Text>
-          <div className="overflow-x-auto">
-            <div className="min-w-[720px]">
-              {resources.map((resource) => (
-                <PermissionRow
-                  key={resource.resource}
-                  actorPermissions={actorPermissions}
-                  disabled={disabled}
-                  resource={resource}
-                />
-              ))}
+          {[...groups.entries()].map(([grouping, resources]) => (
+            <div key={grouping} className="grid gap-2">
+              <Text strong className="!text-[#b72b27]">
+                {grouping}
+              </Text>
+              <div className="overflow-x-auto">
+                <div className="min-w-[720px]">
+                  {resources.map((resource) => (
+                    <PermissionRow
+                      key={resource.resource}
+                      actorPermissions={actorPermissions}
+                      disabled={disabled}
+                      resource={resource}
+                    />
+                  ))}
+                </div>
+              </div>
             </div>
-          </div>
+          ))}
         </div>
       ))}
     </div>

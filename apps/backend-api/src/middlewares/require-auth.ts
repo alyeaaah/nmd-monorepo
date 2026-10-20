@@ -1,10 +1,14 @@
 import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
 import { env } from "../config/env";
-import { permissionCodeSchema, type PermissionCode } from "@repo/shared-schema";
+import {
+  permissionCatalogue,
+  permissionCodeSchema,
+  type PermissionCode,
+} from "@repo/shared-schema";
 import { prisma } from "../config/prisma";
 import {
-  type StaffProfileModel,
+  type UserProfileModel,
   type UserWithAuth,
   userAuthInclude,
   userRoles,
@@ -24,10 +28,11 @@ declare global {
   }
 }
 
-function hasEligibleStaffProfile(profile?: StaffProfileModel | null) {
+function hasEligibleStaffProfile(profile?: UserProfileModel | null) {
   return (
     !!profile &&
-    profile.isEnabled &&
+    profile.hasStaffProfile &&
+    profile.isEnabled === true &&
     profile.onboardingState === "active" &&
     !profile.removedAt
   );
@@ -83,19 +88,21 @@ export async function resolveAuthContextForUserId(
     include: userAuthInclude,
   });
   if (!user) return null;
-console.log("UUSERRR-----", user.roles?.[0]?.role?.rolePermissions);
 
-  const eligibleForStaffGrants = hasEligibleStaffProfile(user.staffProfile);
-  console.log("eligibleForStaffGrants", eligibleForStaffGrants, user.staffProfile);
-  const activeRoles = eligibleForStaffGrants
-    ? userRoles(user).filter((role) => role.isActive)
-    : [];
+  const eligibleForStaffGrants = hasEligibleStaffProfile(user.profile);
+  const activeRoles = userRoles(user).filter((role) => role.isActive);
   const permissions = knownPermissionCodes(
     activeRoles.flatMap(
       (role) =>
         role.rolePermissions?.map((grant) => grant.permissionCode) ?? [],
     ),
-  );
+  ).filter((permission) => {
+    const [resource] = permission.split(".") as [keyof typeof permissionCatalogue];
+    return (
+      permissionCatalogue[resource].parentGroup === "hcp-dashboard" ||
+      eligibleForStaffGrants
+    );
+  });
 
   return {
     user,

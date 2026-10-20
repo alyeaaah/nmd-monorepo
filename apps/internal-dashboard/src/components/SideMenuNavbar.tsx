@@ -3,17 +3,20 @@ import { LogoutOutlined } from "@ant-design/icons";
 import { Button, Menu, type MenuProps } from "antd";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuthSession } from "../hooks/useAuth";
+import { useHcpRequestCounter } from "../hooks/hcp-requests";
 import {
   dashboardRoutes,
   dashboardSidebarSections,
   sidebarPathForLocation,
-  visibleDashboardSidebarSections
+  visibleDashboardSidebarSections,
 } from "../routes/dashboardRoutes";
 import { publicLoginUrl } from "../lib/authRedirect";
 
 type MenuItem = Required<MenuProps>["items"][number];
 
-const routeByPath = new Map(dashboardRoutes.map((route) => [route.path, route]));
+const routeByPath = new Map(
+  dashboardRoutes.map((route) => [route.path, route]),
+);
 
 /**
  * SideMenuNavbar is intentionally app-local (apps/internal-dashboard), not
@@ -28,6 +31,9 @@ export function SideMenuNavbar({ onNavigate }: SideMenuNavbarProps = {}) {
   const location = useLocation();
   const navigate = useNavigate();
   const { can, isLoading, signOut } = useAuthSession();
+  const canViewHcpRequests = can("hcp_requests.view");
+  const hcpRequestCounter = useHcpRequestCounter(canViewHcpRequests);
+  const pendingHcpRequests = hcpRequestCounter.data?.data.pending ?? 0;
   const [expandedKeys, setExpandedKeys] = useState<string[]>([]);
   const activeSidebarPath = sidebarPathForLocation(location.pathname);
   const activeParentKeys = useMemo(
@@ -35,10 +41,12 @@ export function SideMenuNavbar({ onNavigate }: SideMenuNavbarProps = {}) {
       dashboardSidebarSections.flatMap((section) =>
         section.nodes.flatMap((node) => {
           if (node.type !== "parent") return [];
-          return node.children.some((child) => child.path === activeSidebarPath) ? [node.key] : [];
-        })
+          return node.children.some((child) => child.path === activeSidebarPath)
+            ? [node.key]
+            : [];
+        }),
       ),
-    [activeSidebarPath]
+    [activeSidebarPath],
   );
   const openKeys = [...new Set([...expandedKeys, ...activeParentKeys])];
 
@@ -54,16 +62,33 @@ export function SideMenuNavbar({ onNavigate }: SideMenuNavbarProps = {}) {
                 {
                   key: route.path,
                   icon: route.icon,
-                  label: node.label ?? route.label
-                }
+                  label: (
+                    <span className="flex min-w-0 items-center justify-between gap-2">
+                      <span className="min-w-0">
+                        {node.label ?? route.label}
+                      </span>
+                      {route.path === "/hcp-requests" &&
+                      pendingHcpRequests > 0 ? (
+                        <span
+                          className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-[#b92b26] px-1.5 font-sans text-[11px] font-semibold leading-none text-white"
+                          aria-label={`${pendingHcpRequests} pending HCP access requests`}
+                        >
+                          {pendingHcpRequests > 99 ? "99+" : pendingHcpRequests}
+                        </span>
+                      ) : null}
+                    </span>
+                  ),
+                },
               ];
             }
 
-            const visibleChildren = node.children.flatMap((child): MenuItem[] => {
-              const route = routeByPath.get(child.path);
-              if (!route || !can(route.permission)) return [];
-              return [{ key: route.path, label: child.label ?? route.label }];
-            });
+            const visibleChildren = node.children.flatMap(
+              (child): MenuItem[] => {
+                const route = routeByPath.get(child.path);
+                if (!route || !can(route.permission)) return [];
+                return [{ key: route.path, label: child.label ?? route.label }];
+              },
+            );
 
             if (visibleChildren.length === 0) return [];
 
@@ -72,8 +97,8 @@ export function SideMenuNavbar({ onNavigate }: SideMenuNavbarProps = {}) {
                 key: node.key,
                 icon: node.icon,
                 label: node.label,
-                children: visibleChildren
-              }
+                children: visibleChildren,
+              },
             ];
           });
 
@@ -83,7 +108,7 @@ export function SideMenuNavbar({ onNavigate }: SideMenuNavbarProps = {}) {
             key: section.title,
             label: section.title,
             type: "group" as const,
-            children
+            children,
           };
         })
         .filter(Boolean);

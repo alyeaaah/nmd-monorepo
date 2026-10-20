@@ -1,6 +1,7 @@
 @baseUrl = http://localhost:4000
 @userId =
-@authToken =
+@hardDeleteUserId = ab167d11-0599-4eb2-9f57-aa8f34e6eac8
+@authToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6Im1vY2hhbWFkemF1LmxhQGdtYWlsLmNvbSIsIm5hbWUiOiJaYXUiLCJpYXQiOjE3OTI0NDY5OTUsImV4cCI6MTc5MzA1MTc5NSwic3ViIjoiNDE0MDkxZjEtM2VlZi00ZGY1LWIyYWUtNWI5Njk1MDkwOWEyIn0.rRxzQNZmnBsUCWYIDowEg2PcEw-8dLEyGlX7F2tLuZA
 
 ### List staff
 GET {{baseUrl}}/api/v1/admin/staff?q=demo&status=Waiting&role=user&page=1&pageSize=20
@@ -58,3 +59,7 @@ Authorization: Bearer {{authToken}}
 {
   "reason": "No longer needs dashboard access"
 }
+
+### Permanently delete user account and related profiles (superadmin only)
+DELETE {{baseUrl}}/api/v1/admin/staff/{{hardDeleteUserId}}/hard-delete
+Authorization: Bearer {{authToken}}

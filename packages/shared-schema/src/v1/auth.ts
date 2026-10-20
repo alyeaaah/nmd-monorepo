@@ -89,6 +89,7 @@ export const forgotPasswordResponseDtoSchema = z.object({
 
 export const authMessageResponseDtoSchema = z.object({
   message: z.string(),
+  retryAfterSeconds: z.number().int().nonnegative().optional(),
 });
 
 export const staffInvitationResponseDtoSchema = z.object({

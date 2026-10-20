@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SearchOutlined } from "@ant-design/icons";
+import { startNavigationProgress } from "@/components/NavigationProgress";
 
 type NewsSearchBoxProps = {
   defaultValue?: string;
@@ -33,6 +34,7 @@ export function NewsSearchBox({
       const suffix = query.toString();
       if (suffix === searchParams.toString()) return;
 
+      startNavigationProgress();
       startTransition(() => {
         router.push(suffix ? `/news?${suffix}` : "/news");
       });

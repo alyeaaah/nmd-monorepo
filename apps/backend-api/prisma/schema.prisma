@@ -78,79 +78,73 @@ enum safety_medical_status_enum {
 }
 
 model User {
-  id                     String                            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  email                  String                            @unique(map: "IDX_users_email") @db.VarChar(255)
-  name                   String                            @db.VarChar(255)
-  avatarUrl              String?                           @map("avatarUrl") @db.VarChar(512)
-  passwordHash           String?                           @map("passwordHash") @db.VarChar(255)
-  authProvider           String                            @default("credentials") @map("authProvider") @db.VarChar(32)
-  googleId               String?                           @map("googleId") @db.VarChar(255)
-  passwordResetTokenHash String?                           @map("passwordResetTokenHash") @db.VarChar(255)
-  passwordResetExpiresAt DateTime?                         @map("passwordResetExpiresAt") @db.Timestamp(6)
-  emailVerificationTokenHash String?                       @map("emailVerificationTokenHash") @db.VarChar(255)
-  emailVerificationExpiresAt DateTime?                     @map("emailVerificationExpiresAt") @db.Timestamp(6)
-  emailVerifiedAt        DateTime?                         @map("emailVerifiedAt") @db.Timestamp(6)
-  createdAt              DateTime                          @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt              DateTime                          @default(now()) @map("updated_at") @db.Timestamp(6)
-  roles                  UserRole[]
-  staffProfile           StaffProfile?
-  hcpProfile             HcpProfile?
-  bookmarks              Bookmark[]
-  safetyReportLogs       SafetyReportLog[]
-  safetyMedicalMessages  SafetyReportMedicalConversation[]
+  id                                 String                            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email                              String                            @unique(map: "IDX_users_email") @db.VarChar(255)
+  name                               String                            @db.VarChar(255)
+  avatarUrl                          String?                           @map("avatarUrl") @db.VarChar(512)
+  passwordHash                       String?                           @map("passwordHash") @db.VarChar(255)
+  authProvider                       String                            @default("credentials") @map("authProvider") @db.VarChar(32)
+  googleId                           String?                           @map("googleId") @db.VarChar(255)
+  passwordResetTokenHash             String?                           @map("passwordResetTokenHash") @db.VarChar(255)
+  passwordResetExpiresAt             DateTime?                         @map("passwordResetExpiresAt") @db.Timestamp(6)
+  emailVerificationTokenHash         String?                           @map("emailVerificationTokenHash") @db.VarChar(255)
+  emailVerificationExpiresAt         DateTime?                         @map("emailVerificationExpiresAt") @db.Timestamp(6)
+  emailVerificationResendCount       Int                               @default(0) @map("emailVerificationResendCount")
+  emailVerificationResendAvailableAt DateTime?                         @map("emailVerificationResendAvailableAt") @db.Timestamp(6)
+  emailVerifiedAt                    DateTime?                         @map("emailVerifiedAt") @db.Timestamp(6)
+  createdAt                          DateTime                          @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt                          DateTime                          @default(now()) @map("updated_at") @db.Timestamp(6)
+  roles                              UserRole[]
+  profile                            UserProfile?
+  bookmarks                          Bookmark[]
+  safetyReportLogs                   SafetyReportLog[]
+  safetyMedicalMessages              SafetyReportMedicalConversation[]
 
   @@index([googleId], map: "IDX_users_google_id")
   @@index([emailVerificationTokenHash], map: "IDX_users_email_verification_token_hash")
   @@map("users")
 }
 
-model StaffProfile {
-  id                   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId               String    @unique(map: "UQ_staff_profiles_user_id") @map("user_id") @db.Uuid
-  phone                String?   @db.VarChar(32)
-  isEnabled            Boolean   @default(true) @map("is_enabled")
-  onboardingState      String    @default("waiting") @map("onboarding_state") @db.VarChar(16)
-  invitedAt            DateTime? @map("invited_at") @db.Timestamp(6)
-  invitationTokenHash  String?   @map("invitation_token_hash") @db.VarChar(64)
-  invitationExpiresAt  DateTime? @map("invitation_expires_at") @db.Timestamp(6)
-  invitationConsumedAt DateTime? @map("invitation_consumed_at") @db.Timestamp(6)
-  acceptedAt           DateTime? @map("accepted_at") @db.Timestamp(6)
-  disabledAt           DateTime? @map("disabled_at") @db.Timestamp(6)
-  removedAt            DateTime? @map("removed_at") @db.Timestamp(6)
-  removalReason        String?   @map("removal_reason")
-  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt            DateTime  @default(now()) @map("updated_at") @db.Timestamp(6)
-  user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade, map: "FK_staff_profiles_user_id")
-
-  @@index([userId], map: "IDX_staff_profiles_user_id")
-  @@index([onboardingState], map: "IDX_staff_profiles_onboarding_state")
-  @@index([invitationTokenHash], map: "IDX_staff_profiles_invitation_token_hash")
-  @@map("staff_profiles")
-}
-
-model HcpProfile {
+model UserProfile {
   id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId                String    @unique(map: "UQ_hcp_profiles_user_id") @map("user_id") @db.Uuid
-  professionalTitle     String    @map("professional_title") @db.VarChar(64)
-  specialists           String[]  @default([]) @db.Text
-  licenseNumber         String    @map("license_number") @db.VarChar(120)
+  userId                String    @unique(map: "UQ_user_profiles_user_id") @map("user_id") @db.Uuid
+  hasStaffProfile       Boolean   @default(false) @map("has_staff_profile")
   phone                 String?   @db.VarChar(64)
-  institution           String    @db.VarChar(255)
-  country               String    @db.VarChar(120)
+  isEnabled             Boolean?  @map("is_enabled")
+  onboardingState       String?   @map("onboarding_state") @db.VarChar(16)
+  invitedAt             DateTime? @map("invited_at") @db.Timestamp(6)
+  invitationTokenHash   String?   @map("invitation_token_hash") @db.VarChar(64)
+  invitationExpiresAt   DateTime? @map("invitation_expires_at") @db.Timestamp(6)
+  invitationConsumedAt  DateTime? @map("invitation_consumed_at") @db.Timestamp(6)
+  acceptedAt            DateTime? @map("accepted_at") @db.Timestamp(6)
+  disabledAt            DateTime? @map("disabled_at") @db.Timestamp(6)
+  removedAt             DateTime? @map("removed_at") @db.Timestamp(6)
+  removalReason         String?   @map("removal_reason")
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt             DateTime  @default(now()) @map("updated_at") @db.Timestamp(6)
+  hasHcpProfile         Boolean   @default(false) @map("has_hcp_profile")
+  professionalTitle     String?   @map("professional_title") @db.VarChar(64)
+  specialists           String[]  @default([]) @db.Text
+  licenseNumber         String?   @map("license_number") @db.VarChar(120)
+  institution           String?   @db.VarChar(255)
+  country               String?   @db.VarChar(120)
   fullAddress           String?   @map("full_address")
-  verificationStatus    String    @default("pending") @map("verification_status") @db.VarChar(24)
-  submittedAt           DateTime  @default(now()) @map("submitted_at") @db.Timestamp(6)
+  verificationStatus    String?   @map("verification_status") @db.VarChar(24)
+  submittedAt           DateTime? @map("submitted_at") @db.Timestamp(6)
   verifiedAt            DateTime? @map("verified_at") @db.Timestamp(6)
   rejectedAt            DateTime? @map("rejected_at") @db.Timestamp(6)
   rejectionReason       String?   @map("rejection_reason")
-  consentedToVerify     Boolean   @default(false) @map("consented_to_verify")
-  acceptedPrivacyNotice Boolean   @default(false) @map("accepted_privacy_notice")
-  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt             DateTime  @default(now()) @map("updated_at") @db.Timestamp(6)
-  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade, map: "FK_hcp_profiles_user_id")
+  consentedToVerify     Boolean?  @map("consented_to_verify")
+  acceptedPrivacyNotice Boolean?  @map("accepted_privacy_notice")
+  hcpCreatedAt          DateTime? @map("hcp_created_at") @db.Timestamp(6)
+  hcpUpdatedAt          DateTime? @map("hcp_updated_at") @db.Timestamp(6)
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade, map: "FK_user_profiles_user_id")
 
-  @@index([verificationStatus], map: "IDX_hcp_profiles_verification_status")
-  @@map("hcp_profiles")
+  @@index([userId], map: "IDX_user_profiles_user_id")
+  @@index([onboardingState], map: "IDX_user_profiles_onboarding_state")
+  @@index([invitationTokenHash], map: "IDX_user_profiles_invitation_token_hash")
+  @@index([verificationStatus], map: "IDX_user_profiles_verification_status")
+  @@map("user_profiles")
 }
 
 model Role {

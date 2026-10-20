@@ -28,7 +28,7 @@ function handleJournalError(err: unknown, res: Response, next: NextFunction) {
 
 hcpJournalsRouter.get(
   "/",
-  requirePermissions("journals.view"),
+  requirePermissions("hcp_journals.view"),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const parsed = hcpJournalListQuerySchema.safeParse(req.query);
@@ -54,7 +54,7 @@ hcpJournalsRouter.get(
 
 hcpJournalsRouter.get(
   "/:id",
-  requirePermissions("journals.view"),
+  requirePermissions("hcp_journals.view"),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const id = req.params.id;
