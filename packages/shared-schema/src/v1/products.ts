@@ -203,6 +203,22 @@ export const productListResponseSchema = z.object({
   }),
 });
 
+export const openProductListQuerySchema = productListQuerySchema.pick({
+  page: true,
+  pageSize: true,
+  q: true,
+  categoryId: true,
+});
+
+export const openProductListResponseSchema = z.object({
+  data: z.array(productDtoSchema),
+  meta: z.object({
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+    total: z.number().int().min(0),
+  }),
+});
+
 export const productsApi = makeApi([
   {
     method: "get",
@@ -280,6 +296,18 @@ export const publicProductsApi = makeApi([
   },
 ]);
 
+export const openProductsApi = makeApi([
+  {
+    method: "get",
+    path: "/api/v1/open/products",
+    alias: "listOpenProducts",
+    parameters: [
+      { name: "query", type: "Query", schema: openProductListQuerySchema },
+    ],
+    response: openProductListResponseSchema,
+  },
+]);
+
 export type CreateProductRequest = z.infer<typeof createProductRequestSchema>;
 export type UpdateProductRequest = z.infer<typeof updateProductRequestSchema>;
 export type PublishProductRequest = z.infer<typeof publishProductRequestSchema>;
@@ -289,6 +317,7 @@ export type AttachProductImageRequest = z.infer<
 export type ProductDto = z.infer<typeof productDtoSchema>;
 export type ProductListItemDto = z.infer<typeof productListItemDtoSchema>;
 export type ProductListQuery = z.infer<typeof productListQuerySchema>;
+export type OpenProductListQuery = z.infer<typeof openProductListQuerySchema>;
 export type ProductDosageDto = z.infer<typeof productDosageDtoSchema>;
 export type ProductImageDto = z.infer<typeof productImageDtoSchema>;
 export type ProductWarningDto = z.infer<typeof productWarningDtoSchema>;

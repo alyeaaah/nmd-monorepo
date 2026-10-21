@@ -1,0 +1,12 @@
+@baseUrl = http://localhost:4000
+@accessToken = replace-with-login-access-token
+
+### Full published product collection for authorized external services
+GET {{baseUrl}}/api/v1/open/products?page=1&pageSize=20
+Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+### Search and category filter
+GET {{baseUrl}}/api/v1/open/products?q=tablet&categoryId=1&page=1&pageSize=20
+Accept: application/json
+Authorization: Bearer {{accessToken}}

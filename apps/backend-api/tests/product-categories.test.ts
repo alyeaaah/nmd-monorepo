@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  openProductListQuerySchema,
+  openProductsApi,
   productDtoSchema,
   productListQuerySchema,
   publicProductCategoriesApi,
@@ -84,6 +86,32 @@ test("public product endpoints use the public v1 prefix", () => {
     categoryId: "12",
     page: 2,
     pageSize: 8,
+  });
+});
+
+test("open product list exposes a GET collection with safe filters", () => {
+  const endpoint = openProductsApi.find(
+    (item) => item.alias === "listOpenProducts",
+  );
+  assert.ok(endpoint);
+  assert.equal(endpoint.method, "get");
+  assert.equal(endpoint.path, "/api/v1/open/products");
+  assert.deepEqual(
+    openProductListQuerySchema.parse({
+      q: " pain ",
+      categoryId: "12",
+      page: "2",
+      pageSize: "10",
+    }),
+    { q: "pain", categoryId: "12", page: 2, pageSize: 10 },
+  );
+  assert.equal(
+    openProductListQuerySchema.safeParse({ isActive: false }).success,
+    true,
+  );
+  assert.deepEqual(openProductListQuerySchema.parse({ isActive: false }), {
+    page: 1,
+    pageSize: 20,
   });
 });
 

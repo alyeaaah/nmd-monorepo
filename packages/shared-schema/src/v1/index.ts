@@ -28,7 +28,7 @@ export { newsCategoriesApi, publicNewsCategoriesApi } from "./news-categories";
 export { newsApi, publicNewsApi } from "./news";
 export { journalApi } from "./journals";
 export { journalCategoryApi } from "./journal-categories";
-export { productsApi, publicProductsApi } from "./products";
+export { openProductsApi, productsApi, publicProductsApi } from "./products";
 export { premiumContentApi } from "./premium-contents";
 export { bookmarkApi } from "./bookmarks";
 export { hcpProfileApi } from "./hcp-profile";
