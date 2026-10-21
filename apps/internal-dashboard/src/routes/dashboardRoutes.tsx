@@ -57,6 +57,11 @@ import { HcpJournalLibraryPage } from "../pages/hcp-journals/HcpJournalLibraryPa
 import { HcpJournalDetailPage } from "../pages/hcp-journals/HcpJournalDetailPage";
 import { HcpRequestListPage } from "../pages/hcp-requests/HcpRequestListPage";
 import { HcpRequestDetailPage } from "../pages/hcp-requests/HcpRequestDetailPage";
+import { HcpSpacesPage } from "../pages/hcp-spaces/HcpSpacesPage";
+import { SpaceListPage } from "../pages/spaces/SpaceListPage";
+import { SpaceFormPage } from "../pages/spaces/SpaceFormPage";
+import { SpaceDetailPage } from "../pages/spaces/SpaceDetailPage";
+import { SpaceRequestDetailPage } from "../pages/spaces/SpaceRequestDetailPage";
 import { dashboardChildRouteItems } from "./dashboardRouteRegistry";
 
 export type DashboardRouteGroup =
@@ -161,10 +166,7 @@ export const dashboardRoutes = [
     permission: "spaces.view",
     icon: <AppstoreOutlined />,
     group: "HCP Access",
-    element: blankPage(
-      "Spaces",
-      "HCP community and collaboration spaces will appear here.",
-    ),
+    element: <HcpSpacesPage />,
   },
   {
     path: "/hcp/dexan-ai",
@@ -243,15 +245,12 @@ export const dashboardRoutes = [
   },
   {
     path: "/spaces",
-    label: "Spaces",
-    title: "Spaces",
-    permission: "spaces.view",
+    label: "Space Management",
+    title: "Space Management",
+    permission: "space_management.view",
     icon: <AppstoreOutlined />,
     group: "Spaces",
-    element: blankPage(
-      "Spaces",
-      "Workspace and community management will appear here.",
-    ),
+    element: <SpaceListPage />,
   },
   {
     path: "/ai-assistant",
@@ -334,6 +333,10 @@ const childRouteElements: Record<
   (typeof dashboardChildRouteItems)[number]["path"],
   ReactNode
 > = {
+  "/spaces/create": <SpaceFormPage mode="create" />,
+  "/spaces/:id/edit": <SpaceFormPage mode="edit" />,
+  "/spaces/:id/requests/:membershipId": <SpaceRequestDetailPage />,
+  "/spaces/:id": <SpaceDetailPage />,
   "/hcp-requests/:id": <HcpRequestDetailPage />,
   "/users/create": <StaffCreatePage />,
   "/users/:id/edit": <StaffEditPage />,
@@ -419,7 +422,13 @@ export const dashboardSidebarSections: SidebarSection[] = [
           { type: "leaf", path: "/safety/medical-information" },
         ],
       },
-      { type: "leaf", path: "/spaces" },
+      {
+        type: "parent",
+        key: "spaces-management",
+        label: "Spaces",
+        icon: routeByPath.get("/spaces")?.icon,
+        children: [{ type: "leaf", path: "/spaces" }],
+      },
       { type: "leaf", path: "/ai-assistant" },
     ],
   },

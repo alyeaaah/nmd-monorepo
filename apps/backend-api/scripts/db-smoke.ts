@@ -36,6 +36,8 @@ const EXPECTED_TABLES = [
   "products",
   "role_permissions",
   "roles",
+  "spaces",
+  "space_memberships",
   "user_profiles",
   "users",
 ];

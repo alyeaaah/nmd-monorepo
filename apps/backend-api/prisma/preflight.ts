@@ -10,6 +10,8 @@ const expectedTables = new Set([
   "products",
   "role_permissions",
   "roles",
+  "spaces",
+  "space_memberships",
   "user_profiles",
   "typeorm_migrations",
   "user_roles",
@@ -18,7 +20,8 @@ const expectedTables = new Set([
 
 async function main() {
   const connectionString = process.env.DIRECT_URL;
-  if (!connectionString) throw new Error("DIRECT_URL is required for preflight");
+  if (!connectionString)
+    throw new Error("DIRECT_URL is required for preflight");
 
   const client = new Client({ connectionString });
   await client.connect();

@@ -141,9 +141,9 @@ export const dashboardRouteItems = [
   },
   {
     path: "/spaces",
-    label: "Spaces",
-    title: "Spaces",
-    permission: "spaces.view",
+    label: "Space Management",
+    title: "Space Management",
+    permission: "space_management.view",
     group: "Spaces",
   },
   {
@@ -205,6 +205,30 @@ export const dashboardRouteItems = [
 ] as const satisfies readonly DashboardRouteItem[];
 
 export const dashboardChildRouteItems = [
+  {
+    path: "/spaces/create",
+    parentPath: "/spaces",
+    title: "Add Space",
+    permissions: ["space_management.view", "space_management.create"],
+  },
+  {
+    path: "/spaces/:id/edit",
+    parentPath: "/spaces",
+    title: "Edit Space",
+    permissions: ["space_management.view", "space_management.update"],
+  },
+  {
+    path: "/spaces/:id/requests/:membershipId",
+    parentPath: "/spaces",
+    title: "Join Request Detail",
+    permissions: ["space_management.view", "space_members.view"],
+  },
+  {
+    path: "/spaces/:id",
+    parentPath: "/spaces",
+    title: "Space Detail",
+    permissions: ["space_management.view"],
+  },
   {
     path: "/hcp-requests/:id",
     parentPath: "/hcp-requests",
@@ -408,7 +432,12 @@ export const dashboardSidebarSections: SidebarSection[] = [
           { type: "leaf", path: "/safety/medical-information" },
         ],
       },
-      { type: "leaf", path: "/spaces" },
+      {
+        type: "parent",
+        key: "spaces-management",
+        label: "Spaces",
+        children: [{ type: "leaf", path: "/spaces" }],
+      },
       { type: "leaf", path: "/ai-assistant" },
     ],
   },

@@ -52,6 +52,29 @@ export async function uploadProductImage(
   return response.data;
 }
 
+export async function uploadSpaceThumbnail(
+  file: File,
+  onProgress?: (percent: number) => void,
+): Promise<{ data: MediaAssetDto }> {
+  const validationError = validateImageFile(file);
+  if (validationError) throw new UploadImageFailure(validationError);
+
+  const formData = new FormData();
+  formData.append("file", file);
+  const response = await MediaApiClient.axios.post<{ data: MediaAssetDto }>(
+    "/api/v1/admin/media/space-thumbnails",
+    formData,
+    {
+      onUploadProgress: (event) => {
+        if (onProgress && event.total) {
+          onProgress(Math.round((event.loaded / event.total) * 100));
+        }
+      },
+    },
+  );
+  return response.data;
+}
+
 export async function uploadMedicalAttachment(
   file: File,
   onProgress?: (percent: number) => void,

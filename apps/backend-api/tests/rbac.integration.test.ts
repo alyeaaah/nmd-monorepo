@@ -175,7 +175,7 @@ test(
             rows.map((row) => row.code),
             [...permissionCodes].sort(),
           );
-          assert.equal(permissionCodes.length, 58);
+          assert.equal(permissionCodes.length, 64);
           assert.equal(superAdminRole.isSystem, true);
           assert.equal(superAdminRole.isActive, true);
           assert.deepEqual(

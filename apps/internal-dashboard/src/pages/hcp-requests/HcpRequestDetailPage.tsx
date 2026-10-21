@@ -41,7 +41,7 @@ export function HcpRequestDetailPage() {
         </Paragraph>
       </div>
 
-      <Card className="!border-0" bodyStyle={{ padding: 12 }}>
+      <Card className="!border-0" styles={{ body: { padding: 12 } }}>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
             <Button

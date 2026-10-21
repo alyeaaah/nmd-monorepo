@@ -27,6 +27,7 @@ export const DEFAULT_HCP_PERMISSIONS = [
   "hcp_profile.view",
   "hcp_profile.update",
   "spaces.view",
+  "spaces.update",
   "ai_assistant.view",
 ] as const satisfies readonly PermissionCode[];
 export const DEFAULT_ROLES = [

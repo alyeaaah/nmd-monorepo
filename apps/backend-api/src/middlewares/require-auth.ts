@@ -97,7 +97,9 @@ export async function resolveAuthContextForUserId(
         role.rolePermissions?.map((grant) => grant.permissionCode) ?? [],
     ),
   ).filter((permission) => {
-    const [resource] = permission.split(".") as [keyof typeof permissionCatalogue];
+    const [resource] = permission.split(".") as [
+      keyof typeof permissionCatalogue,
+    ];
     return (
       permissionCatalogue[resource].parentGroup === "hcp-dashboard" ||
       eligibleForStaffGrants
@@ -175,6 +177,38 @@ export function requirePermissions(...permissions: PermissionCode[]) {
         return res.status(403).json({ error: "Insufficient permissions" });
       }
 
+      return next();
+    } catch (err) {
+      return next(err);
+    }
+  };
+}
+
+export function requireAnyPermissions(...permissions: PermissionCode[]) {
+  const alternatives = permissions.map((permission) =>
+    permissionRequirements([permission]),
+  );
+
+  return async function anyPermissionMiddleware(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ) {
+    try {
+      const context = await resolveAuthContext(req);
+      if (!context) {
+        return res
+          .status(401)
+          .json({ error: "Invalid or missing bearer token" });
+      }
+
+      const grantedPermissions = new Set(context.permissions);
+      const hasAlternative = alternatives.some((required) =>
+        required.every((permission) => grantedPermissions.has(permission)),
+      );
+      if (!hasAlternative) {
+        return res.status(403).json({ error: "Insufficient permissions" });
+      }
       return next();
     } catch (err) {
       return next(err);

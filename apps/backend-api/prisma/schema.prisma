@@ -77,6 +77,31 @@ enum safety_medical_status_enum {
   awaiting_response @map("awaiting-response")
 }
 
+enum space_access_type_enum {
+  OPEN
+  REQUEST_TO_JOIN
+  INVITATION_ONLY
+}
+
+enum space_status_enum {
+  ACTIVE
+  INACTIVE
+}
+
+enum space_membership_source_enum {
+  OPEN_JOIN
+  JOIN_REQUEST
+  INVITATION
+}
+
+enum space_membership_status_enum {
+  PENDING
+  INVITED
+  ACTIVE
+  REJECTED
+  REMOVED
+}
+
 model User {
   id                                 String                            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   email                              String                            @unique(map: "IDX_users_email") @db.VarChar(255)
@@ -99,6 +124,12 @@ model User {
   bookmarks                          Bookmark[]
   safetyReportLogs                   SafetyReportLog[]
   safetyMedicalMessages              SafetyReportMedicalConversation[]
+  spacesCreated                      Space[]                           @relation("SpaceCreatedBy")
+  spacesUpdated                      Space[]                           @relation("SpaceUpdatedBy")
+  spaceMemberships                   SpaceMembership[]
+  spaceInvitationsSent               SpaceMembership[]                 @relation("SpaceMembershipInvitedBy")
+  spaceMembershipsReviewed           SpaceMembership[]                 @relation("SpaceMembershipReviewedBy")
+  spaceMembershipsRemoved            SpaceMembership[]                 @relation("SpaceMembershipRemovedBy")
 
   @@index([googleId], map: "IDX_users_google_id")
   @@index([emailVerificationTokenHash], map: "IDX_users_email_verification_token_hash")
@@ -390,6 +421,64 @@ model Bookmark {
   @@index([createdAt], map: "idx_bookmarks_created_at")
   @@index([deletedAt], map: "idx_bookmarks_deleted_at")
   @@map("bookmarks")
+}
+
+model Space {
+  id                String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name              String                 @db.VarChar(160)
+  slug              String                 @unique(map: "uq_spaces_slug") @db.VarChar(180)
+  description       String
+  thumbnailUrl      String                 @map("thumbnail_url")
+  thumbnailPublicId String?                @map("thumbnail_public_id") @db.VarChar(255)
+  accessType        space_access_type_enum @map("access_type")
+  status            space_status_enum      @default(ACTIVE)
+  createdById       String?                @map("created_by") @db.Uuid
+  updatedById       String?                @map("updated_by") @db.Uuid
+  createdAt         DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime               @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt         DateTime?              @map("deleted_at") @db.Timestamptz(6)
+  createdBy         User?                  @relation("SpaceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy         User?                  @relation("SpaceUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  memberships       SpaceMembership[]
+
+  @@index([status], map: "idx_spaces_status")
+  @@index([accessType], map: "idx_spaces_access_type")
+  @@index([deletedAt], map: "idx_spaces_deleted_at")
+  @@index([createdAt], map: "idx_spaces_created_at")
+  @@map("spaces")
+}
+
+model SpaceMembership {
+  id              String                       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  spaceId         String                       @map("space_id") @db.Uuid
+  userId          String                       @map("user_id") @db.Uuid
+  source          space_membership_source_enum
+  status          space_membership_status_enum
+  requestedAt     DateTime?                    @map("requested_at") @db.Timestamptz(6)
+  invitedAt       DateTime?                    @map("invited_at") @db.Timestamptz(6)
+  invitedById     String?                      @map("invited_by") @db.Uuid
+  joinedAt        DateTime?                    @map("joined_at") @db.Timestamptz(6)
+  reviewedAt      DateTime?                    @map("reviewed_at") @db.Timestamptz(6)
+  reviewedById    String?                      @map("reviewed_by") @db.Uuid
+  rejectionReason String?                      @map("rejection_reason")
+  removedAt       DateTime?                    @map("removed_at") @db.Timestamptz(6)
+  removedById     String?                      @map("removed_by") @db.Uuid
+  removalReason   String?                      @map("removal_reason")
+  createdAt       DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime                     @default(now()) @map("updated_at") @db.Timestamptz(6)
+  space           Space                        @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  user            User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  invitedBy       User?                        @relation("SpaceMembershipInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+  reviewedBy      User?                        @relation("SpaceMembershipReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+  removedBy       User?                        @relation("SpaceMembershipRemovedBy", fields: [removedById], references: [id], onDelete: SetNull)
+
+  @@unique([spaceId, userId], map: "uq_space_memberships_space_user")
+  @@index([spaceId, status], map: "idx_space_memberships_space_status")
+  @@index([userId, status], map: "idx_space_memberships_user_status")
+  @@index([invitedById], map: "idx_space_memberships_invited_by")
+  @@index([reviewedById], map: "idx_space_memberships_reviewed_by")
+  @@index([removedById], map: "idx_space_memberships_removed_by")
+  @@map("space_memberships")
 }
 
 model SafetyReport {

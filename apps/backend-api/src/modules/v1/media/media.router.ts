@@ -1,7 +1,10 @@
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
 import Busboy from "busboy";
-import { requirePermissions } from "../../../middlewares/require-auth";
+import {
+  requireAnyPermissions,
+  requirePermissions,
+} from "../../../middlewares/require-auth";
 import { env } from "../../../config/env";
 import {
   MediaServiceError,
@@ -136,6 +139,26 @@ mediaRouter.post(
 
       const asset = await mediaService.upload(filename || undefined, buffer);
 
+      return res.status(201).json({ data: toMediaAssetDto(asset) });
+    } catch (err) {
+      return handleMediaError(err, res, next);
+    }
+  },
+);
+
+mediaRouter.post(
+  "/space-thumbnails",
+  requireAnyPermissions("space_management.create", "space_management.update"),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { filename, buffer } = await parseSingleFile(
+        req,
+        env.MEDIA_MAX_BYTES,
+      );
+      const asset = await mediaService.uploadImage(
+        filename || undefined,
+        buffer,
+      );
       return res.status(201).json({ data: toMediaAssetDto(asset) });
     } catch (err) {
       return handleMediaError(err, res, next);

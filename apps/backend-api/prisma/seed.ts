@@ -21,6 +21,12 @@ const permissions = [
   ["safety_medical_information.update", "safety_medical_information", "update"],
   ["spaces.view", "spaces", "view"],
   ["spaces.update", "spaces", "update"],
+  ["space_management.view", "space_management", "view"],
+  ["space_management.create", "space_management", "create"],
+  ["space_management.update", "space_management", "update"],
+  ["space_management.delete", "space_management", "delete"],
+  ["space_members.view", "space_members", "view"],
+  ["space_members.update", "space_members", "update"],
   ["ai_assistant.view", "ai_assistant", "view"],
   ["ai_assistant.update", "ai_assistant", "update"],
   ["hcp_dashboard.view", "hcp_dashboard", "view"],
@@ -66,7 +72,8 @@ const superadminId = "7b6a2483-fb7a-4e2a-b3c9-78e4a5d99e57";
 
 async function main() {
   const connectionString = process.env.DIRECT_URL ?? process.env.DATABASE_URL;
-  if (!connectionString) throw new Error("DIRECT_URL or DATABASE_URL is required");
+  if (!connectionString)
+    throw new Error("DIRECT_URL or DATABASE_URL is required");
 
   const client = new Client({ connectionString });
   await client.connect();
@@ -123,6 +130,7 @@ async function main() {
           'hcp_profile.view',
           'hcp_profile.update',
           'spaces.view',
+          'spaces.update',
           'ai_assistant.view'
         )
       ON CONFLICT ("role_id", "permission_code") DO NOTHING

@@ -20,14 +20,13 @@ import { publicNewsRouter } from "./public/news.router";
 import { publicSafetyRouter } from "./public/safety.router";
 import { publicContactRouter } from "./public/contact.router";
 import { rolesRouter } from "./roles/roles.router";
-import {
-  hardDeleteUsersRouter,
-  usersRouter,
-} from "./users/users.router";
+import { hardDeleteUsersRouter, usersRouter } from "./users/users.router";
 import { hcpJournalsRouter } from "./hcp/journals.router";
 import { hcpPremiumContentsRouter } from "./hcp/premium-contents.router";
 import { hcpProfileRouter } from "./hcp/profile.router";
+import { hcpSpacesRouter } from "./hcp/spaces.router";
 import { hcpRequestsRouter } from "./hcp-requests/hcp-requests.router";
+import { spacesRouter } from "./spaces/spaces.router";
 import { bookmarksRouter } from "./bookmarks/bookmarks.router";
 
 export const v1Router = Router();
@@ -46,12 +45,14 @@ v1Router.use("/admin/journals", journalsRouter);
 v1Router.use("/admin/products", productsRouter);
 v1Router.use("/admin/premium-contents", premiumContentsRouter);
 v1Router.use("/admin/hcp-requests", hcpRequestsRouter);
+v1Router.use("/admin/spaces", spacesRouter);
 v1Router.use("/admin/safety/reports", safetyReportsRouter);
 v1Router.use("/admin/safety/medical-information", safetyMedicalRouter);
 v1Router.use("/admin/media", mediaRouter);
 v1Router.use("/hcp/journals", hcpJournalsRouter);
 v1Router.use("/hcp/premium-contents", hcpPremiumContentsRouter);
 v1Router.use("/hcp/profile", hcpProfileRouter);
+v1Router.use("/hcp/spaces", hcpSpacesRouter);
 v1Router.use("/public/product-categories", publicProductCategoriesRouter);
 v1Router.use("/public/products", publicProductsRouter);
 v1Router.use("/public/news-categories", publicNewsCategoriesRouter);
