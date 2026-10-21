@@ -124,6 +124,10 @@ model User {
   bookmarks                          Bookmark[]
   safetyReportLogs                   SafetyReportLog[]
   safetyMedicalMessages              SafetyReportMedicalConversation[]
+  postsCreated                       SpacePost[]                       @relation("PostAuthor")
+  postLikes                          SpacePostLike[]
+  postComments                       SpacePostComment[]                @relation("CommentAuthor")
+  postCommentsDeleted                SpacePostComment[]                @relation("CommentDeletedBy")
   spacesCreated                      Space[]                           @relation("SpaceCreatedBy")
   spacesUpdated                      Space[]                           @relation("SpaceUpdatedBy")
   spaceMemberships                   SpaceMembership[]
@@ -439,6 +443,7 @@ model Space {
   deletedAt         DateTime?              @map("deleted_at") @db.Timestamptz(6)
   createdBy         User?                  @relation("SpaceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   updatedBy         User?                  @relation("SpaceUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  posts             SpacePostSpace[]
   memberships       SpaceMembership[]
 
   @@index([status], map: "idx_spaces_status")
@@ -579,4 +584,87 @@ model ContactSubmission {
   @@index([topic], map: "idx_contact_submissions_topic")
   @@index([createdAt], map: "idx_contact_submissions_created_at")
   @@map("contact-submissions")
+}
+
+enum space_post_attachment_type_enum {
+  IMAGE
+  PDF
+}
+
+model SpacePost {
+  id          String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title       String                @db.VarChar(255)
+  caption     String
+  createdById String?               @map("created_by") @db.Uuid
+  createdAt   DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt   DateTime?             @map("deleted_at") @db.Timestamptz(6)
+  createdBy   User?                 @relation("PostAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+  spaces      SpacePostSpace[]
+  attachments SpacePostAttachment[]
+  likes       SpacePostLike[]
+  comments    SpacePostComment[]
+
+  @@index([deletedAt, createdAt, id], map: "idx_space_posts_feed")
+  @@index([createdById], map: "idx_space_posts_author")
+  @@map("space_posts")
+}
+
+model SpacePostSpace {
+  postId  String    @map("post_id") @db.Uuid
+  spaceId String    @map("space_id") @db.Uuid
+  post    SpacePost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  space   Space     @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+
+  @@id([postId, spaceId])
+  @@index([spaceId, postId], map: "idx_space_post_spaces_space")
+  @@map("space_post_spaces")
+}
+
+model SpacePostAttachment {
+  id        String                          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  postId    String                          @map("post_id") @db.Uuid
+  type      space_post_attachment_type_enum
+  url       String
+  publicId  String?                         @map("public_id") @db.VarChar(255)
+  fileName  String                          @map("file_name")
+  mimeType  String                          @map("mime_type") @db.VarChar(100)
+  sizeBytes Int                             @map("size_bytes")
+  sortOrder Int                             @map("sort_order")
+  createdAt DateTime                        @default(now()) @map("created_at") @db.Timestamptz(6)
+  post      SpacePost                       @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId, sortOrder], map: "idx_space_post_attachments_post")
+  @@map("space_post_attachments")
+}
+
+model SpacePostLike {
+  postId    String    @map("post_id") @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  post      SpacePost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([postId, userId])
+  @@index([userId], map: "idx_space_post_likes_user")
+  @@map("space_post_likes")
+}
+
+model SpacePostComment {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  postId      String    @map("post_id") @db.Uuid
+  userId      String?   @map("user_id") @db.Uuid
+  body        String
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
+  deletedById String?   @map("deleted_by") @db.Uuid
+  post        SpacePost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user        User?     @relation("CommentAuthor", fields: [userId], references: [id], onDelete: SetNull)
+  deletedBy   User?     @relation("CommentDeletedBy", fields: [deletedById], references: [id], onDelete: SetNull)
+
+  @@index([postId, deletedAt, createdAt, id], map: "idx_space_post_comments_post")
+  @@index([userId], map: "idx_space_post_comments_author")
+  @@index([deletedById], map: "idx_space_post_comments_deleted_by")
+  @@map("space_post_comments")
 }

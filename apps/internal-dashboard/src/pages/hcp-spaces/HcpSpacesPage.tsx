@@ -5,19 +5,33 @@ import {
   SearchOutlined,
   TeamOutlined,
 } from "@ant-design/icons";
-import { Alert, Empty, Input, Modal, Pagination, Select, Spin, Tag, Typography, message } from "antd";
+import {
+  Alert,
+  Empty,
+  Input,
+  Modal,
+  Pagination,
+  Select,
+  Spin,
+  Tag,
+  Typography,
+  message,
+} from "antd";
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import type { HcpSpaceListItemDto } from "@repo/shared-schema";
 import { Button } from "@repo/ui";
 import { useHcpSpaceList, useJoinHcpSpace } from "../../hooks/hcp-spaces";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
 import { useAuthSession } from "../../hooks/useAuth";
-import { hcpSpaceListQueryFromSearch, updateHcpSpaceSearch } from "./hcpSpaceHelpers";
+import {
+  hcpSpaceListQueryFromSearch,
+  updateHcpSpaceSearch,
+} from "./hcpSpaceHelpers";
 
 const { Paragraph, Title } = Typography;
 
-function SpaceAction({
+export function SpaceAction({
   space,
   onShowReason,
 }: {
@@ -51,7 +65,11 @@ function SpaceAction({
     );
   }
   if (space.joinStatus === "active") {
-    return <Button className="w-full" variant="success" disabled>Joined</Button>;
+    return (
+      <Button className="w-full" variant="success" disabled>
+        Joined
+      </Button>
+    );
   }
   if (space.joinStatus === "rejected") {
     return (
@@ -79,21 +97,41 @@ function SpaceAction({
 
 function SpaceCard({ space }: { space: HcpSpaceListItemDto }) {
   const [reasonOpen, setReasonOpen] = useState(false);
+  const location = useLocation();
+  const detailPath = `/hcp/spaces/${space.id}?returnTo=${encodeURIComponent(location.pathname + location.search)}`;
   return (
     <article className="flex min-h-[390px] flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
-      <div className="relative aspect-[16/8] overflow-hidden bg-slate-100">
-        <img src={space.thumbnailUrl} alt={space.name} className="h-full w-full object-cover" />
+      <Link
+        to={detailPath}
+        aria-label={`View ${space.name} posts`}
+        className="relative block aspect-[2/1] overflow-hidden bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+      >
+        <img
+          src={space.thumbnailUrl}
+          alt={space.name}
+          className="h-full w-full object-cover"
+        />
         {space.accessType === "open" ? (
-          <Tag color="green" className="!absolute !right-2 !top-2 !m-0">Open Space</Tag>
+          <Tag color="green" className="!absolute !right-2 !top-2 !m-0">
+            Open Space
+          </Tag>
         ) : null}
-      </div>
+      </Link>
       <div className="flex flex-1 flex-col gap-2 p-4">
         <div className="flex items-start justify-between gap-2">
-          <h3 className="m-0 line-clamp-2 font-display text-base font-bold text-slate-900">{space.name}</h3>
-          {space.joinStatus === "rejected" ? <Tag color="red">Request Rejected</Tag> : null}
+          <h3 className="m-0 line-clamp-2 font-display text-base font-bold text-slate-900">
+            <Link to={detailPath} className="text-inherit">
+              {space.name}
+            </Link>
+          </h3>
+          {space.joinStatus === "rejected" ? (
+            <Tag color="red">Request Rejected</Tag>
+          ) : null}
         </div>
-        <p className="m-0 line-clamp-3 min-h-[60px] text-sm leading-5 text-slate-500">{space.description}</p>
-        <div className="mt-auto flex items-center gap-2 text-sm font-medium text-[#b72b25]">
+        <p className="m-0 line-clamp-3 min-h-[60px] text-sm leading-5 text-slate-500">
+          {space.description}
+        </p>
+        <div className="mt-auto flex items-center gap-2 text-sm font-medium text-brand-500">
           <TeamOutlined /> {space.activeMemberCount} Members
         </div>
         <SpaceAction space={space} onShowReason={() => setReasonOpen(true)} />
@@ -102,12 +140,26 @@ function SpaceCard({ space }: { space: HcpSpaceListItemDto }) {
         open={reasonOpen}
         title="Request To Join"
         onCancel={() => setReasonOpen(false)}
-        footer={<Button variant="outline" onClick={() => setReasonOpen(false)}>Close</Button>}
+        footer={
+          <Button variant="outline" onClick={() => setReasonOpen(false)}>
+            Close
+          </Button>
+        }
       >
-        <img src={space.thumbnailUrl} alt="" className="mb-4 aspect-[16/8] w-full rounded-md object-cover" />
+        <img
+          src={space.thumbnailUrl}
+          alt=""
+          className="mb-4 aspect-[16/8] w-full rounded-md object-cover"
+        />
         <h4 className="mb-1 font-display font-bold">{space.name}</h4>
-        <p className="line-clamp-3 text-sm text-slate-500">{space.description}</p>
-        <Alert type="error" showIcon message={space.rejectionReason || "Your request was rejected."} />
+        <p className="line-clamp-3 text-sm text-slate-500">
+          {space.description}
+        </p>
+        <Alert
+          type="error"
+          showIcon
+          message={space.rejectionReason || "Your request was rejected."}
+        />
       </Modal>
     </article>
   );
@@ -125,7 +177,9 @@ export function HcpSpacesPage() {
     const timer = window.setTimeout(() => {
       const q = search.trim();
       if (q === (query.q ?? "")) return;
-      setParams(updateHcpSpaceSearch(params, { q: q || undefined, page: undefined }));
+      setParams(
+        updateHcpSpaceSearch(params, { q: q || undefined, page: undefined }),
+      );
     }, 300);
     return () => window.clearTimeout(timer);
   }, [params, query.q, search, setParams]);
@@ -136,12 +190,20 @@ export function HcpSpacesPage() {
   return (
     <div className="grid gap-5">
       <div>
-        <Title level={2} className="!mb-1 !text-[#06396b]">Spaces</Title>
-        <Paragraph className="!mb-0 text-slate-500">Find and join Spaces that match your medical interests.</Paragraph>
+        <Title level={2} className="!mb-1 !text-navy-500">
+          Spaces
+        </Title>
+        <Paragraph className="!mb-0 text-slate-500">
+          Find and join Spaces that match your medical interests.
+        </Paragraph>
       </div>
       <div className="flex items-center gap-3 rounded-lg bg-white p-3">
-        <Button size="sm" aria-label="Discover spaces"><ArrowLeftOutlined /></Button>
-        <span className="font-display font-bold text-slate-700">Discover Spaces</span>
+        <Button size="sm" aria-label="Discover spaces">
+          <ArrowLeftOutlined />
+        </Button>
+        <span className="font-display font-bold text-slate-700">
+          Discover Spaces
+        </span>
       </div>
       <div className="grid gap-3 rounded-lg border border-slate-200 bg-white p-4 md:grid-cols-[minmax(240px,1fr)_180px_180px]">
         <Input
@@ -159,7 +221,9 @@ export function HcpSpacesPage() {
             { value: "request-to-join", label: "Request to Join" },
             { value: "invitation-only", label: "Invitation Only" },
           ]}
-          onChange={(value) => setFilter({ accessType: value === "all" ? undefined : value })}
+          onChange={(value) =>
+            setFilter({ accessType: value === "all" ? undefined : value })
+          }
         />
         <Select
           value={query.joinStatus ?? "all"}
@@ -171,19 +235,33 @@ export function HcpSpacesPage() {
             { value: "invited", label: "Invited" },
             { value: "rejected", label: "Rejected" },
           ]}
-          onChange={(value) => setFilter({ joinStatus: value === "all" ? undefined : value })}
+          onChange={(value) =>
+            setFilter({ joinStatus: value === "all" ? undefined : value })
+          }
         />
       </div>
 
-      {spaces.error ? <Alert type="error" showIcon message={toDashboardApiError(spaces.error).message} /> : null}
+      {spaces.error ? (
+        <Alert
+          type="error"
+          showIcon
+          message={toDashboardApiError(spaces.error).message}
+        />
+      ) : null}
       {spaces.isLoading && !spaces.data ? (
-        <div className="grid min-h-64 place-items-center"><Spin /></div>
+        <div className="grid min-h-64 place-items-center">
+          <Spin />
+        </div>
       ) : rows.length ? (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-          {rows.map((space) => <SpaceCard key={space.id} space={space} />)}
+          {rows.map((space) => (
+            <SpaceCard key={space.id} space={space} />
+          ))}
         </div>
       ) : (
-        <div className="rounded-lg bg-white py-14"><Empty description="No spaces found" /></div>
+        <div className="rounded-lg bg-white py-14">
+          <Empty description="No spaces found" />
+        </div>
       )}
       {(spaces.data?.meta.total ?? 0) > query.pageSize ? (
         <Pagination
@@ -192,7 +270,9 @@ export function HcpSpacesPage() {
           pageSize={query.pageSize}
           total={spaces.data?.meta.total ?? 0}
           showSizeChanger={false}
-          onChange={(page) => setParams(updateHcpSpaceSearch(params, { page: String(page) }))}
+          onChange={(page) =>
+            setParams(updateHcpSpaceSearch(params, { page: String(page) }))
+          }
         />
       ) : null}
     </div>

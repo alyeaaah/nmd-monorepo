@@ -86,6 +86,32 @@ function joinStatusWhere(
 }
 
 export const hcpSpacesService = {
+  async get(userId: string, spaceId: string) {
+    const space = await prisma.space.findFirst({
+      where: {
+        id: spaceId,
+        status: "ACTIVE",
+        deletedAt: null,
+        OR: [
+          { accessType: { not: "INVITATION_ONLY" } },
+          {
+            memberships: {
+              some: { userId, status: { in: ["INVITED", "ACTIVE"] } },
+            },
+          },
+        ],
+      },
+      include: hcpSpaceInclude(userId),
+    });
+    if (!space) throw new HcpSpaceServiceError(404, "Space not found");
+    const active = space.memberships[0]?.status === "ACTIVE";
+    return {
+      ...toHcpSpaceDto(space),
+      canReadPosts: space.accessType === "OPEN" || active,
+      canInteract: active,
+    };
+  },
+
   async list(userId: string, query: HcpSpaceListQuery) {
     const where: Prisma.SpaceWhereInput = {
       status: "ACTIVE",
@@ -148,18 +174,26 @@ export const hcpSpacesService = {
     if (membership?.status === "REJECTED") {
       throw new HcpSpaceServiceError(409, "Your join request was rejected");
     }
-    if (space.accessType === "INVITATION_ONLY" && membership?.status !== "INVITED") {
+    if (
+      space.accessType === "INVITATION_ONLY" &&
+      membership?.status !== "INVITED"
+    ) {
       throw new HcpSpaceServiceError(403, "This space is invitation only");
     }
 
-    const active = space.accessType === "OPEN" || membership?.status === "INVITED";
+    const active =
+      space.accessType === "OPEN" || membership?.status === "INVITED";
     const now = new Date();
     return prisma.spaceMembership.upsert({
       where: { spaceId_userId: { spaceId, userId } },
       create: {
         spaceId,
         userId,
-        source: active ? (membership?.status === "INVITED" ? "INVITATION" : "OPEN_JOIN") : "JOIN_REQUEST",
+        source: active
+          ? membership?.status === "INVITED"
+            ? "INVITATION"
+            : "OPEN_JOIN"
+          : "JOIN_REQUEST",
         status: active ? "ACTIVE" : "PENDING",
         requestedAt: active ? null : now,
         joinedAt: active ? now : null,

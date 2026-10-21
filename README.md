@@ -25,6 +25,10 @@ packages/
   pagination, lifecycle, draft/publish, MFA, and compatibility rules stay
   consistent.
 
+## API documentation
+
+- [Open product list](docs/open-product-list.md): authenticated published product collection, filters, pagination, full response fields, and errors.
+
 ## Boundary rules (WAJIB dipatuhi)
 
 1. **`packages/ui`** berisi shared frontend-only code: presentational

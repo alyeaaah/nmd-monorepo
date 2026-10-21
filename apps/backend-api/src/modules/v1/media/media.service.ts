@@ -244,11 +244,13 @@ export const mediaService = {
     const publicId = cloudinaryFilename(originalName, format);
     const resourceType: StorageResourceType = "raw";
 
-    return storageAdapter.upload({
+    const asset = await storageAdapter.upload({
       buffer,
       publicId,
       resourceType,
     });
+    // Cloudinary raw uploads may omit format; retain the byte-validated document format.
+    return { ...asset, format };
   },
 
   async destroy(publicId: string): Promise<void> {

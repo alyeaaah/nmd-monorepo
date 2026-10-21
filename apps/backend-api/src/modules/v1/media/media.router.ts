@@ -168,7 +168,7 @@ mediaRouter.post(
 
 mediaRouter.post(
   "/medical-attachments",
-  requirePermissions("safety_medical_information.update"),
+  requireAnyPermissions("safety_medical_information.update", "post_management.create"),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { filename, buffer } = await parseSingleFile(

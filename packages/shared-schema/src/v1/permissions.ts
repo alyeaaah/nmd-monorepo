@@ -66,6 +66,13 @@ const permissionResources = {
     displayOrder: 81,
     actions: ["view", "create", "update", "delete"] as const,
   },
+  post_management: {
+    parentGroup: "administrator-dashboard",
+    label: "Post Management",
+    grouping: "Spaces",
+    displayOrder: 83,
+    actions: ["view", "create", "update", "delete"] as const,
+  },
   space_members: {
     parentGroup: "administrator-dashboard",
     label: "Space Members",
@@ -246,6 +253,16 @@ export const permissionCatalogue: PermissionCatalogue = {
       "space_management.create",
       "space_management.update",
       "space_management.delete",
+    ],
+  },
+  post_management: {
+    ...permissionResources.post_management,
+    resource: "post_management",
+    codes: [
+      "post_management.view",
+      "post_management.create",
+      "post_management.update",
+      "post_management.delete",
     ],
   },
   space_members: {

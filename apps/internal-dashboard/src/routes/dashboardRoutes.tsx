@@ -57,7 +57,9 @@ import { HcpJournalLibraryPage } from "../pages/hcp-journals/HcpJournalLibraryPa
 import { HcpJournalDetailPage } from "../pages/hcp-journals/HcpJournalDetailPage";
 import { HcpRequestListPage } from "../pages/hcp-requests/HcpRequestListPage";
 import { HcpRequestDetailPage } from "../pages/hcp-requests/HcpRequestDetailPage";
+import { HcpSpaceDetailPage } from "../pages/hcp-spaces/HcpSpaceDetailPage";
 import { HcpSpacesPage } from "../pages/hcp-spaces/HcpSpacesPage";
+import { PostManagementPage } from "../pages/posts/PostManagementPage";
 import { SpaceListPage } from "../pages/spaces/SpaceListPage";
 import { SpaceFormPage } from "../pages/spaces/SpaceFormPage";
 import { SpaceDetailPage } from "../pages/spaces/SpaceDetailPage";
@@ -253,6 +255,15 @@ export const dashboardRoutes = [
     element: <SpaceListPage />,
   },
   {
+    path: "/posts",
+    label: "Post Management",
+    title: "Post Management",
+    permission: "post_management.view",
+    icon: <ReadOutlined />,
+    group: "Spaces",
+    element: <PostManagementPage />,
+  },
+  {
     path: "/ai-assistant",
     label: "AI Assistant",
     title: "AI Assistant",
@@ -353,6 +364,7 @@ const childRouteElements: Record<
   "/journals/create": <JournalCreatePage />,
   "/journals/:id/edit": <JournalEditPage />,
   "/hcp/journals/:id": <HcpJournalDetailPage />,
+  "/hcp/spaces/:id": <HcpSpaceDetailPage />,
   "/journal-categories/create": <JournalCategoryCreatePage />,
   "/journal-categories/:id/edit": <JournalCategoryEditPage />,
   "/premium-content/create": <PremiumContentCreatePage />,
@@ -427,7 +439,10 @@ export const dashboardSidebarSections: SidebarSection[] = [
         key: "spaces-management",
         label: "Spaces",
         icon: routeByPath.get("/spaces")?.icon,
-        children: [{ type: "leaf", path: "/spaces" }],
+        children: [
+          { type: "leaf", path: "/spaces" },
+          { type: "leaf", path: "/posts" },
+        ],
       },
       { type: "leaf", path: "/ai-assistant" },
     ],

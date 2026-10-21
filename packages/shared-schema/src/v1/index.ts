@@ -37,3 +37,7 @@ export { spacesApi } from "./spaces";
 export { mediaApi } from "./media";
 export { publicSafetyApi, safetyMedicalApi, safetyReportsApi } from "./safety";
 export { publicContactApi } from "./contact";
+
+export * from "./posts";
+
+export * from "./hcp-space-posts";

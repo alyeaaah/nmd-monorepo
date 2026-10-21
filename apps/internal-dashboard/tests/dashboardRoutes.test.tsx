@@ -15,14 +15,14 @@ const can =
     grants.includes(permission);
 
 test("all matrix destinations are distinct and dashboard paths are basename-relative", () => {
-  assert.equal(dashboardRouteItems.length, 22);
+  assert.equal(dashboardRouteItems.length, 23);
   assert.equal(
     new Set(dashboardRouteItems.map((route) => route.path)).size,
-    22,
+    23,
   );
   assert.equal(
     new Set(dashboardRouteItems.map((route) => route.title)).size,
-    22,
+    23,
   );
   assert.ok(
     dashboardRouteItems.every((route) => !route.path.startsWith("/dashboard")),
@@ -187,4 +187,10 @@ test("default navigation follows visible sidebar order and no grants return no a
   );
   assert.equal(firstAccessibleDashboardPath(can()), null);
   assert.deepEqual(visibleDashboardSidebarSections(can()), []);
+});
+
+test("HCP space detail keeps Spaces selected and only requires HCP view access", () => {
+  const route = dashboardChildRouteItems.find((item) => item.path === "/hcp/spaces/:id");
+  assert.deepEqual(route?.permissions, ["spaces.view"]);
+  assert.equal(sidebarPathForLocation("/hcp/spaces/13061e87-5fe0-48b8-84e4-3bf8a53d51a7"), "/hcp/spaces");
 });

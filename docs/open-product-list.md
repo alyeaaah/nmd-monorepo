@@ -1,0 +1,181 @@
+# Open product list API
+
+Returns a paginated collection of active, published products with full product details, including category, dosage entries, images, and warnings.
+
+```http
+GET /api/v1/open/products
+Accept: application/json
+Authorization: Bearer <access-token>
+```
+
+The `open` path requires authentication. The token must belong to a user with the effective `products.view` permission. Permissions follow the existing staff eligibility and active-role rules. Use the access token issued by the existing authentication flow; this endpoint does not define a separate API-key mechanism.
+
+The default local backend origin is `http://localhost:4000`. Replace it with the deployed API origin when integrating.
+
+## Query parameters
+
+All parameters are optional. Send query parameters directly in the URL; there is no request body.
+
+| Parameter    | Type              | Default | Behavior                                                                                                                                                                    |
+| ------------ | ----------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `page`       | Integer           | `1`     | Page number, starting at 1. Must be at least 1.                                                                                                                             |
+| `pageSize`   | Integer           | `20`    | Products per page. Allowed range: 1–100.                                                                                                                                    |
+| `q`          | String            | Omitted | Case-insensitive substring search across product `name`, `indication`, and `composition`. Leading/trailing whitespace is trimmed; the result must contain 1–128 characters. |
+| `categoryId` | Numeric ID string | Omitted | Exact product category ID, for example `"1"`. Must contain digits only.                                                                                                     |
+
+Search and category filters are combined: a result must satisfy both when both are supplied. Omit `q` to disable search; `q=` or whitespace-only search is invalid. Search does not directly match `dosageForm` or category names.
+
+The service always restricts products to:
+
+- `isActive: true`
+- `publicationStatus: "PUBLISHED"`
+- `deletedAt: null`
+
+`isActive` and `publicationStatus` are not supported filters for this endpoint; passing them does not override these restrictions. Product category status is not an additional visibility filter.
+
+Results are ordered by `publishedAt` descending, then `createdAt` descending, then product ID descending. Images and warnings are each ordered by `sortOrder` ascending.
+
+## Request examples
+
+Default listing:
+
+```sh
+curl 'http://localhost:4000/api/v1/open/products' \
+  --header 'Accept: application/json' \
+  --header "Authorization: Bearer ${ACCESS_TOKEN}"
+```
+
+Search within a category and request the second page:
+
+```sh
+curl --get 'http://localhost:4000/api/v1/open/products' \
+  --header 'Accept: application/json' \
+  --header "Authorization: Bearer ${ACCESS_TOKEN}" \
+  --data-urlencode 'q=example tablet' \
+  --data-urlencode 'categoryId=1' \
+  --data-urlencode 'page=2' \
+  --data-urlencode 'pageSize=10'
+```
+
+Set `ACCESS_TOKEN` to your issued access token before running these examples. Existing REST Client requests are available in [products.http](../apps/backend-api/src/modules/v1/open/products.http).
+
+## Success response
+
+**Status:** `200 OK` · **Content-Type:** `application/json`
+
+Illustrative response; product text and identifiers below are sample data:
+
+```json
+{
+  "data": [
+    {
+      "id": "42",
+      "categoryId": "1",
+      "category": {
+        "id": "1",
+        "name": "Example category",
+        "description": "Sample category description",
+        "status": true,
+        "createdAt": "2026-10-01T08:00:00.000Z",
+        "updatedAt": "2026-10-01T08:00:00.000Z",
+        "deletedAt": null
+      },
+      "name": "Example Tablet",
+      "dosageForm": "tablet",
+      "isActive": true,
+      "publicationStatus": "PUBLISHED",
+      "publishedAt": "2026-10-20T08:00:00.000Z",
+      "indication": "Sample indication content",
+      "composition": "Sample composition content",
+      "package": "Sample package description",
+      "flavour": null,
+      "atcClassification": "EXAMPLE",
+      "dosages": [
+        {
+          "id": "22a7b8ea-ae8b-4ab3-9403-1bd69992e5ca",
+          "labelTitle": "Example dosage label",
+          "description": "Sample dosage content"
+        }
+      ],
+      "images": [
+        {
+          "id": "101",
+          "imageUrl": "https://example.com/products/example-tablet.png",
+          "publicId": "products/example-tablet",
+          "isPrimary": true,
+          "sortOrder": 0,
+          "createdAt": "2026-10-01T08:00:00.000Z"
+        }
+      ],
+      "warnings": [
+        {
+          "id": "201",
+          "labelTitle": "Example warning label",
+          "status": "CONSULT_DOCTOR",
+          "description": "Sample warning content",
+          "sortOrder": 0,
+          "createdAt": "2026-10-01T08:00:00.000Z"
+        }
+      ],
+      "createdAt": "2026-10-01T08:00:00.000Z",
+      "updatedAt": "2026-10-20T08:00:00.000Z",
+      "deletedAt": null
+    }
+  ],
+  "meta": {
+    "page": 1,
+    "pageSize": 20,
+    "total": 1
+  }
+}
+```
+
+### Product fields
+
+All fields are present in each returned product; fields marked nullable can contain `null`.
+
+| Field                                                                  | Type                           | Description                                                                                                                                                                                       |
+| ---------------------------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                                                                   | String                         | Product ID. Numeric database IDs are serialized as strings.                                                                                                                                       |
+| `categoryId`                                                           | String or null                 | Assigned category ID.                                                                                                                                                                             |
+| `category`                                                             | Object or null                 | Category with `id`, `name`, nullable `description`, boolean `status`, `createdAt`, `updatedAt`, and nullable `deletedAt`.                                                                         |
+| `name`                                                                 | String                         | Product name.                                                                                                                                                                                     |
+| `dosageForm`                                                           | `"tablet"`, `"syrup"`, or null | Dosage form.                                                                                                                                                                                      |
+| `isActive`                                                             | Boolean                        | Always `true` for this endpoint.                                                                                                                                                                  |
+| `publicationStatus`                                                    | String                         | Always `"PUBLISHED"` for this endpoint.                                                                                                                                                           |
+| `publishedAt`                                                          | ISO 8601 string or null        | Publication timestamp.                                                                                                                                                                            |
+| `indication`, `composition`, `package`, `flavour`, `atcClassification` | String or null                 | Product information.                                                                                                                                                                              |
+| `dosages`                                                              | Array                          | Entries with UUID `id`, nullable `labelTitle`, and nullable `description`.                                                                                                                        |
+| `images`                                                               | Array                          | Entries with string `id`, nullable `imageUrl` and `publicId`, boolean `isPrimary`, numeric `sortOrder`, and `createdAt`.                                                                          |
+| `warnings`                                                             | Array                          | Entries with string `id`, nullable `labelTitle`, nullable `description`, nullable `status`, numeric `sortOrder`, and `createdAt`. A non-null status is `"CONSULT_DOCTOR"` or `"NOT_RECOMMENDED"`. |
+| `createdAt`, `updatedAt`                                               | ISO 8601 string                | Product creation and last-update timestamps.                                                                                                                                                      |
+| `deletedAt`                                                            | Null                           | Deleted products are excluded.                                                                                                                                                                    |
+
+Related collections can be empty. Treat IDs as strings rather than converting database IDs to JavaScript numbers. Timestamp fields use ISO 8601 strings, for example `2026-10-20T08:00:00.000Z`.
+
+### Pagination
+
+| Field           | Meaning                                                                       |
+| --------------- | ----------------------------------------------------------------------------- |
+| `meta.page`     | Requested page.                                                               |
+| `meta.pageSize` | Requested page size, or its default.                                          |
+| `meta.total`    | Total matching products across all pages, after visibility and query filters. |
+
+Calculate page count as `Math.ceil(meta.total / meta.pageSize)`. There is no next-page cursor. If no products match, the response is `200` with `data: []` and `meta.total: 0`. A page beyond the last page also returns `data: []`, retaining the actual matching total and requested pagination values.
+
+## Errors
+
+| Status | Meaning                                                                                             | Response                                            |
+| ------ | --------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `400`  | Query validation failed, such as `page=0`, `pageSize=101`, blank `q`, or a nonnumeric `categoryId`. | `{ "error": "Validation failed", "issues": [...] }` |
+| `401`  | Missing, invalid, or expired bearer token, or token subject cannot be resolved.                     | `{ "error": "Invalid or missing bearer token" }`    |
+| `403`  | Authenticated user lacks effective `products.view`.                                                 | `{ "error": "Insufficient permissions" }`           |
+| `500`  | Unexpected server or database error.                                                                | `{ "error": "<error message>" }`                    |
+
+The `issues` array on a `400` response contains the Zod validation issue details, including the affected parameter path and validation message. An empty collection is a successful response, not a `404`.
+
+## Source contracts
+
+- [Route and permission check](../apps/backend-api/src/modules/v1/open/products.router.ts)
+- [Filtering, ordering, pagination, and DTO mapping](../apps/backend-api/src/modules/v1/open/products.service.ts)
+- [Shared request/response schemas](../packages/shared-schema/src/v1/products.ts): `openProductListQuerySchema`, `openProductListResponseSchema`, and `productDtoSchema`.

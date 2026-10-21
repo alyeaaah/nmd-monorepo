@@ -147,6 +147,13 @@ export const dashboardRouteItems = [
     group: "Spaces",
   },
   {
+    path: "/posts",
+    label: "Post Management",
+    title: "Post Management",
+    permission: "post_management.view",
+    group: "Spaces",
+  },
+  {
     path: "/ai-assistant",
     label: "AI Assistant",
     title: "AI Assistant",
@@ -205,6 +212,12 @@ export const dashboardRouteItems = [
 ] as const satisfies readonly DashboardRouteItem[];
 
 export const dashboardChildRouteItems = [
+  {
+    path: "/hcp/spaces/:id",
+    parentPath: "/hcp/spaces",
+    title: "Space posts",
+    permissions: ["spaces.view"],
+  },
   {
     path: "/spaces/create",
     parentPath: "/spaces",
@@ -436,7 +449,10 @@ export const dashboardSidebarSections: SidebarSection[] = [
         type: "parent",
         key: "spaces-management",
         label: "Spaces",
-        children: [{ type: "leaf", path: "/spaces" }],
+        children: [
+          { type: "leaf", path: "/spaces" },
+          { type: "leaf", path: "/posts" },
+        ],
       },
       { type: "leaf", path: "/ai-assistant" },
     ],

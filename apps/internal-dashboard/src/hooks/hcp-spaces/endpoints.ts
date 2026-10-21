@@ -1,7 +1,8 @@
-import { makeEndpoint, parametersBuilder } from "@zodios/core";
+import { makeApi, makeEndpoint, parametersBuilder } from "@zodios/core";
 import { z } from "zod";
 import {
   dataResponseSchema,
+  hcpSpaceFeedApi,
   hcpSpaceListQuerySchema,
   hcpSpaceListResponseSchema,
   spaceIdSchema,
@@ -36,7 +37,8 @@ const JoinHcpSpace = makeEndpoint({
   ),
 });
 
-export const HcpSpacesApiEndpoints = [ListHcpSpaces, JoinHcpSpace] satisfies [
-  typeof ListHcpSpaces,
-  typeof JoinHcpSpace,
-];
+export const HcpSpacesApiEndpoints = makeApi([
+  ListHcpSpaces,
+  JoinHcpSpace,
+  ...hcpSpaceFeedApi,
+]);

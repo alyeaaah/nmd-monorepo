@@ -36,3 +36,9 @@ export function updateHcpSpaceSearch(
   });
   return next;
 }
+
+export function hcpSpaceReturnPath(value: string | null) {
+  return value && /^\/hcp\/spaces(?:\?[^#]*)?$/.test(value)
+    ? value
+    : "/hcp/spaces";
+}
