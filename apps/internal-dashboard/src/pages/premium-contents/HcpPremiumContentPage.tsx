@@ -1,3 +1,4 @@
+import { CardGridSkeleton } from "../../components/CardGridSkeleton";
 import {
   ArrowRightOutlined,
   BookOutlined,
@@ -152,9 +153,9 @@ export function HcpPremiumContentPage() {
   );
   const [searchValue, setSearchValue] = useState(query.q ?? "");
   const contents = useHcpPremiumContentList(query);
-  const apiError = contents.error
-    ? toDashboardApiError(contents.error)
-    : null;
+  const apiError = contents.error ? toDashboardApiError(contents.error) : null;
+  const showSkeleton =
+    contents.isFetching && (!contents.data || contents.isPreviousData);
   const rows = contents.data?.data ?? [];
   const total = contents.data?.meta.total ?? 0;
   const therapeuticAreas = contents.data?.filters.therapeuticAreas ?? [];
@@ -199,12 +200,36 @@ export function HcpPremiumContentPage() {
           Premium content
         </Title>
         <Paragraph className="!mb-0 text-slate-500">
-          Exclusively verified scientific reviews, video modules, and
-          monographs designed to aid clinical choices and professional growth.
+          Exclusively verified scientific reviews, video modules, and monographs
+          designed to aid clinical choices and professional growth.
         </Paragraph>
       </div>
 
-      {featured ? <FeaturedContent content={featured} /> : null}
+      {showSkeleton ? (
+        <div
+          role="status"
+          aria-label="Loading featured content"
+          aria-busy="true"
+          className="grid gap-8 rounded-xl border border-slate-200 bg-white p-6 lg:grid-cols-[360px_minmax(0,1fr)]"
+        >
+          <span className="sr-only">Loading featured content…</span>
+          <div
+            aria-hidden="true"
+            className="h-56 rounded-lg bg-slate-200 motion-safe:animate-pulse"
+          />
+          <div
+            aria-hidden="true"
+            className="grid content-center gap-4 motion-safe:animate-pulse"
+          >
+            <div className="h-7 w-3/4 rounded bg-slate-200" />
+            <div className="h-4 rounded bg-slate-100" />
+            <div className="h-4 w-5/6 rounded bg-slate-100" />
+            <div className="h-10 w-32 rounded bg-slate-200" />
+          </div>
+        </div>
+      ) : featured ? (
+        <FeaturedContent content={featured} />
+      ) : null}
 
       <Card className="!rounded-xl !border-[#d9e2ea]">
         <div className="grid gap-3 lg:grid-cols-[minmax(260px,1fr)_190px_120px_120px_120px]">
@@ -279,7 +304,9 @@ export function HcpPremiumContentPage() {
         />
       ) : null}
 
-      {rows.length > 0 ? (
+      {showSkeleton ? (
+        <CardGridSkeleton count={query.pageSize} variant="premium" />
+      ) : rows.length > 0 ? (
         <div className="grid gap-7 md:grid-cols-2 xl:grid-cols-3">
           {rows.map((content, index) => (
             <PremiumContentCard
@@ -291,13 +318,7 @@ export function HcpPremiumContentPage() {
         </div>
       ) : (
         <Card className="!rounded-xl !border-[#d9e2ea]">
-          <Empty
-            description={
-              contents.isLoading
-                ? "Loading premium content..."
-                : "No premium content matches the current filters."
-            }
-          />
+          <Empty description="No premium content matches the current filters." />
         </Card>
       )}
 

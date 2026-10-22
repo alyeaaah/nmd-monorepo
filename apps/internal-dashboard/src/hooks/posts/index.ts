@@ -23,6 +23,7 @@ export function usePosts(query: PostListQuery) {
 export function usePostSpaceOptions(search: string) {
   return useInfiniteQuery({
     queryKey: ["posts", "spaces", search],
+    meta: { showGlobalLoading: false },
     queryFn: ({ pageParam = 1 }) =>
       PostsApiClient.listPostSpaces({
         queries: { q: search || undefined, page: pageParam, pageSize: 100 },

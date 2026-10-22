@@ -1,3 +1,4 @@
+import { CardGridSkeleton } from "../../components/CardGridSkeleton";
 import {
   ArrowLeftOutlined,
   ClockCircleOutlined,
@@ -12,7 +13,6 @@ import {
   Modal,
   Pagination,
   Select,
-  Spin,
   Tag,
   Typography,
   message,
@@ -248,10 +248,8 @@ export function HcpSpacesPage() {
           message={toDashboardApiError(spaces.error).message}
         />
       ) : null}
-      {spaces.isLoading && !spaces.data ? (
-        <div className="grid min-h-64 place-items-center">
-          <Spin />
-        </div>
+      {spaces.isFetching && (!spaces.data || spaces.isPreviousData) ? (
+        <CardGridSkeleton count={query.pageSize} variant="space" />
       ) : rows.length ? (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {rows.map((space) => (

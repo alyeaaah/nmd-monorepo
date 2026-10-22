@@ -1,8 +1,5 @@
-import {
-  BookOutlined,
-  RightOutlined,
-  SearchOutlined,
-} from "@ant-design/icons";
+import { CardGridSkeleton } from "../../components/CardGridSkeleton";
+import { BookOutlined, RightOutlined, SearchOutlined } from "@ant-design/icons";
 import {
   Alert,
   Button,
@@ -90,8 +87,10 @@ export function HcpJournalLibraryPage() {
   );
   const [searchValue, setSearchValue] = useState(query.q ?? "");
   const journals = useHcpJournalList(query);
-  const categories = useJournalCategoryOptions(100);
+  const categories = useJournalCategoryOptions(100, false);
   const apiError = journals.error ? toDashboardApiError(journals.error) : null;
+  const showSkeleton =
+    journals.isFetching && (!journals.data || journals.isPreviousData);
   const rows = journals.data?.data ?? [];
   const total = journals.data?.meta.total ?? 0;
   const yearOptions = journals.data?.filters.years ?? [];
@@ -99,10 +98,10 @@ export function HcpJournalLibraryPage() {
   const sortValue: HcpJournalSortFilter = query.sort ?? "newest";
   const categoryFilterOptions = [
     { value: "all", label: "All therapeutic areas" },
-    ...((categories.data?.data ?? []).map((category) => ({
+    ...(categories.data?.data ?? []).map((category) => ({
       value: category.id,
       label: category.name,
-    }))),
+    })),
   ];
 
   useEffect(() => {
@@ -217,7 +216,9 @@ export function HcpJournalLibraryPage() {
         />
       ) : null}
 
-      {rows.length > 0 ? (
+      {showSkeleton ? (
+        <CardGridSkeleton count={query.pageSize} variant="journal" />
+      ) : rows.length > 0 ? (
         <div className="grid gap-7 md:grid-cols-2 xl:grid-cols-3">
           {rows.map((journal) => (
             <JournalCard
@@ -229,13 +230,7 @@ export function HcpJournalLibraryPage() {
         </div>
       ) : (
         <Card className="!rounded-xl !border-[#d9e2ea]">
-          <Empty
-            description={
-              journals.isLoading
-                ? "Loading journal library..."
-                : "No journals match the current filters."
-            }
-          />
+          <Empty description="No journals match the current filters." />
         </Card>
       )}
 

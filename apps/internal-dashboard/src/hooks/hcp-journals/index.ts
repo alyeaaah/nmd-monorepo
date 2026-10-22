@@ -45,7 +45,7 @@ export function useHcpJournalList(
 
   return HcpJournalApiHooks.useListHcpJournals(
     { queries: normalizedQuery },
-    { keepPreviousData: true },
+    { keepPreviousData: true, meta: { showGlobalLoading: false } },
   );
 }
 

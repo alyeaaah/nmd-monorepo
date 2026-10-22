@@ -101,7 +101,7 @@ export function useHcpPremiumContentList(
 
   return PremiumContentApiHooks.useListHcpPremiumContents(
     { queries: normalizedQuery },
-    { keepPreviousData: true },
+    { keepPreviousData: true, meta: { showGlobalLoading: false } },
   );
 }
 

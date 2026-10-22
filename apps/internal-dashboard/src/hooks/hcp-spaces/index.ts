@@ -10,7 +10,10 @@ export const HcpSpacesApiClient = createAuthenticatedZodiosClient(
 const hooks = new ZodiosHooks("hcp-spaces", HcpSpacesApiClient);
 
 export function useHcpSpaceList(query: HcpSpaceListQuery) {
-  return hooks.useListHcpSpaces({ queries: query }, { keepPreviousData: true });
+  return hooks.useListHcpSpaces(
+    { queries: query },
+    { keepPreviousData: true, meta: { showGlobalLoading: false } },
+  );
 }
 
 export function useJoinHcpSpace(id: string) {

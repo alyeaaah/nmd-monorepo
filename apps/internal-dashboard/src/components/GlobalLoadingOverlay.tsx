@@ -23,11 +23,12 @@ interface GlobalLoadingContextValue {
 const GlobalLoadingContext = createContext<GlobalLoadingContextValue | null>(null);
 
 export function GlobalLoadingProvider({ children }: { children: ReactNode }) {
-  const activeQueries = useIsFetching();
-  const activeMutations = useIsMutating();
+  const activeMutations = useIsMutating({
+    predicate: (mutation) => mutation.meta?.showGlobalLoading !== false,
+  });
   const [manualLoadingCount, setManualLoadingCount] = useState(0);
   const [showAutomaticLoading, setShowAutomaticLoading] = useState(false);
-  const hasAutomaticLoading = activeQueries + activeMutations > 0;
+  const hasAutomaticLoading = activeMutations > 0;
 
   useEffect(() => {
     if (!hasAutomaticLoading) {

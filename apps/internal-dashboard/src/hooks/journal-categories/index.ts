@@ -65,10 +65,10 @@ export function useJournalCategoryDetail(id: string | undefined) {
   );
 }
 
-export function useJournalCategoryOptions(pageSize = 100) {
+export function useJournalCategoryOptions(pageSize = 100, showGlobalLoading = true) {
   return JournalCategoriesApiHooks.useListJournalCategoryOptions(
     { queries: { pageSize } },
-    { staleTime: 1000 * 60 * 5 },
+    { staleTime: 1000 * 60 * 5, meta: { showGlobalLoading } },
   );
 }
 
