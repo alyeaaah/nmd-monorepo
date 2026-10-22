@@ -2,5 +2,5 @@ import { SiteFooter as SharedSiteFooter, type SiteFooterProps } from "@repo/ui/s
 import { IconChatUrl } from "@repo/ui/assets/icons";
 
 export function SiteFooter(props: SiteFooterProps) {
-  return <SharedSiteFooter askDexaIconSrc={IconChatUrl} {...props} />;
+  return <SharedSiteFooter privacyNoticeHref="/privacy-notice" askDexaIconSrc={IconChatUrl} {...props} />;
 }

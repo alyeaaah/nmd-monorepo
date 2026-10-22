@@ -594,9 +594,9 @@ function LoginForm() {
           <p className={`${paragraph} mt-8`}>
             Requests are held pending until reviewed. Pending accounts never see
             professional-only content. See our{" "}
-            <a className="font-semibold text-[#b92b26]" href="#">
+            <Link className="font-semibold text-brand-500" href="/privacy-notice">
               privacy notice
-            </a>{" "}
+            </Link>{" "}
             for how we handle your data.
           </p>
           <a

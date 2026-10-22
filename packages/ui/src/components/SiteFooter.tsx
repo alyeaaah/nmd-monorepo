@@ -7,6 +7,7 @@ import {
 
 export type SiteFooterProps = {
   className?: string;
+  privacyNoticeHref?: string;
   showAskDexaButton?: boolean;
   askDexaIconSrc?: string;
 };
@@ -50,6 +51,7 @@ const contactItems = [
 
 export function SiteFooter({
   className = "",
+  privacyNoticeHref = "#contact",
   showAskDexaButton = true,
   askDexaIconSrc = "/assets/icons/chat.svg",
 }: SiteFooterProps) {
@@ -93,7 +95,7 @@ export function SiteFooter({
               {column.links.map((link) => (
                 <a
                   className="mt-3 block text-sm font-[inter] text-white/80"
-                  href="#contact"
+                  href={link === "Privacy Notice" ? privacyNoticeHref : "#contact"}
                   key={link}
                 >
                   {link}
