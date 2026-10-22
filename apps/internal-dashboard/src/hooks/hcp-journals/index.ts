@@ -54,6 +54,6 @@ const journalIdSchema = z.string().regex(/^\d+$/, "Expected numeric id");
 export function useHcpJournalDetail(id: string | undefined) {
   return HcpJournalApiHooks.useGetHcpJournal(
     { params: { id: id ?? "0" } },
-    { enabled: Boolean(id) && journalIdSchema.safeParse(id).success },
+    { enabled: Boolean(id) && journalIdSchema.safeParse(id).success, meta: { showGlobalLoading: false } },
   );
 }

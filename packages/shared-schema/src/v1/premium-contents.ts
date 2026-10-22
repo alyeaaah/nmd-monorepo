@@ -211,6 +211,15 @@ export const hcpPremiumContentListResponseSchema =
 export const premiumContentApi = makeApi([
   {
     method: "get",
+    path: "/api/v1/hcp/premium-contents/:id",
+    alias: "getHcpPremiumContent",
+    parameters: [
+      { name: "id", type: "Path", schema: premiumContentIdParamSchema },
+    ],
+    response: dataResponseSchema(premiumContentDtoSchema),
+  },
+  {
+    method: "get",
     path: "/api/v1/admin/premium-contents",
     alias: "listPremiumContents",
     parameters: [

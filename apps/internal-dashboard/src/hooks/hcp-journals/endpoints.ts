@@ -1,6 +1,8 @@
 import { makeEndpoint, parametersBuilder } from "@zodios/core";
 import {
   dataResponseSchema,
+  journalReadStatusSchema,
+  updateJournalReadStatusSchema,
   hcpJournalDetailDtoSchema,
   hcpJournalListQuerySchema,
   hcpJournalListResponseSchema,
@@ -34,10 +36,29 @@ const GetHcpJournalApi = makeEndpoint({
   response: dataResponseSchema(hcpJournalDetailDtoSchema),
 });
 
+const GetJournalReadStatusApi = makeEndpoint({
+  method: "get",
+  path: "/api/v1/hcp/journals/:id/read-status",
+  alias: "getJournalReadStatus",
+  parameters: parametersBuilder().addPath("id", journalIdSchema).build(),
+  response: dataResponseSchema(journalReadStatusSchema),
+});
+const SetJournalReadStatusApi = makeEndpoint({
+  method: "put",
+  path: "/api/v1/hcp/journals/:id/read-status",
+  alias: "setJournalReadStatus",
+  parameters: parametersBuilder().addPath("id", journalIdSchema).addBody(updateJournalReadStatusSchema).build(),
+  response: dataResponseSchema(journalReadStatusSchema),
+});
+
 export const HcpJournalApiEndpoints = [
   ListHcpJournalsApi,
   GetHcpJournalApi,
+  GetJournalReadStatusApi,
+  SetJournalReadStatusApi,
 ] satisfies [
   typeof ListHcpJournalsApi,
   typeof GetHcpJournalApi,
+  typeof GetJournalReadStatusApi,
+  typeof SetJournalReadStatusApi,
 ];

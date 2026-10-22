@@ -333,10 +333,16 @@ export const dashboardChildRouteItems = [
     permissions: ["journals.view", "journals.update"],
   },
   {
+    path: "/hcp/premium-content/:id",
+    parentPath: "/hcp/premium-content",
+    title: "Premium Content Detail",
+    permissions: ["hcp_premium_content.view"],
+  },
+  {
     path: "/hcp/journals/:id",
     parentPath: "/hcp/journals",
     title: "Journal Detail",
-    permissions: ["journals.view"],
+    permissions: ["hcp_journals.view"],
   },
   {
     path: "/journal-categories/create",

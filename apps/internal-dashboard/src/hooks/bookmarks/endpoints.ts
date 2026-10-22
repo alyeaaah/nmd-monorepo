@@ -15,6 +15,7 @@ const ListBookmarksApi = makeEndpoint({
   alias: "listBookmarks",
   parameters: parametersBuilder()
     .addQuery("contentType", bookmarkListQueryShape.contentType)
+    .addQuery("contentIds", bookmarkListQueryShape.contentIds)
     .addQuery("sort", bookmarkListQueryShape.sort)
     .addQuery("page", bookmarkListQueryShape.page)
     .addQuery("pageSize", bookmarkListQueryShape.pageSize)

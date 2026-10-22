@@ -200,7 +200,30 @@ export const journalApi = makeApi([
   },
 ]);
 
+export const journalReadStatusSchema = z.object({
+  isRead: z.boolean(),
+  readAt: z.string().datetime().nullable(),
+});
+export const updateJournalReadStatusSchema = z.object({ isRead: z.boolean() });
+
 export const hcpJournalApi = makeApi([
+  {
+    method: "get",
+    path: "/api/v1/hcp/journals/:id/read-status",
+    alias: "getJournalReadStatus",
+    parameters: [{ name: "id", type: "Path", schema: journalIdParamSchema }],
+    response: dataResponseSchema(journalReadStatusSchema),
+  },
+  {
+    method: "put",
+    path: "/api/v1/hcp/journals/:id/read-status",
+    alias: "setJournalReadStatus",
+    parameters: [
+      { name: "id", type: "Path", schema: journalIdParamSchema },
+      { name: "body", type: "Body", schema: updateJournalReadStatusSchema },
+    ],
+    response: dataResponseSchema(journalReadStatusSchema),
+  },
   {
     method: "get",
     path: "/api/v1/hcp/journals",

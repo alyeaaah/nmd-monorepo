@@ -50,15 +50,15 @@ function CompactJournalItem({ journal }: { journal: HcpJournalListItemDto }) {
       className="block rounded-md bg-[#f2f6fc] px-4 py-4 transition hover:bg-[#eaf1fb]"
     >
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        <span className="rounded bg-[#dcecfb] px-2 py-1 text-[10px] font-bold text-[#123966]">
+        <span className="rounded bg-[#dcecfb] px-2 py-1 !text-overline font-bold text-[#123966]">
           {categoryLabel(journal)}
         </span>
-        <Text className="text-[11px] text-slate-500">
+        <Text className="!text-caption text-slate-500">
           {journal.sourceLabel}
           {journal.year ? ` · ${journal.year}` : ""}
         </Text>
       </div>
-      <Text className="line-clamp-2 text-[13px] font-semibold leading-5 text-[#2d3340]">
+      <Text className="line-clamp-2 !text-body-sm font-semibold text-[#2d3340]">
         {journal.title}
       </Text>
     </Link>
@@ -73,7 +73,13 @@ function BookmarkItem({ bookmark }: { bookmark: BookmarkDto }) {
         ? "Premium Content"
         : "News";
 
-  return (
+  const path =
+    bookmark.contentType === "JOURNAL"
+      ? `/hcp/journals/${bookmark.contentId}`
+      : bookmark.contentType === "PREMIUM_CONTENT"
+        ? `/hcp/premium-content/${bookmark.contentId}`
+        : null;
+  const content = (
     <div className="rounded-md bg-[#f2f6fc] px-4 py-3">
       <Text className="block text-[12px] font-bold text-[#123966]">
         Saved {label}
@@ -83,6 +89,7 @@ function BookmarkItem({ bookmark }: { bookmark: BookmarkDto }) {
       </Text>
     </div>
   );
+  return path ? <Link to={path}>{content}</Link> : content;
 }
 
 function OverviewPanel({
@@ -193,7 +200,10 @@ export function HcpOverviewPage() {
               showIcon
               message={latestError.message}
               action={
-                <Button size="small" onClick={() => void latestJournals.refetch()}>
+                <Button
+                  size="small"
+                  onClick={() => void latestJournals.refetch()}
+                >
                   Retry
                 </Button>
               }

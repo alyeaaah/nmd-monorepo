@@ -1,8 +1,10 @@
+import { journalReadsService } from "../journals/journal-reads.service";
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
 import {
   hcpJournalListQuerySchema,
   journalIdParamSchema,
+  updateJournalReadStatusSchema,
 } from "@repo/shared-schema";
 import { requirePermissions } from "../../../middlewares/require-auth";
 import {
@@ -58,7 +60,8 @@ hcpJournalsRouter.get(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const id = req.params.id;
-      if (!id) return validationError(res, [{ message: "Journal id is required" }]);
+      if (!id)
+        return validationError(res, [{ message: "Journal id is required" }]);
 
       const parsedId = journalIdParamSchema.safeParse(id);
       if (!parsedId.success) return validationError(res, parsedId.error.issues);
@@ -67,6 +70,42 @@ hcpJournalsRouter.get(
       if (!journal) return res.status(404).json({ error: "Journal not found" });
 
       return res.json({ data: toHcpJournalDetailDto(journal) });
+    } catch (err) {
+      return handleJournalError(err, res, next);
+    }
+  },
+);
+
+hcpJournalsRouter.get(
+  "/:id/read-status",
+  requirePermissions("hcp_journals.view"),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const id = journalIdParamSchema.safeParse(req.params.id);
+      if (!id.success) return validationError(res, id.error.issues);
+      const userId = req.authContext?.user.id;
+      if (!userId) return res.status(401).json({ error: "Missing user" });
+      return res.json({ data: await journalReadsService.get(userId, id.data) });
+    } catch (err) {
+      return handleJournalError(err, res, next);
+    }
+  },
+);
+
+hcpJournalsRouter.put(
+  "/:id/read-status",
+  requirePermissions("hcp_journals.view"),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const id = journalIdParamSchema.safeParse(req.params.id);
+      if (!id.success) return validationError(res, id.error.issues);
+      const input = updateJournalReadStatusSchema.safeParse(req.body);
+      if (!input.success) return validationError(res, input.error.issues);
+      const userId = req.authContext?.user.id;
+      if (!userId) return res.status(401).json({ error: "Missing user" });
+      return res.json({
+        data: await journalReadsService.set(userId, id.data, input.data.isRead),
+      });
     } catch (err) {
       return handleJournalError(err, res, next);
     }

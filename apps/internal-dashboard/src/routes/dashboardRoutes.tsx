@@ -1,3 +1,4 @@
+import { HcpPremiumContentDetailPage } from "../pages/premium-contents/HcpPremiumContentDetailPage";
 import React, { type ReactNode } from "react";
 import {
   AppstoreOutlined,
@@ -363,6 +364,7 @@ const childRouteElements: Record<
   "/news-categories/:id/edit": <NewsCategoryEditPage />,
   "/journals/create": <JournalCreatePage />,
   "/journals/:id/edit": <JournalEditPage />,
+  "/hcp/premium-content/:id": <HcpPremiumContentDetailPage />,
   "/hcp/journals/:id": <HcpJournalDetailPage />,
   "/hcp/spaces/:id": <HcpSpaceDetailPage />,
   "/journal-categories/create": <JournalCategoryCreatePage />,

@@ -108,6 +108,14 @@ const ListHcpPremiumContentsApi = makeEndpoint({
   response: hcpPremiumContentListResponseSchema,
 });
 
+const GetHcpPremiumContentApi = makeEndpoint({
+  method: "get",
+  path: "/api/v1/hcp/premium-contents/:id",
+  alias: "getHcpPremiumContent",
+  parameters: parametersBuilder().addPath("id", premiumContentIdSchema).build(),
+  response: dataResponseSchema(premiumContentDtoSchema),
+});
+
 export const PremiumContentApiEndpoints = [
   ListPremiumContentsApi,
   GetPremiumContentApi,
@@ -117,6 +125,7 @@ export const PremiumContentApiEndpoints = [
   PublishPremiumContentApi,
   DeletePremiumContentApi,
   ListHcpPremiumContentsApi,
+  GetHcpPremiumContentApi,
 ] satisfies [
   typeof ListPremiumContentsApi,
   typeof GetPremiumContentApi,
@@ -126,4 +135,5 @@ export const PremiumContentApiEndpoints = [
   typeof PublishPremiumContentApi,
   typeof DeletePremiumContentApi,
   typeof ListHcpPremiumContentsApi,
+  typeof GetHcpPremiumContentApi,
 ];

@@ -19,6 +19,7 @@ export function normalizeBookmarkListQuery(
     page: query.page ?? 1,
     pageSize: query.pageSize ?? 20,
     sort: query.sort ?? "newest",
+    ...(query.contentIds ? { contentIds: query.contentIds } : {}),
     ...(query.contentType ? { contentType: query.contentType } : {}),
   };
 }
@@ -26,7 +27,7 @@ export function normalizeBookmarkListQuery(
 export function useBookmarkList(query: Partial<BookmarkListQuery> = {}) {
   const normalizedQuery = useMemo(
     () => normalizeBookmarkListQuery(query),
-    [query.contentType, query.page, query.pageSize, query.sort],
+    [query.contentType, query.contentIds, query.page, query.pageSize, query.sort],
   );
 
   return BookmarkApiHooks.useListBookmarks(

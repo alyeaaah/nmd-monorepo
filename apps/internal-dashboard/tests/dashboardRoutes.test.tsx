@@ -194,3 +194,15 @@ test("HCP space detail keeps Spaces selected and only requires HCP view access",
   assert.deepEqual(route?.permissions, ["spaces.view"]);
   assert.equal(sidebarPathForLocation("/hcp/spaces/13061e87-5fe0-48b8-84e4-3bf8a53d51a7"), "/hcp/spaces");
 });
+
+test("HCP premium detail uses portal permission and keeps the premium menu selected", () => {
+  const route = dashboardChildRouteItems.find(item => item.path === "/hcp/premium-content/:id");
+  assert.deepEqual(route?.permissions, ["hcp_premium_content.view"]);
+  assert.equal(sidebarPathForLocation("/hcp/premium-content/42"), "/hcp/premium-content");
+});
+
+test("HCP journal detail uses the portal grant rather than administrator journal access", () => {
+  const route = dashboardChildRouteItems.find(item => item.path === "/hcp/journals/:id");
+  assert.deepEqual(route?.permissions, ["hcp_journals.view"]);
+  assert.equal(sidebarPathForLocation("/hcp/journals/42"), "/hcp/journals");
+});

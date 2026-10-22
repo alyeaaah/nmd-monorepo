@@ -169,3 +169,13 @@ export async function refreshAfterPremiumContentMutation(
 
   await refreshPremiumContentLists(queryClient);
 }
+
+export function useHcpPremiumContentDetail(id?: string) {
+  return PremiumContentApiHooks.useGetHcpPremiumContent(
+    { params: { id: id ?? "0" } },
+    {
+      enabled: Boolean(id && /^\d+$/.test(id)),
+      meta: { showGlobalLoading: false },
+    },
+  );
+}

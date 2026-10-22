@@ -89,22 +89,26 @@ export async function resolveAuthContextForUserId(
   });
   if (!user) return null;
 
-  const eligibleForStaffGrants = hasEligibleStaffProfile(user.profile);
+  // const eligibleForStaffGrants = hasEligibleStaffProfile(user.profile);
   const activeRoles = userRoles(user).filter((role) => role.isActive);
   const permissions = knownPermissionCodes(
     activeRoles.flatMap(
       (role) =>
         role.rolePermissions?.map((grant) => grant.permissionCode) ?? [],
     ),
-  ).filter((permission) => {
+  );
+  // Staff eligibility filtering is disabled; retain permissions granted by active roles.
+  /* .filter((permission) => {
     const [resource] = permission.split(".") as [
       keyof typeof permissionCatalogue,
     ];
+    console.log(permissionCatalogue,'ress', resource, permission, permissionCatalogue[resource].parentGroup);
+
     return (
       permissionCatalogue[resource].parentGroup === "hcp-dashboard" ||
       eligibleForStaffGrants
     );
-  });
+  }); */
 
   return {
     user,

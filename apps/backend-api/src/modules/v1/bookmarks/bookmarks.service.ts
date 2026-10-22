@@ -36,6 +36,7 @@ function bookmarkWhere(userId: string, query: BookmarkListQuery) {
   return {
     userId,
     deletedAt: null,
+    ...(query.contentIds ? { contentId: { in: query.contentIds.split(",").map(BigInt) } } : {}),
     ...(query.contentType ? { contentType: query.contentType } : {}),
   } satisfies Prisma.BookmarkWhereInput;
 }

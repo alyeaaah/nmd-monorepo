@@ -351,6 +351,16 @@ export const premiumContentService = {
     return { premiumContents, total, therapeuticAreas, years };
   },
 
+  findPublishedById(id: string): Promise<PremiumContentModel | null> {
+    return prisma.premiumContent.findFirst({
+      where: {
+        id: parsePremiumContentId(id),
+        deletedAt: null,
+        publicationStatus: "PUBLISHED",
+      },
+    });
+  },
+
   findById(id: string): Promise<PremiumContentModel | null> {
     return prisma.premiumContent.findFirst({
       where: { id: parsePremiumContentId(id), deletedAt: null },
