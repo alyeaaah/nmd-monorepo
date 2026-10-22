@@ -61,6 +61,7 @@ declare global {
               text?: "continue_with" | "signin_with" | "signup_with";
               theme?: "outline" | "filled_blue" | "filled_black";
               width?: string;
+              minWidth?: string;
             },
           ) => void;
         };
@@ -414,6 +415,7 @@ function LoginForm() {
                 disabled={googleAuthIsPending}
                 googleScriptReady={googleScriptReady}
                 onCredential={onGoogleCredential}
+
                 text="signin_with"
               />
             </form>
@@ -635,16 +637,15 @@ function GoogleSignInButton({
 
     const buttonElement = buttonRef.current;
     const renderButton = () => {
-      const width = Math.min(448, Math.floor(buttonElement.clientWidth));
+      const width = Math.max(448, Math.floor(buttonElement.clientWidth));
       if (width <= 0) return;
-
       buttonElement.innerHTML = "";
       window.google?.accounts.id.renderButton(buttonElement, {
         shape: "pill",
         size: "large",
         text,
         theme: "outline",
-        width: String(width),
+        width: width + "px",
       });
     };
 
@@ -667,8 +668,8 @@ function GoogleSignInButton({
   }
 
   return (
-    <div className="flex min-h-11 w-full justify-center overflow-hidden rounded-full">
-      <div ref={buttonRef} className="w-full" />
+    <div className="flex min-h-11 w-full justify-center">
+      <div ref={buttonRef} className="flex w-full justify-center" />
     </div>
   );
 }
