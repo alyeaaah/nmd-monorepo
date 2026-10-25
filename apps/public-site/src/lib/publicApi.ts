@@ -35,6 +35,12 @@ export const PUBLIC_CACHE_TAGS = {
 
 const FALLBACK_REVALIDATE_SECONDS = 3600;
 
+/**
+ * Server-side calls go straight to the backend deployment when it is known
+ * (API_UPSTREAM_URL), skipping the public site's own /api/v1 rewrite hop.
+ */
+const SERVER_API_URL = process.env.API_UPSTREAM_URL?.trim() || clientEnv.API_URL;
+
 type Query = Record<string, string | number | undefined>;
 
 async function publicGet<S extends z.ZodTypeAny>(
@@ -42,7 +48,7 @@ async function publicGet<S extends z.ZodTypeAny>(
   schema: S,
   options: { tags: string[]; query?: Query },
 ): Promise<z.infer<S> | null> {
-  const url = new URL(path, clientEnv.API_URL);
+  const url = new URL(path, SERVER_API_URL);
   for (const [key, value] of Object.entries(options.query ?? {})) {
     if (value !== undefined && value !== "") url.searchParams.set(key, String(value));
   }

@@ -1,22 +1,59 @@
 const { z } = require("zod");
 const path = require("node:path");
 
+/*
+ * Single-origin deployment: the public site is the only host browsers talk to.
+ *
+ *   <public-site>/            -> this Next app
+ *   <public-site>/dashboard/* -> DASHBOARD_UPSTREAM_URL (Vite dashboard project)
+ *   <public-site>/api/v1/*    -> API_UPSTREAM_URL       (backend project)
+ *
+ * Needed because *.vercel.app is a public suffix: three vercel.app hosts are
+ * three different sites, so the HttpOnly session cookie could never be shared.
+ * Through the proxy every request is same-origin and the cookie is host-only.
+ *
+ * The *_UPSTREAM_URL vars are server-only and read at BUILD time (rewrites are
+ * compiled into the deployment): redeploy after changing them. They must be
+ * the projects' own deployment URLs, never the public-site URL itself.
+ */
+const optionalUrl = z.preprocess(
+  (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+  z.string().url().optional(),
+);
+
 const nextEnv = z
   .object({
-    DASHBOARD_URL: z
-      .string()
-      .url()
-      .default("http://localhost:5174/dashboard"),
+    PUBLIC_URL: optionalUrl,
+    DASHBOARD_UPSTREAM_URL: z.string().url(),
+    API_UPSTREAM_URL: optionalUrl,
   })
   .parse({
-    DASHBOARD_URL: process.env.NEXT_PUBLIC_DASHBOARD_URL,
+    PUBLIC_URL: process.env.NEXT_PUBLIC_PUBLIC_URL,
+    // Local dev: the Vite dev server. Legacy fallback: NEXT_PUBLIC_DASHBOARD_URL.
+    DASHBOARD_UPSTREAM_URL:
+      optionalUrl.parse(process.env.DASHBOARD_UPSTREAM_URL) ??
+      optionalUrl.parse(process.env.NEXT_PUBLIC_DASHBOARD_URL) ??
+      "http://localhost:5174",
+    // Local dev talks to the API directly (NEXT_PUBLIC_API_URL), so no proxy.
+    API_UPSTREAM_URL: process.env.API_UPSTREAM_URL,
   });
 
-function dashboardDestination(pathSuffix = "") {
-  const dashboardUrl = new URL(nextEnv.DASHBOARD_URL);
-  const basePath = dashboardUrl.pathname === "/" ? "/dashboard" : dashboardUrl.pathname.replace(/\/$/, "");
-  return `${dashboardUrl.origin}${basePath}${pathSuffix}`;
+const ownOrigin = nextEnv.PUBLIC_URL ? new URL(nextEnv.PUBLIC_URL).origin : null;
+
+/** Upstream origin, or null when it points back at this site (would loop). */
+function upstreamOrigin(url, name) {
+  const origin = new URL(url).origin;
+  if (origin === ownOrigin) {
+    console.warn(`[next.config] ${name} points at the public site itself; rewrite skipped.`);
+    return null;
+  }
+  return origin;
 }
+
+const dashboardOrigin = upstreamOrigin(nextEnv.DASHBOARD_UPSTREAM_URL, "DASHBOARD_UPSTREAM_URL");
+const apiOrigin = nextEnv.API_UPSTREAM_URL
+  ? upstreamOrigin(nextEnv.API_UPSTREAM_URL, "API_UPSTREAM_URL")
+  : null;
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -82,16 +119,21 @@ const nextConfig = {
     ];
   },
   async rewrites() {
-    return [
-      {
-        source: "/dashboard",
-        destination: dashboardDestination("/"),
-      },
-      {
-        source: "/dashboard/:path*",
-        destination: dashboardDestination("/:path*"),
-      },
-    ];
+    return {
+      // beforeFiles: these prefixes never reach Next pages. /api/revalidate
+      // stays local because only /api/v1/* is proxied.
+      beforeFiles: [
+        ...(dashboardOrigin
+          ? [
+              { source: "/dashboard", destination: `${dashboardOrigin}/dashboard/` },
+              { source: "/dashboard/:path*", destination: `${dashboardOrigin}/dashboard/:path*` },
+            ]
+          : []),
+        ...(apiOrigin
+          ? [{ source: "/api/v1/:path*", destination: `${apiOrigin}/api/v1/:path*` }]
+          : []),
+      ],
+    };
   },
 };
 
