@@ -40,7 +40,9 @@ export function DashboardLayout() {
           window.location.href = publicLoginUrl();
         }}
         onPortalClick={() => {
-          window.location.href = env.DASHBOARD_URL;
+          // DASHBOARD_URL may be a bare origin (single-origin deploy behind the
+          // public site): always land on the app root under its /dashboard/ base.
+          window.location.href = new URL("/dashboard/", env.DASHBOARD_URL).toString();
         }}
       />
       <Layout>

@@ -43,14 +43,18 @@ const ownOrigin = nextEnv.PUBLIC_URL
   ? new URL(nextEnv.PUBLIC_URL).origin
   : null;
 
-/** Upstream origin, or null when it points back at this site (would loop). */
+/**
+ * Upstream origin. Pointing an upstream at the public site itself would make
+ * the rewrite proxy to itself forever, so fail the build instead of silently
+ * dropping the route (which shows up as a 404 on /dashboard).
+ */
 function upstreamOrigin(url, name) {
   const origin = new URL(url).origin;
   if (origin === ownOrigin) {
-    console.warn(
-      `[next.config] ${name} points at the public site itself; rewrite skipped.`,
+    throw new Error(
+      `[next.config] ${name} (${origin}) is the public site itself. Set it to the ` +
+        `upstream project's own URL, e.g. https://<dashboard-project>.vercel.app.`,
     );
-    return null;
   }
   return origin;
 }
@@ -126,21 +130,22 @@ const nextConfig = {
       },
     ];
   },
+  /*
+   * rewrites() = transparent proxy: the address bar keeps the public-site URL
+   * and Next fetches the page from the upstream project. (redirects() would
+   * send the browser to the upstream host instead: never use it here.)
+   */
   async rewrites() {
     return {
       // beforeFiles: these prefixes never reach Next pages. /api/revalidate
       // stays local because only /api/v1/* is proxied.
-      // beforeFiles: [
-      //   ...(dashboardOrigin
-      //     ? [
-      //         { source: "/dashboard", destination: `${dashboardOrigin}/dashboard/` },
-      //         { source: "/dashboard/:path*", destination: `${dashboardOrigin}/dashboard/:path*` },
-      //       ]
-      //     : []),
-      //   ...(apiOrigin
-      //     ? [{ source: "/api/v1/:path*", destination: `${apiOrigin}/api/v1/:path*` }]
-      //     : []),
-      // ],
+      beforeFiles: [
+        { source: "/dashboard", destination: `${dashboardOrigin}/dashboard/` },
+        { source: "/dashboard/:path*", destination: `${dashboardOrigin}/dashboard/:path*` },
+        ...(apiOrigin
+          ? [{ source: "/api/v1/:path*", destination: `${apiOrigin}/api/v1/:path*` }]
+          : []),
+      ],
     };
   },
 };
