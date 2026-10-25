@@ -17,7 +17,8 @@ const path = require("node:path");
  * the projects' own deployment URLs, never the public-site URL itself.
  */
 const optionalUrl = z.preprocess(
-  (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+  (value) =>
+    typeof value === "string" && value.trim() === "" ? undefined : value,
   z.string().url().optional(),
 );
 
@@ -38,19 +39,26 @@ const nextEnv = z
     API_UPSTREAM_URL: process.env.API_UPSTREAM_URL,
   });
 
-const ownOrigin = nextEnv.PUBLIC_URL ? new URL(nextEnv.PUBLIC_URL).origin : null;
+const ownOrigin = nextEnv.PUBLIC_URL
+  ? new URL(nextEnv.PUBLIC_URL).origin
+  : null;
 
 /** Upstream origin, or null when it points back at this site (would loop). */
 function upstreamOrigin(url, name) {
   const origin = new URL(url).origin;
   if (origin === ownOrigin) {
-    console.warn(`[next.config] ${name} points at the public site itself; rewrite skipped.`);
+    console.warn(
+      `[next.config] ${name} points at the public site itself; rewrite skipped.`,
+    );
     return null;
   }
   return origin;
 }
 
-const dashboardOrigin = upstreamOrigin(nextEnv.DASHBOARD_UPSTREAM_URL, "DASHBOARD_UPSTREAM_URL");
+const dashboardOrigin = upstreamOrigin(
+  nextEnv.DASHBOARD_UPSTREAM_URL,
+  "DASHBOARD_UPSTREAM_URL",
+);
 const apiOrigin = nextEnv.API_UPSTREAM_URL
   ? upstreamOrigin(nextEnv.API_UPSTREAM_URL, "API_UPSTREAM_URL")
   : null;
@@ -79,7 +87,7 @@ const nextConfig = {
     };
 
     const fileLoaderRule = config.module.rules.find((rule) =>
-      rule.test?.test?.(".svg")
+      rule.test?.test?.(".svg"),
     );
 
     config.module.rules.push(
@@ -93,7 +101,7 @@ const nextConfig = {
         issuer: fileLoaderRule.issuer,
         resourceQuery: { not: [...fileLoaderRule.resourceQuery.not, /url/] },
         use: ["@svgr/webpack"],
-      }
+      },
     );
 
     fileLoaderRule.exclude = /\.svg$/i;
@@ -122,17 +130,17 @@ const nextConfig = {
     return {
       // beforeFiles: these prefixes never reach Next pages. /api/revalidate
       // stays local because only /api/v1/* is proxied.
-      beforeFiles: [
-        ...(dashboardOrigin
-          ? [
-              { source: "/dashboard", destination: `${dashboardOrigin}/dashboard/` },
-              { source: "/dashboard/:path*", destination: `${dashboardOrigin}/dashboard/:path*` },
-            ]
-          : []),
-        ...(apiOrigin
-          ? [{ source: "/api/v1/:path*", destination: `${apiOrigin}/api/v1/:path*` }]
-          : []),
-      ],
+      // beforeFiles: [
+      //   ...(dashboardOrigin
+      //     ? [
+      //         { source: "/dashboard", destination: `${dashboardOrigin}/dashboard/` },
+      //         { source: "/dashboard/:path*", destination: `${dashboardOrigin}/dashboard/:path*` },
+      //       ]
+      //     : []),
+      //   ...(apiOrigin
+      //     ? [{ source: "/api/v1/:path*", destination: `${apiOrigin}/api/v1/:path*` }]
+      //     : []),
+      // ],
     };
   },
 };

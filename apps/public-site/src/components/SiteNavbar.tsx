@@ -6,6 +6,7 @@ import { TopNavbar } from "@repo/ui";
 import { IconLogo } from "@repo/ui/assets/icons";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { clientEnv } from "@/config/env";
+import { dashboardUrlForReturnPath } from "@/app/auth/login/returnPath";
 import { useViewer } from "@/hooks/useViewer";
 import { startNavigationProgress } from "@/components/NavigationProgress";
 
@@ -29,7 +30,9 @@ export function SiteNavbar() {
         router.push("/hcp-access");
       }}
       onPortalClick={() => {
-        window.location.href = clientEnv.DASHBOARD_URL;
+        // Always the /dashboard/ root, whether DASHBOARD_URL is an origin
+        // (single-origin deploy, local dev) or already includes the path.
+        window.location.href = dashboardUrlForReturnPath(null, clientEnv.DASHBOARD_URL);
       }}
       user={viewer ?? undefined}
       renderContentWrapper={(children) => (
