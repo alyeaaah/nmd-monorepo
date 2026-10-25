@@ -9,6 +9,8 @@ import { userRoles } from "../rbac/prisma-rbac";
 
 export type AuthUser = AuthUserDto;
 export type AuthResponse = AuthResponseDto;
+/** Service-level result: the token never leaves the API in a response body. */
+export type AuthSession = AuthResponse & { token: string };
 
 function authProvider(value: string): AuthUserDto["authProvider"] {
   return value === "google" ? "google" : "credentials";

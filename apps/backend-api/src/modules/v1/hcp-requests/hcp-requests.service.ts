@@ -1,3 +1,4 @@
+import { runInTransaction } from "../../../config/transaction";
 import type {
   DecideHcpRequest,
   HcpProfessionalTitle,
@@ -142,7 +143,7 @@ export const hcpRequestsService = {
   },
 
   async decide(id: string, input: DecideHcpRequest) {
-    return prisma.$transaction(async (tx) => {
+    return runInTransaction(async (tx) => {
       await tx.$queryRaw`SELECT "id" FROM "user_profiles" WHERE "id" = ${id}::uuid FOR UPDATE`;
       const current = await tx.userProfile.findFirst({
         where: { id, hasHcpProfile: true },

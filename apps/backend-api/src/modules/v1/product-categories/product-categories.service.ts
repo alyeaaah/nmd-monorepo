@@ -1,3 +1,4 @@
+import { runInTransaction } from "../../../config/transaction";
 import { Prisma } from "../../../generated/prisma/client";
 import { prisma } from "../../../config/prisma";
 import type {
@@ -56,7 +57,7 @@ export function toProductCategoryDto(
 }
 
 export function toProductCategoryOptionDto(
-  category: ProductCategoryModel,
+  category: Pick<ProductCategoryModel, "id" | "name" | "status">,
 ): ProductCategoryOptionDto {
   return {
     id: catalogId(category.id) ?? "",
@@ -177,7 +178,7 @@ export const productCategoriesService = {
   },
 
   async softDelete(category: ProductCategoryModel): Promise<ProductCategoryModel> {
-    return prisma.$transaction(
+    return runInTransaction(
       async (tx) => {
         const lockedCategory = await lockCategoryForUpdate(
           tx,

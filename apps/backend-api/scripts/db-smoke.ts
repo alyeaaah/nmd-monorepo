@@ -11,6 +11,7 @@
  *   3. A write + read round-trip on a representative table (transaction).
  *   4. Transaction rollback leaves no residual rows (atomicity).
  *   5. FK integrity on the product->category relation (SET NULL behavior).
+ *   6. Supabase Data API lockdown (RLS on, runtime policy, no anon grants).
  *
  * Uses DIRECT_URL (direct/session connection) so it works regardless of the
  * Vercel runtime pooler. Connection strings are never printed.
@@ -80,9 +81,9 @@ async function main() {
     await client.query("BEGIN");
     try {
       const insertRes = await client.query(
-        `INSERT INTO "product_categories" ("name", "slug")
-         VALUES ($1, $2) RETURNING "id", "name"`,
-        [`__smoke_${Date.now()}`, `__smoke_${Date.now()}`],
+        `INSERT INTO "product_categories" ("name")
+         VALUES ($1) RETURNING "id", "name"`,
+        [`__smoke_${Date.now()}`],
       );
       const inserted = insertRes.rows[0];
       const readRes = await client.query(
@@ -112,6 +113,53 @@ async function main() {
     );
     if (!hasSetNull) fail("product->category FK missing ON DELETE SET NULL");
     console.log("FK integrity ok");
+
+    // 6. Supabase Data API lockdown: every public table has RLS enabled, the
+    //    runtime role can reach it, and anon/authenticated hold no privileges.
+    const runtimeRole = process.env.DB_RUNTIME_ROLE ?? "app_role";
+    const rlsRes = await client.query<{ relname: string }>(`
+      SELECT c.relname FROM pg_class c
+      WHERE c.relnamespace = 'public'::regnamespace
+        AND c.relkind IN ('r', 'p') AND NOT c.relrowsecurity
+    `);
+    if (rlsRes.rows.length > 0) {
+      fail(`RLS disabled on: ${rlsRes.rows.map((r) => r.relname).join(", ")}`);
+    }
+    const runtimeRes = await client.query<{ bypass: boolean }>(
+      `SELECT (rolbypassrls OR rolsuper) AS bypass FROM pg_roles WHERE rolname = $1`,
+      [runtimeRole],
+    );
+    if (runtimeRes.rows.length === 0) fail(`runtime role ${runtimeRole} missing`);
+    if (!runtimeRes.rows[0].bypass) {
+      const policyRes = await client.query<{ relname: string }>(
+        `SELECT c.relname FROM pg_class c
+         WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
+           AND c.relname <> '_prisma_migrations'
+           AND NOT EXISTS (
+             SELECT 1 FROM pg_policy p
+             WHERE p.polrelid = c.oid
+               AND (p.polroles = '{0}' OR (SELECT oid FROM pg_roles WHERE rolname = $1) = ANY (p.polroles))
+           )`,
+        [runtimeRole],
+      );
+      if (policyRes.rows.length > 0) {
+        fail(
+          `no policy for ${runtimeRole} on: ${policyRes.rows.map((r) => r.relname).join(", ")}`,
+        );
+      }
+    }
+    const exposedRes = await client.query<{ grantee: string; table_name: string }>(`
+      SELECT DISTINCT grantee, table_name FROM information_schema.role_table_grants
+      WHERE table_schema = 'public' AND grantee IN ('anon', 'authenticated')
+    `);
+    if (exposedRes.rows.length > 0) {
+      fail(
+        `Data API roles still hold grants: ${exposedRes.rows
+          .map((r) => `${r.grantee}:${r.table_name}`)
+          .join(", ")}`,
+      );
+    }
+    console.log(`Data API lockdown ok (runtime role: ${runtimeRole})`);
 
     console.log("SMOKE PASS");
   } finally {

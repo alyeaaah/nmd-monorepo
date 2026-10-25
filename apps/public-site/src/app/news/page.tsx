@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import type { NewsCategoryDto, NewsListItemDto } from "@repo/shared-schema/v1";
+import type { NewsListItemDto } from "@repo/shared-schema/v1";
 import { LeftOutlined, RightOutlined } from "@ant-design/icons";
 import { NewsCard } from "@repo/ui/news-card";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
-import { clientEnv } from "@/config/env";
+import { getPublicNewsCategories, getPublicNewsPage } from "@/lib/publicApi";
 import { NewsSearchBox } from "./NewsSearchBox";
 
 export const metadata: Metadata = {
@@ -24,71 +24,9 @@ type NewsPageProps = {
   };
 };
 
-type NewsListResponse = {
-  data: NewsListItemDto[];
-  meta: {
-    page: number;
-    pageSize: number;
-    total: number;
-  };
-};
-
-type CategoryListResponse = {
-  data: NewsCategoryDto[];
-  meta: {
-    page: number;
-    pageSize: number;
-    total: number;
-  };
-};
-
 function normalizedPage(value?: string) {
   const page = Number(value);
   return Number.isInteger(page) && page > 0 ? page : 1;
-}
-
-async function fetchPublicNews(query: {
-  page: number;
-  q?: string;
-  categoryId?: string;
-}): Promise<NewsListResponse> {
-  const url = new URL("/api/v1/public/news", clientEnv.API_URL);
-  url.searchParams.set("page", String(query.page));
-  url.searchParams.set("pageSize", String(PAGE_SIZE));
-  url.searchParams.set("sortBy", "publishedAt");
-  url.searchParams.set("sortOrder", "desc");
-  if (query.q) url.searchParams.set("q", query.q);
-  if (query.categoryId) url.searchParams.set("categoryId", query.categoryId);
-
-  const response = await fetch(url, {
-    cache: "no-store",
-    headers: { Accept: "application/json" },
-  });
-
-  if (!response.ok) {
-    throw new Error("Unable to fetch public news");
-  }
-
-  return (await response.json()) as NewsListResponse;
-}
-
-async function fetchPublicCategories(): Promise<CategoryListResponse> {
-  const url = new URL("/api/v1/public/news-categories", clientEnv.API_URL);
-  url.searchParams.set("page", "1");
-  url.searchParams.set("pageSize", "100");
-  url.searchParams.set("sortBy", "name");
-  url.searchParams.set("sortOrder", "asc");
-
-  const response = await fetch(url, {
-    cache: "no-store",
-    headers: { Accept: "application/json" },
-  });
-
-  if (!response.ok) {
-    throw new Error("Unable to fetch public news categories");
-  }
-
-  return (await response.json()) as CategoryListResponse;
 }
 
 function newsHref(article: Pick<NewsListItemDto, "slug" | "id">) {
@@ -132,8 +70,8 @@ export default async function NewsPage({ searchParams }: NewsPageProps) {
   const categoryId = searchParams?.categoryId?.trim() || undefined;
   const page = normalizedPage(searchParams?.page);
   const [newsResponse, categoriesResponse] = await Promise.all([
-    fetchPublicNews({ page, q, categoryId }),
-    fetchPublicCategories(),
+    getPublicNewsPage({ page, pageSize: PAGE_SIZE, q, categoryId }),
+    getPublicNewsCategories(),
   ]);
   const totalPages = Math.max(
     1,

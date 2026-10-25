@@ -1,3 +1,5 @@
+import { runInTransaction } from "../../../config/transaction";
+import { sanitizeRichText } from "../../../lib/rich-text";
 import { Prisma } from "../../../generated/prisma/client";
 import { prisma } from "../../../config/prisma";
 import type {
@@ -64,8 +66,9 @@ function expectedDate(expectedUpdatedAt?: string) {
 }
 
 function encodeContent(value: string): string {
-  if (isEncodedContent(value)) return value;
-  return encodeURIComponent(value);
+  // Always store sanitized HTML, URL-encoded (the established storage format).
+  const html = isEncodedContent(value) ? decodeURIComponent(value) : value;
+  return encodeURIComponent(sanitizeRichText(html));
 }
 
 function decodeContent(value: string | null): string | null {
@@ -457,7 +460,7 @@ export const journalService = {
   },
 
   async create(input: CreateJournalRequest): Promise<JournalModel> {
-    return prisma.$transaction(
+    return runInTransaction(
       async (tx) => {
         await assertCategoryAssignable(tx, input.categoryId);
         if (input.publicationStatus === "PUBLISHED") {
@@ -493,7 +496,7 @@ export const journalService = {
     journal: JournalModel,
     input: UpdateJournalRequest,
   ): Promise<JournalModel> {
-    return prisma.$transaction(
+    return runInTransaction(
       async (tx) => {
         await assertCategoryAssignable(tx, input.categoryId);
         await atomicJournalUpdate(tx, journal, input, journalData(input));
@@ -507,7 +510,7 @@ export const journalService = {
     journal: JournalModel,
     input: PublishJournalRequest,
   ): Promise<JournalModel> {
-    return prisma.$transaction(
+    return runInTransaction(
       async (tx) => {
         await assertCategoryAssignable(tx, input.categoryId);
         await atomicJournalUpdate(tx, journal, input, {

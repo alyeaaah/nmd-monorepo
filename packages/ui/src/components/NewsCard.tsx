@@ -16,7 +16,7 @@ export function NewsCard({ tag, date, title, excerpt, href = "#news", imageUrl }
     : "https://placehold.net/shape-400x400.png";
   return (
     <article className="overflow-hidden rounded-lg border border-[#17304d1a] bg-white shadow-[0_16px_38px_rgba(23,48,77,0.07)]">
-      <img src={resolvedImage} alt={title} className="w-full h-auto aspect-video object-cover" />
+      <img loading="lazy" decoding="async" src={resolvedImage} alt={title} className="w-full h-auto aspect-video object-cover" />
       <div className="p-4">
         <div className="mb-3 flex items-center justify-between gap-3 text-[11px] text-[#8b9bb0]">
           <span className="border border-[#64748b] rounded-lg px-[7px] py-1 uppercase font-manrope font-bold text-[11.5px] leading-[19.55px] tracking-[1.84px]">{tag}</span>

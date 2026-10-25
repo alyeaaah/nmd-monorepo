@@ -1,3 +1,4 @@
+import { runInTransaction } from "../../../config/transaction";
 import { prisma } from "../../../config/prisma";
 import type {
   CreateSafetyMedicalRequest,
@@ -83,7 +84,7 @@ export function toSafetyMedicalDto(
 
 export const publicSafetyService = {
   async createReport(payload: CreateSafetyReportRequest) {
-    return prisma.$transaction(async (tx) => {
+    return runInTransaction(async (tx) => {
       const report = await tx.safetyReport.create({
         data: {
           type: reportTypeToPrisma(payload.type),

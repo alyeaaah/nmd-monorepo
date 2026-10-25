@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
 import { env } from "../../../config/env";
+import { authRateLimits } from "../../../middlewares/rate-limit";
 import { createContactSubmissionRequestSchema } from "@repo/shared-schema";
 import { publicContactService, toContactSubmissionDto } from "./contact.service";
 
@@ -57,6 +58,7 @@ async function captchaError(res: Response, token: string) {
 
 publicContactRouter.post(
   "/contact",
+  authRateLimits.publicForm,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const parsed = createContactSubmissionRequestSchema.safeParse(req.body);

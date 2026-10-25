@@ -9,7 +9,7 @@ import type {
   LoginRequest,
   RegisterRequest
 } from "@repo/shared-schema/v1/auth";
-import { clearSessionToken, getSessionToken, setSessionToken } from "@repo/ui";
+import { clearSessionHint, hasSessionHint } from "@repo/ui";
 import { axiosInstance } from "@/utils/axios";
 import { AuthApiEndpoints } from "./endpoints";
 
@@ -17,9 +17,6 @@ export const authKeys = {
   me: ["auth", "me"] as const
 };
 
-function hasSessionToken() {
-  return Boolean(getSessionToken());
-}
 
 export const AuthApiClient = new Zodios(AuthApiEndpoints, {
   validate: true,
@@ -30,7 +27,7 @@ export const AuthApiHooks = new ZodiosHooks("auth", AuthApiClient);
 
 export function useCurrentUser() {
   return AuthApiHooks.useMe(undefined, {
-    enabled: hasSessionToken(),
+    enabled: hasSessionHint(),
     retry: false,
     staleTime: 1000 * 60 * 5,
     select: (response) => response.data
@@ -40,10 +37,11 @@ export function useCurrentUser() {
 export function useAuthSession() {
   const queryClient = useQueryClient();
   const currentUser = useCurrentUser();
-  const tokenExists = hasSessionToken();
+  const tokenExists = hasSessionHint();
 
-  const signOut = () => {
-    clearSessionToken();
+  const signOut = async () => {
+    await AuthApiClient.logout(undefined).catch(() => undefined);
+    clearSessionHint();
     queryClient.setQueryData(AuthApiHooks.getKeyByAlias("me"), null);
     queryClient.removeQueries({ queryKey: AuthApiHooks.getKeyByAlias("me") });
   };

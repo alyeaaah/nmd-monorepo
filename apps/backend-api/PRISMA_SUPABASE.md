@@ -1,6 +1,6 @@
 # Prisma and Supabase Connection Strategy
 
-This backend keeps TypeORM available while Prisma is introduced incrementally. Prisma is the new migration and server-side ORM foundation.
+Prisma is the migration tool and the only server-side ORM.
 
 ## Connections
 
@@ -12,9 +12,11 @@ Both URLs should include `sslmode=require`. Keep `DB_SSL=true` while TypeORM cod
 
 ## Limits and Timeouts
 
-Use conservative serverless pooler settings in `DATABASE_URL`, for example `connection_limit=1` and `pool_timeout=20`, then raise them only after load testing. Keep preview, staging, and production credentials distinct so connection budgets can be managed independently.
+The API uses the `@prisma/adapter-pg` driver adapter, so pooling is owned by `pg`, not Prisma: `connection_limit` / `pool_timeout` in `DATABASE_URL` are **ignored**. Pool size is `DB_POOL_MAX` (default 3) per serverless instance, configured in `src/config/prisma.ts`; Supavisor (transaction mode, port 6543) multiplexes instances. Keep preview, staging and production credentials distinct so connection budgets can be managed independently.
 
-Prisma Client is exported from `src/config/prisma.ts` as a singleton. It is reused across warm invocations and local hot reloads. Do not instantiate or disconnect a Prisma Client per request.
+Prisma Client is exported from `src/config/prisma.ts` as a singleton cached on `globalThis`. It is reused across warm invocations and local hot reloads. Do not instantiate or disconnect a Prisma Client per request.
+
+Interactive transactions go through `runInTransaction` (`src/config/transaction.ts`), which retries serialization failures and deadlocks with jittered backoff. Callbacks must not perform non-database side effects (they can run more than once).
 
 ## Regions
 

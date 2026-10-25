@@ -110,8 +110,8 @@ function ForbiddenPage() {
 function NoAccessPage() {
   const { signOut } = useAuthSession();
 
-  const handleLogout = () => {
-    signOut();
+  const handleLogout = async () => {
+    await signOut().catch(() => undefined);
     window.location.href = publicLoginUrl(undefined, { resetSession: true });
   };
 

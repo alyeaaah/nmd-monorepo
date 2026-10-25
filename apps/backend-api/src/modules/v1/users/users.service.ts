@@ -1,3 +1,4 @@
+import { runInTransaction } from "../../../config/transaction";
 import crypto from "node:crypto";
 import { Prisma } from "../../../generated/prisma/client";
 import { prisma } from "../../../config/prisma";
@@ -469,7 +470,7 @@ export const usersService = {
     actor: Pick<AuthContext, "permissions" | "roleNames">,
   ): Promise<UserWithAuth> {
     try {
-      return await prisma.$transaction(
+      return await runInTransaction(
         async (tx) => {
           await ensureEmailAvailable(tx, input.email);
           await lockReservedRoleRows(tx);
@@ -525,7 +526,7 @@ export const usersService = {
     actor: Pick<AuthContext, "permissions" | "roleNames" | "user">,
   ): Promise<UserWithAuth> {
     try {
-      return await prisma.$transaction(
+      return await runInTransaction(
         async (tx) => {
           await lockReservedRoleRows(tx);
           await tx.$queryRaw`SELECT "id" FROM "users" WHERE "id" = ${userId} FOR UPDATE`;
@@ -618,7 +619,7 @@ export const usersService = {
   },
 
   async retryStaffInvitation(userId: string): Promise<StaffInvitationResponseDto> {
-    return prisma.$transaction(
+    return runInTransaction(
       async (tx) => {
         await tx.$queryRaw`SELECT "id" FROM "users" WHERE "id" = ${userId} FOR UPDATE`;
         const user = await loadStaffUser(tx, userId);
@@ -649,7 +650,7 @@ export const usersService = {
     reason: string | null | undefined,
     actor: Pick<AuthContext, "permissions" | "roleNames" | "user">,
   ): Promise<UserWithAuth> {
-    return prisma.$transaction(
+    return runInTransaction(
       async (tx) => {
         await lockReservedRoleRows(tx);
         await tx.$queryRaw`SELECT "id" FROM "users" WHERE "id" = ${userId} FOR UPDATE`;
@@ -688,6 +689,11 @@ export const usersService = {
             ...clearStaffInvitationData(),
           },
         });
+        // End every live session of the removed staff member immediately.
+        await tx.user.update({
+          where: { id: userId },
+          data: { tokenVersion: { increment: 1 } },
+        });
         return tx.user.findUniqueOrThrow({ where: { id: userId }, include: userAuthInclude });
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
@@ -705,7 +711,7 @@ export const usersService = {
       throw new UserServiceError(409, "You cannot hard delete your own account");
     }
 
-    return prisma.$transaction(
+    return runInTransaction(
       async (tx) => {
         await lockReservedRoleRows(tx);
         await tx.$queryRaw`SELECT "id" FROM "users" WHERE "id" = ${userId} FOR UPDATE`;
@@ -745,7 +751,7 @@ export const usersService = {
     roleNames: string[],
     actor: Pick<AuthContext, "permissions" | "roleNames" | "user">,
   ): Promise<UserWithAuth> {
-    return prisma.$transaction(
+    return runInTransaction(
       async (tx) => {
         await lockReservedRoleRows(tx);
         await tx.$queryRaw`SELECT "id" FROM "users" WHERE "id" = ${user.id} FOR UPDATE`;

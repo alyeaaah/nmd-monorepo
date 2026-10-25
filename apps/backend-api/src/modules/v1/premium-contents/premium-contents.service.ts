@@ -1,3 +1,5 @@
+import { runInTransaction } from "../../../config/transaction";
+import { sanitizeStoredRichText } from "../../../lib/rich-text";
 import { Prisma } from "../../../generated/prisma/client";
 import { prisma } from "../../../config/prisma";
 import type {
@@ -170,7 +172,7 @@ function premiumContentData(
     ...(input.thumbnailPublicId !== undefined
       ? { thumbnailPublicId: input.thumbnailPublicId }
       : {}),
-    ...(input.content !== undefined ? { content: input.content } : {}),
+    ...(input.content !== undefined ? { content: sanitizeStoredRichText(input.content) } : {}),
     ...(input.videoUrl !== undefined ? { videoUrl: input.videoUrl } : {}),
     ...(input.videoPublicId !== undefined
       ? { videoPublicId: input.videoPublicId }
@@ -249,6 +251,7 @@ export function toPremiumContentDto(
     id: premiumContentId(premiumContent.id) ?? "",
     type: premiumContent.type,
     title: premiumContent.title,
+    slug: premiumContent.slug,
     author: premiumContent.author ?? null,
     thumbnailUrl: premiumContent.thumbnailUrl ?? null,
     thumbnailPublicId: premiumContent.thumbnailPublicId ?? null,
@@ -368,7 +371,7 @@ export const premiumContentService = {
   },
 
   async create(input: CreatePremiumContentRequest): Promise<PremiumContentModel> {
-    return prisma.$transaction(
+    return runInTransaction(
       async (tx) => {
         if (input.publicationStatus === "PUBLISHED") {
           requirePublishReady(input);
@@ -378,10 +381,11 @@ export const premiumContentService = {
           data: {
             type: input.type,
             title: input.title,
+            slug: await uniquePremiumContentSlug(tx, input.title, new Date()),
             author: input.author ?? null,
             thumbnailUrl: input.thumbnailUrl ?? null,
             thumbnailPublicId: input.thumbnailPublicId ?? null,
-            content: input.content ?? null,
+            content: sanitizeStoredRichText(input.content ?? null),
             videoUrl: input.videoUrl ?? null,
             videoPublicId: input.videoPublicId ?? null,
             shortDescription: input.shortDescription ?? null,
@@ -407,7 +411,7 @@ export const premiumContentService = {
     premiumContent: PremiumContentModel,
     input: UpdatePremiumContentRequest,
   ): Promise<PremiumContentModel> {
-    return prisma.$transaction(
+    return runInTransaction(
       async (tx) => {
         await atomicPremiumContentUpdate(
           tx,
@@ -425,7 +429,7 @@ export const premiumContentService = {
     premiumContent: PremiumContentModel,
     input: PublishPremiumContentRequest,
   ): Promise<PremiumContentModel> {
-    return prisma.$transaction(
+    return runInTransaction(
       async (tx) => {
         requirePublishReady(input);
         await atomicPremiumContentUpdate(tx, premiumContent, input, {
@@ -467,5 +471,46 @@ function requirePublishReady(
       400,
       "Published premium content requires media, access, ownership, review, source, and content details",
     );
+  }
+}
+
+const MAX_SLUG_TITLE_LENGTH = 200;
+
+/** `My Title: Part 2` -> `my-title-part-2` (ASCII, lowercase, hyphenated). */
+export function slugifyTitle(value: string): string {
+  return value
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, MAX_SLUG_TITLE_LENGTH)
+    .replace(/-+$/g, "");
+}
+
+/**
+ * Share slug `<title>-<unix-seconds>`, generated once at creation and kept on
+ * title edits so shared links never break. The unique index
+ * `uq_premium_contents_slug` is the real guarantee; the suffix loop only
+ * avoids a 409 for the same title created twice in one second.
+ */
+export async function uniquePremiumContentSlug(
+  tx: Prisma.TransactionClient,
+  title: string,
+  createdAt: Date,
+): Promise<string> {
+  const base = `${slugifyTitle(title) || "content"}-${Math.floor(createdAt.getTime() / 1000)}`;
+  const taken = new Set(
+    (
+      await tx.premiumContent.findMany({
+        where: { slug: { startsWith: base } },
+        select: { slug: true },
+      })
+    ).map((row) => row.slug),
+  );
+  if (!taken.has(base)) return base;
+  for (let suffix = 2; ; suffix += 1) {
+    const candidate = `${base}-${suffix}`;
+    if (!taken.has(candidate)) return candidate;
   }
 }

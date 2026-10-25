@@ -1,4 +1,5 @@
 import { makeEndpoint, parametersBuilder } from "@zodios/core";
+import { z } from "zod";
 import { dataResponseSchema } from "@repo/shared-schema";
 import {
   authResponseDtoSchema,
@@ -70,6 +71,13 @@ const GoogleAuthApi = makeEndpoint({
   response: dataResponseSchema(authResponseDtoSchema),
 });
 
+const LogoutApi = makeEndpoint({
+  alias: "logout",
+  method: "post",
+  path: "/api/v1/auth/logout",
+  response: z.unknown(),
+});
+
 const MeApi = makeEndpoint({
   alias: "me",
   method: "get",
@@ -85,6 +93,7 @@ export const endpoints = {
   VerifyEmailApi,
   ResendVerificationApi,
   GoogleAuthApi,
+  LogoutApi,
   MeApi,
 };
 
@@ -96,6 +105,7 @@ export const AuthApiEndpoints = [
   endpoints.VerifyEmailApi,
   endpoints.ResendVerificationApi,
   endpoints.GoogleAuthApi,
+  endpoints.LogoutApi,
   endpoints.MeApi,
 ] satisfies [
   typeof endpoints.RegisterApi,
@@ -105,5 +115,6 @@ export const AuthApiEndpoints = [
   typeof endpoints.VerifyEmailApi,
   typeof endpoints.ResendVerificationApi,
   typeof endpoints.GoogleAuthApi,
+  typeof endpoints.LogoutApi,
   typeof endpoints.MeApi,
 ];

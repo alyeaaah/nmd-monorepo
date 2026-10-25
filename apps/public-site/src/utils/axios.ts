@@ -1,18 +1,11 @@
 "use client";
 
 import axios from "axios";
-import { getSessionToken } from "@repo/ui";
 import { clientEnv } from "@/config/env";
 
+// The session is an HttpOnly cookie set by the API on the shared parent
+// domain; the browser attaches it, JavaScript never handles the token.
 export const axiosInstance = axios.create({
   baseURL: clientEnv.API_URL,
+  withCredentials: true,
 });
-
-axiosInstance.interceptors.request.use((config) => {
-  const token = getSessionToken();
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
-});
-

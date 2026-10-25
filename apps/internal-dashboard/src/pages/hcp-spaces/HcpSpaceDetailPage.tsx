@@ -226,6 +226,7 @@ export function HcpSpaceDetailPage() {
                   key={`${id}:${post.id}`}
                   post={post}
                   spaceId={id}
+                  spaceSlug={space.slug}
                   canInteract={space.canInteract && can("spaces.update")}
                 />
               ))}

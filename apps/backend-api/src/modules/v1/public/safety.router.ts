@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
 import { env } from "../../../config/env";
+import { authRateLimits } from "../../../middlewares/rate-limit";
 import {
   createSafetyMedicalSchema,
   createSafetyReportSchema,
@@ -64,6 +65,7 @@ async function captchaError(res: Response, token: string) {
 
 publicSafetyRouter.post(
   "/reports",
+  authRateLimits.publicForm,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const parsed = createSafetyReportSchema.safeParse(req.body);
@@ -80,6 +82,7 @@ publicSafetyRouter.post(
 
 publicSafetyRouter.post(
   "/medical-information",
+  authRateLimits.publicForm,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const parsed = createSafetyMedicalSchema.safeParse(req.body);

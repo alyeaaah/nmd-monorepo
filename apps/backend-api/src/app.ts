@@ -4,18 +4,27 @@ import helmet from "helmet";
 import { v1Router } from "./modules/v1/routes";
 import { errorHandler } from "./middlewares/error-handler";
 import { env } from "./config/env";
+import { requireTrustedOriginForCookieAuth } from "./modules/v1/auth/session";
 
 export function createApp() {
   const app = express();
 
+  // One trusted hop (Vercel's edge) sets X-Forwarded-For; req.ip is then the
+  // client address used for rate limiting.
+  app.set("trust proxy", 1);
+  app.disable("x-powered-by");
+
   app.use(helmet());
   app.use(
     cors({
+      // Empty list is rejected in production by env validation; locally any
+      // origin is reflected so ad-hoc ports keep working.
       origin: env.CORS_ORIGINS.length > 0 ? env.CORS_ORIGINS : true,
       credentials: true,
     }),
   );
-  app.use(express.json());
+  app.use(express.json({ limit: "1mb" }));
+  app.use(requireTrustedOriginForCookieAuth);
 
   app.get("/health", (_req, res) => {
     res.json({ status: "ok" });

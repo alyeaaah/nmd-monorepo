@@ -1,5 +1,3 @@
-"use client";
-
 import {
   ArrowRightOutlined,
   BankOutlined,
@@ -8,13 +6,10 @@ import {
   MedicineBoxOutlined,
   SafetyCertificateOutlined
 } from "@ant-design/icons";
-import {
-  NewsCard,
-  PlaceholderImage,
-  ProductCard,
-  type NewsCardProps,
-  type ProductCardProps,
-} from "@repo/ui";
+import Image from "next/image";
+import { NewsCard, type NewsCardProps } from "@repo/ui/news-card";
+import { PlaceholderImage } from "@repo/ui/placeholder-image";
+import { ProductCard, type ProductCardProps } from "@repo/ui/product-card";
 import { InfoCard } from "@/components/landing/InfoCard";
 import { newsArticles, newsHref } from "@/data/news";
 import LayoutWrapper from "@/components/LayoutWrapper";
@@ -104,10 +99,15 @@ export function HomeHero({
         before:absolute before:inset-0 before:z-[1] before:bg-[linear-gradient(90deg,rgba(14,25,30,0.58),rgba(14,25,30,0.34)_43%,rgba(14,25,30,0.08)_66%,rgba(14,25,30,0))]
         after:absolute after:inset-y-0 after:left-0 after:z-[1] after:w-[66%] after:bg-white/10 after:backdrop-blur-[9px] after:[mask-image:linear-gradient(90deg,#000_0%,#000_72%,transparent_100%)]
         lg:min-h-[820px] 2xl:min-h-[930px] max-lg:min-h-[680px] max-md:min-h-[680px] max-md:after:w-full max-md:before:bg-[linear-gradient(90deg,rgba(14,25,30,0.66),rgba(14,25,30,0.36))]" id="home">
-        <img
-          className="absolute inset-0 h-full w-full object-cover object-center"
+        {/* LCP element: preloaded, served by Cloudinary as AVIF/WebP at the
+            viewport width (see src/lib/cloudinaryLoader.ts). */}
+        <Image
+          className="object-cover object-center"
           src={IMAGES.homeHero}
           alt="Illustration of a pharmacist handing a box of medicine to a patient"
+          fill
+          priority
+          sizes="100vw"
         />
         <LayoutWrapper className="relative z-[2] flex min-h-[720px] items-center py-[110px] text-white max-md:items-start">
           <div className="max-w-[60%] max-md:w-full max-md:max-w-full" data-motion="right">

@@ -28,6 +28,10 @@ const nextConfig = {
   // Allow importing/compiling TS source directly from workspace packages
   // (no separate build step needed for @repo/ui during dev).
   transpilePackages: ["@repo/ui", "@repo/shared-schema"],
+  images: {
+    loader: "custom",
+    loaderFile: "./src/lib/cloudinaryLoader.ts",
+  },
   webpack(config) {
     config.resolve.alias = {
       ...config.resolve.alias,
@@ -58,6 +62,24 @@ const nextConfig = {
     fileLoaderRule.exclude = /\.svg$/i;
 
     return config;
+  },
+  async headers() {
+    // Enforced subset that cannot break the current site (no plugins, no
+    // <base>, no third-party framing). Tighten script-src once inline scripts
+    // from Google sign-in / reCAPTCHA are inventoried.
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: "object-src 'none'; base-uri 'self'; frame-ancestors 'self'",
+          },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
+    ];
   },
   async rewrites() {
     return [

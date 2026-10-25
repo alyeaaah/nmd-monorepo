@@ -12,7 +12,7 @@ import type {
   LoginRequest,
   RegisterRequest,
 } from "@repo/shared-schema/v1/auth";
-import { AuthApiHooks } from "@/hooks/auth";
+import { AuthApiClient, AuthApiHooks } from "@/hooks/auth";
 import { endpoints as authEndpoints } from "@/hooks/auth/endpoints";
 import {
   getAuthErrorMessage,
@@ -20,18 +20,11 @@ import {
 } from "../../(auth)/authErrors";
 import { clientEnv } from "@/config/env";
 import {
-  clearSessionToken,
-  encryptSessionHandoff,
-  getCookie,
-  getSessionToken,
-  removeCookie,
-  setCookie,
-  setSessionToken,
+  clearLegacySessionCookies,
+  clearSessionHint,
+  hasSessionHint,
 } from "@repo/ui";
-import {
-  dashboardSessionHandoffUrl,
-  sanitizeLocalReturnPath,
-} from "./returnPath";
+import { dashboardUrlForReturnPath } from "./returnPath";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 
 const kicker = "text-caption font-medium uppercase mb-4 tracking-[0.4px]";
@@ -169,70 +162,65 @@ function LoginForm() {
     return () => window.clearInterval(interval);
   }, [resendAvailableAt]);
 
-  const redirectWithSession = useCallback(
-    async (token: string, user: unknown, returnPath: string | null) => {
-      const session = await encryptSessionHandoff(
-        {
-          issuedAt: Date.now(),
-          next: sanitizeLocalReturnPath(returnPath),
-          token,
-          user,
-        },
-        clientEnv.SESSION_HANDOFF_SECRET,
-      );
-      window.location.replace(
-        dashboardSessionHandoffUrl(session, clientEnv.DASHBOARD_URL),
-      );
-    },
-    [],
-  );
-
-  const storeAndRedirect = useCallback(
-    (token: string, user: unknown) => {
-      setSessionToken(token);
-      setCookie("auth_user", JSON.stringify(user));
-      void redirectWithSession(token, user, next);
-    },
-    [next, redirectWithSession],
-  );
+  // The API has already set the HttpOnly session cookie on the shared parent
+  // domain, so the dashboard picks the session up without any handoff.
+  const redirectToDashboard = useCallback(() => {
+    window.location.replace(
+      dashboardUrlForReturnPath(next, clientEnv.DASHBOARD_URL),
+    );
+  }, [next]);
 
   const onGoogleCredential = useCallback(
     async (response: GoogleCredentialResponse) => {
       if (!response.credential) return;
 
       await googleAuth({ idToken: response.credential })
-        .then((res) => {
-          storeAndRedirect(res.data.token, res.data.user);
+        .then(() => {
+          redirectToDashboard();
         })
         .catch((error) => {
           console.error("Google authentication failed:", error);
         });
     },
-    [googleAuth, storeAndRedirect],
+    [googleAuth, redirectToDashboard],
   );
 
   useEffect(() => {
+    let cancelled = false;
+    clearLegacySessionCookies();
+
+    const endSession = () =>
+      AuthApiClient.logout(undefined)
+        .catch(() => undefined)
+        .finally(clearSessionHint);
+
     if (resetSession) {
-      clearSessionToken();
-      removeCookie("auth_user");
+      void endSession();
       return;
     }
-    console.log(resetSession, "resetSession");
+    if (!hasSessionHint()) return;
 
-    const token = getSessionToken();
-    if (token) {
-      void redirectWithSession(token, readStoredUser(), next);
-    }
-    console.log(token, "token");
+    // Only skip the form for a session the API still accepts; a revoked or
+    // expired session is cleared server-side (the hint cookie is domain-scoped,
+    // so JS alone cannot remove it reliably).
+    AuthApiClient.me()
+      .then(() => {
+        if (!cancelled) redirectToDashboard();
+      })
+      .catch(() => {
+        if (!cancelled) void endSession();
+      });
 
-    if (!token) return;
-  }, [next, redirectWithSession, resetSession]);
+    return () => {
+      cancelled = true;
+    };
+  }, [redirectToDashboard, resetSession]);
 
   const onSubmit = async (values: LoginRequest) => {
     await login(values)
-      .then((res) => {
+      .then(() => {
         reset();
-        storeAndRedirect(res.data.token, res.data.user);
+        redirectToDashboard();
       })
       .catch((error) => {
         console.error("Login failed:", error);
@@ -672,18 +660,6 @@ function GoogleSignInButton({
       <div ref={buttonRef} className="flex w-full justify-center" />
     </div>
   );
-}
-
-function readStoredUser() {
-  const storedUser = getCookie("auth_user");
-  if (!storedUser) return null;
-
-  try {
-    return JSON.parse(storedUser);
-  } catch {
-    removeCookie("auth_user");
-    return null;
-  }
 }
 
 type AuthFieldProps = {

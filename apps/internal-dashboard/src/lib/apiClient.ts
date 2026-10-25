@@ -1,5 +1,5 @@
 import { Zodios, type ZodiosEndpointDefinitions, type ZodiosInstance } from "@zodios/core";
-import { clearSessionToken, getSessionToken } from "@repo/ui/auth";
+import { clearSessionHint } from "@repo/ui/auth";
 import { env } from "../config/env";
 import { clearProtectedQueryCaches, queryClient } from "./queryClient";
 import { publicLoginUrl } from "./authRedirect";
@@ -14,13 +14,8 @@ export function createAuthenticatedZodiosClient<const Api extends ZodiosEndpoint
     validate: true
   }) as unknown as ZodiosInstance<Api>;
 
-  client.axios.interceptors.request.use((config) => {
-    const token = getSessionToken();
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-  });
+  // The session is an HttpOnly cookie set by the API; the browser attaches it.
+  client.axios.defaults.withCredentials = true;
 
   client.axios.interceptors.response.use(
     (response) => {
@@ -29,7 +24,7 @@ export function createAuthenticatedZodiosClient<const Api extends ZodiosEndpoint
     },
     (error) => {
       if (error?.response?.status === 401) {
-        clearSessionToken();
+        clearSessionHint();
         queryClient.clear();
         window.location.replace(publicLoginUrl());
         return Promise.reject(error);

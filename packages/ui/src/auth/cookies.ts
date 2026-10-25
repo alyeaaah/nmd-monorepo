@@ -1,10 +1,16 @@
 /**
  * Low-level, framework-agnostic cookie helpers.
- * No business logic, no API calls — just shared utility so both apps
- * read/write the session cookie the exact same way.
+ *
+ * The session token itself lives in an HttpOnly cookie set by the API and is
+ * never readable from JavaScript. Frontends only read `dx_signed_in`, a
+ * non-secret hint that a session probably exists, to decide whether calling
+ * `/auth/me` is worthwhile.
  */
 
-const SESSION_COOKIE_NAME = "session_token";
+export const SESSION_HINT_COOKIE = "dx_signed_in";
+
+/** Cookies older builds wrote from JS (a bearer token and a user blob). */
+const LEGACY_SESSION_COOKIES = ["session_token", "auth_user"] as const;
 
 export function getCookie(name: string): string | undefined {
   if (typeof document === "undefined") return undefined; // SSR-safe (Next.js)
@@ -26,16 +32,16 @@ export function removeCookie(name: string) {
   document.cookie = `${name}=; path=/; max-age=0`;
 }
 
-export function getSessionToken(): string | undefined {
-  return getCookie(SESSION_COOKIE_NAME);
+export function hasSessionHint(): boolean {
+  return getCookie(SESSION_HINT_COOKIE) === "1";
 }
 
-export function setSessionToken(token: string) {
-  setCookie(SESSION_COOKIE_NAME, token);
+/** Drops the hint locally, e.g. after a 401 or a logout call. */
+export function clearSessionHint() {
+  removeCookie(SESSION_HINT_COOKIE);
 }
 
-export function clearSessionToken() {
-  removeCookie(SESSION_COOKIE_NAME);
+/** Deletes JS-readable tokens left behind by builds before the cookie switch. */
+export function clearLegacySessionCookies() {
+  LEGACY_SESSION_COOKIES.forEach(removeCookie);
 }
-
-export { SESSION_COOKIE_NAME };

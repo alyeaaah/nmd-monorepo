@@ -1,3 +1,4 @@
+import { runInTransaction } from "../../../config/transaction";
 import { Prisma } from "../../../generated/prisma/client";
 import { prisma } from "../../../config/prisma";
 import type {
@@ -348,7 +349,7 @@ export const safetyReportService = {
     payload: UpdateSafetyReportRequest,
     authContext?: AuthContext,
   ) {
-    return prisma.$transaction(async (tx) => {
+    return runInTransaction(async (tx) => {
       await tx.safetyReport.update({
         where: { id: existing.id },
         data: {
@@ -398,7 +399,7 @@ export const safetyReportService = {
   ) {
     const nextStatus = toPrismaStatus(payload.status);
 
-    return prisma.$transaction(async (tx) => {
+    return runInTransaction(async (tx) => {
       await tx.safetyReport.update({
         where: { id: existing.id },
         data: {
@@ -465,7 +466,7 @@ export const safetyMedicalService = {
     payload: SendSafetyMedicalResponseRequest,
     authContext?: AuthContext,
   ) {
-    return prisma.$transaction(async (tx) => {
+    return runInTransaction(async (tx) => {
       await tx.safetyReportMedicalConversation.create({
         data: {
           medicalReportId: existing.id,

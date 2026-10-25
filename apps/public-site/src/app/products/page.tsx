@@ -13,7 +13,7 @@ import {
 import { ProductCard } from "@repo/ui/product-card";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
-import { clientEnv } from "@/config/env";
+import { getPublicProductCategories, getPublicProductsPage } from "@/lib/publicApi";
 import { IMAGES } from "@/utils/constants";
 
 export const metadata: Metadata = {
@@ -33,67 +33,9 @@ type ProductsPageProps = {
   };
 };
 
-type ProductListResponse = {
-  data: ProductListItemDto[];
-  meta: {
-    page: number;
-    pageSize: number;
-    total: number;
-  };
-};
-
-type CategoryListResponse = {
-  data: ProductCategoryDto[];
-  meta: {
-    page: number;
-    pageSize: number;
-    total: number;
-  };
-};
-
 function normalizedPage(value?: string) {
   const page = Number(value);
   return Number.isInteger(page) && page > 0 ? page : 1;
-}
-
-async function fetchPublicProducts(query: {
-  page: number;
-  q?: string;
-  categoryId?: string;
-}): Promise<ProductListResponse> {
-  const url = new URL("/api/v1/public/products", clientEnv.API_URL);
-  url.searchParams.set("page", String(query.page));
-  url.searchParams.set("pageSize", String(PAGE_SIZE));
-  if (query.q) url.searchParams.set("q", query.q);
-  if (query.categoryId) url.searchParams.set("categoryId", query.categoryId);
-
-  const response = await fetch(url, {
-    cache: "no-store",
-    headers: { Accept: "application/json" },
-  });
-
-  if (!response.ok) {
-    throw new Error("Unable to fetch public products");
-  }
-
-  return (await response.json()) as ProductListResponse;
-}
-
-async function fetchPublicCategories(): Promise<CategoryListResponse> {
-  const url = new URL("/api/v1/public/product-categories", clientEnv.API_URL);
-  url.searchParams.set("page", "1");
-  url.searchParams.set("pageSize", "100");
-
-  const response = await fetch(url, {
-    cache: "no-store",
-    headers: { Accept: "application/json" },
-  });
-
-  if (!response.ok) {
-    throw new Error("Unable to fetch public product categories");
-  }
-
-  return (await response.json()) as CategoryListResponse;
 }
 
 function productHref(product: Pick<ProductListItemDto, "id">) {
@@ -132,8 +74,8 @@ export default async function ProductsPage({
   const categoryId = searchParams?.categoryId?.trim() || undefined;
   const page = normalizedPage(searchParams?.page);
   const [productsResponse, categoriesResponse] = await Promise.all([
-    fetchPublicProducts({ page, q, categoryId }),
-    fetchPublicCategories(),
+    getPublicProductsPage({ page, pageSize: PAGE_SIZE, q, categoryId }),
+    getPublicProductCategories(),
   ]);
   const totalPages = Math.max(
     1,

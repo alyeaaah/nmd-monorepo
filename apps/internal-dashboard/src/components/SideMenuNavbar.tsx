@@ -113,8 +113,8 @@ export function SideMenuNavbar({ onNavigate }: SideMenuNavbarProps = {}) {
         })
         .filter(Boolean);
 
-  const handleLogout = () => {
-    signOut();
+  const handleLogout = async () => {
+    await signOut().catch(() => undefined);
     window.location.href = publicLoginUrl(undefined, { resetSession: true });
   };
 

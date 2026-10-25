@@ -5,20 +5,16 @@ import {
   DeleteOutlined,
   LikeFilled,
   LikeOutlined,
-  LinkOutlined,
   SendOutlined,
   ShareAltOutlined,
-  WhatsAppOutlined,
 } from "@ant-design/icons";
 import {
   Alert,
   Avatar,
   Input,
   Modal,
-  Popover,
   Spin,
   Typography,
-  message,
 } from "antd";
 import { useState } from "react";
 import { Link, useHref } from "react-router-dom";
@@ -27,6 +23,8 @@ import { usePostActions, usePostComments } from "../../hooks/posts";
 import { useAuthSession } from "../../hooks/useAuth";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
 import { PostAttachments } from "./PostAttachments";
+import { SharePopover } from "../../components/content/SharePopover";
+import { hcpShareUrls } from "../../lib/shareLinks";
 
 function dateLabel(date: string) {
   return new Date(date).toLocaleString("en-GB", {
@@ -40,10 +38,13 @@ function dateLabel(date: string) {
 export function PostCard({
   post,
   spaceId,
+  spaceSlug,
   canInteract = true,
 }: {
   post: PostDto;
   spaceId?: string;
+  /** Required for HCP share links (`<space-slug>-_-<post-uuid>`). */
+  spaceSlug?: string;
   canInteract?: boolean;
 }) {
   const { user, can } = useAuthSession();
@@ -52,6 +53,11 @@ export function PostCard({
       ? `/hcp/spaces/${spaceId}?postId=${encodeURIComponent(post.id)}`
       : `/posts?postId=${encodeURIComponent(post.id)}`,
   );
+  // HCP (space) posts share the public-site link so chat apps can unfurl it;
+  // staff post management keeps the internal dashboard link.
+  const shareUrl = spaceSlug
+    ? hcpShareUrls.spacePost(spaceSlug, post.id)
+    : new URL(postHref, window.location.origin).href;
   const canUpdate =
     canInteract && can(spaceId ? "spaces.update" : "post_management.update");
   const canDelete = !spaceId && can("post_management.delete");
@@ -83,16 +89,6 @@ export function PostCard({
     if (success) {
       setComment("");
       setShowComments(true);
-    }
-  }
-  async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(
-        new URL(postHref, window.location.origin).href,
-      );
-      message.success("Post link copied");
-    } catch {
-      message.error("Unable to copy the post link. Please try again.");
     }
   }
   return (
@@ -196,34 +192,11 @@ export function PostCard({
         >
           {post.commentCount}
         </Button>
-        <Popover
-          trigger="click"
-          content={
-            <div className="grid gap-1">
-              {spaceId && (
-                <Button
-                  variant="ghost"
-                  icon={<WhatsAppOutlined className="text-green-500" />}
-                  onClick={() =>
-                    window.open(
-                      `https://wa.me/?text=${encodeURIComponent(`${post.title} ${new URL(postHref, window.location.origin).href}`)}`,
-                      "_blank",
-                      "noopener,noreferrer",
-                    )
-                  }
-                >
-                  WhatsApp
-                </Button>
-              )}
-              <Button
-                variant="ghost"
-                icon={<LinkOutlined />}
-                onClick={() => void copyLink()}
-              >
-                Copy Link
-              </Button>
-            </div>
-          }
+        <SharePopover
+          url={shareUrl}
+          title={post.title}
+          whatsApp={Boolean(spaceId)}
+          copySuccessMessage="Post link copied"
         >
           <Button
             icon={<ShareAltOutlined />}
@@ -231,7 +204,7 @@ export function PostCard({
             variant="ghost"
             className="!rounded-full !border-0 !bg-blue-50 !text-navy-500"
           />
-        </Popover>
+        </SharePopover>
       </div>
       {canUpdate && (
         <div className="mt-6 flex items-center gap-3">

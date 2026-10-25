@@ -1,17 +1,24 @@
 import { Router } from "express";
 import { authController } from "./auth.controller";
+import { authRateLimits } from "../../../middlewares/rate-limit";
 
 export const authRouter = Router();
 
-authRouter.post("/register", authController.register);
-authRouter.post("/login", authController.login);
-authRouter.post("/forgot-password", authController.forgotPassword);
-authRouter.post("/reset-password", authController.resetPassword);
-authRouter.post("/verify-email", authController.verifyEmail);
-authRouter.post("/resend-verification", authController.resendVerification);
+authRouter.post("/register", authRateLimits.register, authController.register);
+authRouter.post("/login", authRateLimits.login, authController.login);
+authRouter.post("/forgot-password", authRateLimits.emailSending, authController.forgotPassword);
+authRouter.post("/reset-password", authRateLimits.tokenRedemption, authController.resetPassword);
+authRouter.post("/verify-email", authRateLimits.tokenRedemption, authController.verifyEmail);
+authRouter.post(
+  "/resend-verification",
+  authRateLimits.emailSending,
+  authController.resendVerification,
+);
 authRouter.post(
   "/staff-invitations/accept",
+  authRateLimits.tokenRedemption,
   authController.acceptStaffInvitation,
 );
-authRouter.post("/google-auth", authController.googleAuth);
+authRouter.post("/google-auth", authRateLimits.googleAuth, authController.googleAuth);
+authRouter.post("/logout", authController.logout);
 authRouter.get("/me", authController.me);

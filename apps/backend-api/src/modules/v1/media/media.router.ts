@@ -7,6 +7,11 @@ import {
 } from "../../../middlewares/require-auth";
 import { env } from "../../../config/env";
 import {
+  createDirectUploadRequestSchema,
+  finalizeDirectUploadRequestSchema,
+  type DirectUploadKind,
+} from "@repo/shared-schema";
+import {
   MediaServiceError,
   mediaService,
   toMediaAssetDto,
@@ -181,6 +186,71 @@ mediaRouter.post(
         buffer,
       );
 
+      return res.status(201).json({ data: toMediaAssetDto(asset) });
+    } catch (err) {
+      return handleMediaError(err, res, next);
+    }
+  },
+);
+
+/**
+ * Same permission model as the multipart endpoints above, selected by `kind`.
+ * Prefer these: bytes go browser -> Cloudinary directly, so files above the
+ * 4.5MB serverless request limit work and no upload occupies a function.
+ */
+const directUploadPermissions: Record<
+  DirectUploadKind,
+  ReturnType<typeof requireAnyPermissions>
+> = {
+  "product-image": requirePermissions("products.update"),
+  "space-thumbnail": requireAnyPermissions(
+    "space_management.create",
+    "space_management.update",
+  ),
+  "medical-attachment": requireAnyPermissions(
+    "safety_medical_information.update",
+    "post_management.create",
+  ),
+};
+
+function authorizeDirectUploadKind(req: Request, res: Response, next: NextFunction) {
+  const kind = (req.body as { kind?: unknown } | undefined)?.kind;
+  const guard =
+    typeof kind === "string" && kind in directUploadPermissions
+      ? directUploadPermissions[kind as DirectUploadKind]
+      : null;
+  if (!guard) {
+    return res.status(400).json({ error: "Validation failed", issues: ["Unknown upload kind"] });
+  }
+  return guard(req, res, next);
+}
+
+mediaRouter.post(
+  "/direct-uploads",
+  authorizeDirectUploadKind,
+  (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsed = createDirectUploadRequestSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Validation failed", issues: parsed.error.issues });
+      }
+      return res.status(201).json({ data: mediaService.createDirectUpload(parsed.data) });
+    } catch (err) {
+      return handleMediaError(err, res, next);
+    }
+  },
+);
+
+mediaRouter.post(
+  "/direct-uploads/finalize",
+  authorizeDirectUploadKind,
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsed = finalizeDirectUploadRequestSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Validation failed", issues: parsed.error.issues });
+      }
+      const asset = await mediaService.finalizeDirectUpload(parsed.data);
       return res.status(201).json({ data: toMediaAssetDto(asset) });
     } catch (err) {
       return handleMediaError(err, res, next);

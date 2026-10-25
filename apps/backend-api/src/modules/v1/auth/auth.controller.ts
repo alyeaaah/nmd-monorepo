@@ -1,7 +1,13 @@
 import type { NextFunction, Request, Response } from "express";
 import { authService, AuthError } from "./auth.service";
 import { resolveAuthContext } from "../../../middlewares/require-auth";
-import { toAuthUser } from "./auth.models";
+import { toAuthUser, type AuthSession } from "./auth.models";
+import { env } from "../../../config/env";
+import {
+  clearSessionCookies,
+  describeMissingSession,
+  setSessionCookies,
+} from "./session";
 import {
   acceptStaffInvitationSchema,
   forgotPasswordSchema,
@@ -15,6 +21,11 @@ import {
 
 function validationError(res: Response, issues: unknown) {
   return res.status(400).json({ error: "Validation failed", issues });
+}
+
+function sendSession(res: Response, session: AuthSession) {
+  setSessionCookies(res, session.token);
+  return res.json({ data: { user: session.user } });
 }
 
 function handleAuthError(err: unknown, next: NextFunction, res: Response) {
@@ -51,8 +62,7 @@ export const authController = {
       const parsed = loginSchema.safeParse(req.body);
       if (!parsed.success) return validationError(res, parsed.error.issues);
 
-      const data = await authService.login(parsed.data);
-      return res.json({ data });
+      return sendSession(res, await authService.login(parsed.data));
     } catch (err) {
       return handleAuthError(err, next, res);
     }
@@ -111,8 +121,7 @@ export const authController = {
       const parsed = acceptStaffInvitationSchema.safeParse(req.body);
       if (!parsed.success) return validationError(res, parsed.error.issues);
 
-      const data = await authService.acceptStaffInvitation(parsed.data);
-      return res.json({ data });
+      return sendSession(res, await authService.acceptStaffInvitation(parsed.data));
     } catch (err) {
       return handleAuthError(err, next, res);
     }
@@ -123,20 +132,30 @@ export const authController = {
       const parsed = googleAuthSchema.safeParse(req.body);
       if (!parsed.success) return validationError(res, parsed.error.issues);
 
-      const data = await authService.googleAuth(parsed.data);
-      return res.json({ data });
+      return sendSession(res, await authService.googleAuth(parsed.data));
     } catch (err) {
       return handleAuthError(err, next, res);
     }
   },
 
+  logout(_req: Request, res: Response) {
+    clearSessionCookies(res);
+    return res.status(204).end();
+  },
+
   async me(req: Request, res: Response, next: NextFunction) {
     try {
       const context = await resolveAuthContext(req);
-      if (!context)
+      if (!context) {
+        // Expired/revoked session: drop the (domain-scoped) cookies server-side
+        // so frontends stop treating the visitor as signed in.
+        const reason =
+          env.NODE_ENV === "production" ? undefined : describeMissingSession(req);
+        clearSessionCookies(res);
         return res
           .status(401)
-          .json({ error: "Invalid or missing bearer token" });
+          .json({ error: "Invalid or missing session", ...(reason ? { reason } : {}) });
+      }
 
       return res.json({ data: toAuthUser(context.user, context.permissions) });
     } catch (err) {

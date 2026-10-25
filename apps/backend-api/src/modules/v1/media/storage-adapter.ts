@@ -59,4 +59,68 @@ export const storageAdapter = {
   ): Promise<void> {
     await cloudinary.uploader.destroy(publicId, { resource_type: resourceType });
   },
+
+  /**
+   * Signed parameters for a browser-to-Cloudinary upload. Only the parameters
+   * signed here are accepted by Cloudinary, so the client cannot change the
+   * public id, overwrite an existing asset or pick another resource type.
+   */
+  signDirectUpload(input: {
+    publicId: string;
+    resourceType: StorageResourceType;
+    allowedFormats?: string[];
+  }) {
+    const config = cloudinary.config();
+    if (!config.cloud_name || !config.api_key || !config.api_secret) {
+      throw new Error("Cloudinary is not configured");
+    }
+    const params: Record<string, string | number> = {
+      public_id: input.publicId,
+      overwrite: "false",
+      timestamp: Math.floor(Date.now() / 1000),
+      ...(input.allowedFormats ? { allowed_formats: input.allowedFormats.join(",") } : {}),
+    };
+    const signature = cloudinary.utils.api_sign_request(params, config.api_secret);
+    const fields: Record<string, string> = {
+      api_key: config.api_key,
+      signature,
+    };
+    for (const [key, value] of Object.entries(params)) fields[key] = String(value);
+    return {
+      uploadUrl: `https://api.cloudinary.com/v1_1/${config.cloud_name}/${input.resourceType}/upload`,
+      fields,
+    };
+  },
+
+  /** Authoritative metadata for a stored asset, or null when it does not exist. */
+  async findResource(
+    publicId: string,
+    resourceType: StorageResourceType,
+  ): Promise<UploadResult | null> {
+    try {
+      const resource = await cloudinary.api.resource(publicId, {
+        resource_type: resourceType,
+      });
+      return {
+        publicId: resource.public_id,
+        secureUrl: resource.secure_url,
+        format: resource.format ?? "",
+        bytes: resource.bytes,
+      };
+    } catch (error) {
+      const status = (error as { error?: { http_code?: number } })?.error?.http_code;
+      if (status === 404) return null;
+      throw error;
+    }
+  },
+
+  /** First `length` bytes of a delivered asset, for magic-byte validation. */
+  async readHead(url: string, length: number): Promise<Buffer> {
+    const response = await fetch(url, {
+      headers: { Range: `bytes=0-${length - 1}` },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) throw new Error(`Asset fetch failed with ${response.status}`);
+    return Buffer.from(await response.arrayBuffer()).subarray(0, length);
+  },
 };

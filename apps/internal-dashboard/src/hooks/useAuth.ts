@@ -9,7 +9,7 @@ import {
   type RegisterRequest
 } from "@repo/shared-schema/v1/auth";
 import type { PermissionCode } from "@repo/shared-schema/v1/permissions";
-import { clearSessionToken, getSessionToken, removeCookie, setSessionToken } from "@repo/ui";
+import { clearSessionHint, hasSessionHint } from "@repo/ui";
 import { authClient } from "../lib/authClient";
 import { clearProtectedQueryCaches } from "../lib/queryClient";
 
@@ -24,9 +24,6 @@ function withPermissionDefaults<TUser extends { permissions?: PermissionCode[] }
   };
 }
 
-function hasSessionToken() {
-  return Boolean(getSessionToken());
-}
 
 export function useCurrentUser() {
   return useQuery({
@@ -35,7 +32,7 @@ export function useCurrentUser() {
       const response = await authClient.me();
       return withPermissionDefaults(response.data);
     },
-    enabled: hasSessionToken(),
+    enabled: hasSessionHint(),
     retry: false,
     refetchOnWindowFocus: "always",
     staleTime: 0
@@ -45,7 +42,7 @@ export function useCurrentUser() {
 export function useAuthSession() {
   const queryClient = useQueryClient();
   const currentUser = useCurrentUser();
-  const tokenExists = hasSessionToken();
+  const tokenExists = hasSessionHint();
   const permissions = useMemo(
     () => currentUser.data?.permissions ?? [],
     [currentUser.data?.permissions]
@@ -76,10 +73,13 @@ export function useAuthSession() {
     [permissions]
   );
 
-  const signOut = () => {
-    clearSessionToken();
-    removeCookie("auth_user");
-    queryClient.clear();
+  const signOut = async () => {
+    try {
+      await authClient.logout(undefined);
+    } finally {
+      clearSessionHint();
+      queryClient.clear();
+    }
   };
 
   const refreshSession = () => {
@@ -122,7 +122,6 @@ export function useLogin() {
       };
     },
     onSuccess: (data) => {
-      setSessionToken(data.token);
       clearProtectedQueryCaches();
       queryClient.setQueryData(authKeys.me, data.user);
     }

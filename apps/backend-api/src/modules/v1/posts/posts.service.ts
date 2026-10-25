@@ -1,3 +1,4 @@
+import { runInTransaction } from "../../../config/transaction";
 import type {
   PostInput,
   PostListQuery,
@@ -181,7 +182,7 @@ export const postsService = {
     };
   },
   async create(input: PostInput, userId: string) {
-    return prisma.$transaction(async (tx) => {
+    return runInTransaction(async (tx) => {
       const spaces = await tx.space.count({
         where: {
           id: { in: input.spaceIds },
@@ -213,7 +214,7 @@ export const postsService = {
     return { id, deleted: true as const };
   },
   async like(id: string, userId: string, liked: boolean) {
-    return prisma.$transaction(async (tx) => {
+    return runInTransaction(async (tx) => {
       await activePost(id, tx);
       if (liked)
         await tx.spacePostLike.createMany({
@@ -243,7 +244,7 @@ export const postsService = {
     };
   },
   async comment(id: string, body: string, userId: string) {
-    return prisma.$transaction(async (tx) => {
+    return runInTransaction(async (tx) => {
       await activePost(id, tx);
       return toCommentDto(
         await tx.spacePostComment.create({
@@ -254,7 +255,7 @@ export const postsService = {
     });
   },
   async removeComment(id: string, commentId: string, actorId: string) {
-    return prisma.$transaction(async (tx) => {
+    return runInTransaction(async (tx) => {
       await activePost(id, tx);
       const result = await tx.spacePostComment.updateMany({
         where: { id: commentId, postId: id, deletedAt: null },

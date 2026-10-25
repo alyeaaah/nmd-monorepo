@@ -11,6 +11,8 @@ import { toDashboardApiError } from "../../hooks/roles/apiError";
 import { CardGridSkeleton } from "../../components/CardGridSkeleton";
 import { PremiumResourceCard } from "./PremiumResourceCard";
 import { PremiumVideoPlayer } from "./PremiumVideoPlayer";
+import { SharePopover } from "../../components/content/SharePopover";
+import { hcpShareUrls } from "../../lib/shareLinks";
 import { RichContent } from "../../components/content/RichContent";
 import {
   ContentBookmarkButton,
@@ -104,26 +106,6 @@ export function HcpPremiumContentDetailPage() {
         : "—",
     ],
   ];
-
-  async function share() {
-    try {
-      if (navigator.share)
-        await navigator.share({
-          title: data!.title,
-          url: window.location.href,
-        });
-      else {
-        await navigator.clipboard.writeText(window.location.href);
-        setNotice({ type: "success", text: "Link copied to clipboard." });
-      }
-    } catch (error) {
-      if (!(error instanceof DOMException && error.name === "AbortError"))
-        setNotice({
-          type: "error",
-          text: "Unable to share this content. Please copy the page URL.",
-        });
-    }
-  }
 
   return (
     <ContentBookmarksProvider
@@ -243,14 +225,18 @@ export function HcpPremiumContentDetailPage() {
             </dl>
             <div className="mt-5 grid grid-cols-1 gap-2 xl:grid-cols-2 [&>button]:!h-auto [&>button]:min-h-7 [&>button]:min-w-0 [&>button]:whitespace-normal [&>button]:px-2 [&>button]:py-1">
               <ContentBookmarkButton contentId={data.id} title={data.title} />
-              <Button
-                size="sm"
-                className="rounded-full !text-caption"
-                icon={<ShareAltOutlined />}
-                onClick={() => void share()}
+              <SharePopover
+                url={hcpShareUrls.premiumContent(data.slug)}
+                title={data.title}
               >
-                Share
-              </Button>
+                <Button
+                  size="sm"
+                  className="rounded-full !text-caption"
+                  icon={<ShareAltOutlined />}
+                >
+                  Share
+                </Button>
+              </SharePopover>
             </div>
           </aside>
         </div>

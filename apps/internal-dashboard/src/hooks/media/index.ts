@@ -1,4 +1,9 @@
-import type { MediaAssetDto } from "@repo/shared-schema/v1";
+import axios from "axios";
+import type {
+  DirectUploadDto,
+  DirectUploadKind,
+  MediaAssetDto,
+} from "@repo/shared-schema/v1";
 import { createAuthenticatedZodiosClient } from "../../lib/apiClient";
 import { MediaApiEndpoints } from "./endpoints";
 import {
@@ -24,32 +29,48 @@ export const MediaApiClient =
   createAuthenticatedZodiosClient(MediaApiEndpoints);
 
 /**
- * Upload a single image through the backend. The API validates the bytes and
- * uploads to Cloudinary using server-side credentials, so the dashboard never
- * talks to Cloudinary directly.
+ * Direct-to-Cloudinary upload: the API signs the request, the browser sends
+ * the bytes straight to Cloudinary (no serverless body-size limit, no bytes
+ * through our functions), then the API re-validates what was stored.
  */
+async function directUpload(
+  kind: DirectUploadKind,
+  file: File,
+  onProgress?: (percent: number) => void,
+): Promise<{ data: MediaAssetDto }> {
+  const signed = await MediaApiClient.axios.post<{ data: DirectUploadDto }>(
+    "/api/v1/admin/media/direct-uploads",
+    { kind, fileName: file.name, byteSize: file.size },
+  );
+  const { uploadUrl, fields, publicId, uploadToken } = signed.data.data;
+
+  const form = new FormData();
+  for (const [key, value] of Object.entries(fields)) form.append(key, value);
+  form.append("file", file);
+  await axios.post(uploadUrl, form, {
+    withCredentials: false,
+    onUploadProgress: (event) => {
+      if (!onProgress || !event.total) return;
+      // Reserve the last few percent for server-side verification.
+      onProgress(Math.min(95, Math.round((event.loaded / event.total) * 95)));
+    },
+  });
+
+  const finalized = await MediaApiClient.axios.post<{ data: MediaAssetDto }>(
+    "/api/v1/admin/media/direct-uploads/finalize",
+    { kind, publicId, uploadToken },
+  );
+  onProgress?.(100);
+  return finalized.data;
+}
+
 export async function uploadProductImage(
   file: File,
   onProgress?: (percent: number) => void,
 ): Promise<{ data: MediaAssetDto }> {
   const validationError = validateImageFile(file);
   if (validationError) throw new UploadImageFailure(validationError);
-
-  const formData = new FormData();
-  formData.append("file", file);
-
-  const response = await MediaApiClient.axios.post<{ data: MediaAssetDto }>(
-    "/api/v1/admin/media",
-    formData,
-    {
-      onUploadProgress: (event) => {
-        if (!onProgress || !event.total) return;
-        onProgress(Math.round((event.loaded / event.total) * 100));
-      },
-    },
-  );
-
-  return response.data;
+  return directUpload("product-image", file, onProgress);
 }
 
 export async function uploadSpaceThumbnail(
@@ -58,21 +79,7 @@ export async function uploadSpaceThumbnail(
 ): Promise<{ data: MediaAssetDto }> {
   const validationError = validateImageFile(file);
   if (validationError) throw new UploadImageFailure(validationError);
-
-  const formData = new FormData();
-  formData.append("file", file);
-  const response = await MediaApiClient.axios.post<{ data: MediaAssetDto }>(
-    "/api/v1/admin/media/space-thumbnails",
-    formData,
-    {
-      onUploadProgress: (event) => {
-        if (onProgress && event.total) {
-          onProgress(Math.round((event.loaded / event.total) * 100));
-        }
-      },
-    },
-  );
-  return response.data;
+  return directUpload("space-thumbnail", file, onProgress);
 }
 
 export async function uploadMedicalAttachment(
@@ -83,22 +90,7 @@ export async function uploadMedicalAttachment(
   if (validationError) {
     throw new UploadMedicalAttachmentFailure(validationError);
   }
-
-  const formData = new FormData();
-  formData.append("file", file);
-
-  const response = await MediaApiClient.axios.post<{ data: MediaAssetDto }>(
-    "/api/v1/admin/media/medical-attachments",
-    formData,
-    {
-      onUploadProgress: (event) => {
-        if (!onProgress || !event.total) return;
-        onProgress(Math.round((event.loaded / event.total) * 100));
-      },
-    },
-  );
-
-  return response.data;
+  return directUpload("medical-attachment", file, onProgress);
 }
 
 export class UploadImageFailure extends Error {

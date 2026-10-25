@@ -2,16 +2,17 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { IconLogo, TopNavbar } from "@repo/ui";
+import { TopNavbar } from "@repo/ui";
+import { IconLogo } from "@repo/ui/assets/icons";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { clientEnv } from "@/config/env";
-import { useAuthSession } from "@/hooks/auth";
+import { useViewer } from "@/hooks/useViewer";
 import { startNavigationProgress } from "@/components/NavigationProgress";
 
 export function SiteNavbar() {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, status } = useAuthSession();
+  const viewer = useViewer();
 
   return (
     <TopNavbar
@@ -30,11 +31,7 @@ export function SiteNavbar() {
       onPortalClick={() => {
         window.location.href = clientEnv.DASHBOARD_URL;
       }}
-      user={
-        status === "authenticated" && user
-          ? { name: user.name, avatarUrl: user.avatarUrl ?? undefined }
-          : undefined
-      }
+      user={viewer ?? undefined}
       renderContentWrapper={(children) => (
         <LayoutWrapper className="flex min-h-16 items-center justify-between gap-6 py-0 max-lg:h-auto max-lg:flex-wrap max-lg:py-3.5">
           {children}

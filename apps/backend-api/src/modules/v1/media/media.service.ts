@@ -1,7 +1,13 @@
 import crypto from "node:crypto";
 import path from "node:path";
 import { env } from "../../../config/env";
-import type { MediaAssetDto } from "@repo/shared-schema";
+import type {
+  CreateDirectUploadRequest,
+  DirectUploadDto,
+  DirectUploadKind,
+  FinalizeDirectUploadRequest,
+  MediaAssetDto,
+} from "@repo/shared-schema";
 import {
   storageAdapter,
   type StorageResourceType,
@@ -256,4 +262,151 @@ export const mediaService = {
   async destroy(publicId: string): Promise<void> {
     await storageAdapter.destroy(publicId);
   },
+
+  createDirectUpload(input: CreateDirectUploadRequest): DirectUploadDto {
+    assertWithinSizeLimit(input.byteSize);
+    const target = directUploadTarget(input.kind, input.fileName);
+    const publicId = `${env.CLOUDINARY_UPLOAD_FOLDER}/${cloudinaryFilename(
+      input.fileName,
+      target.extension,
+    )}`;
+    const expiresAt = new Date(Date.now() + DIRECT_UPLOAD_TTL_MS);
+    const { uploadUrl, fields } = storageAdapter.signDirectUpload({
+      publicId,
+      resourceType: target.resourceType,
+      allowedFormats: target.resourceType === "image" ? ["png", "jpg"] : undefined,
+    });
+
+    return {
+      uploadUrl,
+      fields,
+      publicId,
+      uploadToken: signUploadToken({
+        kind: input.kind,
+        publicId,
+        resourceType: target.resourceType,
+        extension: target.extension,
+        expiresAt: expiresAt.getTime(),
+      }),
+      expiresAt: expiresAt.toISOString(),
+    };
+  },
+
+  /**
+   * Re-validates what actually landed in Cloudinary (size from the Admin API,
+   * type from the stored bytes) before the asset is handed back to the caller.
+   * Anything invalid is deleted.
+   */
+  async finalizeDirectUpload(
+    input: FinalizeDirectUploadRequest,
+  ): Promise<UploadResult> {
+    const claims = verifyUploadToken(input.uploadToken);
+    if (!claims || claims.kind !== input.kind || claims.publicId !== input.publicId) {
+      throw new MediaServiceError(400, "Invalid or expired upload token");
+    }
+
+    const asset = await storageAdapter.findResource(claims.publicId, claims.resourceType);
+    if (!asset) throw new MediaServiceError(400, "Upload not found; upload the file first");
+
+    if (asset.bytes <= 0 || asset.bytes > env.MEDIA_MAX_BYTES) {
+      await storageAdapter.destroy(asset.publicId, claims.resourceType);
+      assertWithinSizeLimit(asset.bytes);
+      throw new MediaServiceError(400, "Uploaded file is empty");
+    }
+
+    const head = await storageAdapter.readHead(asset.secureUrl, 512);
+    const format = sniffDirectUploadFormat(claims.kind, claims.extension, head);
+    if (!format) {
+      await storageAdapter.destroy(asset.publicId, claims.resourceType);
+      throw new MediaServiceError(
+        415,
+        claims.kind === "medical-attachment"
+          ? "Only PNG, JPEG, PDF, DOC, DOCX, TXT, and CSV files are allowed"
+          : "Only PNG and JPEG images are allowed",
+      );
+    }
+
+    return { ...asset, format };
+  },
 };
+
+const DIRECT_UPLOAD_TTL_MS = 15 * 60 * 1000;
+const IMAGE_EXTENSIONS: Record<string, string> = { ".png": "png", ".jpg": "jpg", ".jpeg": "jpg" };
+
+function assertWithinSizeLimit(bytes: number) {
+  if (bytes > env.MEDIA_MAX_BYTES) {
+    throw new MediaServiceError(
+      413,
+      `File exceeds ${Math.floor(env.MEDIA_MAX_BYTES / 1024 / 1024)}MB limit`,
+    );
+  }
+}
+
+function directUploadTarget(
+  kind: DirectUploadKind,
+  fileName: string,
+): { resourceType: StorageResourceType; extension: string } {
+  const extension = extensionFromName(fileName);
+  const imageExtension = IMAGE_EXTENSIONS[extension];
+  if (imageExtension) return { resourceType: "image", extension: imageExtension };
+  if (kind === "medical-attachment" && ALLOWED_DOCUMENT_EXTENSIONS.has(extension)) {
+    return { resourceType: "raw", extension: documentFormat(extension) };
+  }
+  throw new MediaServiceError(
+    415,
+    kind === "medical-attachment"
+      ? "Only PNG, JPEG, PDF, DOC, DOCX, TXT, and CSV files are allowed"
+      : "Only PNG and JPEG images are allowed",
+  );
+}
+
+function sniffDirectUploadFormat(
+  kind: DirectUploadKind,
+  extension: string,
+  head: Buffer,
+): string | null {
+  const image = sniffImageType(head);
+  if (image) {
+    const format = image === "image/png" ? "png" : "jpg";
+    return format === extension ? format : null;
+  }
+  if (kind !== "medical-attachment") return null;
+  // The head is a prefix: text checks only see the first 512 bytes.
+  return sniffDocumentFormat(`file.${extension}`, head);
+}
+
+type UploadTokenClaims = {
+  kind: DirectUploadKind;
+  publicId: string;
+  resourceType: StorageResourceType;
+  extension: string;
+  expiresAt: number;
+};
+
+function uploadTokenMac(payload: string) {
+  return crypto
+    .createHmac("sha256", env.JWT_SECRET)
+    .update(`media-direct-upload:${payload}`)
+    .digest("base64url");
+}
+
+function signUploadToken(claims: UploadTokenClaims) {
+  const payload = Buffer.from(JSON.stringify(claims)).toString("base64url");
+  return `${payload}.${uploadTokenMac(payload)}`;
+}
+
+function verifyUploadToken(token: string): UploadTokenClaims | null {
+  const [payload, mac] = token.split(".");
+  if (!payload || !mac) return null;
+  const expected = Buffer.from(uploadTokenMac(payload));
+  const actual = Buffer.from(mac);
+  if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) {
+    return null;
+  }
+  try {
+    const claims = JSON.parse(Buffer.from(payload, "base64url").toString()) as UploadTokenClaims;
+    return claims.expiresAt > Date.now() ? claims : null;
+  } catch {
+    return null;
+  }
+}

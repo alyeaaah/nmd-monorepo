@@ -164,6 +164,8 @@ export const premiumContentDtoSchema = z.object({
   id: z.string(),
   type: premiumContentTypeSchema,
   title: z.string(),
+  /** Immutable share slug: `<slugified-title>-<unix-seconds>`. */
+  slug: z.string(),
   author: z.string().nullable(),
   thumbnailUrl: z.string().nullable(),
   thumbnailPublicId: z.string().nullable(),

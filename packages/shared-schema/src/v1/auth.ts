@@ -77,9 +77,10 @@ export const authUserDtoSchema = z.object({
   emailVerifiedAt: isoDateStringSchema.nullable(),
 });
 
+// The session itself travels in an HttpOnly cookie set by the API; it is
+// deliberately absent from every response body.
 export const authResponseDtoSchema = z.object({
   user: authUserDtoSchema,
-  token: z.string(),
 });
 
 export const forgotPasswordResponseDtoSchema = z.object({
@@ -174,6 +175,12 @@ export const authApi = makeApi([
       { name: "body", type: "Body", schema: googleAuthRequestSchema },
     ],
     response: dataResponseSchema(authResponseDtoSchema),
+  },
+  {
+    method: "post",
+    path: "/api/v1/auth/logout",
+    alias: "logout",
+    response: z.unknown(),
   },
   {
     method: "get",

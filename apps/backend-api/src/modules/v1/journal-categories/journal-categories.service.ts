@@ -1,3 +1,4 @@
+import { runInTransaction } from "../../../config/transaction";
 import { Prisma } from "../../../generated/prisma/client";
 import { prisma } from "../../../config/prisma";
 import type {
@@ -161,7 +162,7 @@ export const journalCategoriesService = {
   async softDelete(
     category: JournalCategoryModel,
   ): Promise<JournalCategoryModel> {
-    return prisma.$transaction(
+    return runInTransaction(
       async (tx) => {
         const lockedCategory = await lockJournalCategoryForUpdate(
           tx,

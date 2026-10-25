@@ -1,14 +1,67 @@
-import { Request, Response, NextFunction } from "express";
+import { randomUUID } from "node:crypto";
+import type { NextFunction, Request, Response } from "express";
+import { ZodError } from "zod";
+import { Prisma } from "../generated/prisma/client";
+import { isRetryableTransactionError } from "../config/transaction";
 
-// Kept last in the middleware chain (see server.ts). Any `next(err)` call
-// from a router ends up here instead of leaking a raw stack trace to clients.
+type HttpErrorShape = { status: number; body: Record<string, unknown>; headers?: Record<string, string> };
+
+function knownError(err: unknown): HttpErrorShape | null {
+  if (isRetryableTransactionError(err)) {
+    return {
+      status: 409,
+      body: { error: "The record was changed concurrently. Please retry." },
+      headers: { "Retry-After": "1" },
+    };
+  }
+  if (err instanceof Prisma.PrismaClientKnownRequestError) {
+    switch (err.code) {
+      case "P2002":
+        return { status: 409, body: { error: "A record with these values already exists" } };
+      case "P2003":
+        return { status: 409, body: { error: "The record is referenced by or references missing data" } };
+      case "P2025":
+        return { status: 404, body: { error: "Not found" } };
+    }
+  }
+  if (err instanceof ZodError) {
+    return { status: 400, body: { error: "Validation failed", issues: err.issues } };
+  }
+  const type = (err as { type?: unknown } | null)?.type;
+  if (type === "entity.parse.failed") {
+    return { status: 400, body: { error: "Malformed JSON body" } };
+  }
+  if (type === "entity.too.large") {
+    return { status: 413, body: { error: "Request body too large" } };
+  }
+  return null;
+}
+
+// Kept last in the middleware chain. Never echoes internal error messages
+// (Prisma/pg messages contain table, column and constraint names).
 export function errorHandler(
   err: unknown,
-  _req: Request,
+  req: Request,
   res: Response,
-  _next: NextFunction
+  _next: NextFunction,
 ) {
-  console.error(err);
-  const message = err instanceof Error ? err.message : "Internal server error";
-  res.status(500).json({ error: message });
+  const known = knownError(err);
+  if (known) {
+    for (const [key, value] of Object.entries(known.headers ?? {})) res.setHeader(key, value);
+    return res.status(known.status).json(known.body);
+  }
+
+  const errorId = randomUUID();
+  console.error(
+    JSON.stringify({
+      level: "error",
+      errorId,
+      method: req.method,
+      path: req.originalUrl,
+      name: err instanceof Error ? err.name : typeof err,
+      message: err instanceof Error ? err.message : String(err),
+      stack: err instanceof Error ? err.stack : undefined,
+    }),
+  );
+  return res.status(500).json({ error: "Internal server error", errorId });
 }

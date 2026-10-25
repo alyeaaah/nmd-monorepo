@@ -7,28 +7,35 @@ import { SiteNavbar } from "@/components/SiteNavbar";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { NavigationProgress } from "@/components/NavigationProgress";
 
+// Poppins is the body font: the only family preloaded. Inter, Manrope and
+// Raleway are variable fonts, so one file each covers every weight instead of
+// one file per weight (was ~22 font files, now 8).
 const poppins = Poppins({
   subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700", "800"],
-  variable: "--font-poppins"
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-poppins",
+  display: "swap",
 });
 
 const raleway = Raleway({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-raleway"
+  variable: "--font-raleway",
+  display: "swap",
+  preload: false,
 });
 
 const manrope = Manrope({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-manrope"
+  variable: "--font-manrope",
+  display: "swap",
+  preload: false,
 });
 
 const inter = Inter({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-inter"
+  variable: "--font-inter",
+  display: "swap",
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -49,7 +56,6 @@ export default function RootLayout({
     >
       <head>
         <link rel="icon" type="image/png" href="/favicon-96x96.png" sizes="96x96" />
-        <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
         <link rel="shortcut icon" href="/favicon.ico" />
         <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
         <meta name="apple-mobile-web-app-title" content="Dexa" />

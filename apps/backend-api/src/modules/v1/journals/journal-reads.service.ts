@@ -1,3 +1,4 @@
+import { runInTransaction } from "../../../config/transaction";
 import { prisma } from "../../../config/prisma";
 import { JournalServiceError } from "./journals.service";
 
@@ -18,7 +19,7 @@ export const journalReadsService = {
   },
 
   async set(userId: string, journalId: string, isRead: boolean) {
-    return prisma.$transaction(async (tx) => {
+    return runInTransaction(async (tx) => {
       const id = BigInt(journalId);
       const published = await tx.journal.count({
         where: { id, deletedAt: null, publicationStatus: "PUBLISHED" },

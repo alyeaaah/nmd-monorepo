@@ -1,3 +1,4 @@
+import { runInTransaction } from "../../../config/transaction";
 import crypto from "node:crypto";
 import { Prisma } from "../../../generated/prisma/client";
 import { prisma } from "../../../config/prisma";
@@ -31,6 +32,30 @@ const productInclude = {
 
 export type ProductModel = Prisma.ProductGetPayload<{
   include: typeof productInclude;
+}>;
+
+// List views render one thumbnail: fetch only the primary (or first) image and
+// none of the warnings / long-text clinical fields.
+const productListSelect = {
+  id: true,
+  categoryId: true,
+  name: true,
+  dosageForm: true,
+  publicationStatus: true,
+  isActive: true,
+  createdAt: true,
+  updatedAt: true,
+  deletedAt: true,
+  category: { select: { id: true, name: true, status: true } },
+  images: {
+    select: { imageUrl: true, isPrimary: true, sortOrder: true },
+    orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }, { id: "asc" }],
+    take: 1,
+  },
+} satisfies Prisma.ProductSelect;
+
+export type ProductListRow = Prisma.ProductGetPayload<{
+  select: typeof productListSelect;
 }>;
 
 const DEFAULT_PRODUCT_LIST_QUERY: ProductListQuery = {
@@ -187,7 +212,9 @@ export function toProductDto(product: ProductModel): ProductDto {
   };
 }
 
-function primaryImageUrl(product: ProductModel): string | null {
+function primaryImageUrl(
+  product: Pick<ProductListRow, "images">,
+): string | null {
   const images = product.images.slice().sort((a, b) => {
     if (a.isPrimary !== b.isPrimary) return a.isPrimary ? -1 : 1;
     return a.sortOrder - b.sortOrder;
@@ -196,7 +223,7 @@ function primaryImageUrl(product: ProductModel): string | null {
 }
 
 export function toProductListItemDto(
-  product: ProductModel,
+  product: ProductListRow,
 ): ProductListItemDto {
   return {
     id: productId(product.id) ?? "",
@@ -318,14 +345,14 @@ async function atomicProductUpdate(
 export const productsService = {
   async findPage(
     query: ProductListQuery = DEFAULT_PRODUCT_LIST_QUERY,
-  ): Promise<{ products: ProductModel[]; total: number }> {
+  ): Promise<{ products: ProductListRow[]; total: number }> {
     const normalizedQuery = { ...DEFAULT_PRODUCT_LIST_QUERY, ...query };
     const where = productWhere(normalizedQuery);
 
     const [products, total] = await Promise.all([
       prisma.product.findMany({
         where,
-        include: productInclude,
+        select: productListSelect,
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         skip: (normalizedQuery.page - 1) * normalizedQuery.pageSize,
         take: normalizedQuery.pageSize,
@@ -337,14 +364,14 @@ export const productsService = {
 
   async findPublicPage(
     query: ProductListQuery = DEFAULT_PRODUCT_LIST_QUERY,
-  ): Promise<{ products: ProductModel[]; total: number }> {
+  ): Promise<{ products: ProductListRow[]; total: number }> {
     const normalizedQuery = { ...DEFAULT_PRODUCT_LIST_QUERY, ...query };
     const where = publicProductWhere(normalizedQuery);
 
     const [products, total] = await Promise.all([
       prisma.product.findMany({
         where,
-        include: productInclude,
+        select: productListSelect,
         orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
         skip: (normalizedQuery.page - 1) * normalizedQuery.pageSize,
         take: normalizedQuery.pageSize,
@@ -384,7 +411,7 @@ export const productsService = {
   async create(input: CreateProductRequest): Promise<ProductModel> {
     assertSinglePrimaryImage(input.images);
 
-    return prisma.$transaction(
+    return runInTransaction(
       async (tx) => {
         await assertCategoryAssignable(tx, input.categoryId);
 
@@ -422,7 +449,7 @@ export const productsService = {
     product: ProductModel,
     input: UpdateProductRequest,
   ): Promise<ProductModel> {
-    return prisma.$transaction(
+    return runInTransaction(
       async (tx) => {
         await assertCategoryAssignable(tx, input.categoryId);
         await atomicProductUpdate(tx, product, input, productData(input));
@@ -437,7 +464,7 @@ export const productsService = {
     product: ProductModel,
     input: PublishProductRequest,
   ): Promise<ProductModel> {
-    return prisma.$transaction(
+    return runInTransaction(
       async (tx) => {
         await assertCategoryAssignable(tx, input.categoryId);
         await atomicProductUpdate(tx, product, input, {
@@ -469,7 +496,7 @@ export const productsService = {
       sortOrder?: number;
     },
   ): Promise<ProductModel> {
-    return prisma.$transaction(
+    return runInTransaction(
       async (tx) => {
         const currentImages = await tx.productImage.findMany({
           where: { productId: product.id },

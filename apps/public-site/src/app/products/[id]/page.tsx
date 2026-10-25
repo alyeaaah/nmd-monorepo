@@ -13,32 +13,21 @@ import {
 import { PlaceholderImage } from "@repo/ui/placeholder-image";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
-import { clientEnv } from "@/config/env";
+import { getPublicProduct, getPublicProductsPage } from "@/lib/publicApi";
 
 type ProductDetailPageProps = {
   params: { id: string };
 };
 
-type ProductDetailResponse = {
-  data: ProductDto;
-};
+export const revalidate = 3600;
 
-export const dynamic = "force-dynamic";
-
-async function getPublicProduct(id: string): Promise<ProductDto | null> {
-  const url = new URL(`/api/v1/public/products/${id}`, clientEnv.API_URL);
-  const response = await fetch(url, {
-    cache: "no-store",
-    headers: { Accept: "application/json" },
-  });
-
-  if (response.status === 404) return null;
-  if (!response.ok) {
-    throw new Error(`Unable to fetch public product ${id}`);
+export async function generateStaticParams() {
+  try {
+    const latest = await getPublicProductsPage({ page: 1, pageSize: 50 });
+    return latest.data.map((item) => ({ id: item.id }));
+  } catch {
+    return [];
   }
-
-  const body = (await response.json()) as ProductDetailResponse;
-  return body.data;
 }
 
 export async function generateMetadata({

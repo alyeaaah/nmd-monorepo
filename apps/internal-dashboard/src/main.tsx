@@ -9,6 +9,10 @@ import { GlobalLoadingProvider } from "./components/GlobalLoadingOverlay";
 import "@repo/ui/styles.css";
 import "./index.css";
 import App from "./App";
+import { clearLegacySessionCookies } from "@repo/ui/auth";
+
+// Remove JS-readable tokens written by builds before the HttpOnly cookie switch.
+clearLegacySessionCookies();
 
 // CSR entry: unlike public-site, there is no SSR step — the whole app
 // mounts client-side. Auth/session + routing/state wiring lives here,

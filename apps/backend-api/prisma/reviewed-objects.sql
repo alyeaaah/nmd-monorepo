@@ -38,3 +38,16 @@ ALTER TABLE "products"
   FOREIGN KEY ("category_id")
   REFERENCES "product_categories"("id")
   ON DELETE SET NULL;
+
+-- 20261025020000_public_read_indexes: partial / trigram indexes Prisma cannot
+-- model. Keep them when reviewing generated migrations.
+--   uq_news_slug_live (UNIQUE, partial)        idx_news_public_feed
+--   idx_news_public_feed_by_category           idx_products_public_feed
+--   idx_products_public_feed_by_category       idx_news_admin_list
+--   idx_products_admin_list                    idx_news_title_trgm (gin_trgm_ops)
+--   idx_products_name_trgm (gin_trgm_ops)
+-- 20261025000000_lock_down_supabase_data_api: RLS + api_runtime_all policies.
+-- 20261025030000_authz_epoch: CHECK ("id" = 1) on authz_state, function
+-- bump_authz_epoch() and statement triggers on user_roles, roles,
+-- role_permissions, user_profiles and users(token_version). Prisma does not
+-- model triggers; never drop them in generated migrations.

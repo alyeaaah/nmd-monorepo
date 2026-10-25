@@ -15,19 +15,27 @@ const envSchema = z
       .transform((value) =>
         (value ?? "")
           .split(",")
-          .map((origin) => origin.trim())
+          .map((origin) => origin.trim().replace(/\/+$/, ""))
           .filter(Boolean),
       ),
     DATABASE_URL: z.string().url(),
     DIRECT_URL: z.string().url().optional(),
+    DB_POOL_MAX: z.coerce.number().int().min(1).max(50).default(3),
     DB_SSL: z
       .enum(["true", "false"])
       .default("true")
       .transform((value) => value === "true"),
     JWT_SECRET: z.string().min(16),
     JWT_EXPIRES_IN: z.string().min(1).default("7d"),
+    // Parent domain shared by the public site, dashboard and API in production
+    // (e.g. ".dexa.ng"). Leave unset locally: host-only cookies on localhost
+    // are already shared across ports.
+    SESSION_COOKIE_DOMAIN: z.string().min(1).optional(),
     GOOGLE_CLIENT_ID: z.string().optional(),
     PUBLIC_SITE_URL: z.string().url().default("http://localhost:5173"),
+    // Shared with apps/public-site (REVALIDATE_SECRET). When set, admin writes
+    // to public content trigger on-demand revalidation of the public site.
+    PUBLIC_SITE_REVALIDATE_SECRET: z.string().min(32).optional(),
     SMTP_HOST: z.string().min(1).optional(),
     SMTP_PORT: z.coerce.number().int().positive().default(465),
     SMTP_SECURE: z
@@ -45,6 +53,10 @@ const envSchema = z
       .transform((value) => value === "true"),
     CAPTCHA_SECRET_KEY: z.string().min(1).optional(),
     CAPTCHA_MIN_SCORE: z.coerce.number().min(0).max(1).default(0.5),
+    // Shared rate-limit store. Without it each serverless instance limits on
+    // its own (best effort only); configure it in every deployed environment.
+    UPSTASH_REDIS_REST_URL: z.string().url().optional(),
+    UPSTASH_REDIS_REST_TOKEN: z.string().min(1).optional(),
     MEDIA_MAX_BYTES: z.coerce
       .number()
       .int()
@@ -81,6 +93,15 @@ const envSchema = z
       });
     }
 
+    if (value.NODE_ENV === "production" && value.CORS_ORIGINS.length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["CORS_ORIGINS"],
+        message:
+          "Required in production: credentialed CORS must never reflect arbitrary origins",
+      });
+    }
+
     if (
       value.NODE_ENV === "production" &&
       ["localhost", "127.0.0.1"].includes(new URL(value.PUBLIC_SITE_URL).hostname)
@@ -93,4 +114,10 @@ const envSchema = z
     }
   });
 
-export const env = envSchema.parse(process.env);
+// `KEY=` lines (as in .env.example) mean "unset", not "empty string": without
+// this, optional URL/min(1) vars would fail validation and crash startup.
+const definedEnv = Object.fromEntries(
+  Object.entries(process.env).filter(([, value]) => value !== undefined && value.trim() !== ""),
+);
+
+export const env = envSchema.parse(definedEnv);

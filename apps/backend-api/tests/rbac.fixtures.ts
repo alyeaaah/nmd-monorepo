@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
-import jwt from "jsonwebtoken";
-import { env } from "../src/config/env";
+import { signSession } from "../src/modules/v1/auth/session";
 import { prisma } from "../src/config/prisma";
 import type { Role } from "../src/generated/prisma/client";
 import type { PermissionCode } from "@repo/shared-schema";
@@ -50,5 +49,5 @@ export async function fixtureUser(
       },
     },
   });
-  return { user, token: jwt.sign({}, env.JWT_SECRET, { subject: user.id }) };
+  return { user, token: signSession(user) };
 }

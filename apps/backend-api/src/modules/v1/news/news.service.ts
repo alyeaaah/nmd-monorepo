@@ -1,3 +1,5 @@
+import { runInTransaction } from "../../../config/transaction";
+import { sanitizeStoredRichText } from "../../../lib/rich-text";
 import { Prisma } from "../../../generated/prisma/client";
 import { prisma } from "../../../config/prisma";
 import type {
@@ -22,6 +24,28 @@ const newsInclude = {
 
 export type NewsModel = Prisma.NewsGetPayload<{
   include: typeof newsInclude;
+}>;
+
+// List views never need the article body (unbounded TEXT); select exactly what
+// toNewsListItemDto reads so list queries stay small.
+const newsListSelect = {
+  id: true,
+  categoryId: true,
+  title: true,
+  author: true,
+  thumbnailUrl: true,
+  metaDescription: true,
+  slug: true,
+  publicationStatus: true,
+  publishedAt: true,
+  createdAt: true,
+  updatedAt: true,
+  deletedAt: true,
+  category: { select: { id: true, name: true, status: true } },
+} satisfies Prisma.NewsSelect;
+
+export type NewsListRow = Prisma.NewsGetPayload<{
+  select: typeof newsListSelect;
 }>;
 
 const DEFAULT_NEWS_LIST_QUERY: NewsListQuery = {
@@ -135,7 +159,7 @@ function newsData(input: UpdateNewsRequest | CreateNewsRequest) {
     ...(input.thumbnailPublicId !== undefined
       ? { thumbnailPublicId: input.thumbnailPublicId }
       : {}),
-    ...(input.content !== undefined ? { content: input.content } : {}),
+    ...(input.content !== undefined ? { content: sanitizeStoredRichText(input.content) } : {}),
     ...(input.metaDescription !== undefined
       ? { metaDescription: input.metaDescription }
       : {}),
@@ -205,7 +229,7 @@ export function toNewsDto(news: NewsModel): NewsDto {
   };
 }
 
-export function toNewsListItemDto(news: NewsModel): NewsListItemDto {
+export function toNewsListItemDto(news: NewsListRow): NewsListItemDto {
   return {
     id: newsId(news.id) ?? "",
     categoryId: newsCategoryId(news.categoryId),
@@ -226,14 +250,14 @@ export function toNewsListItemDto(news: NewsModel): NewsListItemDto {
 export const newsService = {
   async findPage(
     query: NewsListQuery = DEFAULT_NEWS_LIST_QUERY,
-  ): Promise<{ news: NewsModel[]; total: number }> {
+  ): Promise<{ news: NewsListRow[]; total: number }> {
     const normalizedQuery = { ...DEFAULT_NEWS_LIST_QUERY, ...query };
     const where = newsWhere(normalizedQuery);
 
     const [news, total] = await Promise.all([
       prisma.news.findMany({
         where,
-        include: newsInclude,
+        select: newsListSelect,
         orderBy: newsOrderBy(normalizedQuery),
         skip: (normalizedQuery.page - 1) * normalizedQuery.pageSize,
         take: normalizedQuery.pageSize,
@@ -245,14 +269,14 @@ export const newsService = {
 
   async findPublicPage(
     query: NewsListQuery = DEFAULT_NEWS_LIST_QUERY,
-  ): Promise<{ news: NewsModel[]; total: number }> {
+  ): Promise<{ news: NewsListRow[]; total: number }> {
     const normalizedQuery = { ...DEFAULT_NEWS_LIST_QUERY, ...query };
     const where = publicNewsWhere(normalizedQuery);
 
     const [news, total] = await Promise.all([
       prisma.news.findMany({
         where,
-        include: newsInclude,
+        select: newsListSelect,
         orderBy: newsOrderBy(normalizedQuery),
         skip: (normalizedQuery.page - 1) * normalizedQuery.pageSize,
         take: normalizedQuery.pageSize,
@@ -292,16 +316,14 @@ export const newsService = {
   },
 
   async create(input: CreateNewsRequest): Promise<NewsModel> {
-    return prisma.$transaction(
+    return runInTransaction(
       async (tx) => {
         await assertCategoryAssignable(tx, input.categoryId);
         if (input.publicationStatus === "PUBLISHED") {
           requirePublishReady(input);
         }
         const publicationStatus = input.publicationStatus ?? "DRAFT";
-        const slug = input.slug
-          ? `${Date.now()}-${input.slug}`
-          : null;
+        const slug = await uniqueNewsSlug(tx, input.slug ?? input.title);
         const savedNews = await tx.news.create({
           data: {
             categoryId: categoryId(input.categoryId),
@@ -309,7 +331,7 @@ export const newsService = {
             author: input.author ?? null,
             thumbnailUrl: input.thumbnailUrl ?? null,
             thumbnailPublicId: input.thumbnailPublicId ?? null,
-            content: input.content ?? null,
+            content: sanitizeStoredRichText(input.content ?? null),
             metaDescription: input.metaDescription ?? null,
             slug,
             publicationStatus,
@@ -324,7 +346,7 @@ export const newsService = {
   },
 
   async update(news: NewsModel, input: UpdateNewsRequest): Promise<NewsModel> {
-    return prisma.$transaction(
+    return runInTransaction(
       async (tx) => {
         await assertCategoryAssignable(tx, input.categoryId);
         await atomicNewsUpdate(tx, news, input, newsData(input));
@@ -338,7 +360,7 @@ export const newsService = {
     news: NewsModel,
     input: PublishNewsRequest,
   ): Promise<NewsModel> {
-    return prisma.$transaction(
+    return runInTransaction(
       async (tx) => {
         await assertCategoryAssignable(tx, input.categoryId);
         await atomicNewsUpdate(tx, news, input, {
@@ -372,5 +394,40 @@ function requirePublishReady(input: CreateNewsRequest | PublishNewsRequest) {
       400,
       "Published news requires category, author, thumbnail, and content",
     );
+  }
+}
+
+const MAX_SLUG_LENGTH = 180;
+
+export function slugify(value: string): string {
+  return value
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, MAX_SLUG_LENGTH)
+    .replace(/-+$/g, "");
+}
+
+/**
+ * Readable, unique slug among live articles: `my-title`, then `my-title-2`, …
+ * The partial unique index `uq_news_slug_live` is the real guarantee; a
+ * concurrent insert of the same slug surfaces as P2002 -> 409.
+ */
+async function uniqueNewsSlug(
+  tx: Prisma.TransactionClient,
+  source: string,
+): Promise<string> {
+  const base = slugify(source) || "article";
+  const taken = await tx.news.findMany({
+    where: { deletedAt: null, slug: { startsWith: base } },
+    select: { slug: true },
+  });
+  const used = new Set(taken.map((row) => row.slug));
+  if (!used.has(base)) return base;
+  for (let suffix = 2; ; suffix += 1) {
+    const candidate = `${base}-${suffix}`;
+    if (!used.has(candidate)) return candidate;
   }
 }

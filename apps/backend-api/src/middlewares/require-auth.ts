@@ -1,6 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
-import jwt from "jsonwebtoken";
-import { env } from "../config/env";
+import { readSessionToken, verifySession } from "../modules/v1/auth/session";
 import {
   permissionCatalogue,
   permissionCodeSchema,
@@ -18,6 +17,8 @@ export type AuthContext = {
   user: UserWithAuth;
   roleNames: string[];
   permissions: PermissionCode[];
+  /** True only for an enabled, active, non-removed staff profile. */
+  staffEligible: boolean;
 };
 
 declare global {
@@ -36,12 +37,6 @@ function hasEligibleStaffProfile(profile?: UserProfileModel | null) {
     profile.onboardingState === "active" &&
     !profile.removedAt
   );
-}
-
-function bearerToken(req: Request) {
-  const header = req.headers.authorization;
-  if (!header?.startsWith("Bearer ")) return null;
-  return header.slice("Bearer ".length);
 }
 
 function permissionRequirements(permissions: PermissionCode[]) {
@@ -89,32 +84,41 @@ export async function resolveAuthContextForUserId(
   });
   if (!user) return null;
 
-  // const eligibleForStaffGrants = hasEligibleStaffProfile(user.profile);
+  const staffEligible = hasEligibleStaffProfile(user.profile);
   const activeRoles = userRoles(user).filter((role) => role.isActive);
+  // A user whose staff profile is missing, waiting, disabled or removed keeps
+  // only HCP-scope grants. Roles that carry any staff-scope permission are
+  // dropped entirely so role-name checks (admin/superadmin) fail closed too.
+  const effectiveRoles = staffEligible
+    ? activeRoles
+    : activeRoles.filter((role) =>
+        (role.rolePermissions ?? []).every((grant) =>
+          isHcpScopePermission(grant.permissionCode),
+        ),
+      );
   const permissions = knownPermissionCodes(
     activeRoles.flatMap(
       (role) =>
         role.rolePermissions?.map((grant) => grant.permissionCode) ?? [],
     ),
   );
-  // Staff eligibility filtering is disabled; retain permissions granted by active roles.
-  /* .filter((permission) => {
-    const [resource] = permission.split(".") as [
-      keyof typeof permissionCatalogue,
-    ];
-    console.log(permissionCatalogue,'ress', resource, permission, permissionCatalogue[resource].parentGroup);
-
-    return (
-      permissionCatalogue[resource].parentGroup === "hcp-dashboard" ||
-      eligibleForStaffGrants
-    );
-  }); */
+  // TODO: If we ever need to support staff-eligible users with HCP-scope grants, we can re-enable this filter. For now, it is simpler to just drop all HCP-scope grants for staff-ineligible users, so they cannot access any staff-only endpoints even if they have a role that carries an HCP-scope grant.
+  //.filter((permission) => staffEligible || isHcpScopePermission(permission));
 
   return {
     user,
-    roleNames: activeRoles.map((role) => role.name).sort(),
+    roleNames: effectiveRoles.map((role) => role.name).sort(),
     permissions,
+    staffEligible,
   };
+}
+
+function isHcpScopePermission(permission: string) {
+  const [resource] = permission.split(".");
+  const entry = (
+    permissionCatalogue as Record<string, { parentGroup: string } | undefined>
+  )[resource];
+  return entry?.parentGroup === "hcp-dashboard";
 }
 
 export async function resolveAuthContext(
@@ -122,23 +126,76 @@ export async function resolveAuthContext(
 ): Promise<AuthContext | null> {
   if (req.authContext) return req.authContext;
 
-  const token = bearerToken(req);
+  const token = readSessionToken(req);
   if (!token) return null;
 
-  let subject: string;
-  try {
-    const decoded = jwt.verify(token, env.JWT_SECRET);
-    if (typeof decoded === "string" || !decoded.sub) return null;
-    subject = String(decoded.sub);
-  } catch {
-    return null;
-  }
+  const claims = verifySession(token);
+  if (!claims) return null;
 
-  const context = await resolveAuthContextForUserId(subject);
+  const context = await cachedAuthContext(claims.userId, claims.ver);
   if (!context) return null;
 
   req.authContext = context;
   return req.authContext;
+}
+
+/*
+ * Per-instance auth-context cache.
+ *
+ * Resolving a context costs ~5 queries (user, user_roles, roles,
+ * role_permissions, user_profiles). A cached entry is reused only while the
+ * global authz epoch is unchanged: DB triggers bump it on ANY write to those
+ * tables or to users.token_version, so revocations stay immediate across all
+ * instances at the cost of one primary-key lookup per request. The TTL bounds
+ * time-based changes (user_roles started_at / expired_at windows).
+ */
+const AUTH_CACHE_TTL_MS = 30_000;
+const AUTH_CACHE_MAX_ENTRIES = 5_000;
+const authContextCache = new Map<
+  string,
+  { context: AuthContext; expiresAt: number }
+>();
+
+async function currentAuthzEpoch(): Promise<string | null> {
+  const rows = await prisma.$queryRaw<{ epoch: bigint }[]>`
+    SELECT "epoch" FROM "authz_state" WHERE "id" = 1
+  `;
+  return rows[0] ? rows[0].epoch.toString() : null;
+}
+
+async function cachedAuthContext(
+  userId: string,
+  tokenVersion: number,
+): Promise<AuthContext | null> {
+  const epoch = await currentAuthzEpoch();
+  const key = epoch === null ? null : `${userId}:${tokenVersion}:${epoch}`;
+  const now = Date.now();
+
+  if (key) {
+    const hit = authContextCache.get(key);
+    if (hit && hit.expiresAt > now) return hit.context;
+    if (hit) authContextCache.delete(key);
+  }
+
+  const context = await resolveAuthContextForUserId(userId);
+  // A bumped token_version (password reset, staff removal, logout-everywhere)
+  // revokes every session issued before it.
+  if (!context || context.user.tokenVersion !== tokenVersion) return null;
+
+  if (key) {
+    if (authContextCache.size >= AUTH_CACHE_MAX_ENTRIES) {
+      // Map preserves insertion order: drop the oldest entry.
+      const oldest = authContextCache.keys().next().value;
+      if (oldest !== undefined) authContextCache.delete(oldest);
+    }
+    authContextCache.set(key, { context, expiresAt: now + AUTH_CACHE_TTL_MS });
+  }
+  return context;
+}
+
+/** Test hook: forget every cached auth context. */
+export function clearAuthContextCache() {
+  authContextCache.clear();
 }
 
 export async function requireAuth(

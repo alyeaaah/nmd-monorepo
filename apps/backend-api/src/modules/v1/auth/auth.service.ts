@@ -1,7 +1,6 @@
+import { runInTransaction } from "../../../config/transaction";
 import bcrypt from "bcryptjs";
 import crypto from "node:crypto";
-import jwt from "jsonwebtoken";
-import type { SignOptions } from "jsonwebtoken";
 import { OAuth2Client } from "google-auth-library";
 import { Prisma } from "../../../generated/prisma/client";
 import { prisma } from "../../../config/prisma";
@@ -15,7 +14,8 @@ import type {
   ResetPasswordInput,
   VerifyEmailInput,
 } from "./auth.schema";
-import { toAuthUser, type AuthResponse } from "./auth.models";
+import { toAuthUser, type AuthSession } from "./auth.models";
+import { signSession, verifySession } from "./session";
 import { DEFAULT_ROLE_NAME, rolesService } from "../roles/roles.service";
 import { env } from "../../../config/env";
 import { resolveAuthContextForUserId } from "../../../middlewares/require-auth";
@@ -54,25 +54,9 @@ async function createUserWithDefaultRole(data: Prisma.UserCreateInput) {
   });
 }
 
-function signToken(user: Pick<UserWithAuth, "id" | "email" | "name">) {
-  const options: SignOptions = {
-    subject: user.id,
-    expiresIn: env.JWT_EXPIRES_IN as SignOptions["expiresIn"],
-  };
-
-  return jwt.sign(
-    {
-      email: user.email,
-      name: user.name,
-    },
-    env.JWT_SECRET,
-    options,
-  );
-}
-
 async function createAuthResponse(
-  user: Pick<UserWithAuth, "id" | "email" | "name">,
-): Promise<AuthResponse> {
+  user: Pick<UserWithAuth, "id">,
+): Promise<AuthSession> {
   const context = await resolveAuthContextForUserId(user.id);
   if (!context) {
     throw new AuthError(401, "Invalid user");
@@ -80,7 +64,7 @@ async function createAuthResponse(
 
   return {
     user: toAuthUser(context.user, context.permissions),
-    token: signToken(user),
+    token: signSession(context.user),
   };
 }
 
@@ -242,7 +226,7 @@ export const authService = {
     }
   },
 
-  async login(input: LoginInput): Promise<AuthResponse> {
+  async login(input: LoginInput): Promise<AuthSession> {
     let user = await prisma.user.findUnique({
       where: { email: input.email },
       include: userAuthInclude,
@@ -313,6 +297,8 @@ export const authService = {
         passwordHash,
         passwordResetTokenHash: null,
         passwordResetExpiresAt: null,
+        // Revoke every session issued with the old password.
+        tokenVersion: { increment: 1 },
       },
     });
 
@@ -367,10 +353,10 @@ export const authService = {
 
   async acceptStaffInvitation(
     input: AcceptStaffInvitationInput,
-  ): Promise<AuthResponse> {
+  ): Promise<AuthSession> {
     const tokenHash = hashOpaqueToken(input.token);
 
-    const user = await prisma.$transaction(
+    const user = await runInTransaction(
       async (tx) => {
         const [lockedProfile] = await tx.$queryRaw<{ id: string }[]>`
           SELECT "id"
@@ -444,7 +430,7 @@ export const authService = {
     return createAuthResponse(user);
   },
 
-  async googleAuth(input: GoogleAuthInput): Promise<AuthResponse> {
+  async googleAuth(input: GoogleAuthInput): Promise<AuthSession> {
     const googleClientId = env.GOOGLE_CLIENT_ID;
     if (!googleClientId) {
       throw new AuthError(500, "GOOGLE_CLIENT_ID is not configured");
@@ -459,40 +445,58 @@ export const authService = {
     if (!payload?.sub || !payload.email) {
       throw new AuthError(401, "Invalid Google token");
     }
+    // Only a Google-verified address proves ownership of the email. Without
+    // this, any Google account claiming an address could take over the local
+    // account registered with it.
+    if (payload.email_verified !== true) {
+      throw new AuthError(401, "Google account email is not verified");
+    }
 
     const email = payload.email.toLowerCase();
+    const linkedByGoogleId = await prisma.user.findFirst({
+      where: { googleId: payload.sub },
+      include: userAuthInclude,
+    });
     let user =
-      (await prisma.user.findFirst({
-        where: { googleId: payload.sub },
-        include: userAuthInclude,
-      })) ??
+      linkedByGoogleId ??
       (await prisma.user.findUnique({
         where: { email },
         include: userAuthInclude,
       }));
 
     if (user) {
+      if (!linkedByGoogleId && user.googleId && user.googleId !== payload.sub) {
+        throw new AuthError(
+          409,
+          "This email is already linked to a different Google account",
+        );
+      }
+
+      // Pre-account-takeover guard: a password set on an account whose email
+      // was never verified was not proven to belong to the mailbox owner, so
+      // it must not survive the first verified (Google) sign-in.
+      const discardUnprovenPassword = !user.emailVerifiedAt;
+
       user = await prisma.user.update({
         where: { id: user.id },
         data: {
           googleId: payload.sub,
-          authProvider: user.passwordHash ? user.authProvider : "google",
           avatarUrl: payload.picture ?? user.avatarUrl ?? null,
-          emailVerifiedAt: payload.email_verified
-            ? (user.emailVerifiedAt ?? new Date())
-            : user.emailVerifiedAt,
-          emailVerificationTokenHash: payload.email_verified
-            ? null
-            : user.emailVerificationTokenHash,
-          emailVerificationExpiresAt: payload.email_verified
-            ? null
-            : user.emailVerificationExpiresAt,
-          emailVerificationResendCount: payload.email_verified
-            ? 0
-            : user.emailVerificationResendCount,
-          emailVerificationResendAvailableAt: payload.email_verified
-            ? null
-            : user.emailVerificationResendAvailableAt,
+          emailVerifiedAt: user.emailVerifiedAt ?? new Date(),
+          emailVerificationTokenHash: null,
+          emailVerificationExpiresAt: null,
+          emailVerificationResendCount: 0,
+          emailVerificationResendAvailableAt: null,
+          ...(discardUnprovenPassword
+            ? {
+                passwordHash: null,
+                authProvider: "google",
+                passwordResetTokenHash: null,
+                passwordResetExpiresAt: null,
+              }
+            : {
+                authProvider: user.passwordHash ? user.authProvider : "google",
+              }),
         },
         include: userAuthInclude,
       });
@@ -503,7 +507,7 @@ export const authService = {
         avatarUrl: payload.picture ?? null,
         authProvider: "google",
         googleId: payload.sub,
-        emailVerifiedAt: payload.email_verified ? new Date() : null,
+        emailVerifiedAt: new Date(),
       });
     }
 
@@ -512,16 +516,11 @@ export const authService = {
   },
 
   async findUserFromToken(token: string) {
-    try {
-      const decoded = jwt.verify(token, env.JWT_SECRET);
-      if (typeof decoded === "string" || !decoded.sub) {
-        return null;
-      }
+    const claims = verifySession(token);
+    if (!claims) return null;
 
-      const context = await resolveAuthContextForUserId(String(decoded.sub));
-      return context ? toAuthUser(context.user, context.permissions) : null;
-    } catch {
-      return null;
-    }
+    const context = await resolveAuthContextForUserId(claims.userId);
+    if (!context || context.user.tokenVersion !== claims.ver) return null;
+    return toAuthUser(context.user, context.permissions);
   },
 };

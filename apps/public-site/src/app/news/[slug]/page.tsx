@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import type { NewsDto, NewsListItemDto } from "@repo/shared-schema/v1";
+import type { NewsListItemDto } from "@repo/shared-schema/v1";
 import {
   ArrowRightOutlined,
   ShareAltOutlined,
@@ -11,62 +11,28 @@ import { NewsCard } from "@repo/ui/news-card";
 import { PlaceholderImage } from "@repo/ui/placeholder-image";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
-import { clientEnv } from "@/config/env";
+import { Suspense } from "react";
+import { getPublicNewsArticle, getPublicNewsPage } from "@/lib/publicApi";
 import { imageResizerDimension } from "@repo/ui/utils/image";
+import { plainTextFromRichText, renderableRichText } from "@/lib/richText";
 
 type NewsDetailPageProps = {
   params: { slug: string };
 };
 
-type NewsDetailResponse = {
-  data: NewsDto;
-};
+// Rendered on demand, then served from cache until the backend revalidates the
+// "news" tag (or the fallback TTL in lib/publicApi passes).
+export const revalidate = 3600;
 
-type NewsListResponse = {
-  data: NewsListItemDto[];
-  meta: {
-    page: number;
-    pageSize: number;
-    total: number;
-  };
-};
-
-async function fetchPublicNewsDetail(slug: string): Promise<NewsDto | null> {
-  const isNumeric = /^\d+$/.test(slug);
-  const basePath = isNumeric
-    ? `/api/v1/public/news/${slug}`
-    : `/api/v1/public/news/slug/${slug}`;
-  const url = new URL(basePath, clientEnv.API_URL);
-  const response = await fetch(url, {
-    cache: "no-store",
-    headers: { Accept: "application/json" },
-  });
-
-  if (response.status === 404) return null;
-  if (!response.ok)
-    throw new Error(`Unable to fetch public news ${slug}`);
-
-  const payload = (await response.json()) as NewsDetailResponse;
-  return payload.data;
-}
-
-async function fetchRelatedNews(article: NewsDto): Promise<NewsListItemDto[]> {
-  const url = new URL("/api/v1/public/news", clientEnv.API_URL);
-  url.searchParams.set("page", "1");
-  url.searchParams.set("pageSize", "4");
-  url.searchParams.set("sortBy", "publishedAt");
-  url.searchParams.set("sortOrder", "desc");
-  if (article.categoryId) url.searchParams.set("categoryId", article.categoryId);
-
-  const response = await fetch(url, {
-    cache: "no-store",
-    headers: { Accept: "application/json" },
-  });
-
-  if (!response.ok) return [];
-
-  const payload = (await response.json()) as NewsListResponse;
-  return payload.data.filter((item) => item.id !== article.id).slice(0, 3);
+/** Pre-render the most recent articles at build; others render on first hit. */
+export async function generateStaticParams() {
+  try {
+    const latest = await getPublicNewsPage({ page: 1, pageSize: 30 });
+    return latest.data.flatMap((item) => (item.slug ? [{ slug: item.slug }] : []));
+  } catch {
+    // API unreachable during build: fall back to on-demand rendering.
+    return [];
+  }
 }
 
 function formatDate(value: string | null) {
@@ -76,13 +42,6 @@ function formatDate(value: string | null) {
     month: "short",
     year: "numeric",
   }).format(new Date(value));
-}
-
-function textFromHtml(value: string | null) {
-  return (value ?? "")
-    .replace(/<[^>]*>/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
 }
 
 // Article body headings render one step smaller than the page's own headings
@@ -124,7 +83,7 @@ function newsHref(article: Pick<NewsListItemDto, "slug" | "id">) {
 export async function generateMetadata({
   params,
 }: NewsDetailPageProps): Promise<Metadata> {
-  const article = await fetchPublicNewsDetail(params.slug);
+  const article = await getPublicNewsArticle(params.slug);
 
   if (!article) {
     return { title: "Article Not Found | Dexa Nigeria" };
@@ -132,7 +91,7 @@ export async function generateMetadata({
 
   return {
     title: `${article.title} | Dexa Nigeria`,
-    description: textFromHtml(decodeURIComponent(article.content ?? "")).slice(0, 155),
+    description: plainTextFromRichText(article.content).slice(0, 155),
     authors: [{ name: article.author ?? "Dexa Nigeria" }],
     applicationName: "Dexa Nigeria",
     assets: [
@@ -140,7 +99,7 @@ export async function generateMetadata({
     ],
     openGraph: {
       title: `${article.title} | Dexa Nigeria`,
-      description: textFromHtml(decodeURIComponent(article.content ?? "")).slice(0, 155),
+      description: plainTextFromRichText(article.content).slice(0, 155),
       type: "article",
       images: [
         {
@@ -153,12 +112,13 @@ export async function generateMetadata({
 }
 
 export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
-  const article = await fetchPublicNewsDetail(params.slug);
-  article?.content && (article.content = decodeURIComponent(article.content));
+  const article = await getPublicNewsArticle(params.slug);
 
   if (!article) notFound();
+  const contentHtml = applyContentHeadingClasses(
+    renderableRichText(article.content),
+  );
 
-  const relatedArticles = await fetchRelatedNews(article);
   const category = article.category?.name ?? "News";
   const publishedDate = formatDate(article.publishedAt ?? article.createdAt);
 
@@ -213,43 +173,64 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
             <div
               className="news-detail-content flex flex-col gap-2  mx-0 mt-8 max-w-[100%] break-words"
               dangerouslySetInnerHTML={{
-                __html: applyContentHeadingClasses(article.content ?? ""),
+                __html: contentHtml,
               }}
             />
           </article>
 
-          {relatedArticles.length > 0 ? (
-            <section className="mt-[86px]">
-              <div className="mb-6 flex items-center justify-between gap-8">
-                <h2 className="m-0 text-heading-3 text-[28px] font-normal text-gray-darkCharcoal">
-                  Related Articles
-                </h2>
-                <Link
-                  className="inline-flex items-center gap-2 text-[13.5px] font-inter font-semibold text-[#18a9c6]"
-                  href="/news"
-                >
-                  All updates <ArrowRightOutlined />
-                </Link>
-              </div>
-              <div className="grid grid-cols-3 gap-6 max-lg:grid-cols-1">
-                {relatedArticles.map((item) => (
-                  <NewsCard
-                    date={formatDate(item.publishedAt ?? item.createdAt)}
-                    excerpt={excerptFromArticle(item)}
-                    href={newsHref(item)}
-                    imageUrl={item.thumbnailUrl ?? undefined}
-                    key={item.id}
-                    tag={item.category?.name ?? "News"}
-                    title={item.title}
-                  />
-                ))}
-              </div>
-            </section>
-          ) : null}
+          {/* Streams in after the article: never blocks the main content. */}
+          <Suspense fallback={null}>
+            <RelatedNews
+              articleId={article.id}
+              categoryId={article.categoryId ?? undefined}
+            />
+          </Suspense>
         </LayoutWrapper>
       </main>
 
       <SiteFooter />
     </div>
+  );
+}
+
+async function RelatedNews({
+  articleId,
+  categoryId,
+}: {
+  articleId: string;
+  categoryId?: string;
+}) {
+  const related = await getPublicNewsPage({ page: 1, pageSize: 4, categoryId })
+    .then((response) => response.data.filter((item) => item.id !== articleId).slice(0, 3))
+    .catch(() => [] as NewsListItemDto[]);
+  if (related.length === 0) return null;
+
+  return (
+    <section className="mt-[86px]">
+      <div className="mb-6 flex items-center justify-between gap-8">
+        <h2 className="m-0 text-heading-3 text-[28px] font-normal text-gray-darkCharcoal">
+          Related Articles
+        </h2>
+        <Link
+          className="inline-flex items-center gap-2 text-[13.5px] font-inter font-semibold text-[#18a9c6]"
+          href="/news"
+        >
+          All updates <ArrowRightOutlined />
+        </Link>
+      </div>
+      <div className="grid grid-cols-3 gap-6 max-lg:grid-cols-1">
+        {related.map((item) => (
+          <NewsCard
+            date={formatDate(item.publishedAt ?? item.createdAt)}
+            excerpt={excerptFromArticle(item)}
+            href={newsHref(item)}
+            imageUrl={item.thumbnailUrl ?? undefined}
+            key={item.id}
+            tag={item.category?.name ?? "News"}
+            title={item.title}
+          />
+        ))}
+      </div>
+    </section>
   );
 }

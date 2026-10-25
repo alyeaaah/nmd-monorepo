@@ -25,25 +25,13 @@ export type { ButtonProps } from "./components/Button";
 
 export { IconLogo } from "./assets/icons";
 export { antdTheme, antdDarkTheme } from "./theme/antdTheme";
-export { useSession } from "./auth/useSession";
-export type {
-  SessionUser,
-  SessionStatus,
-  UseSessionOptions,
-  UseSessionResult,
-} from "./auth/useSession";
 export {
-  getSessionToken,
-  setSessionToken,
-  clearSessionToken,
   getCookie,
   setCookie,
   removeCookie,
-  SESSION_COOKIE_NAME,
+  hasSessionHint,
+  clearSessionHint,
+  clearLegacySessionCookies,
+  SESSION_HINT_COOKIE,
 } from "./auth/cookies";
-export {
-  decryptSessionHandoff,
-  encryptSessionHandoff,
-} from "./auth/sessionHandoff";
-export type { SessionHandoffPayload } from "./auth/sessionHandoff";
 export { imageResizerDimension } from "./utils/image";

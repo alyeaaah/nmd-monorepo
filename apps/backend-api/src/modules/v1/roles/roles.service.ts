@@ -1,3 +1,4 @@
+import { runInTransaction } from "../../../config/transaction";
 import { Prisma } from "../../../generated/prisma/client";
 import { prisma } from "../../../config/prisma";
 import {
@@ -174,7 +175,7 @@ export const rolesService = {
     assertCanManageGrants(input.permissions ?? [], actorPermissions);
 
     try {
-      return await prisma.$transaction(
+      return await runInTransaction(
         (tx) =>
           tx.role.create({
             data: {
@@ -206,7 +207,7 @@ export const rolesService = {
     input: UpdateRoleInput,
     actorPermissions: PermissionCode[],
   ): Promise<RoleWithPermissions> {
-    return prisma.$transaction(
+    return runInTransaction(
       async (tx) => {
         const role = await loadRoleForUpdate(tx, roleId);
         if (!role) throw new RoleServiceError(404, "Role not found");
@@ -251,7 +252,7 @@ export const rolesService = {
     roleId: string,
     actorPermissions: PermissionCode[],
   ): Promise<RoleWithPermissions> {
-    return prisma.$transaction(
+    return runInTransaction(
       async (tx) => {
         const role = await loadRoleForUpdate(tx, roleId);
         if (!role) throw new RoleServiceError(404, "Role not found");
@@ -274,7 +275,7 @@ export const rolesService = {
   },
 
   async getDefaultRole(): Promise<RoleWithPermissions> {
-    return prisma.$transaction(async (tx) => {
+    return runInTransaction(async (tx) => {
       let role = await tx.role.findUnique({
         where: { name: DEFAULT_ROLE_NAME },
       });

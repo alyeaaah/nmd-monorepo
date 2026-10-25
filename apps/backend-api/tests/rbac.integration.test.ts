@@ -7,6 +7,7 @@ import { prisma } from "../src/config/prisma";
 import { fixtureRole, fixtureUser } from "./rbac.fixtures";
 import {
   permissionAssignmentSchema,
+  permissionCatalogue,
   permissionCodes,
 } from "@repo/shared-schema";
 import type { Role } from "../src/generated/prisma/client";
@@ -175,7 +176,7 @@ test(
             rows.map((row) => row.code),
             [...permissionCodes].sort(),
           );
-          assert.equal(permissionCodes.length, 64);
+          assert.equal(permissionCodes.length, 68);
           assert.equal(superAdminRole.isSystem, true);
           assert.equal(superAdminRole.isActive, true);
           assert.deepEqual(
@@ -313,6 +314,52 @@ test(
           403,
         );
       });
+
+      await t.test(
+        "removed or disabled staff keep only HCP-scope grants with an existing token",
+        async () => {
+          const { user: removed, token: removedToken } = await fixtureUser([
+            superAdminRole,
+            defaultRole,
+          ]);
+          assert.equal(
+            (await request("/api/v1/admin/products", removedToken)).status,
+            200,
+          );
+          await prisma.userProfile.update({
+            where: { userId: removed.id },
+            data: {
+              isEnabled: false,
+              onboardingState: "inactive",
+              disabledAt: new Date(),
+              removedAt: new Date(),
+            },
+          });
+          for (const path of [
+            "/api/v1/admin/products",
+            "/api/v1/admin/staff",
+            "/api/v1/roles",
+          ]) {
+            assert.equal((await request(path, removedToken)).status, 403, path);
+          }
+          const context = await resolveAuthContextForUserId(removed.id);
+          assert.ok(context);
+          assert.equal(context.staffEligible, false);
+          assert.ok(!context.roleNames.includes("superadmin"));
+          assert.ok(
+            context.permissions.every(
+              (code) =>
+                permissionCatalogue[
+                  code.split(".")[0] as keyof typeof permissionCatalogue
+                ].parentGroup === "hcp-dashboard",
+            ),
+          );
+          assert.equal(
+            (await request("/api/v1/auth/me", removedToken)).status,
+            200,
+          );
+        },
+      );
 
       await t.test(
         "same-token revocation and browser-supplied grants cannot authorize",
