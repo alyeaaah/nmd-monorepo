@@ -12,6 +12,7 @@ import type {
   RegisterInput,
   ResendVerificationInput,
   ResetPasswordInput,
+  ValidateResetTokenInput,
   VerifyEmailInput,
 } from "./auth.schema";
 import { toAuthUser, type AuthSession } from "./auth.models";
@@ -307,6 +308,23 @@ export const authService = {
     }
 
     return { message: "Password updated successfully. You can now sign in." };
+  },
+
+  /**
+   * Read-only pre-check so the reset page can reject a dead link before the
+   * user types a new password. Reveals nothing about the account; the token
+   * is a 256-bit opaque value so this is not an enumeration vector, and the
+   * route shares the tokenRedemption rate limit with /reset-password.
+   */
+  async validateResetToken(input: ValidateResetTokenInput) {
+    const user = await prisma.user.findFirst({
+      where: {
+        passwordResetTokenHash: hashOpaqueToken(input.token),
+        passwordResetExpiresAt: { gt: new Date() },
+      },
+      select: { id: true },
+    });
+    return { valid: Boolean(user) };
   },
 
   async verifyEmail(input: VerifyEmailInput) {

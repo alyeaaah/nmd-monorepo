@@ -16,6 +16,7 @@ import {
   registerSchema,
   resendVerificationSchema,
   resetPasswordSchema,
+  validateResetTokenSchema,
   verifyEmailSchema,
 } from "./auth.schema";
 
@@ -86,6 +87,19 @@ export const authController = {
       if (!parsed.success) return validationError(res, parsed.error.issues);
 
       const data = await authService.resetPassword(parsed.data);
+      return res.json({ data });
+    } catch (err) {
+      return handleAuthError(err, next, res);
+    }
+  },
+
+  async validateResetToken(req: Request, res: Response, next: NextFunction) {
+    try {
+      const parsed = validateResetTokenSchema.safeParse(req.body);
+      // A malformed token can never match; answer like an unknown one.
+      if (!parsed.success) return res.json({ data: { valid: false } });
+
+      const data = await authService.validateResetToken(parsed.data);
       return res.json({ data });
     } catch (err) {
       return handleAuthError(err, next, res);
