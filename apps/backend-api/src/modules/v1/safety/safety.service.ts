@@ -16,6 +16,7 @@ import type {
   SafetyMedicalListQuery,
   SafetyMedicalStatus,
   SendSafetyMedicalResponseRequest,
+  CloseSafetyMedicalRequest,
   UpdateSafetyReportRequest,
 } from "@repo/shared-schema";
 import type { AuthContext } from "../../../middlewares/require-auth";
@@ -265,6 +266,14 @@ export function toSafetyMedicalDetailDto(
 ): SafetyMedicalDetailDto {
   return {
     ...toSafetyMedicalDto(report),
+    closure:
+      report.status === "closed" && report.closeNote && report.closedAt
+        ? {
+            note: report.closeNote,
+            closedAt: report.closedAt.toISOString(),
+            closedByName: report.closedByName ?? null,
+          }
+        : null,
     conversations: report.conversations.map((conversation) => ({
       id: reportId(conversation.id),
       senderType:
@@ -506,14 +515,28 @@ export const safetyMedicalService = {
     });
   },
 
-  async close(existing: SafetyMedicalDetailModel) {
-    if (existing.status === "closed") return existing;
+  async close(
+    existing: SafetyMedicalDetailModel,
+    payload: CloseSafetyMedicalRequest,
+    authContext?: AuthContext,
+  ) {
+    if (existing.status === "closed") {
+      throw new SafetyReportServiceError(409, "This ticket is already closed.");
+    }
     return runInTransaction(async (tx) => {
       await tx.safetyReportMedical.update({
         where: { id: existing.id },
-        data: { status: "closed", updatedAt: new Date() },
+        data: {
+          status: "closed",
+          closeNote: payload.note,
+          closedAt: new Date(),
+          closedById: authContext?.user.id ?? null,
+          closedByName: authContext?.user.name ?? null,
+          updatedAt: new Date(),
+        },
       });
       return reloadMedicalReport(existing.id, tx);
     });
   },
+
 };

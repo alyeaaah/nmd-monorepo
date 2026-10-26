@@ -6,6 +6,7 @@ import {
 } from "../../../middlewares/require-auth";
 import {
   changeSafetyReportStatusSchema,
+  closeSafetyMedicalRequestSchema,
   sendSafetyMedicalResponseRequestSchema,
   safetyMedicalListQuerySchema,
   safetyReportIdParamSchema,
@@ -266,7 +267,15 @@ safetyMedicalRouter.post(
     try {
       const report = await findMedicalReportOr404(req.params.id, res);
       if (!report) return;
-      const updated = await safetyMedicalService.close(report);
+
+      const parsed = closeSafetyMedicalRequestSchema.safeParse(req.body);
+      if (!parsed.success) return validationError(res, parsed.error.issues);
+
+      const updated = await safetyMedicalService.close(
+        report,
+        parsed.data,
+        req.authContext,
+      );
       return res.json({ data: toSafetyMedicalDetailDto(updated) });
     } catch (err) {
       return handleSafetyError(err, res, next);
