@@ -12,6 +12,8 @@ import {
   registerRequestSchema,
   resendVerificationRequestSchema,
   resetPasswordRequestSchema,
+  validateResetTokenRequestSchema,
+  validateResetTokenResponseDtoSchema,
   verifyEmailRequestSchema,
 } from "@repo/shared-schema/v1/auth";
 
@@ -45,6 +47,14 @@ const ResetPasswordApi = makeEndpoint({
   path: "/api/v1/auth/reset-password",
   parameters: parametersBuilder().addBody(resetPasswordRequestSchema).build(),
   response: dataResponseSchema(authMessageResponseDtoSchema),
+});
+
+const ValidateResetTokenApi = makeEndpoint({
+  alias: "validateResetToken",
+  method: "post",
+  path: "/api/v1/auth/reset-password/validate",
+  parameters: parametersBuilder().addBody(validateResetTokenRequestSchema).build(),
+  response: dataResponseSchema(validateResetTokenResponseDtoSchema),
 });
 
 const VerifyEmailApi = makeEndpoint({
@@ -90,6 +100,7 @@ export const endpoints = {
   LoginApi,
   ForgotPasswordApi,
   ResetPasswordApi,
+  ValidateResetTokenApi,
   VerifyEmailApi,
   ResendVerificationApi,
   GoogleAuthApi,
@@ -102,6 +113,7 @@ export const AuthApiEndpoints = [
   endpoints.LoginApi,
   endpoints.ForgotPasswordApi,
   endpoints.ResetPasswordApi,
+  endpoints.ValidateResetTokenApi,
   endpoints.VerifyEmailApi,
   endpoints.ResendVerificationApi,
   endpoints.GoogleAuthApi,
@@ -112,6 +124,7 @@ export const AuthApiEndpoints = [
   typeof endpoints.LoginApi,
   typeof endpoints.ForgotPasswordApi,
   typeof endpoints.ResetPasswordApi,
+  typeof endpoints.ValidateResetTokenApi,
   typeof endpoints.VerifyEmailApi,
   typeof endpoints.ResendVerificationApi,
   typeof endpoints.GoogleAuthApi,

@@ -6,6 +6,7 @@ export {
   registerRequestSchema as registerSchema,
   resendVerificationRequestSchema as resendVerificationSchema,
   resetPasswordRequestSchema as resetPasswordSchema,
+  validateResetTokenRequestSchema as validateResetTokenSchema,
   verifyEmailRequestSchema as verifyEmailSchema,
 } from "@repo/shared-schema";
 
@@ -17,5 +18,6 @@ export type {
   RegisterRequest as RegisterInput,
   ResendVerificationRequest as ResendVerificationInput,
   ResetPasswordRequest as ResetPasswordInput,
+  ValidateResetTokenRequest as ValidateResetTokenInput,
   VerifyEmailRequest as VerifyEmailInput,
 } from "@repo/shared-schema";
