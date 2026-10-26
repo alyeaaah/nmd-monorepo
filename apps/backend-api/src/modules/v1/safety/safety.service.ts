@@ -16,6 +16,7 @@ import type {
   SafetyMedicalListQuery,
   SafetyMedicalStatus,
   SendSafetyMedicalResponseRequest,
+  CloseSafetyMedicalRequest,
   UpdateSafetyReportRequest,
 } from "@repo/shared-schema";
 import type { AuthContext } from "../../../middlewares/require-auth";
@@ -262,9 +263,18 @@ function conversationAttachmentUrls(value: Prisma.JsonValue) {
 
 export function toSafetyMedicalDetailDto(
   report: SafetyMedicalDetailModel,
+  accountStatus: SafetyAccountStatus = "not-registered",
 ): SafetyMedicalDetailDto {
   return {
     ...toSafetyMedicalDto(report),
+    closure:
+      report.status === "closed" && report.closeNote && report.closedAt
+        ? {
+            note: report.closeNote,
+            closedAt: report.closedAt.toISOString(),
+            closedByName: report.closedByName ?? null,
+          }
+        : null,
     conversations: report.conversations.map((conversation) => ({
       id: reportId(conversation.id),
       senderType:
@@ -275,7 +285,15 @@ export function toSafetyMedicalDetailDto(
       attachmentUrls: conversationAttachmentUrls(conversation.attachmentUrls),
       createdAt: conversation.createdAt.toISOString(),
     })),
+    accountStatus,
   };
+}
+
+export async function accountStatusForMedical(
+  report: SafetyMedicalDetailModel,
+): Promise<SafetyAccountStatus> {
+  const registeredEmails = await registeredEmailSet([report.email]);
+  return accountStatusFor(report, registeredEmails);
 }
 
 async function reloadReport(
@@ -303,6 +321,13 @@ async function reloadMedicalReport(
     where: { id },
     include: medicalInclude,
   });
+}
+
+/** Closed side-effect / quality reports are view only (TC-SIDEFX-04). */
+function assertReportOpen(existing: SafetyReportModel) {
+  if (existing.status === "closed") {
+    throw new SafetyReportServiceError(409, "Closed reports are view only.");
+  }
 }
 
 export const safetyReportService = {
@@ -349,17 +374,8 @@ export const safetyReportService = {
     payload: UpdateSafetyReportRequest,
     authContext?: AuthContext,
   ) {
-    // Pharmacovigilance integrity: a closed report is a record, not a draft.
-    // Only an admin note may be appended; reopen it to change the report.
-    const editsReport = (
-      ["reporterType", "fullName", "email", "phone", "productName", "batchNumber", "description"] as const
-    ).some((field) => payload[field] !== undefined);
-    if (existing.status === "closed" && editsReport) {
-      throw new SafetyReportServiceError(
-        409,
-        "Closed reports are read-only. Reopen the report to edit it.",
-      );
-    }
+    // Pharmacovigilance integrity: a closed report is a final record.
+    assertReportOpen(existing);
 
     return runInTransaction(async (tx) => {
       await tx.safetyReport.update({
@@ -409,6 +425,7 @@ export const safetyReportService = {
     payload: ChangeSafetyReportStatusRequest,
     authContext?: AuthContext,
   ) {
+    assertReportOpen(existing);
     const nextStatus = toPrismaStatus(payload.status);
 
     return runInTransaction(async (tx) => {
@@ -497,7 +514,9 @@ export const safetyMedicalService = {
       await tx.safetyReportMedical.update({
         where: { id: existing.id },
         data: {
-          status: "awaiting_response",
+          // An admin reply means Dexa has answered; "awaiting_response" is for
+          // when the ball is back in the admin's court (TC-CRMI-02, TC-RMI-04).
+          status: "responded",
           updatedAt: new Date(),
         },
       });
@@ -506,14 +525,28 @@ export const safetyMedicalService = {
     });
   },
 
-  async close(existing: SafetyMedicalDetailModel) {
-    if (existing.status === "closed") return existing;
+  async close(
+    existing: SafetyMedicalDetailModel,
+    payload: CloseSafetyMedicalRequest,
+    authContext?: AuthContext,
+  ) {
+    if (existing.status === "closed") {
+      throw new SafetyReportServiceError(409, "This ticket is already closed.");
+    }
     return runInTransaction(async (tx) => {
       await tx.safetyReportMedical.update({
         where: { id: existing.id },
-        data: { status: "closed", updatedAt: new Date() },
+        data: {
+          status: "closed",
+          closeNote: payload.note,
+          closedAt: new Date(),
+          closedById: authContext?.user.id ?? null,
+          closedByName: authContext?.user.name ?? null,
+          updatedAt: new Date(),
+        },
       });
       return reloadMedicalReport(existing.id, tx);
     });
   },
+
 };

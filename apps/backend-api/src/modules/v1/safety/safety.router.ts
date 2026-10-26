@@ -6,6 +6,7 @@ import {
 } from "../../../middlewares/require-auth";
 import {
   changeSafetyReportStatusSchema,
+  closeSafetyMedicalRequestSchema,
   sendSafetyMedicalResponseRequestSchema,
   safetyMedicalListQuerySchema,
   safetyReportIdParamSchema,
@@ -13,6 +14,7 @@ import {
   updateSafetyReportSchema,
 } from "./safety.schema";
 import {
+  accountStatusForMedical,
   SafetyReportServiceError,
   safetyMedicalService,
   safetyReportService,
@@ -181,12 +183,18 @@ safetyReportsRouter.post(
         res,
         async (err?: unknown) => {
           if (err) return next(err);
-          const updated = await safetyReportService.changeStatus(
-            report,
-            parsed.data,
-            req.authContext,
-          );
-          return res.json({ data: toSafetyReportDetailDto(updated) });
+          // The outer try/catch does not cover this callback: without its own
+          // catch, a rejected promise here is unhandled and kills the process.
+          try {
+            const updated = await safetyReportService.changeStatus(
+              report,
+              parsed.data,
+              req.authContext,
+            );
+            return res.json({ data: toSafetyReportDetailDto(updated) });
+          } catch (statusErr) {
+            return handleSafetyError(statusErr, res, next);
+          }
         },
       );
     } catch (err) {
@@ -228,7 +236,8 @@ safetyMedicalRouter.get(
       const report = await findMedicalReportOr404(req.params.id, res);
       if (!report) return;
 
-      return res.json({ data: toSafetyMedicalDetailDto(report) });
+      const accountStatus = await accountStatusForMedical(report);
+      return res.json({ data: toSafetyMedicalDetailDto(report, accountStatus) });
     } catch (err) {
       return handleSafetyError(err, res, next);
     }
@@ -252,7 +261,8 @@ safetyMedicalRouter.post(
         req.authContext,
       );
 
-      return res.json({ data: toSafetyMedicalDetailDto(updated) });
+      const accountStatus = await accountStatusForMedical(updated);
+      return res.json({ data: toSafetyMedicalDetailDto(updated, accountStatus) });
     } catch (err) {
       return handleSafetyError(err, res, next);
     }
@@ -266,8 +276,16 @@ safetyMedicalRouter.post(
     try {
       const report = await findMedicalReportOr404(req.params.id, res);
       if (!report) return;
-      const updated = await safetyMedicalService.close(report);
-      return res.json({ data: toSafetyMedicalDetailDto(updated) });
+      const parsed = closeSafetyMedicalRequestSchema.safeParse(req.body);
+      if (!parsed.success) return validationError(res, parsed.error.issues);
+
+      const updated = await safetyMedicalService.close(
+        report,
+        parsed.data,
+        req.authContext,
+      );
+      const accountStatus = await accountStatusForMedical(updated);
+      return res.json({ data: toSafetyMedicalDetailDto(updated, accountStatus) });
     } catch (err) {
       return handleSafetyError(err, res, next);
     }

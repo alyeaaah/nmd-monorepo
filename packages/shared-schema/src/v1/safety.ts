@@ -233,8 +233,17 @@ export const safetyMedicalConversationDtoSchema = z.object({
   createdAt: isoDateStringSchema,
 });
 
+export const safetyMedicalClosureDtoSchema = z.object({
+  note: z.string(),
+  closedAt: isoDateStringSchema,
+  closedByName: z.string().nullable(),
+});
+
 export const safetyMedicalDetailDtoSchema = safetyMedicalDtoSchema.extend({
   conversations: z.array(safetyMedicalConversationDtoSchema),
+  accountStatus: safetyAccountStatusSchema,
+  /** Set once the ticket is closed with an admin note (TC-CRMI-04). */
+  closure: safetyMedicalClosureDtoSchema.nullable(),
 });
 
 export const sendSafetyMedicalResponseRequestSchema = z.object({
@@ -408,6 +417,10 @@ export type CreateHcpMedicalInquiryRequest = z.infer<
 >;
 
 export const closeSafetyMedicalRequestSchema = z.object({
-  note: z.string().trim().max(2000).nullable().optional(),
+  note: z
+    .string()
+    .trim()
+    .min(1, "Please write an admin note.")
+    .max(2000, "Admin note must be 2000 characters or fewer."),
 });
 export type CloseSafetyMedicalRequest = z.infer<typeof closeSafetyMedicalRequestSchema>;
