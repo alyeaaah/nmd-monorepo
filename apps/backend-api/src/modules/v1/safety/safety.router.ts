@@ -181,12 +181,18 @@ safetyReportsRouter.post(
         res,
         async (err?: unknown) => {
           if (err) return next(err);
-          const updated = await safetyReportService.changeStatus(
-            report,
-            parsed.data,
-            req.authContext,
-          );
-          return res.json({ data: toSafetyReportDetailDto(updated) });
+          // The outer try/catch does not cover this callback: without its own
+          // catch, a rejected promise here is unhandled and kills the process.
+          try {
+            const updated = await safetyReportService.changeStatus(
+              report,
+              parsed.data,
+              req.authContext,
+            );
+            return res.json({ data: toSafetyReportDetailDto(updated) });
+          } catch (statusErr) {
+            return handleSafetyError(statusErr, res, next);
+          }
         },
       );
     } catch (err) {

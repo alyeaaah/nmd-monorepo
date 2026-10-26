@@ -74,7 +74,7 @@ export function SafetyReportEditPage() {
         type="info"
         showIcon
         message={`Report ${reportCode(data.id)} is closed`}
-        description="Closed reports are read-only. Reopen the report from its detail page to change it."
+        description="Closed reports are view only. Their details, admin notes and status history stay as recorded."
         action={
           <Button onClick={() => navigate(backTo)}>Back</Button>
         }
