@@ -311,7 +311,17 @@ export function SafetyPublicFormPage({
             />
             <span>
               I consent to Dexa in Nigeria processing this information for review
-              of this report, in accordance with the privacy notice.
+              of this report, in accordance with the{" "}
+              {/* New tab so a half-filled report isn't lost (TC-WEB-SAF-01). */}
+              <a
+                className="font-semibold text-[#b92b26] underline underline-offset-2"
+                href="/privacy-notice"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                privacy notice
+              </a>
+              .
               {fieldError(errors, "consent") ? (
                 <span className="mt-1 block text-xs text-[#c34a43]">
                   {fieldError(errors, "consent")}
