@@ -10,15 +10,18 @@ import "@repo/ui/styles.css";
 import "./index.css";
 import App from "./App";
 import { clearLegacySessionCookies } from "@repo/ui/auth";
+import { redirectToCanonicalHost } from "./lib/canonicalHost";
 
 // Remove JS-readable tokens written by builds before the HttpOnly cookie switch.
 clearLegacySessionCookies();
+
+const redirecting = redirectToCanonicalHost();
 
 // CSR entry: unlike public-site, there is no SSR step — the whole app
 // mounts client-side. Auth/session + routing/state wiring lives here,
 // same pattern as public-site's app/providers.tsx, kept app-local per
 // the boundary rules.
-ReactDOM.createRoot(document.getElementById("root")!).render(
+if (!redirecting) ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <ConfigProvider theme={antdTheme}>
       <QueryClientProvider client={queryClient}>

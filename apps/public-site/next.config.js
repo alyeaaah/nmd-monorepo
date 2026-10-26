@@ -59,6 +59,12 @@ function upstreamOrigin(url, name) {
   return origin;
 }
 
+if (process.env.VERCEL && !optionalUrl.parse(process.env.DASHBOARD_UPSTREAM_URL)) {
+  throw new Error(
+    "[next.config] DASHBOARD_UPSTREAM_URL is required on Vercel: the dashboard project's own URL.",
+  );
+}
+
 const dashboardOrigin = upstreamOrigin(
   nextEnv.DASHBOARD_UPSTREAM_URL,
   "DASHBOARD_UPSTREAM_URL",
@@ -66,6 +72,26 @@ const dashboardOrigin = upstreamOrigin(
 const apiOrigin = nextEnv.API_UPSTREAM_URL
   ? upstreamOrigin(nextEnv.API_UPSTREAM_URL, "API_UPSTREAM_URL")
   : null;
+
+/**
+ * Browser-facing URLs must be the alias, never an upstream host: otherwise
+ * login / share redirects and API calls would leave the public-site domain
+ * (and the host-only session cookie behind).
+ */
+function assertNotUpstream(name, upstream) {
+  const value = optionalUrl.parse(process.env[name]);
+  if (upstream && value && new URL(value).origin === upstream) {
+    throw new Error(
+      `[next.config] ${name} (${value}) is an upstream project URL. ` +
+        "Set it to the public-site alias; the upstream is reached through the rewrite.",
+    );
+  }
+}
+// Vercel only: in local dev the dashboard is opened on its own Vite port.
+if (process.env.VERCEL && ownOrigin) {
+  assertNotUpstream("NEXT_PUBLIC_DASHBOARD_URL", dashboardOrigin);
+  assertNotUpstream("NEXT_PUBLIC_API_URL", apiOrigin);
+}
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {

@@ -29,9 +29,35 @@ function redirectToBase(): Plugin {
   };
 }
 
+/**
+ * Vercel builds only: the dashboard is served through the public site, so
+ * every VITE_*_URL must be the public-site alias. Fail the build when one is
+ * missing (env.ts would silently fall back to localhost) or points at this
+ * project's own *.vercel.app URL (users would leave the alias).
+ */
+function assertDeployedUrls() {
+  if (!process.env.VERCEL) return;
+  const ownHosts = [process.env.VERCEL_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL, process.env.VERCEL_BRANCH_URL]
+    .filter((host): host is string => Boolean(host))
+    .map((host) => host.toLowerCase());
+  for (const name of ["VITE_API_URL", "VITE_PUBLIC_URL", "VITE_DASHBOARD_URL"]) {
+    const value = process.env[name]?.trim();
+    if (!value) throw new Error(`[vite.config] ${name} is required on Vercel (the public-site URL).`);
+    const host = new URL(value).host.toLowerCase();
+    if (ownHosts.includes(host)) {
+      throw new Error(
+        `[vite.config] ${name}=${value} is this dashboard project's own URL. ` +
+          `Use the public-site alias that proxies /dashboard instead.`,
+      );
+    }
+  }
+}
+
 // Pure CSR/SPA build. No SSR here — this app is an internal tool behind
 // auth, so SEO is irrelevant and a fast dev server / small SPA bundle wins.
-export default defineConfig({
+export default defineConfig(({ command }) => {
+  if (command === "build") assertDeployedUrls();
+  return {
   base: BASE,
   server: {
     host: "0.0.0.0",
@@ -60,4 +86,5 @@ export default defineConfig({
       svgrOptions: { icon: true },
     }),
   ],
+};
 });

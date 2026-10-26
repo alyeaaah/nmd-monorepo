@@ -162,8 +162,10 @@ function LoginForm() {
     return () => window.clearInterval(interval);
   }, [resendAvailableAt]);
 
-  // The API has already set the HttpOnly session cookie on the shared parent
-  // domain, so the dashboard picks the session up without any handoff.
+  // The API has already set the HttpOnly session cookie on this origin. The
+  // dashboard is served from the same alias (<public-site>/dashboard/*), so it
+  // picks the session up without any handoff. DASHBOARD_URL is that alias:
+  // only its origin is used, the /dashboard/... path comes from `next`.
   const redirectToDashboard = useCallback(() => {
     window.location.replace(
       dashboardUrlForReturnPath(next, clientEnv.DASHBOARD_URL),
