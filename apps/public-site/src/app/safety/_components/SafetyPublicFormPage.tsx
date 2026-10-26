@@ -1,11 +1,12 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { clientEnv } from "@/config/env";
 import { axiosInstance } from "@/utils/axios";
+import { useInlineRecaptcha } from "@/lib/recaptcha";
 import {
   createSafetyMedicalRequestSchema,
   createSafetyReportRequestSchema,
@@ -17,15 +18,7 @@ import { message as toast } from "antd";
 import { AlertTriangle } from "react-feather";
 import { ExperimentOutlined } from "@ant-design/icons";
 import { z } from "zod";
-
-declare global {
-  interface Window {
-    grecaptcha?: {
-      ready: (callback: () => void) => void;
-      execute: (siteKey: string, options: { action: string }) => Promise<string>;
-    };
-  }
-}
+import { isAxiosError } from "axios";
 
 type SafetyField = {
   name: string;
@@ -51,7 +44,15 @@ type SafetyPublicFormPageProps = {
   };
 };
 
-type SafetyFormValues = CreateSafetyReportRequest | CreateSafetyMedicalRequest;
+/**
+ * The captcha token is NOT a form field: it is fetched right before the POST,
+ * only after client-side validation passed. reCAPTCHA v3 tokens are single-use
+ * and expire after 2 minutes, so a token generated earlier (or kept in form
+ * state across a failed attempt) is rejected by the server.
+ */
+type SafetyFormValues =
+  | Omit<CreateSafetyReportRequest, "captchaToken">
+  | Omit<CreateSafetyMedicalRequest, "captchaToken">;
 
 const RECAPTCHA_ACTION = "safety_submit";
 
@@ -97,15 +98,13 @@ export function SafetyPublicFormPage({
     });
 
     return submission.kind === "report"
-      ? createSafetyReportRequestSchema.extend({ consent })
-      : createSafetyMedicalRequestSchema.extend({ consent });
+      ? createSafetyReportRequestSchema.omit({ captchaToken: true }).extend({ consent })
+      : createSafetyMedicalRequestSchema.omit({ captchaToken: true }).extend({ consent });
   }, [submission.kind]);
   const {
     register,
     reset,
     handleSubmit,
-    setValue,
-    clearErrors,
     formState: { errors },
   } = useForm<SafetyFormValues>({
     resolver: zodResolver(schema),
@@ -121,7 +120,6 @@ export function SafetyPublicFormPage({
           batchNumber: "",
           description: "",
           consent: false as unknown as true,
-          captchaToken: "",
         }
         : {
           reporterType: undefined,
@@ -131,72 +129,42 @@ export function SafetyPublicFormPage({
           productName: "",
           question: "",
           consent: false as unknown as true,
-          captchaToken: "",
         },
   });
 
-  useEffect(() => {
-    if (!clientEnv.CAPTCHA_ENABLED) return;
+  const recaptcha = useInlineRecaptcha(RECAPTCHA_ACTION);
 
-    if (!document.querySelector("script[data-recaptcha-script='true']")) {
-      const script = document.createElement("script");
-      script.src = `https://www.google.com/recaptcha/api.js?render=${clientEnv.CAPTCHA_SITE_KEY}`;
-      script.async = true;
-      script.defer = true;
-      script.dataset.recaptchaScript = "true";
-      document.head.appendChild(script);
-    }
-  }, []);
-
-  function clearCaptchaToken() {
-    setValue("captchaToken", "", { shouldValidate: false });
-  }
-
-  function getCaptchaToken() {
-    if (!clientEnv.CAPTCHA_ENABLED) {
-      return Promise.resolve("captcha-disabled");
-    }
-
-    return new Promise<string>((resolve, reject) => {
-      const recaptcha = window.grecaptcha;
-      if (!recaptcha) {
-        reject(new Error("Captcha script is not ready."));
-        return;
+  function serverMessage(error: unknown) {
+    if (isAxiosError(error)) {
+      const data = error.response?.data as { error?: unknown } | undefined;
+      if (error.response?.status === 429) {
+        return "Too many submissions. Please wait a while and try again.";
       }
-
-      recaptcha.ready(() => {
-        recaptcha
-          .execute(clientEnv.CAPTCHA_SITE_KEY, { action: RECAPTCHA_ACTION })
-          .then(resolve)
-          .catch(reject);
-      });
-    });
-  }
-
-  async function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    try {
-      const token = await getCaptchaToken();
-      setValue("captchaToken", token, { shouldValidate: false });
-      clearErrors("captchaToken");
-      await handleSubmit(onSubmit)(event);
-    } catch {
-      setValue("captchaToken", "", { shouldValidate: true });
-      setStatus("error");
-      setFeedbackMessage(
-        "Captcha verification is not ready. Please wait a moment and try again.",
-      );
+      if (typeof data?.error === "string" && data.error !== "Validation failed") {
+        return data.error;
+      }
     }
+    return "We could not submit the form. Please check the required fields and try again.";
   }
 
   async function onSubmit(values: SafetyFormValues) {
     setStatus("submitting");
     setFeedbackMessage(null);
 
+    let captchaToken: string;
+    try {
+      captchaToken = await recaptcha.getToken();
+    } catch {
+      setStatus("error");
+      setFeedbackMessage(
+        "Captcha verification could not load. Please check your connection, disable blockers for this site, and try again.",
+      );
+      return;
+    }
+
     try {
       if (submission.kind === "report") {
-        const payload = values as CreateSafetyReportRequest;
+        const payload = values as Omit<CreateSafetyReportRequest, "captchaToken">;
         await axiosInstance.post("/api/v1/public/safety/reports", {
           type: submission.type,
           reporterType: payload.reporterType,
@@ -207,10 +175,10 @@ export function SafetyPublicFormPage({
           batchNumber: optionalText(payload.batchNumber),
           description: payload.description,
           consent: payload.consent,
-          captchaToken: payload.captchaToken,
+          captchaToken,
         });
       } else {
-        const payload = values as CreateSafetyMedicalRequest;
+        const payload = values as Omit<CreateSafetyMedicalRequest, "captchaToken">;
         await axiosInstance.post("/api/v1/public/safety/medical-information", {
           reporterType: payload.reporterType,
           fullName: payload.fullName,
@@ -219,21 +187,17 @@ export function SafetyPublicFormPage({
           productName: optionalText(payload.productName),
           question: payload.question,
           consent: payload.consent,
-          captchaToken: payload.captchaToken,
+          captchaToken,
         });
       }
 
       reset();
-      clearCaptchaToken();
       setStatus("success");
       setFeedbackMessage("Thank you. Your submission has been received.");
       toast.success("Your report has been submitted.");
-    } catch {
-      clearCaptchaToken();
+    } catch (error) {
       setStatus("error");
-      setFeedbackMessage(
-        "We could not submit the form. Please check the required fields and try again.",
-      );
+      setFeedbackMessage(serverMessage(error));
     }
   }
 
@@ -269,20 +233,21 @@ export function SafetyPublicFormPage({
 
         <form
           className="mx-auto max-w-[840px] rounded-lg border border-[#dbe3ec] bg-white p-7 shadow-[0_10px_24px_rgba(13,27,47,0.06)]"
-          onSubmit={handleFormSubmit}
+          onSubmit={handleSubmit(onSubmit)}
           noValidate
         >
           {submission.kind === "report" ? (
             <input type="hidden" {...register("type")} />
           ) : null}
-          <input type="hidden" {...register("captchaToken")} />
           <label className="mb-5 block" data-motion="left">
             <span className="mb-2 block text-sm text-gray-darkCharcoal">
               Who is reporting?
             </span>
             <select
               className="h-11 w-full rounded-lg border border-[#dbe3ec] bg-white px-3 text-sm text-gray-darkCharcoal outline-none focus:border-[#b92b26] focus:ring-2 focus:ring-[#b92b2626]"
-              {...register("reporterType")}
+              {...register("reporterType", {
+                setValueAs: (value: string) => value || undefined,
+              })}
             >
               <option value="">Select an option</option>
               <option>Patient</option>
@@ -364,6 +329,12 @@ export function SafetyPublicFormPage({
             >
               {feedbackMessage}
             </p>
+          ) : null}
+
+          {clientEnv.CAPTCHA_ENABLED ? (
+            <div className="mt-6 flex justify-center">
+              <div ref={recaptcha.containerRef} aria-label="reCAPTCHA" />
+            </div>
           ) : null}
 
           <button

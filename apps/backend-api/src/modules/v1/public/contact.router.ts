@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
-import { env } from "../../../config/env";
+import { verifyCaptcha } from "../../../lib/captcha";
 import { authRateLimits } from "../../../middlewares/rate-limit";
 import { createContactSubmissionRequestSchema } from "@repo/shared-schema";
 import { publicContactService, toContactSubmissionDto } from "./contact.service";
@@ -13,41 +13,8 @@ function validationError(res: Response, issues: unknown) {
   return res.status(400).json({ error: "Validation failed", issues });
 }
 
-async function verifyCaptcha(token: string) {
-  if (!env.CAPTCHA_ENABLED) return true;
-  if (!env.CAPTCHA_SECRET_KEY) return false;
-
-  const params = new URLSearchParams({
-    secret: env.CAPTCHA_SECRET_KEY,
-    response: token,
-  });
-
-  const response = await fetch("https://www.google.com/recaptcha/api/siteverify", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-    body: params,
-  });
-
-  if (!response.ok) return false;
-
-  const result = (await response.json()) as {
-    success?: boolean;
-    score?: number;
-    action?: string;
-  };
-
-  return (
-    result.success === true &&
-    result.action === CAPTCHA_ACTION &&
-    typeof result.score === "number" &&
-    result.score >= env.CAPTCHA_MIN_SCORE
-  );
-}
-
 async function captchaError(res: Response, token: string) {
-  const isValid = await verifyCaptcha(token);
+  const isValid = await verifyCaptcha(token, CAPTCHA_ACTION);
   if (isValid) return false;
 
   res.status(400).json({
