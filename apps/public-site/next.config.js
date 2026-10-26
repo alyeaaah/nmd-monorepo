@@ -166,7 +166,10 @@ const nextConfig = {
       // beforeFiles: these prefixes never reach Next pages. /api/revalidate
       // stays local because only /api/v1/* is proxied.
       beforeFiles: [
-        { source: "/dashboard", destination: `${dashboardOrigin}/dashboard/` },
+        // No trailing slash on the upstream root: the dashboard project only
+        // matches "/dashboard" (its "/dashboard/" used to 404). Next itself
+        // 308s "/dashboard/" -> "/dashboard" first (trailingSlash: false).
+        { source: "/dashboard", destination: `${dashboardOrigin}/dashboard` },
         { source: "/dashboard/:path*", destination: `${dashboardOrigin}/dashboard/:path*` },
         ...(apiOrigin
           ? [{ source: "/api/v1/:path*", destination: `${apiOrigin}/api/v1/:path*` }]
