@@ -88,7 +88,7 @@ export default async function ProductsPage({
     <div className="overflow-hidden bg-white">
       <section data-motion="right" className="relative min-h-[515px] overflow-hidden bg-[#8f8a83] text-white">
         <div className="absolute top-0 left-0 w-full">
-          <img src={IMAGES.productHero} alt="Product hero image" className="w-full h-full object-cover" />
+          <img src={IMAGES.productHero} alt="Dexa medicines and health products" className="w-full h-full object-cover" />
         </div>
         <LayoutWrapper>
           <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(74,74,74,0.78)_0%,rgba(74,74,74,0.56)_42%,rgba(74,74,74,0.12)_100%)]" />

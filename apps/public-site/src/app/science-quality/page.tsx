@@ -134,7 +134,7 @@ export default function ScienceQualityPage() {
 
       <section data-motion="right">
         <LayoutWrapper className="grid grid-cols-[minmax(360px,1fr)_minmax(0,1fr)] items-center gap-[70px] py-[72px] pb-24 max-lg:grid-cols-1">
-          <img src={IMAGES.scientist} alt="science" className="rounded-3xl" />
+          <img src={IMAGES.scientist} alt="Scientist working in a pharmaceutical laboratory" className="rounded-3xl" />
           <div>
             <p className={`${kicker} !text-gray-darkCharcoal before:!hidden`}>Our research arm</p>
             <h2 className={h2}>Where biomolecular science meets pharmaceutical innovation.</h2>
