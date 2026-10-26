@@ -1,5 +1,6 @@
 export {
   changeSafetyReportStatusRequestSchema as changeSafetyReportStatusSchema,
+  closeSafetyMedicalRequestSchema,
   sendSafetyMedicalResponseRequestSchema,
   safetyMedicalListQuerySchema,
   safetyReportIdParamSchema,
@@ -8,6 +9,7 @@ export {
 } from "@repo/shared-schema";
 export type {
   ChangeSafetyReportStatusRequest as ChangeSafetyReportStatusDto,
+  CloseSafetyMedicalRequest,
   SendSafetyMedicalResponseRequest,
   SafetyMedicalListQuery,
   SafetyReportListQuery,
