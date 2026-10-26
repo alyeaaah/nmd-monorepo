@@ -45,3 +45,34 @@ export function sanitizeStoredRichText(value: string | null | undefined) {
   const clean = sanitizeRichText(decodeStoredRichText(value));
   return isUrlEncodedRichText(value) ? encodeURIComponent(clean) : clean;
 }
+
+const NAMED_ENTITIES: Record<string, string> = {
+  nbsp: " ",
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  "#39": "'",
+  ndash: "–",
+  mdash: "—",
+  hellip: "…",
+  rsquo: "’",
+  lsquo: "‘",
+  rdquo: "”",
+  ldquo: "“",
+};
+
+/** Rich-text HTML -> single-line plain text (tags stripped, entities decoded). */
+export function htmlToPlainText(html: string | null | undefined): string {
+  return (html ?? "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+\d*);/gi, (match, entity: string) => {
+      const lower = entity.toLowerCase();
+      if (lower.startsWith("#x")) return String.fromCodePoint(parseInt(lower.slice(2), 16));
+      if (lower.startsWith("#") && lower !== "#39") return String.fromCodePoint(Number(lower.slice(1)));
+      return NAMED_ENTITIES[lower] ?? match;
+    })
+    .replace(/\s+/g, " ")
+    .trim();
+}

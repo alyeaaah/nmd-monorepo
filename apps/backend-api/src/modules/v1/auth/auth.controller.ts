@@ -16,6 +16,7 @@ import {
   registerSchema,
   resendVerificationSchema,
   resetPasswordSchema,
+  validateResetTokenSchema,
   verifyEmailSchema,
 } from "./auth.schema";
 
@@ -92,6 +93,19 @@ export const authController = {
     }
   },
 
+  async validateResetToken(req: Request, res: Response, next: NextFunction) {
+    try {
+      const parsed = validateResetTokenSchema.safeParse(req.body);
+      // A malformed token can never match; answer like an unknown one.
+      if (!parsed.success) return res.json({ data: { valid: false } });
+
+      const data = await authService.validateResetToken(parsed.data);
+      return res.json({ data });
+    } catch (err) {
+      return handleAuthError(err, next, res);
+    }
+  },
+
   async verifyEmail(req: Request, res: Response, next: NextFunction) {
     try {
       const parsed = verifyEmailSchema.safeParse(req.body);
@@ -157,7 +171,7 @@ export const authController = {
           .json({ error: "Invalid or missing session", ...(reason ? { reason } : {}) });
       }
 
-      return res.json({ data: toAuthUser(context.user, context.permissions) });
+      return res.json({ data: toAuthUser(context.user, context.permissions, context) });
     } catch (err) {
       return handleAuthError(err, next, res);
     }

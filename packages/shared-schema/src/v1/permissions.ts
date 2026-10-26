@@ -428,3 +428,17 @@ export const permissionAssignmentSchema = z
 export type PermissionCatalogueItem = z.infer<
   typeof permissionCatalogueItemSchema
 >;
+
+/**
+ * HCP content that requires an APPROVED professional-access request. An HCP
+ * account whose profile is not verified (not submitted, pending, rejected)
+ * keeps its role but these grants are withheld by the API, and the dashboard
+ * shows "Professional verification required" instead of the page.
+ * Eligible staff are unaffected.
+ */
+export const hcpVerificationGatedPermissions = [
+  "hcp_journals.view",
+  "hcp_premium_content.view",
+  "spaces.view",
+  "spaces.update",
+] as const satisfies readonly PermissionCode[];

@@ -12,6 +12,7 @@ import {
 } from "./routes/dashboardRoutes";
 import { localDashboardReturnPath, publicLoginUrl, redirectToPublicLogin } from "./lib/authRedirect";
 import { SessionHandoffPage } from "./pages/SessionHandoffPage";
+import { VerificationRequired } from "./components/VerificationRequired";
 
 function PublicLoginRedirect() {
   const location = useLocation();
@@ -51,7 +52,7 @@ function PrivateRoute() {
 }
 
 function PermissionRoute({ permissions }: { permissions: readonly PermissionCode[] }) {
-  const { can, isLoading, status } = useAuthSession();
+  const { can, awaitsVerification, hcpVerificationStatus, isLoading, status } = useAuthSession();
 
   if (isLoading || status === "loading") {
     return (
@@ -61,7 +62,12 @@ function PermissionRoute({ permissions }: { permissions: readonly PermissionCode
     );
   }
 
-  if (!permissions.every((permission) => can(permission))) {
+  const missing = permissions.filter((permission) => !can(permission));
+  if (missing.length > 0) {
+    // Granted by the role, withheld until professional access is approved.
+    if (missing.every((permission) => awaitsVerification(permission))) {
+      return <VerificationRequired status={hcpVerificationStatus} />;
+    }
     return <ForbiddenPage />;
   }
 

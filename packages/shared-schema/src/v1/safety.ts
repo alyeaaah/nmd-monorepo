@@ -12,6 +12,7 @@ export const safetyMedicalStatusSchema = z.enum([
   "new",
   "responded",
   "awaiting-response",
+  "closed",
 ]);
 export const safetyAccountStatusSchema = z.enum([
   "registered",
@@ -19,32 +20,78 @@ export const safetyAccountStatusSchema = z.enum([
 ]);
 
 const reporterSchema = z
-  .enum(["Patient", "Caregiver", "Healthcare professional"])
+  .enum(["Patient", "Caregiver", "Healthcare professional"], {
+    errorMap: () => ({ message: "Please select who is reporting." }),
+  })
   .optional();
+
+// User-facing messages: these schemas validate the public safety forms.
+const fullNameSchema = z
+  .string()
+  .trim()
+  .min(1, "Please enter your full name.")
+  .max(160, "Full name must be 160 characters or fewer.");
+const emailSchema = z
+  .string()
+  .trim()
+  .min(1, "Please enter your email address.")
+  .email("Please enter a valid email address.")
+  .max(255, "Email must be 255 characters or fewer.");
+const phoneSchema = z
+  .string()
+  .trim()
+  .max(64, "Phone number must be 64 characters or fewer.")
+  .nullable()
+  .optional();
+const consentSchema = z.literal(true, {
+  errorMap: () => ({ message: "Please confirm your consent to continue." }),
+});
 
 const captchaTokenSchema = z.string().trim().min(1, "Captcha verification is required.");
 
 export const createSafetyReportRequestSchema = z.object({
   type: safetyReportTypeSchema,
   reporterType: reporterSchema,
-  fullName: z.string().trim().min(1).max(160),
-  email: z.string().trim().email().max(255),
-  phone: z.string().trim().max(64).nullable().optional(),
-  productName: z.string().trim().min(1).max(255),
-  batchNumber: z.string().trim().max(120).nullable().optional(),
-  description: z.string().trim().min(1).max(5000),
-  consent: z.literal(true),
+  fullName: fullNameSchema,
+  email: emailSchema,
+  phone: phoneSchema,
+  productName: z
+    .string()
+    .trim()
+    .min(1, "Please enter the product name.")
+    .max(255, "Product name must be 255 characters or fewer."),
+  batchNumber: z
+    .string()
+    .trim()
+    .max(120, "Batch number must be 120 characters or fewer.")
+    .nullable()
+    .optional(),
+  description: z
+    .string()
+    .trim()
+    .min(1, "Please describe what happened.")
+    .max(5000, "Description must be 5000 characters or fewer."),
+  consent: consentSchema,
   captchaToken: captchaTokenSchema,
 });
 
 export const createSafetyMedicalRequestSchema = z.object({
   reporterType: reporterSchema,
-  fullName: z.string().trim().min(1).max(160),
-  email: z.string().trim().email().max(255),
-  phone: z.string().trim().max(64).nullable().optional(),
-  productName: z.string().trim().max(255).nullable().optional(),
-  question: z.string().trim().min(1).max(5000),
-  consent: z.literal(true),
+  fullName: fullNameSchema,
+  email: emailSchema,
+  phone: phoneSchema,
+  productName: z
+    .string()
+    .trim()
+    .max(255, "Product name must be 255 characters or fewer.")
+    .nullable()
+    .optional(),
+  question: z
+    .string()
+    .trim()
+    .min(1, "Please enter your question.")
+    .max(5000, "Question must be 5000 characters or fewer."),
+  consent: consentSchema,
   captchaToken: captchaTokenSchema,
 });
 
@@ -341,3 +388,26 @@ export type SendSafetyMedicalResponseRequest = z.infer<
 export type SafetyMedicalListResponse = z.infer<
   typeof safetyMedicalListResponseSchema
 >;
+
+/** HCP portal "Ask Medical Affairs": identity comes from the session. */
+export const createHcpMedicalInquiryRequestSchema = z.object({
+  productName: z
+    .string()
+    .trim()
+    .max(255, "Product name must be 255 characters or fewer.")
+    .nullable()
+    .optional(),
+  question: z
+    .string()
+    .trim()
+    .min(1, "Please enter your question.")
+    .max(5000, "Question must be 5000 characters or fewer."),
+});
+export type CreateHcpMedicalInquiryRequest = z.infer<
+  typeof createHcpMedicalInquiryRequestSchema
+>;
+
+export const closeSafetyMedicalRequestSchema = z.object({
+  note: z.string().trim().max(2000).nullable().optional(),
+});
+export type CloseSafetyMedicalRequest = z.infer<typeof closeSafetyMedicalRequestSchema>;

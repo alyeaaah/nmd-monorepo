@@ -46,6 +46,10 @@ function collectPermissions(user: UserWithAuth): PermissionCode[] {
 export function toAuthUser(
   user: UserWithAuth,
   permissions?: PermissionCode[],
+  access?: {
+    pendingVerificationPermissions: PermissionCode[];
+    hcpVerificationStatus: AuthUserDto["hcpVerificationStatus"];
+  },
 ): AuthUser {
   return {
     id: user.id,
@@ -55,6 +59,8 @@ export function toAuthUser(
     authProvider: authProvider(user.authProvider),
     roles: userRoles(user).map((role) => role.name).sort(),
     permissions: permissions ?? collectPermissions(user),
+    pendingVerificationPermissions: access?.pendingVerificationPermissions ?? [],
+    hcpVerificationStatus: access?.hcpVerificationStatus ?? null,
     emailVerifiedAt: user.emailVerifiedAt?.toISOString() ?? null,
   };
 }

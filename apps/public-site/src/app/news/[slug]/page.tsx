@@ -73,7 +73,12 @@ function applyContentHeadingClasses(html: string): string {
 }
 
 function excerptFromArticle(article: NewsListItemDto) {
-  return `Read the latest update from ${article.category?.name ?? "Dexa Nigeria"}.`;
+  // The CMS meta description is the card excerpt (QA #42); the generic line
+  // is only a fallback for articles saved without one.
+  return (
+    article.metaDescription?.trim() ||
+    `Read the latest update from ${article.category?.name ?? "Dexa Nigeria"}.`
+  );
 }
 
 function newsHref(article: Pick<NewsListItemDto, "slug" | "id">) {

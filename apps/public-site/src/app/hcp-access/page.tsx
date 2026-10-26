@@ -150,7 +150,7 @@ export default function HcpAccessPage() {
     <div className="overflow-hidden bg-white">
       <section className="relative min-h-[515px] overflow-hidden bg-[#0b2245] text-white">
         <div className="absolute inset-y-0 right-0 w-[56%] max-lg:w-full">
-          <img src={IMAGES.researchers} alt="Impact" className="h-full w-full object-cover" />
+          <img src={IMAGES.researchers} alt="Researchers reviewing clinical evidence" className="h-full w-full object-cover" />
         </div>
         <div className="absolute inset-0 bg-[linear-gradient(90deg,#414c79_0%,rgba(19,31,72,0.94)_36%,rgba(19,31,72,0.68)_64%,rgba(19,31,72,0.16)_100%)]" />
         <LayoutWrapper className="relative z-[1] py-[82px] max-md:py-16">
@@ -226,7 +226,7 @@ export default function HcpAccessPage() {
             <Link className={`${navyPill} w-full`} href="/contact">
               Contact Us <ArrowRightOutlined />
             </Link>
-            <Link className={`${outlinePill} w-full`} href="/contact">
+            <Link className={`${outlinePill} w-full`} href="/safety/medical-information">
               Request Medical Information <ArrowRightOutlined />
             </Link>
           </div>

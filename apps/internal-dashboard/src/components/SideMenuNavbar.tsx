@@ -30,7 +30,7 @@ type SideMenuNavbarProps = {
 export function SideMenuNavbar({ onNavigate }: SideMenuNavbarProps = {}) {
   const location = useLocation();
   const navigate = useNavigate();
-  const { can, isLoading, signOut } = useAuthSession();
+  const { can, awaitsVerification, isLoading, signOut } = useAuthSession();
   const canViewHcpRequests = can("hcp_requests.view");
   const hcpRequestCounter = useHcpRequestCounter(canViewHcpRequests);
   const pendingHcpRequests = hcpRequestCounter.data?.data.pending ?? 0;
@@ -52,12 +52,12 @@ export function SideMenuNavbar({ onNavigate }: SideMenuNavbarProps = {}) {
 
   const visibleItems: MenuProps["items"] = isLoading
     ? []
-    : visibleDashboardSidebarSections(can)
+    : visibleDashboardSidebarSections((permission) => can(permission) || awaitsVerification(permission))
         .map((section) => {
           const children = section.nodes.flatMap((node): MenuItem[] => {
             if (node.type === "leaf") {
               const route = routeByPath.get(node.path);
-              if (!route || !can(route.permission)) return [];
+              if (!route || !(can(route.permission) || awaitsVerification(route.permission))) return [];
               return [
                 {
                   key: route.path,
@@ -85,7 +85,7 @@ export function SideMenuNavbar({ onNavigate }: SideMenuNavbarProps = {}) {
             const visibleChildren = node.children.flatMap(
               (child): MenuItem[] => {
                 const route = routeByPath.get(child.path);
-                if (!route || !can(route.permission)) return [];
+                if (!route || !(can(route.permission) || awaitsVerification(route.permission))) return [];
                 return [{ key: route.path, label: child.label ?? route.label }];
               },
             );

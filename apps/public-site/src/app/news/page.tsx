@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { listIdParam, listSearchParam } from "@/lib/listParams";
 import Link from "next/link";
 import type { NewsListItemDto } from "@repo/shared-schema/v1";
 import { LeftOutlined, RightOutlined } from "@ant-design/icons";
@@ -43,7 +44,12 @@ function formatDate(value: string | null) {
 }
 
 function excerptFromArticle(article: NewsListItemDto) {
-  return `Read the latest update from ${article.category?.name ?? "Dexa Nigeria"}.`;
+  // The CMS meta description is the card excerpt (QA #42); the generic line
+  // is only a fallback for articles saved without one.
+  return (
+    article.metaDescription?.trim() ||
+    `Read the latest update from ${article.category?.name ?? "Dexa Nigeria"}.`
+  );
 }
 
 function pageHref(params: {
@@ -66,8 +72,8 @@ function paginationPages(currentPage: number, totalPages: number) {
 }
 
 export default async function NewsPage({ searchParams }: NewsPageProps) {
-  const q = searchParams?.q?.trim() || undefined;
-  const categoryId = searchParams?.categoryId?.trim() || undefined;
+  const q = listSearchParam(searchParams?.q);
+  const categoryId = listIdParam(searchParams?.categoryId);
   const page = normalizedPage(searchParams?.page);
   const [newsResponse, categoriesResponse] = await Promise.all([
     getPublicNewsPage({ page, pageSize: PAGE_SIZE, q, categoryId }),

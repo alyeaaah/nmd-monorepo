@@ -6,6 +6,7 @@ import {
   hcpJournalDetailDtoSchema,
   hcpJournalListQuerySchema,
   hcpJournalListResponseSchema,
+  recentJournalReadDtoSchema,
 } from "@repo/shared-schema";
 import { z } from "zod";
 
@@ -51,14 +52,26 @@ const SetJournalReadStatusApi = makeEndpoint({
   response: dataResponseSchema(journalReadStatusSchema),
 });
 
+const ListRecentJournalReadsApi = makeEndpoint({
+  method: "get",
+  path: "/api/v1/hcp/journals/reads/recent",
+  alias: "listRecentJournalReads",
+  parameters: parametersBuilder()
+    .addQuery("limit", z.number().int().min(1).max(20).optional())
+    .build(),
+  response: dataResponseSchema(z.array(recentJournalReadDtoSchema)),
+});
+
 export const HcpJournalApiEndpoints = [
   ListHcpJournalsApi,
   GetHcpJournalApi,
   GetJournalReadStatusApi,
   SetJournalReadStatusApi,
+  ListRecentJournalReadsApi,
 ] satisfies [
   typeof ListHcpJournalsApi,
   typeof GetHcpJournalApi,
   typeof GetJournalReadStatusApi,
   typeof SetJournalReadStatusApi,
+  typeof ListRecentJournalReadsApi,
 ];

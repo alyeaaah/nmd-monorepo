@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import { SEARCH_MAX_LENGTH } from "@/lib/listParams";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SearchOutlined } from "@ant-design/icons";
 import { startNavigationProgress } from "@/components/NavigationProgress";
@@ -49,6 +50,8 @@ export function NewsSearchBox({
       <input
         className="h-11 w-full rounded-full border border-[#dbe5ee] bg-white pl-11 pr-4 text-[12px] font-semibold text-[#15314e] outline-none placeholder:text-[#9ba8b7]"
         name="q"
+        aria-label="Search news and insights"
+        maxLength={SEARCH_MAX_LENGTH}
         onChange={(event) => setValue(event.target.value)}
         placeholder="Search news & insight"
         type="search"

@@ -8,6 +8,11 @@ authRouter.post("/register", authRateLimits.register, authController.register);
 authRouter.post("/login", authRateLimits.login, authController.login);
 authRouter.post("/forgot-password", authRateLimits.emailSending, authController.forgotPassword);
 authRouter.post("/reset-password", authRateLimits.tokenRedemption, authController.resetPassword);
+authRouter.post(
+  "/reset-password/validate",
+  authRateLimits.tokenRedemption,
+  authController.validateResetToken,
+);
 authRouter.post("/verify-email", authRateLimits.tokenRedemption, authController.verifyEmail);
 authRouter.post(
   "/resend-verification",

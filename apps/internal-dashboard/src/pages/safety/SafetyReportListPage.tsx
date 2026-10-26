@@ -178,7 +178,7 @@ export function SafetyReportListPage({ type }: SafetyReportListPageProps) {
           >
             <Button icon={<EyeOutlined />} size="small" />
           </Link>
-          {canUpdate ? (
+          {canUpdate && report.status !== "closed" ? (
             <Link
               to={`${sectionPath}/${report.id}/edit?returnTo=${encodeURIComponent(returnTo)}`}
             >

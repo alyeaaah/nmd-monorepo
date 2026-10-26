@@ -1,3 +1,4 @@
+import { useConfirm } from "../../components/confirm";
 import {
   ArrowLeftOutlined,
   DeleteOutlined,
@@ -39,6 +40,7 @@ import {
   safetyReportKeys,
   useSafetyMedicalDetail,
   useSendSafetyMedicalResponse,
+  useCloseSafetyMedical,
 } from "../../hooks/safety";
 import {
   formatDateTime,
@@ -279,9 +281,13 @@ export function SafetyMedicalInformationDetailPage() {
   >([]);
   const pendingUploadsRef = useRef<PendingAttachmentUpload[]>([]);
   const { can } = useAuthSession();
-  const canRespond = can("safety_medical_information.update");
+  const canUpdate = can("safety_medical_information.update");
+  const confirm = useConfirm();
   const detail = useSafetyMedicalDetail(id);
+  const isClosed = detail.data?.data.status === "closed";
+  const canRespond = canUpdate && !isClosed;
   const respond = useSendSafetyMedicalResponse(id ?? "0");
+  const closeTicket = useCloseSafetyMedical(id ?? "0");
   const apiError = detail.error ? toDashboardApiError(detail.error) : null;
   const data = detail.data?.data;
   const backTo = returnPath(searchParams);
@@ -424,8 +430,31 @@ export function SafetyMedicalInformationDetailPage() {
     setPendingUploads((current) => current.filter((item) => item.id !== id));
   };
 
+  const confirmSend = async () => {
+    await form.validateFields();
+    void confirm({ intent: "send", onConfirm: () => sendResponse() });
+  };
+
+  const confirmClose = () => {
+    void confirm({
+      intent: "warning",
+      title: "Close this ticket?",
+      description:
+        "The requester will not be able to receive further responses on this ticket.",
+      confirmText: "Close Ticket",
+      danger: true,
+      onConfirm: async () => {
+        const response = await closeTicket.mutateAsync({});
+        queryClient.setQueryData(safetyReportKeys.medicalDetail(id), response);
+        await refreshSafetyMedicalLists(queryClient);
+        setIsComposing(false);
+        message.success("Ticket closed.");
+      },
+    });
+  };
+
   const sendResponse = async () => {
-    const values = await form.validateFields();
+    const values = form.getFieldsValue();
     const response = await respond.mutateAsync({
       message: values.message,
       attachmentUrls: attachments.map((attachment) => attachment.url),
@@ -466,14 +495,25 @@ export function SafetyMedicalInformationDetailPage() {
               {medicalStatusLabel(data.status)}
             </Tag>
           </Space>
-          {canRespond ? (
-            <Button
-              className="!rounded-full !border-[#b82a24] !bg-[#b82a24] !font-semibold !text-white"
-              onClick={() => setIsComposing(true)}
-            >
-              Respond
-            </Button>
-          ) : null}
+          <Space>
+            {canUpdate && !isClosed ? (
+              <Button
+                className="!rounded-full !font-semibold"
+                loading={closeTicket.isLoading}
+                onClick={confirmClose}
+              >
+                Close This Ticket
+              </Button>
+            ) : null}
+            {canRespond ? (
+              <Button
+                className="!rounded-full !border-[#b82a24] !bg-[#b82a24] !font-semibold !text-white"
+                onClick={() => setIsComposing(true)}
+              >
+                Respond
+              </Button>
+            ) : null}
+          </Space>
         </div>
       </Card>
 
@@ -548,7 +588,7 @@ export function SafetyMedicalInformationDetailPage() {
               className="!rounded-full !border-[#b82a24] !bg-[#b82a24] !font-semibold !text-white"
               loading={respond.isLoading}
               disabled={isUploadingAttachments}
-              onClick={() => void sendResponse()}
+              onClick={() => void confirmSend()}
             >
               Send Response
             </Button>

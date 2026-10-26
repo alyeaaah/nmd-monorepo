@@ -530,3 +530,10 @@ flex: 0 1 !important;
   padding: 8px;
   vertical-align: top;
 }
+
+/* Grid/flex items default to min-width:auto, so one wide child (a table, a
+   long word) used to push the whole dashboard page wider than the viewport. */
+.ant-layout-content .grid > *,
+.ant-layout-content .flex > * {
+  min-width: 0;
+}

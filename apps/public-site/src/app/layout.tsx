@@ -39,7 +39,8 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Dexa Nigeria | Trusted Medicines",
+  // Home's title; every other page sets "<Page name> | Dexa Nigeria" (TC-WEB-PUB-15).
+  title: "Trusted Medicines | Dexa Nigeria",
   description:
     "Quality-assured medicines, health products, safety information, and healthcare resources for Nigeria."
 };

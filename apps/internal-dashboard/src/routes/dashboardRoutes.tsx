@@ -268,7 +268,7 @@ export const dashboardRoutes = [
     path: "/ai-assistant",
     label: "AI Assistant",
     title: "AI Assistant",
-    permission: "ai_assistant.view",
+    permission: "ai_assistant.update", // admin settings page; HCP Dexan AI uses ai_assistant.view (QA #47)
     icon: <RobotOutlined />,
     group: "AI Assistant",
     element: blankPage(

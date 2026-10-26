@@ -36,7 +36,7 @@ hcpJournalsRouter.get(
       const parsed = hcpJournalListQuerySchema.safeParse(req.query);
       if (!parsed.success) return validationError(res, parsed.error.issues);
 
-      const { journals, total, years } = await journalService.findHcpPage(
+      const { journals, total, years, categories } = await journalService.findHcpPage(
         parsed.data,
       );
       return res.json({
@@ -46,8 +46,29 @@ hcpJournalsRouter.get(
           pageSize: parsed.data.pageSize,
           total,
         },
-        filters: { years },
+        filters: {
+          years,
+          categories: categories.map((category) => ({
+            id: category.id.toString(),
+            name: category.name,
+          })),
+        },
       });
+    } catch (err) {
+      return handleJournalError(err, res, next);
+    }
+  },
+);
+
+hcpJournalsRouter.get(
+  "/reads/recent",
+  requirePermissions("hcp_journals.view"),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = req.authContext?.user.id;
+      if (!userId) return res.status(401).json({ error: "Missing user" });
+      const limit = Math.min(20, Math.max(1, Number(req.query.limit) || 5));
+      return res.json({ data: await journalReadsService.recent(userId, limit) });
     } catch (err) {
       return handleJournalError(err, res, next);
     }

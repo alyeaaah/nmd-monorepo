@@ -1,5 +1,5 @@
 import { runInTransaction } from "../../../config/transaction";
-import { sanitizeRichText } from "../../../lib/rich-text";
+import { sanitizeRichText, htmlToPlainText } from "../../../lib/rich-text";
 import { Prisma } from "../../../generated/prisma/client";
 import { prisma } from "../../../config/prisma";
 import type {
@@ -332,10 +332,7 @@ export function toJournalListItemDto(journal: JournalModel): JournalListItemDto 
 }
 
 function plainTextExcerpt(value: string | null, maxLength = 180) {
-  const text = (decodeContent(value) ?? "")
-    .replace(/<[^>]*>/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  const text = htmlToPlainText(decodeContent(value));
 
   if (text.length <= maxLength) return text;
   return `${text.slice(0, maxLength - 3).trim()}...`;
@@ -410,11 +407,16 @@ export const journalService = {
 
   async findHcpPage(
     query: HcpJournalListQuery = DEFAULT_HCP_JOURNAL_LIST_QUERY,
-  ): Promise<{ journals: JournalModel[]; total: number; years: number[] }> {
+  ): Promise<{
+    journals: JournalModel[];
+    total: number;
+    years: number[];
+    categories: { id: bigint; name: string }[];
+  }> {
     const normalizedQuery = { ...DEFAULT_HCP_JOURNAL_LIST_QUERY, ...query };
     const where = hcpJournalWhere(normalizedQuery);
 
-    const [journals, total, publishedDates] = await Promise.all([
+    const [journals, total, publishedDates, categories] = await Promise.all([
       prisma.journal.findMany({
         where,
         include: journalInclude,
@@ -428,6 +430,17 @@ export const journalService = {
         select: { publishedAt: true, updatedAt: true },
         orderBy: [{ publishedAt: "desc" }, { updatedAt: "desc" }],
       }),
+      // HCP filter options: active categories that have published journals.
+      // Served here so HCP users never call the admin category endpoint.
+      prisma.journalCategory.findMany({
+        where: {
+          deletedAt: null,
+          status: true,
+          journals: { some: { deletedAt: null, publicationStatus: "PUBLISHED" } },
+        },
+        select: { id: true, name: true },
+        orderBy: { name: "asc" },
+      }),
     ]);
 
     const years = [
@@ -438,7 +451,7 @@ export const journalService = {
       ),
     ].sort((a, b) => b - a);
 
-    return { journals, total, years };
+    return { journals, total, years, categories };
   },
 
   findById(id: string): Promise<JournalModel | null> {

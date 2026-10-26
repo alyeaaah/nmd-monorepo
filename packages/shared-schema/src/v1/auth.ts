@@ -13,18 +13,28 @@ const passwordWithLetterAndNumberSchema = z
 export const registerRequestSchema = z.object({
   email: z
     .string()
-    .email()
+    .trim()
+    .min(1, "Please enter your email address.")
+    .email("Please enter a valid email address.")
     .transform((value) => value.toLowerCase()),
-  name: z.string().trim().min(1).max(255),
-  password: passwordWithLetterAndNumberSchema.min(8).max(128),
+  name: z
+    .string()
+    .trim()
+    .min(1, "Please enter your full name.")
+    .max(255, "Name must be 255 characters or fewer."),
+  password: passwordWithLetterAndNumberSchema
+    .min(8, "Password must be at least 8 characters.")
+    .max(128, "Password must be 128 characters or fewer."),
 });
 
 export const loginRequestSchema = z.object({
   email: z
     .string()
-    .email()
+    .trim()
+    .min(1, "Please enter your email address.")
+    .email("Please enter a valid email address.")
     .transform((value) => value.toLowerCase()),
-  password: passwordWithLetterAndNumberSchema.min(6),
+  password: passwordWithLetterAndNumberSchema.min(6, "Password must be at least 6 characters."),
 });
 
 export const forgotPasswordRequestSchema = z.object({
@@ -44,6 +54,14 @@ export const resetPasswordRequestSchema = z.object({
     .regex(/[a-z]/, "Password must contain a lowercase letter")
     .regex(/[0-9]/, "Password must contain a number")
     .regex(/[^A-Za-z0-9]/, "Password must contain a special character"),
+});
+
+export const validateResetTokenRequestSchema = z.object({
+  token: z.string().min(32).max(256),
+});
+
+export const validateResetTokenResponseDtoSchema = z.object({
+  valid: z.boolean(),
 });
 
 export const verifyEmailRequestSchema = z.object({
@@ -74,6 +92,16 @@ export const authUserDtoSchema = z.object({
   authProvider: z.enum(["credentials", "google"]),
   roles: z.array(z.string()),
   permissions: z.array(permissionCodeSchema).default([]),
+  /**
+   * Grants the user's roles give but the API withholds until their HCP
+   * professional access is approved (see hcpVerificationGatedPermissions).
+   */
+  pendingVerificationPermissions: z.array(permissionCodeSchema).default([]),
+  /** HCP professional-access state; null for accounts without an HCP profile. */
+  hcpVerificationStatus: z
+    .enum(["not_submitted", "pending", "verified", "rejected"])
+    .nullable()
+    .default(null),
   emailVerifiedAt: isoDateStringSchema.nullable(),
 });
 
@@ -95,7 +123,6 @@ export const authMessageResponseDtoSchema = z.object({
 
 export const staffInvitationResponseDtoSchema = z.object({
   message: z.string(),
-  inviteToken: z.string().optional(),
   expiresAt: isoDateStringSchema.optional(),
 });
 
@@ -131,6 +158,15 @@ export const authApi = makeApi([
       { name: "body", type: "Body", schema: resetPasswordRequestSchema },
     ],
     response: dataResponseSchema(authMessageResponseDtoSchema),
+  },
+  {
+    method: "post",
+    path: "/api/v1/auth/reset-password/validate",
+    alias: "validateResetToken",
+    parameters: [
+      { name: "body", type: "Body", schema: validateResetTokenRequestSchema },
+    ],
+    response: dataResponseSchema(validateResetTokenResponseDtoSchema),
   },
   {
     method: "post",
@@ -194,6 +230,12 @@ export type RegisterRequest = z.infer<typeof registerRequestSchema>;
 export type LoginRequest = z.infer<typeof loginRequestSchema>;
 export type ForgotPasswordRequest = z.infer<typeof forgotPasswordRequestSchema>;
 export type ResetPasswordRequest = z.infer<typeof resetPasswordRequestSchema>;
+export type ValidateResetTokenRequest = z.infer<
+  typeof validateResetTokenRequestSchema
+>;
+export type ValidateResetTokenResponseDto = z.infer<
+  typeof validateResetTokenResponseDtoSchema
+>;
 export type VerifyEmailRequest = z.infer<typeof verifyEmailRequestSchema>;
 export type ResendVerificationRequest = z.infer<
   typeof resendVerificationRequestSchema

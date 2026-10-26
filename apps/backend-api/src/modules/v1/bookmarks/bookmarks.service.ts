@@ -84,8 +84,36 @@ async function ensureBookmarkableContent(input: CreateBookmarkRequest) {
   return count > 0;
 }
 
-export function toBookmarkDto(bookmark: BookmarkModel): BookmarkDto {
+export function bookmarkTitleKey(contentType: string, id: bigint | number | string) {
+  return `${contentType}:${id.toString()}`;
+}
+
+/** One query per content type present on the page (at most three). */
+async function bookmarkTitles(bookmarks: BookmarkModel[]) {
+  const idsByType = new Map<string, bigint[]>();
+  for (const bookmark of bookmarks) {
+    const ids = idsByType.get(bookmark.contentType) ?? [];
+    ids.push(BigInt(bookmark.contentId));
+    idsByType.set(bookmark.contentType, ids);
+  }
+  const titles = new Map<string, string>();
+  const add = (type: string, rows: { id: bigint; title: string }[]) =>
+    rows.forEach((row) => titles.set(bookmarkTitleKey(type, row.id), row.title));
+  await Promise.all(
+    [...idsByType].map(async ([type, ids]) => {
+      const where = { id: { in: ids }, deletedAt: null };
+      const select = { id: true, title: true } as const;
+      if (type === "JOURNAL") add(type, await prisma.journal.findMany({ where, select }));
+      else if (type === "PREMIUM_CONTENT") add(type, await prisma.premiumContent.findMany({ where, select }));
+      else if (type === "NEWS") add(type, await prisma.news.findMany({ where, select }));
+    }),
+  );
+  return titles;
+}
+
+export function toBookmarkDto(bookmark: BookmarkModel, title: string | null = null): BookmarkDto {
   return {
+    title,
     id: bookmarkId(bookmark.id) ?? "",
     userId: bookmark.userId,
     contentType: bookmark.contentType as BookmarkContentType,
@@ -99,7 +127,7 @@ export const bookmarkService = {
   async findPage(
     userId: string,
     query: BookmarkListQuery = DEFAULT_BOOKMARK_LIST_QUERY,
-  ): Promise<{ bookmarks: BookmarkModel[]; total: number }> {
+  ): Promise<{ bookmarks: BookmarkModel[]; total: number; titles: Map<string, string> }> {
     const normalizedQuery = {
       ...DEFAULT_BOOKMARK_LIST_QUERY,
       ...query,
@@ -116,7 +144,7 @@ export const bookmarkService = {
       prisma.bookmark.count({ where }),
     ]);
 
-    return { bookmarks, total };
+    return { bookmarks, total, titles: await bookmarkTitles(bookmarks) };
   },
 
   async create(

@@ -10,11 +10,31 @@ export const contactSubmissionTopicSchema = z.enum([
 ]);
 
 export const createContactSubmissionRequestSchema = z.object({
-  fullName: z.string().trim().min(1).max(160),
-  organization: z.string().trim().max(255).nullable().optional(),
-  topic: contactSubmissionTopicSchema,
-  email: z.string().trim().email().max(255),
-  message: z.string().trim().min(1).max(5000),
+  fullName: z
+    .string()
+    .trim()
+    .min(1, "Please enter your full name.")
+    .max(160, "Full name must be 160 characters or fewer."),
+  organization: z
+    .string()
+    .trim()
+    .max(255, "Organization must be 255 characters or fewer.")
+    .nullable()
+    .optional(),
+  topic: z.enum(contactSubmissionTopicSchema.options, {
+    errorMap: () => ({ message: "Please choose a topic." }),
+  }),
+  email: z
+    .string()
+    .trim()
+    .min(1, "Please enter your email address.")
+    .email("Please enter a valid email address.")
+    .max(255, "Email must be 255 characters or fewer."),
+  message: z
+    .string()
+    .trim()
+    .min(1, "Please enter your message.")
+    .max(5000, "Message must be 5000 characters or fewer."),
   captchaToken: z.string().trim().min(1, "Captcha verification is required."),
 });
 

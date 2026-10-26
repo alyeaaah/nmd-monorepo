@@ -17,7 +17,8 @@ import {
   Typography,
   message,
 } from "antd";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { env } from "../../config/env";
 import type {
   HcpProfessionalTitle,
   HcpProfileDto,
@@ -124,7 +125,16 @@ function VerifiedProfile({ profile }: { profile: HcpProfileDto }) {
         showIcon
         message="Your professional access is verified."
       />
-      <Descriptions column={{ xs: 1, md: 2 }} bordered size="middle">
+      <Descriptions
+        column={{ xs: 1, sm: 1, md: 1, lg: 2, xl: 2, xxl: 2 }}
+        layout="vertical"
+        bordered
+        size="middle"
+        styles={{
+          label: { fontWeight: 600, color: "#426083" },
+          content: { wordBreak: "break-word" },
+        }}
+      >
         <Descriptions.Item label="Full name">
           {profile.fullName}
         </Descriptions.Item>
@@ -151,6 +161,37 @@ function VerifiedProfile({ profile }: { profile: HcpProfileDto }) {
           {profile.fullAddress ?? "-"}
         </Descriptions.Item>
       </Descriptions>
+    </Card>
+  );
+}
+
+function RequestUnderReview({
+  profile,
+  onUpdate,
+}: {
+  profile: HcpProfileDto;
+  onUpdate: () => void;
+}) {
+  const submitted = profile.submittedAt
+    ? new Intl.DateTimeFormat("en-GB", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      }).format(new Date(profile.submittedAt))
+    : null;
+  return (
+    <Card className="!rounded-xl !border-[#d9e2ea] shadow-[0_10px_24px_rgba(15,23,42,0.03)]">
+      <div role="status" className="grid justify-items-center gap-3 py-10 text-center">
+        <InfoCircleOutlined className="text-3xl text-[#a86b00]" />
+        <Title level={4} className="!mb-0 !text-[#123966]">
+          Access request under review
+        </Title>
+        <Paragraph className="!mb-0 max-w-md text-slate-500">
+          {submitted ? `Submitted on ${submitted}. ` : ""}
+          We will notify you once your professional access is approved.
+        </Paragraph>
+        <Button onClick={onUpdate}>Update request</Button>
+      </div>
     </Card>
   );
 }
@@ -347,7 +388,11 @@ function RequestForm({ profile }: { profile: HcpProfileDto }) {
         >
           <Checkbox>
             I have read the{" "}
-            <a href="/privacy-notice" target="_blank" rel="noreferrer">
+            <a
+              href={new URL("/privacy-notice", env.PUBLIC_URL).toString()}
+              target="_blank"
+              rel="noreferrer"
+            >
               Privacy Notice
             </a>
           </Checkbox>
@@ -369,6 +414,9 @@ export function HcpProfilePage() {
   const profile = useHcpProfile();
   const apiError = profile.error ? toDashboardApiError(profile.error) : null;
   const data = profile.data?.data ?? null;
+  const [editingPending, setEditingPending] = useState(false);
+  // A (re)submitted request goes back to the "under review" view.
+  useEffect(() => setEditingPending(false), [data?.submittedAt]);
 
   if (profile.isLoading) {
     return (
@@ -399,6 +447,8 @@ export function HcpProfilePage() {
       <ProfileHeader profile={data} />
       {data?.verificationStatus === "verified" ? (
         <VerifiedProfile profile={data} />
+      ) : data?.verificationStatus === "pending" && !editingPending ? (
+        <RequestUnderReview profile={data} onUpdate={() => setEditingPending(true)} />
       ) : data ? (
         <RequestForm profile={data} />
       ) : (

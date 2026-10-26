@@ -67,6 +67,21 @@ export function SafetyReportEditPage() {
     );
   }
 
+  if (data.status === "closed") {
+    // Closed reports are records (pharmacovigilance): view only.
+    return (
+      <Alert
+        type="info"
+        showIcon
+        message={`Report ${reportCode(data.id)} is closed`}
+        description="Closed reports are read-only. Reopen the report from its detail page to change it."
+        action={
+          <Button onClick={() => navigate(backTo)}>Back</Button>
+        }
+      />
+    );
+  }
+
   const handleFinish = async (values: UpdateSafetyReportRequest) => {
     const response = await updateReport.mutateAsync(values);
     queryClient.setQueryData(safetyReportKeys.detail(id), response);

@@ -90,6 +90,13 @@ export function ResponsiveTable<T extends object>({
   ...tableProps
 }: ResponsiveTableProps<T>) {
   const mobileColumns = flattenColumns(columns);
+  // Keep row actions reachable when the table scrolls horizontally.
+  const desktopColumns = columns?.map((column) =>
+    !column.fixed &&
+    (column.key === "actions" || column.title === "Actions" || column.title === "Action")
+      ? { ...column, fixed: "right" as const }
+      : column,
+  );
   const paginationConfig =
     pagination && typeof pagination === "object" ? pagination : null;
   const emptyText =
@@ -99,10 +106,13 @@ export function ResponsiveTable<T extends object>({
 
   return (
     <>
-      <div className="hidden md:block">
+      {/* min-w-0 + internal x-scroll: a wide table scrolls inside its card
+          instead of stretching the page (QA #46). */}
+      <div className="hidden min-w-0 max-w-full md:block">
         <Table<T>
+          scroll={{ x: "max-content" }}
           {...tableProps}
-          columns={columns}
+          columns={desktopColumns}
           dataSource={dataSource}
           pagination={pagination}
           rowKey={rowKey}

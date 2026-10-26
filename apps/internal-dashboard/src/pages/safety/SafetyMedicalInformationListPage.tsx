@@ -192,6 +192,7 @@ export function SafetyMedicalInformationListPage() {
               { value: "new", label: "New" },
               { value: "awaiting-response", label: "Awaiting Response" },
               { value: "responded", label: "Responded" },
+              { value: "closed", label: "Closed" },
             ]}
           />
         </div>

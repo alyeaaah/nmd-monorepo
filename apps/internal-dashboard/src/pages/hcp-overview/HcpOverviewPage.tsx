@@ -5,7 +5,7 @@ import {
   LoadingOutlined,
   SendOutlined,
 } from "@ant-design/icons";
-import { Alert, Button, Card, Form, Input, Skeleton, Typography } from "antd";
+import { Alert, Button, Card, Form, Input, Skeleton, Typography, message } from "antd";
 import type React from "react";
 import { Link } from "react-router-dom";
 import type {
@@ -13,9 +13,11 @@ import type {
   HcpJournalListItemDto,
 } from "@repo/shared-schema/v1";
 import { useBookmarkList } from "../../hooks/bookmarks";
-import { useHcpJournalList } from "../../hooks/hcp-journals";
+import { useHcpJournalList, useRecentJournalReads } from "../../hooks/hcp-journals";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
 import { useAuthSession } from "../../hooks/useAuth";
+import { useCreateHcpMedicalInquiry } from "../../hooks/hcp-medical-inquiries";
+import { VerificationRequired } from "../../components/VerificationRequired";
 
 const { Paragraph, Text, Title } = Typography;
 
@@ -82,11 +84,9 @@ function BookmarkItem({ bookmark }: { bookmark: BookmarkDto }) {
   const content = (
     <div className="rounded-md bg-[#f2f6fc] px-4 py-3">
       <Text className="block text-[12px] font-bold text-[#123966]">
-        Saved {label}
+        {bookmark.title ?? `Saved ${label}`}
       </Text>
-      <Text className="text-[11px] text-slate-500">
-        Content ID {bookmark.contentId}
-      </Text>
+      <Text className="text-[11px] text-slate-500">{label}</Text>
     </div>
   );
   return path ? <Link to={path}>{content}</Link> : content;
@@ -109,10 +109,67 @@ function OverviewPanel({
   );
 }
 
+function AskMedicalAffairsForm() {
+  const [form] = Form.useForm<{ productName?: string; question: string }>();
+  const inquiry = useCreateHcpMedicalInquiry();
+
+  const onFinish = async (values: { productName?: string; question: string }) => {
+    try {
+      await inquiry.mutateAsync({
+        productName: values.productName?.trim() || null,
+        question: values.question.trim(),
+      });
+      form.resetFields();
+      message.success("Your inquiry was sent to Medical Affairs.");
+    } catch (error) {
+      message.error(toDashboardApiError(error).message);
+    }
+  };
+
+  return (
+    <Form form={form} layout="vertical" onFinish={onFinish} requiredMark={false}>
+      <Form.Item
+        label="Product"
+        name="productName"
+        rules={[{ max: 255, message: "Product name must be 255 characters or fewer." }]}
+      >
+        <Input placeholder="Select e.g., Boska..." maxLength={255} />
+      </Form.Item>
+      <Form.Item
+        label="Question"
+        name="question"
+        rules={[
+          { required: true, whitespace: true, message: "Please enter your question." },
+          { max: 5000, message: "Question must be 5000 characters or fewer." },
+        ]}
+      >
+        <Input.TextArea rows={4} placeholder="Type your clinical inquiry..." maxLength={5000} />
+      </Form.Item>
+      <Button
+        block
+        type="primary"
+        htmlType="submit"
+        loading={inquiry.isLoading}
+        icon={<SendOutlined />}
+        className="!h-10 !rounded-full !bg-[#b72b27] !font-bold"
+      >
+        Submit Inquiry
+      </Button>
+    </Form>
+  );
+}
+
 export function HcpOverviewPage() {
-  const { user } = useAuthSession();
-  const latestJournals = useHcpJournalList({ page: 1, pageSize: 3 });
+  const { user, can, hcpVerificationStatus } = useAuthSession();
+  // Journals unlock with an approved professional-access request.
+  const contentUnlocked = can("hcp_journals.view");
+  const latestJournals = useHcpJournalList(
+    { page: 1, pageSize: 3 },
+    { enabled: contentUnlocked },
+  );
   const bookmarks = useBookmarkList({ page: 1, pageSize: 4 });
+  const recentReads = useRecentJournalReads(4, { enabled: contentUnlocked });
+  const recentRows = recentReads.data?.data ?? [];
   const latestError = latestJournals.error
     ? toDashboardApiError(latestJournals.error)
     : null;
@@ -130,124 +187,151 @@ export function HcpOverviewPage() {
             <Title level={2} className="!mb-0 !text-[24px] !text-[#123966]">
               Hi, {user?.name ?? "Dr. Adeyemi"}
             </Title>
-            <span className="rounded-full border border-[#43c6a8] bg-[#ecfffa] px-4 py-2 text-[12px] font-bold text-[#35a98e]">
-              Verified professional
-            </span>
+            {contentUnlocked ? (
+              <span className="rounded-full border border-[#43c6a8] bg-[#ecfffa] px-4 py-2 text-[12px] font-bold text-[#35a98e]">
+                Verified professional
+              </span>
+            ) : (
+              <span className="rounded-full border border-[#f0c36d] bg-[#fff8e8] px-4 py-2 text-[12px] font-bold text-[#a86b00]">
+                {hcpVerificationStatus === "pending"
+                  ? "Verification under review"
+                  : hcpVerificationStatus === "rejected"
+                    ? "Verification not approved"
+                    : "Not verified"}
+              </span>
+            )}
           </div>
         </Card>
 
-        <div className="grid gap-4 lg:grid-cols-2">
-          <OverviewPanel title="Recently Read">
-            <EmptyOverviewCard
-              title="No Reading History Yet"
-              description="Start exploring our library to find articles and educational materials."
-              action={
-                <Link
-                  to="/hcp/journals"
-                  className="inline-flex items-center gap-2 text-[13px] font-bold text-[#b72b27]"
-                >
-                  Browse The Library <ArrowRightOutlined />
-                </Link>
-              }
-            />
-          </OverviewPanel>
+        {!contentUnlocked ? (
+          <VerificationRequired status={hcpVerificationStatus} />
+        ) : null}
 
-          <OverviewPanel title="Saved for Later">
-            {bookmarkError ? (
-              <Alert
-                type="error"
-                showIcon
-                message={bookmarkError.message}
-                action={
-                  <Button size="small" onClick={() => void bookmarks.refetch()}>
-                    Retry
-                  </Button>
-                }
-              />
-            ) : bookmarks.isLoading ? (
+        {contentUnlocked ? (
+          <>
+            <div className="grid gap-4 lg:grid-cols-2">
+              <OverviewPanel title="Recently Read">
+            {recentReads.isLoading ? (
               <Skeleton active paragraph={{ rows: 3 }} title={false} />
-            ) : bookmarkRows.length > 0 ? (
+            ) : recentRows.length > 0 ? (
               <div className="grid max-h-[230px] gap-3 overflow-y-auto pr-1">
-                {bookmarkRows.map((bookmark) => (
-                  <BookmarkItem key={bookmark.id} bookmark={bookmark} />
+                {recentRows.map((read) => (
+                  <Link key={read.journalId} to={`/hcp/journals/${read.journalId}`}>
+                    <div className="rounded-md bg-[#f2f6fc] px-4 py-3">
+                      <Text className="block text-[12px] font-bold text-[#123966]">
+                        {read.title}
+                      </Text>
+                      <Text className="text-[11px] text-slate-500">
+                        Read on{" "}
+                        {new Intl.DateTimeFormat("en-GB", {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                        }).format(new Date(read.readAt))}
+                      </Text>
+                    </div>
+                  </Link>
                 ))}
               </div>
             ) : (
               <EmptyOverviewCard
-                title="No Bookmarks Yet"
-                description="Save content to find it here later."
+                title="No Reading History Yet"
+                description="Start exploring our library to find articles and educational materials."
+                action={
+                  <Link
+                    to="/hcp/journals"
+                    className="inline-flex items-center gap-2 text-[13px] font-bold text-[#b72b27]"
+                  >
+                    Browse The Library <ArrowRightOutlined />
+                  </Link>
+                }
               />
             )}
           </OverviewPanel>
-        </div>
 
-        <OverviewPanel title="Latest Journals">
-          <div className="mb-4 flex justify-end">
-            <Link
-              to="/hcp/journals"
-              className="inline-flex items-center gap-2 text-[13px] font-bold text-[#b72b27]"
-            >
-              View All
-              {latestJournals.data?.meta.total
-                ? ` (${latestJournals.data.meta.total})`
-                : ""}
-              <ArrowRightOutlined />
-            </Link>
-          </div>
-          {latestError ? (
-            <Alert
-              type="error"
-              showIcon
-              message={latestError.message}
-              action={
-                <Button
-                  size="small"
-                  onClick={() => void latestJournals.refetch()}
-                >
-                  Retry
-                </Button>
-              }
-            />
-          ) : latestJournals.isLoading ? (
-            <Skeleton active paragraph={{ rows: 5 }} />
-          ) : latestRows.length > 0 ? (
-            <div className="grid gap-4">
-              {latestRows.map((journal) => (
-                <CompactJournalItem key={journal.id} journal={journal} />
-              ))}
+              <OverviewPanel title="Saved for Later">
+                {bookmarkError ? (
+                  <Alert
+                    type="error"
+                    showIcon
+                    message={bookmarkError.message}
+                    action={
+                      <Button
+                        size="small"
+                        onClick={() => void bookmarks.refetch()}
+                      >
+                        Retry
+                      </Button>
+                    }
+                  />
+                ) : bookmarks.isLoading ? (
+                  <Skeleton active paragraph={{ rows: 3 }} title={false} />
+                ) : bookmarkRows.length > 0 ? (
+                  <div className="grid max-h-[230px] gap-3 overflow-y-auto pr-1">
+                    {bookmarkRows.map((bookmark) => (
+                      <BookmarkItem key={bookmark.id} bookmark={bookmark} />
+                    ))}
+                  </div>
+                ) : (
+                  <EmptyOverviewCard
+                    title="No Bookmarks Yet"
+                    description="Save content to find it here later."
+                  />
+                )}
+              </OverviewPanel>
             </div>
-          ) : (
-            <EmptyOverviewCard
-              title="No Journals Available"
-              description="Published journals will appear here as soon as they are available."
-            />
-          )}
-        </OverviewPanel>
+
+            <OverviewPanel title="Latest Journals">
+              <div className="mb-4 flex justify-end">
+                <Link
+                  to="/hcp/journals"
+                  className="inline-flex items-center gap-2 text-[13px] font-bold text-[#b72b27]"
+                >
+                  View All
+                  {latestJournals.data?.meta.total
+                    ? ` (${latestJournals.data.meta.total})`
+                    : ""}
+                  <ArrowRightOutlined />
+                </Link>
+              </div>
+              {latestError ? (
+                <Alert
+                  type="error"
+                  showIcon
+                  message={latestError.message}
+                  action={
+                    <Button
+                      size="small"
+                      onClick={() => void latestJournals.refetch()}
+                    >
+                      Retry
+                    </Button>
+                  }
+                />
+              ) : latestJournals.isLoading ? (
+                <Skeleton active paragraph={{ rows: 5 }} />
+              ) : latestRows.length > 0 ? (
+                <div className="grid gap-4">
+                  {latestRows.map((journal) => (
+                    <CompactJournalItem key={journal.id} journal={journal} />
+                  ))}
+                </div>
+              ) : (
+                <EmptyOverviewCard
+                  title="No Journals Available"
+                  description="Published journals will appear here as soon as they are available."
+                />
+              )}
+            </OverviewPanel>
+          </>
+        ) : null}
       </div>
 
       <Card className="!h-fit !rounded-xl !border-[#d9e2ea] shadow-[0_10px_24px_rgba(15,23,42,0.03)]">
         <Title level={4} className="!mb-4 !text-[16px] !text-[#123966]">
           Ask Medical Affairs
         </Title>
-        <Form layout="vertical">
-          <Form.Item label="Product">
-            <Input placeholder="Select e.g., Boska..." />
-          </Form.Item>
-          <Form.Item label="Question">
-            <Input.TextArea
-              rows={4}
-              placeholder="Type your clinical inquiry..."
-            />
-          </Form.Item>
-          <Button
-            block
-            type="primary"
-            icon={<SendOutlined />}
-            className="!h-10 !rounded-full !bg-[#b72b27] !font-bold"
-          >
-            Submit Inquiry
-          </Button>
-        </Form>
+        <AskMedicalAffairsForm />
         <div className="mt-4 flex items-center gap-2 text-[12px] text-slate-500">
           {latestJournals.isFetching || bookmarks.isFetching ? (
             <LoadingOutlined />

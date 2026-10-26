@@ -3,6 +3,21 @@ import { prisma } from "../../../config/prisma";
 import { JournalServiceError } from "./journals.service";
 
 export const journalReadsService = {
+  /** The user's most recently read, still-published journals. */
+  async recent(userId: string, limit = 5) {
+    const reads = await prisma.journalRead.findMany({
+      where: { userId, journal: { deletedAt: null, publicationStatus: "PUBLISHED" } },
+      orderBy: { readAt: "desc" },
+      take: limit,
+      select: { readAt: true, journal: { select: { id: true, title: true } } },
+    });
+    return reads.map((read) => ({
+      journalId: read.journal.id.toString(),
+      title: read.journal.title,
+      readAt: read.readAt.toISOString(),
+    }));
+  },
+
   async get(userId: string, journalId: string) {
     const id = BigInt(journalId);
     const published = await prisma.journal.count({
