@@ -39,8 +39,9 @@ export const confirmIntentPresets: Record<ConfirmIntent, ConfirmIntentPreset> = 
   },
   send: {
     title: "Confirm Send",
-    description: "Are you sure you want to send this message?",
-    confirmText: "Yes, Send",
+    description:
+      "Are you sure you want to send this message? Sent messages cannot be undone.",
+    confirmText: "Yes, Sure",
     danger: false,
   },
   approve: {

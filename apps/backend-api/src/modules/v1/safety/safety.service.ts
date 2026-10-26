@@ -497,7 +497,9 @@ export const safetyMedicalService = {
       await tx.safetyReportMedical.update({
         where: { id: existing.id },
         data: {
-          status: "awaiting_response",
+          // An admin reply means Dexa has answered; "awaiting_response" is for
+          // when the ball is back in the admin's court (TC-CRMI-02, TC-RMI-04).
+          status: "responded",
           updatedAt: new Date(),
         },
       });

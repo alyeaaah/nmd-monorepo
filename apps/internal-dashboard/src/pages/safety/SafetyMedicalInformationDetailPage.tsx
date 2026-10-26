@@ -462,7 +462,7 @@ export function SafetyMedicalInformationDetailPage() {
 
     queryClient.setQueryData(safetyReportKeys.medicalDetail(id), response);
     await refreshSafetyMedicalLists(queryClient);
-    message.success("Medical information response sent.");
+    message.success("Response successfully sent");
     form.resetFields();
     setAttachments([]);
     setPendingUploads([]);
