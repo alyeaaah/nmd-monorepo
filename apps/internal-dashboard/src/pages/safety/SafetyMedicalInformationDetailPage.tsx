@@ -285,7 +285,8 @@ export function SafetyMedicalInformationDetailPage() {
   const confirm = useConfirm();
   const detail = useSafetyMedicalDetail(id);
   const isClosed = detail.data?.data.status === "closed";
-  const canRespond = canUpdate && !isClosed;
+  const isRegistered = detail.data?.data.accountStatus === "registered";
+  const canRespond = canUpdate && !isClosed && isRegistered;
   const respond = useSendSafetyMedicalResponse(id ?? "0");
   const closeTicket = useCloseSafetyMedical(id ?? "0");
   const apiError = detail.error ? toDashboardApiError(detail.error) : null;
@@ -535,6 +536,15 @@ export function SafetyMedicalInformationDetailPage() {
           </Descriptions.Item>
         </Descriptions>
       </Card>
+
+      {!isRegistered ? (
+        <Alert
+          type="info"
+          showIcon
+          message="This user is not registered."
+          description="This user does not have an account yet, so they can only be contacted by email. Responses cannot be sent through this page."
+        />
+      ) : null}
 
       <Card title="Question" className="!rounded-xl">
         <Paragraph className="!mb-0 text-slate-500">{data.question}</Paragraph>

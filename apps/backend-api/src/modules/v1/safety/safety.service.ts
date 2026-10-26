@@ -262,6 +262,7 @@ function conversationAttachmentUrls(value: Prisma.JsonValue) {
 
 export function toSafetyMedicalDetailDto(
   report: SafetyMedicalDetailModel,
+  accountStatus: SafetyAccountStatus = "not-registered",
 ): SafetyMedicalDetailDto {
   return {
     ...toSafetyMedicalDto(report),
@@ -275,7 +276,15 @@ export function toSafetyMedicalDetailDto(
       attachmentUrls: conversationAttachmentUrls(conversation.attachmentUrls),
       createdAt: conversation.createdAt.toISOString(),
     })),
+    accountStatus,
   };
+}
+
+export async function accountStatusForMedical(
+  report: SafetyMedicalDetailModel,
+): Promise<SafetyAccountStatus> {
+  const registeredEmails = await registeredEmailSet([report.email]);
+  return accountStatusFor(report, registeredEmails);
 }
 
 async function reloadReport(

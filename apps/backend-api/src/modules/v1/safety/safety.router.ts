@@ -13,6 +13,7 @@ import {
   updateSafetyReportSchema,
 } from "./safety.schema";
 import {
+  accountStatusForMedical,
   SafetyReportServiceError,
   safetyMedicalService,
   safetyReportService,
@@ -228,7 +229,8 @@ safetyMedicalRouter.get(
       const report = await findMedicalReportOr404(req.params.id, res);
       if (!report) return;
 
-      return res.json({ data: toSafetyMedicalDetailDto(report) });
+      const accountStatus = await accountStatusForMedical(report);
+      return res.json({ data: toSafetyMedicalDetailDto(report, accountStatus) });
     } catch (err) {
       return handleSafetyError(err, res, next);
     }
@@ -252,7 +254,8 @@ safetyMedicalRouter.post(
         req.authContext,
       );
 
-      return res.json({ data: toSafetyMedicalDetailDto(updated) });
+      const accountStatus = await accountStatusForMedical(updated);
+      return res.json({ data: toSafetyMedicalDetailDto(updated, accountStatus) });
     } catch (err) {
       return handleSafetyError(err, res, next);
     }
@@ -267,7 +270,8 @@ safetyMedicalRouter.post(
       const report = await findMedicalReportOr404(req.params.id, res);
       if (!report) return;
       const updated = await safetyMedicalService.close(report);
-      return res.json({ data: toSafetyMedicalDetailDto(updated) });
+      const accountStatus = await accountStatusForMedical(updated);
+      return res.json({ data: toSafetyMedicalDetailDto(updated, accountStatus) });
     } catch (err) {
       return handleSafetyError(err, res, next);
     }

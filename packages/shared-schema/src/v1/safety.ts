@@ -235,6 +235,7 @@ export const safetyMedicalConversationDtoSchema = z.object({
 
 export const safetyMedicalDetailDtoSchema = safetyMedicalDtoSchema.extend({
   conversations: z.array(safetyMedicalConversationDtoSchema),
+  accountStatus: safetyAccountStatusSchema,
 });
 
 export const sendSafetyMedicalResponseRequestSchema = z.object({
