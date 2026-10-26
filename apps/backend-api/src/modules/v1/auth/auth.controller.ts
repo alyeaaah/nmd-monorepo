@@ -157,7 +157,7 @@ export const authController = {
           .json({ error: "Invalid or missing session", ...(reason ? { reason } : {}) });
       }
 
-      return res.json({ data: toAuthUser(context.user, context.permissions) });
+      return res.json({ data: toAuthUser(context.user, context.permissions, context) });
     } catch (err) {
       return handleAuthError(err, next, res);
     }

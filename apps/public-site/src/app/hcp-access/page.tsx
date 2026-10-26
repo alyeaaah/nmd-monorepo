@@ -226,7 +226,7 @@ export default function HcpAccessPage() {
             <Link className={`${navyPill} w-full`} href="/contact">
               Contact Us <ArrowRightOutlined />
             </Link>
-            <Link className={`${outlinePill} w-full`} href="/contact">
+            <Link className={`${outlinePill} w-full`} href="/safety/medical-information">
               Request Medical Information <ArrowRightOutlined />
             </Link>
           </div>

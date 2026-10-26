@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { listIdParam, listSearchParam, SEARCH_MAX_LENGTH } from "@/lib/listParams";
 import Link from "next/link";
 import type {
   ProductCategoryDto,
@@ -70,8 +71,8 @@ function paginationPages(currentPage: number, totalPages: number) {
 export default async function ProductsPage({
   searchParams,
 }: ProductsPageProps) {
-  const q = searchParams?.q?.trim() || undefined;
-  const categoryId = searchParams?.categoryId?.trim() || undefined;
+  const q = listSearchParam(searchParams?.q);
+  const categoryId = listIdParam(searchParams?.categoryId);
   const page = normalizedPage(searchParams?.page);
   const [productsResponse, categoriesResponse] = await Promise.all([
     getPublicProductsPage({ page, pageSize: PAGE_SIZE, q, categoryId }),
@@ -147,6 +148,8 @@ export default async function ProductsPage({
                   className="h-10 w-full rounded-full border border-[#d9e2ea] bg-white pl-10 pr-4 text-[13px] text-[#0c2740] outline-none placeholder:text-[#8ba0b6]"
                   defaultValue={q}
                   name="q"
+                  aria-label="Search products"
+                  maxLength={SEARCH_MAX_LENGTH}
                   placeholder="Search product"
                 />
               </form>

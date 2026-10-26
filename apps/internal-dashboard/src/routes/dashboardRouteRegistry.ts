@@ -157,7 +157,9 @@ export const dashboardRouteItems = [
     path: "/ai-assistant",
     label: "AI Assistant",
     title: "AI Assistant",
-    permission: "ai_assistant.view",
+    // HCP roles hold ai_assistant.view for Dexan AI; the admin settings page
+    // needs the management grant so HCPs can't open it (QA #47).
+    permission: "ai_assistant.update",
     group: "AI Assistant",
   },
   {

@@ -63,7 +63,7 @@ async function createAuthResponse(
   }
 
   return {
-    user: toAuthUser(context.user, context.permissions),
+    user: toAuthUser(context.user, context.permissions, context),
     token: signSession(context.user),
   };
 }
@@ -521,6 +521,6 @@ export const authService = {
 
     const context = await resolveAuthContextForUserId(claims.userId);
     if (!context || context.user.tokenVersion !== claims.ver) return null;
-    return toAuthUser(context.user, context.permissions);
+    return toAuthUser(context.user, context.permissions, context);
   },
 };

@@ -13,18 +13,28 @@ const passwordWithLetterAndNumberSchema = z
 export const registerRequestSchema = z.object({
   email: z
     .string()
-    .email()
+    .trim()
+    .min(1, "Please enter your email address.")
+    .email("Please enter a valid email address.")
     .transform((value) => value.toLowerCase()),
-  name: z.string().trim().min(1).max(255),
-  password: passwordWithLetterAndNumberSchema.min(8).max(128),
+  name: z
+    .string()
+    .trim()
+    .min(1, "Please enter your full name.")
+    .max(255, "Name must be 255 characters or fewer."),
+  password: passwordWithLetterAndNumberSchema
+    .min(8, "Password must be at least 8 characters.")
+    .max(128, "Password must be 128 characters or fewer."),
 });
 
 export const loginRequestSchema = z.object({
   email: z
     .string()
-    .email()
+    .trim()
+    .min(1, "Please enter your email address.")
+    .email("Please enter a valid email address.")
     .transform((value) => value.toLowerCase()),
-  password: passwordWithLetterAndNumberSchema.min(6),
+  password: passwordWithLetterAndNumberSchema.min(6, "Password must be at least 6 characters."),
 });
 
 export const forgotPasswordRequestSchema = z.object({
@@ -74,6 +84,16 @@ export const authUserDtoSchema = z.object({
   authProvider: z.enum(["credentials", "google"]),
   roles: z.array(z.string()),
   permissions: z.array(permissionCodeSchema).default([]),
+  /**
+   * Grants the user's roles give but the API withholds until their HCP
+   * professional access is approved (see hcpVerificationGatedPermissions).
+   */
+  pendingVerificationPermissions: z.array(permissionCodeSchema).default([]),
+  /** HCP professional-access state; null for accounts without an HCP profile. */
+  hcpVerificationStatus: z
+    .enum(["not_submitted", "pending", "verified", "rejected"])
+    .nullable()
+    .default(null),
   emailVerifiedAt: isoDateStringSchema.nullable(),
 });
 
@@ -95,7 +115,6 @@ export const authMessageResponseDtoSchema = z.object({
 
 export const staffInvitationResponseDtoSchema = z.object({
   message: z.string(),
-  inviteToken: z.string().optional(),
   expiresAt: isoDateStringSchema.optional(),
 });
 

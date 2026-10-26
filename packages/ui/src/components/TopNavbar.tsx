@@ -1,6 +1,8 @@
-import React from "react";
+"use client";
+
+import React, { useEffect, useState } from "react";
 import { Dropdown, type MenuProps } from "antd";
-import { DownOutlined, UserOutlined } from "@ant-design/icons";
+import { CloseOutlined, DownOutlined, MenuOutlined, UserOutlined } from "@ant-design/icons";
 import { PUBLIC_URL } from "../utils/constants";
 
 /**
@@ -88,6 +90,25 @@ export function TopNavbar({
   renderContentWrapper
 }: TopNavbarProps) {
   const navItems = items ?? (publicUrl ? buildDefaultTopNavItems(publicUrl) : DEFAULT_TOP_NAV_ITEMS);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  // Close the mobile menu after navigating (activeKey follows the route).
+  useEffect(() => setMobileOpen(false), [activeKey]);
+
+  const renderMobileLink = (item: TopNavbarItem, nested = false) => {
+    const className = `block rounded-lg px-3 py-3 font-display text-[15px] font-semibold no-underline ${
+      nested ? "pl-6 text-[14px] font-medium text-[#425466]" : "text-[#00264d]"
+    }`;
+    const label = <span className={className}>{item.label}</span>;
+    return (
+      <li key={item.key} onClick={() => setMobileOpen(false)}>
+        {renderLink ? renderLink(item, label) : (
+          <a className={className} href={item.url ?? item.href ?? item.key}>
+            {item.label}
+          </a>
+        )}
+      </li>
+    );
+  };
   const renderNavItem = (item: TopNavbarItem) => {
     const isActive = activeKey === item.key || activeKey === item.url || activeKey === item.href;
     const hasDropdown = Boolean(item.children?.length);
@@ -151,13 +172,23 @@ export function TopNavbar({
     <>
       <div className="inline-flex shrink-0 items-center [&_img]:h-auto [&_img]:w-[74px]">{logo}</div>
       <nav
-        className="flex flex-1 items-center justify-center gap-7 text-[#00264d] [&_svg]:text-[9px] max-[1080px]:order-3 max-[1080px]:basis-full max-[1080px]:justify-start max-[1080px]:overflow-x-auto max-[1080px]:pb-1"
+        className="flex flex-1 items-center justify-center gap-7 text-[#00264d] [&_svg]:text-[9px] max-[1080px]:hidden"
         aria-label="Primary navigation"
       >
         {navItems.map(renderNavItem)}
       </nav>
 
       <div className="inline-flex shrink-0 items-center gap-2">
+        <button
+          type="button"
+          className="hidden h-9 w-9 items-center justify-center rounded-full border border-[#d9e2ea] bg-white text-[#00264d] max-[1080px]:inline-flex"
+          aria-label={mobileOpen ? "Close menu" : "Open menu"}
+          aria-expanded={mobileOpen}
+          aria-controls="mobile-primary-navigation"
+          onClick={() => setMobileOpen((open) => !open)}
+        >
+          {mobileOpen ? <CloseOutlined /> : <MenuOutlined />}
+        </button>
         {extra ?? (
           user ? (
             <>
@@ -191,6 +222,31 @@ export function TopNavbar({
     </>
   );
 
+  const mobileMenu = mobileOpen ? (
+    <nav
+      id="mobile-primary-navigation"
+      aria-label="Primary navigation"
+      className="hidden max-h-[calc(100vh-64px)] overflow-y-auto border-t border-[#17304d14] bg-white px-5 py-3 max-[1080px]:block"
+    >
+      <ul className="m-0 grid list-none gap-0.5 p-0">
+        {navItems.map((item) =>
+          item.children?.length ? (
+            <li key={item.key}>
+              <span className="block px-3 pb-1 pt-3 font-display text-[12px] font-semibold uppercase tracking-[0.6px] text-[#8ba0b6]">
+                {item.label}
+              </span>
+              <ul className="m-0 list-none p-0">
+                {item.children.map((child) => renderMobileLink(child, true))}
+              </ul>
+            </li>
+          ) : (
+            renderMobileLink(item)
+          ),
+        )}
+      </ul>
+    </nav>
+  ) : null;
+
   return (
     <header className="sticky top-0 z-20 border-b border-[#17304d14] bg-[#f2f2f2]">
       {renderContentWrapper ? (
@@ -200,6 +256,7 @@ export function TopNavbar({
           {content}
         </div>
       )}
+      {mobileMenu}
     </header>
   );
 }

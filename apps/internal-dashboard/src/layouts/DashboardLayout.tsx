@@ -74,7 +74,7 @@ export function DashboardLayout() {
       >
         <SideMenuNavbar onNavigate={() => setMobileMenuOpen(false)} />
       </Drawer>
-      <SiteFooter askDexaIconSrc={ViteChatIconUrl} />
+      <SiteFooter askDexaIconSrc={ViteChatIconUrl} baseUrl={new URL(env.PUBLIC_URL).origin} />
     </Layout>
   );
 }

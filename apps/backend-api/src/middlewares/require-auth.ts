@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { readSessionToken, verifySession } from "../modules/v1/auth/session";
 import {
+  hcpVerificationGatedPermissions,
   permissionCatalogue,
   permissionCodeSchema,
   type PermissionCode,
@@ -19,7 +20,22 @@ export type AuthContext = {
   permissions: PermissionCode[];
   /** True only for an enabled, active, non-removed staff profile. */
   staffEligible: boolean;
+  /** Role grants withheld until the HCP professional access is approved. */
+  pendingVerificationPermissions: PermissionCode[];
+  hcpVerificationStatus: HcpVerificationStatus | null;
 };
+
+export type HcpVerificationStatus = "not_submitted" | "pending" | "verified" | "rejected";
+
+function hcpVerificationStatus(profile?: UserProfileModel | null): HcpVerificationStatus | null {
+  if (!profile?.hasHcpProfile) return null;
+  const value = profile.verificationStatus;
+  return value === "pending" || value === "verified" || value === "rejected"
+    ? value
+    : "not_submitted";
+}
+
+const GATED = new Set<string>(hcpVerificationGatedPermissions);
 
 declare global {
   namespace Express {
@@ -96,7 +112,7 @@ export async function resolveAuthContextForUserId(
           isHcpScopePermission(grant.permissionCode),
         ),
       );
-  const permissions = knownPermissionCodes(
+  const granted = knownPermissionCodes(
     activeRoles.flatMap(
       (role) =>
         role.rolePermissions?.map((grant) => grant.permissionCode) ?? [],
@@ -105,11 +121,24 @@ export async function resolveAuthContextForUserId(
   // TODO: If we ever need to support staff-eligible users with HCP-scope grants, we can re-enable this filter. For now, it is simpler to just drop all HCP-scope grants for staff-ineligible users, so they cannot access any staff-only endpoints even if they have a role that carries an HCP-scope grant.
   //.filter((permission) => staffEligible || isHcpScopePermission(permission));
 
+
+  // HCP content is unlocked by an APPROVED professional-access request, not by
+  // the role alone. Eligible staff keep full access (content review).
+  const verification = hcpVerificationStatus(user.profile);
+  const gateApplies = !staffEligible && verification !== "verified";
+  const permissions = gateApplies
+    ? granted.filter((permission) => !GATED.has(permission))
+    : granted;
+
   return {
     user,
     roleNames: effectiveRoles.map((role) => role.name).sort(),
     permissions,
     staffEligible,
+    pendingVerificationPermissions: gateApplies
+      ? granted.filter((permission) => GATED.has(permission))
+      : [],
+    hcpVerificationStatus: verification,
   };
 }
 

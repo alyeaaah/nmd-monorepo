@@ -26,6 +26,8 @@ export const bookmarkDtoSchema = z.object({
   userId: z.string().uuid(),
   contentType: bookmarkContentTypeSchema,
   contentId: z.string(),
+  /** Title of the bookmarked content (null when it no longer exists). */
+  title: z.string().nullable().default(null),
   createdAt: isoDateStringSchema,
   deletedAt: isoDateStringSchema.nullable(),
 });

@@ -103,6 +103,6 @@ test("bookmark status lookup filters visible IDs and the current user instead of
       pageSize: 100,
       sort: "newest",
     }),
-    { bookmarks: [], total: 0 },
+    { bookmarks: [], total: 0, titles: new Map() },
   );
 });

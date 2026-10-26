@@ -81,12 +81,14 @@ export function statusColor(status: SafetyReportStatus) {
 export function medicalStatusLabel(status: SafetyMedicalStatus) {
   if (status === "awaiting-response") return "Awaiting Response";
   if (status === "responded") return "Responded";
+  if (status === "closed") return "Closed";
   return "New";
 }
 
 export function medicalStatusColor(status: SafetyMedicalStatus) {
   if (status === "new") return "blue";
   if (status === "awaiting-response") return "gold";
+  if (status === "closed") return "default";
   return "green";
 }
 

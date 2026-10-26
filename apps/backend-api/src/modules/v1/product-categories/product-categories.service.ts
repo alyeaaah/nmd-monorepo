@@ -30,6 +30,21 @@ export class ProductCategoryServiceError extends Error {
   }
 }
 
+/** QA #44: names are unique (case-insensitive) among live categories. */
+async function assertNameAvailable(name: string, excludeId?: bigint) {
+  const existing = await prisma.productCategory.findFirst({
+    where: {
+      deletedAt: null,
+      name: { equals: name.trim(), mode: Prisma.QueryMode.insensitive },
+      ...(excludeId !== undefined ? { id: { not: excludeId } } : {}),
+    },
+    select: { id: true },
+  });
+  if (existing) {
+    throw new ProductCategoryServiceError(409, "A category with this name already exists");
+  }
+}
+
 export function parseCatalogId(id: string) {
   try {
     return BigInt(id);
@@ -151,7 +166,8 @@ export const productCategoriesService = {
     });
   },
 
-  create(input: ProductCategoryInput): Promise<ProductCategoryModel> {
+  async create(input: ProductCategoryInput): Promise<ProductCategoryModel> {
+    await assertNameAvailable(input.name);
     return prisma.productCategory.create({
       data: {
         name: input.name,
@@ -165,6 +181,7 @@ export const productCategoriesService = {
     category: ProductCategoryModel,
     input: UpdateProductCategoryInput,
   ): Promise<ProductCategoryModel> {
+    if (input.name !== undefined) await assertNameAvailable(input.name, category.id);
     return prisma.productCategory.update({
       where: { id: category.id },
       data: {

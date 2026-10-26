@@ -1,4 +1,10 @@
+import type { Metadata } from "next";
 import { SafetyPublicFormPage } from "../_components/SafetyPublicFormPage";
+
+export const metadata: Metadata = {
+  title: "Request Medical Information | Dexa Nigeria",
+  description: "Ask Dexa Medical Information a question about a product.",
+};
 
 export default function MedicalInformationPage() {
   return (

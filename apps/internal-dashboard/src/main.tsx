@@ -9,6 +9,7 @@ import { GlobalLoadingProvider } from "./components/GlobalLoadingOverlay";
 import "@repo/ui/styles.css";
 import "./index.css";
 import App from "./App";
+import { ConfirmProvider } from "./components/confirm";
 import { clearLegacySessionCookies } from "@repo/ui/auth";
 import { redirectToCanonicalHost } from "./lib/canonicalHost";
 
@@ -26,9 +27,11 @@ if (!redirecting) ReactDOM.createRoot(document.getElementById("root")!).render(
     <ConfigProvider theme={antdTheme}>
       <QueryClientProvider client={queryClient}>
         <GlobalLoadingProvider>
-          <BrowserRouter basename="/dashboard">
-            <App />
-          </BrowserRouter>
+          <ConfirmProvider>
+            <BrowserRouter basename="/dashboard">
+              <App />
+            </BrowserRouter>
+          </ConfirmProvider>
         </GlobalLoadingProvider>
       </QueryClientProvider>
     </ConfigProvider>

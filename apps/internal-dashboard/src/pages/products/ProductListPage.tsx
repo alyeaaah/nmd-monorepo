@@ -5,7 +5,6 @@ import {
   Button,
   Card,
   Input,
-  Modal,
   Select,
   Space,
   Tag,
@@ -22,6 +21,7 @@ import type {
 } from "@repo/shared-schema/v1";
 import { ResponsiveTable } from "../../components/ResponsiveTable";
 import { useAuthSession } from "../../hooks/useAuth";
+import { useConfirm } from "../../components/confirm";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
 import {
   refreshAfterProductMutation,
@@ -76,6 +76,7 @@ function ProductActions({
   returnTo: string;
 }) {
   const { can } = useAuthSession();
+  const confirm = useConfirm();
   const deleteProduct = useDeleteProduct(product.id);
   const isDeletingRef = useRef(false);
   const canEdit = can("products.update");
@@ -84,21 +85,17 @@ function ProductActions({
   const handleDelete = () => {
     if (!canDelete || isDeletingRef.current) return;
 
-    Modal.confirm({
+    // Errors are shown inside the dialog; it stays open so the user can retry.
+    void confirm({
+      intent: "delete",
       title: `Delete ${product.name}?`,
-      content:
+      description:
         "This removes the product from the catalogue. This action cannot be undone.",
-      okText: "Delete",
-      okButtonProps: { danger: true },
-      onOk: async () => {
+      onConfirm: async () => {
         try {
           isDeletingRef.current = true;
           await deleteProduct.mutateAsync(undefined);
           await onDeleted(product);
-        } catch (error) {
-          const apiError = toDashboardApiError(error);
-          message.error(apiError.message);
-          throw error;
         } finally {
           isDeletingRef.current = false;
         }

@@ -118,6 +118,10 @@ export function useSendSafetyMedicalResponse(id: string) {
   });
 }
 
+export function useCloseSafetyMedical(id: string) {
+  return SafetyReportsApiHooks.useCloseSafetyMedical({ params: { id } });
+}
+
 export function useSafetyReportDetail(id?: string) {
   return SafetyReportsApiHooks.useGetSafetyReport(
     { params: { id: id ?? "0" } },

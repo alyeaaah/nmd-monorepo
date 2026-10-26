@@ -75,6 +75,7 @@ enum safety_medical_status_enum {
   new
   responded
   awaiting_response @map("awaiting-response")
+  closed
 }
 
 enum space_access_type_enum {

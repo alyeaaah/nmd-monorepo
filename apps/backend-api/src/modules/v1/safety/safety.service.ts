@@ -349,6 +349,18 @@ export const safetyReportService = {
     payload: UpdateSafetyReportRequest,
     authContext?: AuthContext,
   ) {
+    // Pharmacovigilance integrity: a closed report is a record, not a draft.
+    // Only an admin note may be appended; reopen it to change the report.
+    const editsReport = (
+      ["reporterType", "fullName", "email", "phone", "productName", "batchNumber", "description"] as const
+    ).some((field) => payload[field] !== undefined);
+    if (existing.status === "closed" && editsReport) {
+      throw new SafetyReportServiceError(
+        409,
+        "Closed reports are read-only. Reopen the report to edit it.",
+      );
+    }
+
     return runInTransaction(async (tx) => {
       await tx.safetyReport.update({
         where: { id: existing.id },
@@ -466,6 +478,9 @@ export const safetyMedicalService = {
     payload: SendSafetyMedicalResponseRequest,
     authContext?: AuthContext,
   ) {
+    if (existing.status === "closed") {
+      throw new SafetyReportServiceError(409, "This ticket is closed.");
+    }
     return runInTransaction(async (tx) => {
       await tx.safetyReportMedicalConversation.create({
         data: {
@@ -487,6 +502,17 @@ export const safetyMedicalService = {
         },
       });
 
+      return reloadMedicalReport(existing.id, tx);
+    });
+  },
+
+  async close(existing: SafetyMedicalDetailModel) {
+    if (existing.status === "closed") return existing;
+    return runInTransaction(async (tx) => {
+      await tx.safetyReportMedical.update({
+        where: { id: existing.id },
+        data: { status: "closed", updatedAt: new Date() },
+      });
       return reloadMedicalReport(existing.id, tx);
     });
   },

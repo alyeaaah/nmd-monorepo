@@ -67,6 +67,16 @@ export function useAuthSession() {
     [permissions]
   );
 
+  const pendingVerificationPermissions = useMemo(
+    () => currentUser.data?.pendingVerificationPermissions ?? [],
+    [currentUser.data?.pendingVerificationPermissions]
+  );
+  /** True when the role grants it but HCP professional access is not yet approved. */
+  const awaitsVerification = useCallback(
+    (permission: PermissionCode) => pendingVerificationPermissions.includes(permission),
+    [pendingVerificationPermissions]
+  );
+
   const canAny = useCallback(
     (...requiredPermissions: PermissionCode[]) =>
       requiredPermissions.some((permission) => permissions.includes(permission)),
@@ -91,6 +101,8 @@ export function useAuthSession() {
     permissions,
     can,
     canAny,
+    awaitsVerification,
+    hcpVerificationStatus: currentUser.data?.hcpVerificationStatus ?? null,
     status: tokenExists
       ? currentUser.isError
         ? "error"

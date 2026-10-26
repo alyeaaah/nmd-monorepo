@@ -29,7 +29,7 @@ export function PageCta({ title, body }: PageCtaProps) {
                 Get In Touch
               </a>
             </div>
-            <a className="inline-flex justify-start text-body-md font-[raleway] font-bold text-brand-500" href="#safety">
+            <a className="inline-flex justify-start text-body-md font-[raleway] font-bold text-brand-500" href="/#safety">
               Report A Safety Concern &nbsp;<ArrowRightOutlined />
             </a>
           </div>

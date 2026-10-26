@@ -82,7 +82,12 @@ export const publishJournalRequestSchema = journalBasePayloadSchema.extend({
   expectedUpdatedAt: isoDateStringSchema.optional(),
 });
 
+// Read model: the write rules (min/max counts) are enforced on input only. A
+// stored row that predates a rule must still render instead of failing the
+// client's response validation and leaving the page on its loading skeleton.
 export const journalDtoSchema = journalBasePayloadSchema.extend({
+  attachments: z.array(journalAttachmentSchema),
+  keyPoints: z.array(journalKeyPointSchema),
   id: z.string(),
   category: journalCategoryOptionDtoSchema.nullable(),
   publicationStatus: publicationStatusSchema,
@@ -136,6 +141,9 @@ export const hcpJournalListResponseSchema = z.object({
   }),
   filters: z.object({
     years: z.array(z.number().int()),
+    categories: z
+      .array(z.object({ id: z.string(), name: z.string() }))
+      .default([]),
   }),
 });
 
@@ -256,4 +264,11 @@ export type JournalListItemDto = z.infer<typeof journalListItemDtoSchema>;
 export type JournalListResponse = z.infer<typeof journalListResponseSchema>;
 export type HcpJournalListItemDto = z.infer<typeof hcpJournalListItemDtoSchema>;
 export type HcpJournalListResponse = z.infer<typeof hcpJournalListResponseSchema>;
+export const recentJournalReadDtoSchema = z.object({
+  journalId: z.string(),
+  title: z.string(),
+  readAt: isoDateStringSchema,
+});
+export type RecentJournalReadDto = z.infer<typeof recentJournalReadDtoSchema>;
+
 export type HcpJournalDetailDto = z.infer<typeof hcpJournalDetailDtoSchema>;

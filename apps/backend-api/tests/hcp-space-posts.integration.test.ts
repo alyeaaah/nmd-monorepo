@@ -26,7 +26,7 @@ test(
       "spaces.update",
     ]);
     const readRole = await fixtureRole(`space_read_${suffix}`, ["spaces.view"]);
-    const hcp = await fixtureUser([role], "inactive");
+    const hcp = await fixtureUser([role], "inactive", { hcpVerified: true });
     const reader = await fixtureUser([readRole]);
     const spaces = await Promise.all(
       (["OPEN", "REQUEST_TO_JOIN", "INVITATION_ONLY", "OPEN"] as const).map(

@@ -29,6 +29,7 @@ export function normalizeHcpJournalListQuery(
 
 export function useHcpJournalList(
   query: Partial<HcpJournalListQuery> = {},
+  options: { enabled?: boolean } = {},
 ) {
   const normalizedQuery = useMemo(
     () => normalizeHcpJournalListQuery(query),
@@ -45,7 +46,11 @@ export function useHcpJournalList(
 
   return HcpJournalApiHooks.useListHcpJournals(
     { queries: normalizedQuery },
-    { keepPreviousData: true, meta: { showGlobalLoading: false } },
+    {
+      keepPreviousData: true,
+      enabled: options.enabled ?? true,
+      meta: { showGlobalLoading: false },
+    },
   );
 }
 
@@ -55,5 +60,12 @@ export function useHcpJournalDetail(id: string | undefined) {
   return HcpJournalApiHooks.useGetHcpJournal(
     { params: { id: id ?? "0" } },
     { enabled: Boolean(id) && journalIdSchema.safeParse(id).success, meta: { showGlobalLoading: false } },
+  );
+}
+
+export function useRecentJournalReads(limit = 5, options: { enabled?: boolean } = {}) {
+  return HcpJournalApiHooks.useListRecentJournalReads(
+    { queries: { limit } },
+    { enabled: options.enabled ?? true, meta: { showGlobalLoading: false } },
   );
 }

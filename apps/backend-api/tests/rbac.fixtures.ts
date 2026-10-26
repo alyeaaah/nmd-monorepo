@@ -27,6 +27,7 @@ export async function fixtureRole(
 export async function fixtureUser(
   roles: Role[],
   staffState: StaffOnboardingState = "active",
+  options: { hcpVerified?: boolean } = {},
 ) {
   const id = randomUUID();
   const user = await prisma.user.create({
@@ -45,6 +46,14 @@ export async function fixtureUser(
           invitedAt: new Date(),
           acceptedAt: staffState === "active" ? new Date() : null,
           disabledAt: staffState === "inactive" ? new Date() : null,
+          ...(options.hcpVerified
+            ? {
+                hasHcpProfile: true,
+                verificationStatus: "verified",
+                submittedAt: new Date(),
+                verifiedAt: new Date(),
+              }
+            : {}),
         },
       },
     },

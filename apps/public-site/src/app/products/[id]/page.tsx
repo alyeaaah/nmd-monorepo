@@ -127,12 +127,12 @@ export default async function ProductDetailPage({
                   }`}
                   key={image.id}
                   type="button"
+                  aria-label={`${product.name} image ${index + 1}`}
                 >
-                  <span className="sr-only">{`${product.name} image ${index + 1}`}</span>
                   {image.imageUrl ? (
                     <img
                       src={image.imageUrl}
-                      alt=""
+                      alt={`${product.name} image ${index + 1}`}
                       className="h-full w-full object-contain"
                     />
                   ) : (

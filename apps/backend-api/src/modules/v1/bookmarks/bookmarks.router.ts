@@ -9,6 +9,7 @@ import {
   BookmarkServiceError,
   bookmarkService,
   toBookmarkDto,
+  bookmarkTitleKey,
 } from "./bookmarks.service";
 
 export const bookmarksRouter = Router();
@@ -44,12 +45,17 @@ bookmarksRouter.get(
       const parsed = bookmarkListQuerySchema.safeParse(req.query);
       if (!parsed.success) return validationError(res, parsed.error.issues);
 
-      const { bookmarks, total } = await bookmarkService.findPage(
+      const { bookmarks, total, titles } = await bookmarkService.findPage(
         userId,
         parsed.data,
       );
       return res.json({
-        data: bookmarks.map(toBookmarkDto),
+        data: bookmarks.map((bookmark) =>
+          toBookmarkDto(
+            bookmark,
+            titles.get(bookmarkTitleKey(bookmark.contentType, bookmark.contentId)) ?? null,
+          ),
+        ),
         meta: {
           page: parsed.data.page,
           pageSize: parsed.data.pageSize,

@@ -144,12 +144,16 @@ async function updateReport(req: Request, res: Response, next: NextFunction) {
       res,
       async (err?: unknown) => {
         if (err) return next(err);
-        const updated = await safetyReportService.update(
-          report,
-          parsed.data,
-          req.authContext,
-        );
-        return res.json({ data: toSafetyReportDetailDto(updated) });
+        try {
+          const updated = await safetyReportService.update(
+            report,
+            parsed.data,
+            req.authContext,
+          );
+          return res.json({ data: toSafetyReportDetailDto(updated) });
+        } catch (updateErr) {
+          return handleSafetyError(updateErr, res, next);
+        }
       },
     );
   } catch (err) {
@@ -248,6 +252,21 @@ safetyMedicalRouter.post(
         req.authContext,
       );
 
+      return res.json({ data: toSafetyMedicalDetailDto(updated) });
+    } catch (err) {
+      return handleSafetyError(err, res, next);
+    }
+  },
+);
+
+safetyMedicalRouter.post(
+  "/:id/close",
+  requirePermissions("safety_medical_information.update"),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const report = await findMedicalReportOr404(req.params.id, res);
+      if (!report) return;
+      const updated = await safetyMedicalService.close(report);
       return res.json({ data: toSafetyMedicalDetailDto(updated) });
     } catch (err) {
       return handleSafetyError(err, res, next);

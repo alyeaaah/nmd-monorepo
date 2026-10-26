@@ -101,6 +101,27 @@ export async function sendEmailVerification(input: {
   });
 }
 
+export async function sendStaffInvitationEmail(input: {
+  to: string;
+  name: string;
+  acceptUrl: string;
+  expiresAt: Date;
+}) {
+  const name = escapeHtml(input.name);
+  const expires = input.expiresAt.toUTCString();
+  await sendEmail({
+    to: input.to,
+    subject: "You're invited to the Dexa Nigeria dashboard",
+    text: `Hello ${input.name}, you have been invited to the Dexa Nigeria dashboard. Accept the invitation using this link: ${input.acceptUrl}. This link expires on ${expires}.`,
+    html: emailLayout(
+      "Accept your invitation",
+      `<p style="line-height:1.7">Hello ${name},</p><p style="line-height:1.7">You have been invited to the Dexa Nigeria dashboard. Accept the invitation to set up your access. This link expires on ${escapeHtml(expires)}.</p>`,
+      "Accept invitation",
+      input.acceptUrl,
+    ),
+  });
+}
+
 export async function notifyUser(input: {
   to: string;
   subject: string;

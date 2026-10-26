@@ -1,3 +1,4 @@
+import { hcpVerificationGatedPermissions } from "@repo/shared-schema";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
@@ -254,9 +255,15 @@ test(
           });
           const context = await resolveAuthContextForUserId(publicUser.id);
           assert.deepEqual(context?.roleNames, ["hcp_access"]);
+          // Content grants wait for an approved professional-access request.
+          const gated = new Set<string>(hcpVerificationGatedPermissions);
           assert.deepEqual(
             context?.permissions,
-            [...DEFAULT_HCP_PERMISSIONS].sort(),
+            [...DEFAULT_HCP_PERMISSIONS].filter((code) => !gated.has(code)).sort(),
+          );
+          assert.deepEqual(
+            context?.pendingVerificationPermissions,
+            [...DEFAULT_HCP_PERMISSIONS].filter((code) => gated.has(code)).sort(),
           );
           assert.equal(context?.user.profile, null);
           assert.equal(context?.permissions.includes("products.view"), false);

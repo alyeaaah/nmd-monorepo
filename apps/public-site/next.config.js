@@ -96,6 +96,8 @@ if (process.env.VERCEL && ownOrigin) {
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Don't advertise the framework (X-Powered-By: Next.js).
+  poweredByHeader: false,
   env: {
     NEXT_PUBLIC_CAPTCHA_SITE_KEY:
       process.env.NEXT_PUBLIC_CAPTCHA_SITE_KEY ?? process.env.CAPTCHA_SITE_KEY,
@@ -152,6 +154,12 @@ const nextConfig = {
           },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          // Legacy equivalent of frame-ancestors 'self' for older browsers/scanners.
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+          },
         ],
       },
     ];

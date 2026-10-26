@@ -14,6 +14,7 @@ import type {
 import { permissionCodeSchema } from "@repo/shared-schema";
 import type { AuthContext } from "../../../middlewares/require-auth";
 import { env } from "../../../config/env";
+import { sendStaffInvitationEmail } from "../notifications/email.service";
 import {
   ADMIN_ROLE_NAME,
   DEFAULT_ROLE_NAME,
@@ -69,16 +70,44 @@ function hashOpaqueToken(token: string) {
   return crypto.createHash("sha256").update(token).digest("hex");
 }
 
-function publicStaffInvitationResponse(
-  token: string,
-  expiresAt: Date,
-): StaffInvitationResponseDto {
-  return {
-    message:
-      "Staff invitation created. Delivery is not configured; use the token below in non-production.",
-    expiresAt: expiresAt.toISOString(),
-    ...(env.NODE_ENV === "production" ? {} : { inviteToken: token }),
-  };
+/**
+ * The invite token travels ONLY by email (QA #35): the API response never
+ * contains it, in any environment. Delivery happens after the transaction
+ * commits so a rolled-back invite never sends a working link.
+ */
+async function deliverStaffInvitation(input: {
+  email: string;
+  name: string;
+  token: string;
+  expiresAt: Date;
+}): Promise<StaffInvitationResponseDto> {
+  const acceptUrl = new URL("/auth/accept-invitation", env.PUBLIC_SITE_URL);
+  acceptUrl.searchParams.set("token", input.token);
+  try {
+    await sendStaffInvitationEmail({
+      to: input.email,
+      name: input.name,
+      acceptUrl: acceptUrl.toString(),
+      expiresAt: input.expiresAt,
+    });
+    return {
+      message: `Invitation sent to ${input.email}.`,
+      expiresAt: input.expiresAt.toISOString(),
+    };
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        level: "error",
+        message: "staff invitation email failed",
+        error: error instanceof Error ? error.message : String(error),
+      }),
+    );
+    return {
+      message:
+        "Invitation created, but the email could not be sent. Check the SMTP configuration, then use Resend invitation.",
+      expiresAt: input.expiresAt.toISOString(),
+    };
+  }
 }
 
 function clearStaffInvitationData() {
@@ -469,8 +498,15 @@ export const usersService = {
     input: CreateUserInput,
     actor: Pick<AuthContext, "permissions" | "roleNames">,
   ): Promise<UserWithAuth> {
+    if (input.staffStatus === "Active") {
+      throw new UserServiceError(
+        409,
+        "New staff start as Waiting and become Active by accepting their invitation.",
+      );
+    }
+    let pendingInvitation: { token: string; expiresAt: Date } | null = null;
     try {
-      return await runInTransaction(
+      const created = await runInTransaction(
         async (tx) => {
           await ensureEmailAvailable(tx, input.email);
           await lockReservedRoleRows(tx);
@@ -508,10 +544,23 @@ export const usersService = {
             },
             include: userAuthInclude,
           });
+          pendingInvitation = invitation
+            ? { token: invitation.token, expiresAt: invitation.expiresAt }
+            : null;
           return user;
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       );
+      const invite = pendingInvitation as { token: string; expiresAt: Date } | null;
+      if (invite) {
+        await deliverStaffInvitation({
+          email: created.email,
+          name: created.name,
+          token: invite.token,
+          expiresAt: invite.expiresAt,
+        });
+      }
+      return created;
     } catch (err) {
       if (isDuplicateUserError(err)) {
         throw new UserServiceError(409, "Email already registered");
@@ -525,8 +574,14 @@ export const usersService = {
     input: UpdateStaffRequest,
     actor: Pick<AuthContext, "permissions" | "roleNames" | "user">,
   ): Promise<UserWithAuth> {
+    let reissued: { token: string; expiresAt: Date } | null = null;
+    const reissue = () => {
+      const invitation = issueStaffInvitationData();
+      reissued = { token: invitation.token, expiresAt: invitation.expiresAt };
+      return invitation.data;
+    };
     try {
-      return await runInTransaction(
+      const updated = await runInTransaction(
         async (tx) => {
           await lockReservedRoleRows(tx);
           await tx.$queryRaw`SELECT "id" FROM "users" WHERE "id" = ${userId} FOR UPDATE`;
@@ -551,7 +606,7 @@ export const usersService = {
                 onboardingState: "waiting",
                 isEnabled: true,
                 acceptedAt: null,
-                ...issueStaffInvitationData().data,
+                ...reissue(),
               };
             }
           }
@@ -567,7 +622,14 @@ export const usersService = {
                 : null;
             if (input.staffStatus === "Waiting") {
               profileData.acceptedAt = null;
-              profileData = { ...profileData, ...issueStaffInvitationData().data };
+              profileData = { ...profileData, ...reissue() };
+            }
+            if (input.staffStatus === "Active" && !user.profile.acceptedAt) {
+              // QA #40: Active means "accepted the invitation"; an admin can't skip it.
+              throw new UserServiceError(
+                409,
+                "This staff member has not accepted the invitation yet. They become Active when they accept it.",
+              );
             }
             if (input.staffStatus === "Active") {
               profileData.acceptedAt = user.profile.acceptedAt ?? new Date();
@@ -610,6 +672,16 @@ export const usersService = {
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       );
+      const invite = reissued as { token: string; expiresAt: Date } | null;
+      if (invite) {
+        await deliverStaffInvitation({
+          email: updated.email,
+          name: updated.name,
+          token: invite.token,
+          expiresAt: invite.expiresAt,
+        });
+      }
+      return updated;
     } catch (err) {
       if (isDuplicateUserError(err)) {
         throw new UserServiceError(409, "Email already registered");
@@ -639,10 +711,10 @@ export const usersService = {
           where: { userId },
           data: invitation.data,
         });
-        return publicStaffInvitationResponse(invitation.token, invitation.expiresAt);
+        return { email: user.email, name: user.name, token: invitation.token, expiresAt: invitation.expiresAt };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-    );
+    ).then((invite) => deliverStaffInvitation(invite));
   },
 
   async removeStaff(

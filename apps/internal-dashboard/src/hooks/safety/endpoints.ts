@@ -10,6 +10,7 @@ import {
   safetyReportListQuerySchema,
   safetyReportListResponseSchema,
   sendSafetyMedicalResponseRequestSchema,
+  closeSafetyMedicalRequestSchema,
   updateSafetyReportRequestSchema,
 } from "@repo/shared-schema";
 
@@ -100,6 +101,17 @@ const SendSafetyMedicalResponseApi = makeEndpoint({
   response: dataResponseSchema(safetyMedicalDetailDtoSchema),
 });
 
+const CloseSafetyMedicalApi = makeEndpoint({
+  method: "post",
+  path: "/api/v1/admin/safety/medical-information/:id/close",
+  alias: "closeSafetyMedical",
+  parameters: parametersBuilder()
+    .addPath("id", safetyReportIdParamSchema)
+    .addBody(closeSafetyMedicalRequestSchema)
+    .build(),
+  response: dataResponseSchema(safetyMedicalDetailDtoSchema),
+});
+
 export const SafetyReportsApiEndpoints = [
   ListSafetyReportsApi,
   GetSafetyReportApi,
@@ -108,6 +120,7 @@ export const SafetyReportsApiEndpoints = [
   ListSafetyMedicalApi,
   GetSafetyMedicalApi,
   SendSafetyMedicalResponseApi,
+  CloseSafetyMedicalApi,
 ] satisfies [
   typeof ListSafetyReportsApi,
   typeof GetSafetyReportApi,
@@ -116,4 +129,5 @@ export const SafetyReportsApiEndpoints = [
   typeof ListSafetyMedicalApi,
   typeof GetSafetyMedicalApi,
   typeof SendSafetyMedicalResponseApi,
+  typeof CloseSafetyMedicalApi,
 ];

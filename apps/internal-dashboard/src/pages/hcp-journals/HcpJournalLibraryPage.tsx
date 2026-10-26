@@ -18,7 +18,6 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import type { HcpJournalListItemDto } from "@repo/shared-schema/v1";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
-import { useJournalCategoryOptions } from "../../hooks/journal-categories";
 import { useHcpJournalList } from "../../hooks/hcp-journals";
 import {
   accessTypeLabel,
@@ -94,7 +93,6 @@ export function HcpJournalLibraryPage() {
   );
   const [searchValue, setSearchValue] = useState(query.q ?? "");
   const journals = useHcpJournalList(query);
-  const categories = useJournalCategoryOptions(100, false);
   const apiError = journals.error ? toDashboardApiError(journals.error) : null;
   const showSkeleton =
     journals.isFetching && (!journals.data || journals.isPreviousData);
@@ -105,7 +103,7 @@ export function HcpJournalLibraryPage() {
   const sortValue: HcpJournalSortFilter = query.sort ?? "newest";
   const categoryFilterOptions = [
     { value: "all", label: "All therapeutic areas" },
-    ...(categories.data?.data ?? []).map((category) => ({
+    ...(journals.data?.filters.categories ?? []).map((category) => ({
       value: category.id,
       label: category.name,
     })),
@@ -172,7 +170,7 @@ export function HcpJournalLibraryPage() {
             />
             <Select
               value={query.categoryId ?? "all"}
-              loading={categories.isLoading}
+              loading={journals.isLoading}
               options={categoryFilterOptions}
               onChange={(value) =>
                 setFilter({ categoryId: value === "all" ? undefined : value })

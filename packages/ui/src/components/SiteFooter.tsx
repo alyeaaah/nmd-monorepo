@@ -4,40 +4,57 @@ import {
   LinkedinOutlined,
   YoutubeOutlined,
 } from "@ant-design/icons";
+import { AskDexaWidget } from "./AskDexaWidget";
 
 export type SiteFooterProps = {
   className?: string;
+  /** Public-site origin for footer links when rendered outside the public site. */
+  baseUrl?: string;
   privacyNoticeHref?: string;
   showAskDexaButton?: boolean;
   askDexaIconSrc?: string;
 };
 
-const footerColumns = [
+type FooterLink = { label: string; href: string | null };
+
+// href null: the page is not published yet (legal copy pending), so the label
+// renders as text instead of a link that goes nowhere.
+const footerColumns: { title: string; links: FooterLink[] }[] = [
   {
     title: "About",
     links: [
-      "Dexa in Nigeria",
-      "Dexa International",
-      "Products",
-      "Science & Quality",
+      { label: "Dexa in Nigeria", href: "/about/dexa-nigeria" },
+      { label: "Dexa International", href: "/about/dexa-international" },
+      { label: "Products", href: "/products" },
+      { label: "Science & Quality", href: "/science-quality" },
     ],
   },
   {
     title: "Engage",
-    links: ["Our Impact", "News & Insights", "HCP Access", "Contact"],
+    links: [
+      { label: "Our Impact", href: "/our-impact" },
+      { label: "News & Insights", href: "/news" },
+      { label: "HCP Access", href: "/hcp-access" },
+      { label: "Contact", href: "/contact" },
+    ],
   },
   {
     title: "Safety",
     links: [
-      "Safety overview",
-      "Report a side effect",
-      "Product quality issue",
-      "Medical information",
+      { label: "Safety overview", href: "/#safety" },
+      { label: "Report a side effect", href: "/safety/side-effect" },
+      { label: "Product quality issue", href: "/safety/quality-issue" },
+      { label: "Medical information", href: "/safety/medical-information" },
     ],
   },
   {
     title: "Legal",
-    links: ["Privacy Notice", "Cookie Notice", "Terms of Use", "Accessibility"],
+    links: [
+      { label: "Privacy Notice", href: "/privacy-notice" },
+      { label: "Cookie Notice", href: null },
+      { label: "Terms of Use", href: null },
+      { label: "Accessibility", href: null },
+    ],
   },
 ];
 
@@ -51,7 +68,8 @@ const contactItems = [
 
 export function SiteFooter({
   className = "",
-  privacyNoticeHref = "#contact",
+  baseUrl = "",
+  privacyNoticeHref = "/privacy-notice",
   showAskDexaButton = true,
   askDexaIconSrc = "/assets/icons/chat.svg",
 }: SiteFooterProps) {
@@ -92,15 +110,26 @@ export function SiteFooter({
               <h3 className="text-[13px] font-[manrope] font-semibold uppercase tracking-[1.56px] text-white/45">
                 {column.title}
               </h3>
-              {column.links.map((link) => (
-                <a
-                  className="mt-3 block text-sm font-[inter] text-white/80"
-                  href={link === "Privacy Notice" ? privacyNoticeHref : "#contact"}
-                  key={link}
-                >
-                  {link}
-                </a>
-              ))}
+              {column.links.map((link) => {
+                const href =
+                  link.label === "Privacy Notice" ? privacyNoticeHref : link.href;
+                return href ? (
+                  <a
+                    className="mt-3 block text-sm font-[inter] text-white/80"
+                    href={href.startsWith("/") ? `${baseUrl}${href}` : href}
+                    key={link.label}
+                  >
+                    {link.label}
+                  </a>
+                ) : (
+                  <span
+                    className="mt-3 block text-sm font-[inter] text-white/45"
+                    key={link.label}
+                  >
+                    {link.label}
+                  </span>
+                );
+              })}
             </div>
           ))}
 
@@ -168,17 +197,7 @@ export function SiteFooter({
         </div>
       </div>
       {showAskDexaButton ? (
-        <button
-          className="ds-btn ds-btn-md px-4 ds-btn-primary fixed bottom-6 right-8 z-20 shadow-[0_14px_34px_rgba(67,9,9,0.28)] max-[720px]:bottom-[18px] max-[720px]:right-[18px]"
-          type="button"
-        >
-          <img
-            src={askDexaIconSrc}
-            alt="Chat icon"
-            className="mr-2 inline-block h-6 w-6 p-1 bg-white rounded-full p-[2px] object-contain"
-          />
-          Ask Dexa
-        </button>
+        <AskDexaWidget iconSrc={askDexaIconSrc} baseUrl={baseUrl} />
       ) : null}
     </footer>
   );

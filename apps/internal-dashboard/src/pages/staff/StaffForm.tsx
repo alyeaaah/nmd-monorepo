@@ -277,7 +277,14 @@ export function StaffForm({
                     disabled={formDisabled}
                     options={[
                       { value: "Waiting", label: "Waiting" },
-                      { value: "Active", label: "Active" },
+                      {
+                        value: "Active",
+                        label: initialStaff?.staffProfile.acceptedAt
+                          ? "Active"
+                          : "Active (after the invitation is accepted)",
+                        // QA #40: Active is reached by accepting the invitation.
+                        disabled: !initialStaff?.staffProfile.acceptedAt,
+                      },
                       { value: "Inactive", label: "Inactive" }
                     ]}
                   />

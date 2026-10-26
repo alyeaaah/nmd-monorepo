@@ -1,4 +1,10 @@
+import type { Metadata } from "next";
 import { SafetyPublicFormPage } from "../_components/SafetyPublicFormPage";
+
+export const metadata: Metadata = {
+  title: "Report a Product Quality Issue | Dexa Nigeria",
+  description: "Report a quality problem with a Dexa product.",
+};
 
 export default function QualityIssuePage() {
   return (

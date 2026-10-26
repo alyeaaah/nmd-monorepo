@@ -18,6 +18,21 @@ export class JournalCategoryServiceError extends Error {
   }
 }
 
+/** QA #44: names are unique (case-insensitive) among live categories. */
+async function assertNameAvailable(name: string, excludeId?: bigint) {
+  const existing = await prisma.journalCategory.findFirst({
+    where: {
+      deletedAt: null,
+      name: { equals: name.trim(), mode: Prisma.QueryMode.insensitive },
+      ...(excludeId !== undefined ? { id: { not: excludeId } } : {}),
+    },
+    select: { id: true },
+  });
+  if (existing) {
+    throw new JournalCategoryServiceError(409, "A category with this name already exists");
+  }
+}
+
 export function parseJournalCategoryId(id: string) {
   try {
     return BigInt(id);
@@ -125,11 +140,12 @@ export const journalCategoriesService = {
     });
   },
 
-  create(input: {
+  async create(input: {
     name: string;
     description?: string | null;
     status?: boolean;
   }): Promise<JournalCategoryModel> {
+    await assertNameAvailable(input.name);
     return prisma.journalCategory.create({
       data: {
         name: input.name,
@@ -147,6 +163,7 @@ export const journalCategoriesService = {
       status?: boolean;
     },
   ): Promise<JournalCategoryModel> {
+    if (input.name !== undefined) await assertNameAvailable(input.name, category.id);
     return prisma.journalCategory.update({
       where: { id: category.id },
       data: {
