@@ -314,6 +314,13 @@ async function reloadMedicalReport(
   });
 }
 
+/** Closed side-effect / quality reports are view only (TC-SIDEFX-04). */
+function assertReportOpen(existing: SafetyReportModel) {
+  if (existing.status === "closed") {
+    throw new SafetyReportServiceError(409, "Closed reports are view only.");
+  }
+}
+
 export const safetyReportService = {
   async findPage(query: SafetyReportListQuery) {
     const where = listWhere(query);
@@ -358,17 +365,8 @@ export const safetyReportService = {
     payload: UpdateSafetyReportRequest,
     authContext?: AuthContext,
   ) {
-    // Pharmacovigilance integrity: a closed report is a record, not a draft.
-    // Only an admin note may be appended; reopen it to change the report.
-    const editsReport = (
-      ["reporterType", "fullName", "email", "phone", "productName", "batchNumber", "description"] as const
-    ).some((field) => payload[field] !== undefined);
-    if (existing.status === "closed" && editsReport) {
-      throw new SafetyReportServiceError(
-        409,
-        "Closed reports are read-only. Reopen the report to edit it.",
-      );
-    }
+    // Pharmacovigilance integrity: a closed report is a final record.
+    assertReportOpen(existing);
 
     return runInTransaction(async (tx) => {
       await tx.safetyReport.update({
@@ -418,6 +416,7 @@ export const safetyReportService = {
     payload: ChangeSafetyReportStatusRequest,
     authContext?: AuthContext,
   ) {
+    assertReportOpen(existing);
     const nextStatus = toPrismaStatus(payload.status);
 
     return runInTransaction(async (tx) => {

@@ -129,7 +129,7 @@ export function SafetyReportDetailPage() {
               {statusLabel(data.status)}
             </Tag>
           </Space>
-          {canUpdate ? (
+          {canUpdate && data.status !== "closed" ? (
             <Button
               className="!rounded-full !border-[#b82a24] !bg-[#b82a24] !font-semibold !text-white"
               onClick={() => {
