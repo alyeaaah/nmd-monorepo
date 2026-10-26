@@ -127,6 +127,7 @@ model User {
   bookmarks                          Bookmark[]
   journalReads                       JournalRead[]
   safetyReportLogs                   SafetyReportLog[]
+  safetyMedicalClosed                SafetyReportMedical[]             @relation("SafetyMedicalClosedBy")
   safetyMedicalMessages              SafetyReportMedicalConversation[]
   postsCreated                       SpacePost[]                       @relation("PostAuthor")
   postLikes                          SpacePostLike[]
@@ -544,6 +545,11 @@ model SafetyReportMedical {
   consent       Boolean                           @default(true)
   createdAt     DateTime                          @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime                          @default(now()) @map("updated_at") @db.Timestamptz(6)
+  closeNote     String?                           @map("close_note")
+  closedAt      DateTime?                         @map("closed_at") @db.Timestamptz(6)
+  closedById    String?                           @map("closed_by") @db.Uuid
+  closedByName  String?                           @map("closed_by_name") @db.VarChar(255)
+  closedBy      User?                             @relation("SafetyMedicalClosedBy", fields: [closedById], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "fk_safety_reports_medical_closed_by")
   conversations SafetyReportMedicalConversation[]
 
   @@index([status], map: "idx_safety_reports_medical_status")

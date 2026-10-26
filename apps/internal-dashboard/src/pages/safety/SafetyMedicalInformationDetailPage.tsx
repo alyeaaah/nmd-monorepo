@@ -55,6 +55,8 @@ type ResponseFormValues = {
   message: string;
 };
 
+type CloseFormValues = { note: string };
+
 type UploadedAttachment = {
   id: string;
   url: string;
@@ -273,6 +275,8 @@ export function SafetyMedicalInformationDetailPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [form] = Form.useForm<ResponseFormValues>();
+  const [closeForm] = Form.useForm<CloseFormValues>();
+  const [isCloseModalOpen, setIsCloseModalOpen] = useState(false);
   const [isComposing, setIsComposing] = useState(false);
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [attachments, setAttachments] = useState<UploadedAttachment[]>([]);
@@ -436,22 +440,15 @@ export function SafetyMedicalInformationDetailPage() {
     void confirm({ intent: "send", onConfirm: () => sendResponse() });
   };
 
-  const confirmClose = () => {
-    void confirm({
-      intent: "warning",
-      title: "Close this ticket?",
-      description:
-        "The requester will not be able to receive further responses on this ticket.",
-      confirmText: "Close Ticket",
-      danger: true,
-      onConfirm: async () => {
-        const response = await closeTicket.mutateAsync({});
-        queryClient.setQueryData(safetyReportKeys.medicalDetail(id), response);
-        await refreshSafetyMedicalLists(queryClient);
-        setIsComposing(false);
-        message.success("Ticket closed.");
-      },
-    });
+  // Closing records an admin note with who closed it and when (TC-CRMI-04).
+  const submitClose = async ({ note }: CloseFormValues) => {
+    const response = await closeTicket.mutateAsync({ note });
+    queryClient.setQueryData(safetyReportKeys.medicalDetail(id), response);
+    await refreshSafetyMedicalLists(queryClient);
+    setIsComposing(false);
+    setIsCloseModalOpen(false);
+    closeForm.resetFields();
+    message.success("Ticket closed.");
   };
 
   const sendResponse = async () => {
@@ -501,7 +498,7 @@ export function SafetyMedicalInformationDetailPage() {
               <Button
                 className="!rounded-full !font-semibold"
                 loading={closeTicket.isLoading}
-                onClick={confirmClose}
+                onClick={() => setIsCloseModalOpen(true)}
               >
                 Close This Ticket
               </Button>
@@ -549,6 +546,78 @@ export function SafetyMedicalInformationDetailPage() {
       <Card title="Question" className="!rounded-xl">
         <Paragraph className="!mb-0 text-slate-500">{data.question}</Paragraph>
       </Card>
+
+      {data.closure ? (
+        <Card title="Admin Note" className="!rounded-xl">
+          <div className="rounded-lg bg-[#f1f6fe] px-5 py-4">
+            <div className="mb-2 flex flex-wrap justify-between gap-3">
+              <Text strong className="text-[#06396b]">
+                Closed by {data.closure.closedByName ?? "an admin"}
+              </Text>
+              <Text type="secondary">
+                {formatDateTime(data.closure.closedAt)}
+              </Text>
+            </div>
+            <Paragraph className="!mb-0 whitespace-pre-wrap text-[#17304d]">
+              {data.closure.note}
+            </Paragraph>
+          </div>
+        </Card>
+      ) : null}
+
+      <Modal
+        title="Close This Ticket"
+        open={isCloseModalOpen}
+        onCancel={() => setIsCloseModalOpen(false)}
+        destroyOnHidden
+        footer={[
+          <Button
+            key="cancel"
+            className="!rounded-full"
+            onClick={() => setIsCloseModalOpen(false)}
+          >
+            Cancel
+          </Button>,
+          <Button
+            key="submit"
+            className="!rounded-full !border-[#b82a24] !bg-[#b82a24] !font-semibold !text-white"
+            loading={closeTicket.isLoading}
+            onClick={() => closeForm.submit()}
+          >
+            Update Status
+          </Button>,
+        ]}
+      >
+        <Form
+          form={closeForm}
+          layout="vertical"
+          requiredMark={false}
+          onFinish={(values) => void submitClose(values)}
+        >
+          <Form.Item label="Status">
+            <Input value="Closed" disabled />
+          </Form.Item>
+          <Form.Item
+            label="Admin Note"
+            name="note"
+            rules={[
+              { required: true, whitespace: true, message: "Please write an admin note." },
+              { max: 2000, message: "Admin note must be 2000 characters or fewer." },
+            ]}
+          >
+            <Input.TextArea
+              rows={4}
+              placeholder="Why is this ticket being closed?"
+              showCount
+              maxLength={2000}
+            />
+          </Form.Item>
+          <Paragraph className="!mb-0 text-body-sm text-slate-500">
+            Once closed, the requester can no longer receive responses on this
+            ticket.
+          </Paragraph>
+        </Form>
+      </Modal>
 
       {isComposing ? (
         <Card
