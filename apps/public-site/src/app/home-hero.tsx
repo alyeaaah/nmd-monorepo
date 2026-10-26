@@ -180,14 +180,14 @@ export function HomeHero({
               How We Assure Quality
             </a>
           </div>
-          <img src={IMAGES.scientistMicroscope} alt="Quality assurance image placeholder" className="rounded-3xl overflow-hidden" data-motion="right" data-motion-delay="5s" />
+          <img src={IMAGES.scientistMicroscope} alt="Scientist checking product quality with a microscope" className="rounded-3xl overflow-hidden" data-motion="right" data-motion-delay="5s" />
         </LayoutWrapper>
       </section>
 
       <section id="impact">
         <LayoutWrapper className="grid grid-cols-[minmax(340px,1fr)_minmax(0,0.9fr)] items-center gap-[72px] py-[42px] pb-24 max-lg:grid-cols-1 max-md:gap-[30px] max-md:pb-[68px]">
           <div className="max-md:order-2" data-motion="right" data-motion-delay="5s" >
-            <img src={IMAGES.doctorPatient} alt="Quality assurance image placeholder" className="rounded-3xl overflow-hidden" />
+            <img src={IMAGES.doctorPatient} alt="Doctor explaining a medicine to a patient" className="rounded-3xl overflow-hidden" />
 
           </div>
           <div className="max-w-[520px]" data-motion="right" data-motion-delay="5s" >
@@ -206,7 +206,7 @@ export function HomeHero({
       </section>
 
       <section className="mt-2.5 bg-[linear-gradient(110deg,rgba(200,50,43,0.92),rgba(44,19,36,0.98))] text-white relative" id="safety">
-        <img src={IMAGES.sirine} alt="sirine" className="absolute top-0 right-0 w-fit h-full object-cover " />
+        <img src={IMAGES.sirine} alt="" aria-hidden="true" className="absolute top-0 right-0 w-fit h-full object-cover " />
         <LayoutWrapper className="py-[70px]" data-motion="left">
           <p className={`${kicker} !text-white/80`}>Safety</p>
           <h2 className={`${h2} !text-white`}>

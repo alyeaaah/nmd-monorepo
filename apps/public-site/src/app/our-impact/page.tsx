@@ -86,7 +86,7 @@ export default function OurImpactPage() {
             </a>
           </div>
           <div className=" [&>img]:rounded-[18px]">
-            <img src={IMAGES.doctorNurse} alt="Impact" />
+            <img src={IMAGES.doctorNurse} alt="Doctor and nurse working together in a clinic" />
           </div>
         </LayoutWrapper>
       </section>
@@ -119,10 +119,10 @@ export default function OurImpactPage() {
           <div className="grid grid-cols-[minmax(390px,0.95fr)_minmax(0,1.05fr)] items-center gap-[72px] pt-[38px] max-lg:grid-cols-1">
             <div className="grid grid-cols-2 h-full items-end gap-[18px] max-md:grid-cols-1">
               <div className="h-full flex">
-                <img src={IMAGES.doctorNurse} alt="Clinical Review" className="rounded-3xl mb-8 object-cover" />
+                <img src={IMAGES.doctorNurse} alt="Healthcare team reviewing patient care" className="rounded-3xl mb-8 object-cover" />
               </div>
               <div className="h-full flex">
-                <img src={IMAGES.doctorPatient} alt="medical" className="rounded-3xl mt-8 object-cover" />
+                <img src={IMAGES.doctorPatient} alt="Doctor speaking with a patient" className="rounded-3xl mt-8 object-cover" />
               </div>
             </div>
             <div className="grid gap-[22px]">
