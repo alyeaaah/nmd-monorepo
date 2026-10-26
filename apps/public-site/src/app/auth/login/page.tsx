@@ -130,6 +130,12 @@ function LoginForm() {
   const [activeTab, setActiveTab] = useState<"login" | "register">(
     searchParams.get("mode") === "register" ? "register" : "login",
   );
+
+  // The sign-in and create-account tabs share this route; keep the tab title
+  // specific to what is on screen (TC-WEB-PUB-15).
+  useEffect(() => {
+    document.title = `${activeTab === "register" ? "Create Account" : "Sign In"} | Dexa Nigeria`;
+  }, [activeTab]);
   const [registerSuccess, setRegisterSuccess] = useState(false);
   const [registeredEmail, setRegisteredEmail] = useState("");
   const [resendMessage, setResendMessage] = useState("");

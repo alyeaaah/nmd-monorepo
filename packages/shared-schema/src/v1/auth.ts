@@ -56,6 +56,14 @@ export const resetPasswordRequestSchema = z.object({
     .regex(/[^A-Za-z0-9]/, "Password must contain a special character"),
 });
 
+export const validateResetTokenRequestSchema = z.object({
+  token: z.string().min(32).max(256),
+});
+
+export const validateResetTokenResponseDtoSchema = z.object({
+  valid: z.boolean(),
+});
+
 export const verifyEmailRequestSchema = z.object({
   token: z.string().min(32).max(256),
 });
@@ -153,6 +161,15 @@ export const authApi = makeApi([
   },
   {
     method: "post",
+    path: "/api/v1/auth/reset-password/validate",
+    alias: "validateResetToken",
+    parameters: [
+      { name: "body", type: "Body", schema: validateResetTokenRequestSchema },
+    ],
+    response: dataResponseSchema(validateResetTokenResponseDtoSchema),
+  },
+  {
+    method: "post",
     path: "/api/v1/auth/verify-email",
     alias: "verifyEmail",
     parameters: [
@@ -213,6 +230,12 @@ export type RegisterRequest = z.infer<typeof registerRequestSchema>;
 export type LoginRequest = z.infer<typeof loginRequestSchema>;
 export type ForgotPasswordRequest = z.infer<typeof forgotPasswordRequestSchema>;
 export type ResetPasswordRequest = z.infer<typeof resetPasswordRequestSchema>;
+export type ValidateResetTokenRequest = z.infer<
+  typeof validateResetTokenRequestSchema
+>;
+export type ValidateResetTokenResponseDto = z.infer<
+  typeof validateResetTokenResponseDtoSchema
+>;
 export type VerifyEmailRequest = z.infer<typeof verifyEmailRequestSchema>;
 export type ResendVerificationRequest = z.infer<
   typeof resendVerificationRequestSchema
