@@ -39,13 +39,14 @@ const operatingNotes = [
   }
 ];
 
+// Profile URLs as linked from dexagroup.com's own company list (TC-WEB-PUB-12).
 const companies = [
-  ["Dexa Medica", "One of Indonesia's largest pharmaceutical companies, with manufacturing research and development at the core business.", IMAGES.companyDexaMedica],
-  ["Ferron Par Pharmaceuticals", "Provides pharmaceutical production, development, marketing, and contract manufacturing capabilities.", IMAGES.companyFerron],
-  ["Fonko International Pharmaceuticals", "Manufactures and supplies oncology products, including sterile injectables, tablets, and capsules.", IMAGES.companyFonko],
-  ["Beta Pharmacon", "Supports Indonesia's National Health Insurance program with quality and affordable pharmaceuticals.", IMAGES.companyBeta],
-  ["Anugrah Argon Medica Global", "Provides toll manufacturing using modern technology across multiple pharmaceutical dosage forms.", IMAGES.companyAmartha]
-];
+  ["Dexa Medica", "One of Indonesia's largest pharmaceutical companies, with manufacturing research and development at the core business.", IMAGES.companyDexaMedica, "https://www.dexagroup.com/dexa-medica"],
+  ["Ferron Par Pharmaceuticals", "Provides pharmaceutical production, development, marketing, and contract manufacturing capabilities.", IMAGES.companyFerron, "https://www.dexagroup.com/ferron-par-pharmaceuticals"],
+  ["Fonko International Pharmaceuticals", "Manufactures and supplies oncology products, including sterile injectables, tablets, and capsules.", IMAGES.companyFonko, "https://www.dexagroup.com/fonko-international-pharmaceuticals"],
+  ["Beta Pharmacon", "Supports Indonesia's National Health Insurance program with quality and affordable pharmaceuticals.", IMAGES.companyBeta, "https://www.dexagroup.com/beta-pharmacon"],
+  ["Anugrah Amartha Global", "Provides toll manufacturing using modern technology across multiple pharmaceutical dosage forms.", IMAGES.companyAmartha, "https://www.amarthaglobal.com/"]
+] as const;
 
 function AwardItem({ item }: { item: (typeof awards)[number] }) {
   return (
@@ -69,7 +70,13 @@ function CompanyCard({ company, index }: { company: (typeof companies)[number]; 
       <div className="p-5">
         <h3 className="m-0 text-heading-7 font-semibold font-manrope text-[#243548]">{company[0]}</h3>
         <p className="mt-2 mb-5 text-[14px] font-normal leading-5 tracking-[0.15px] text-gray-captionGray">{company[1]}</p>
-        <a className="ds-btn ds-btn-sm ds-btn-outline w-full" href="https://www.dexagroup.com" target="_blank" rel="noreferrer">
+        <a
+          className="ds-btn ds-btn-sm ds-btn-outline w-full"
+          href={company[3]}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={`Visit ${company[0]} profile (opens in a new tab)`}
+        >
           Visit Profile <ExportOutlined />
         </a>
       </div>
