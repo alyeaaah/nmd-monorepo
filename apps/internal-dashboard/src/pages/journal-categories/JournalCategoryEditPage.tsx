@@ -1,5 +1,6 @@
+import { Button } from "@repo/ui/button";
 import { useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Spin, Typography, message } from "antd";
+import { Alert, Spin, Typography, message } from "antd";
 import { useRef } from "react";
 import {
   Link,
@@ -32,9 +33,7 @@ export function JournalCategoryEditPage() {
   const category = useJournalCategoryDetail(id);
   const updateCategory = useUpdateJournalCategory(id ?? "0");
   const isSubmittingRef = useRef(false);
-  const apiError = category.error
-    ? toDashboardApiError(category.error)
-    : null;
+  const apiError = category.error ? toDashboardApiError(category.error) : null;
   const goBack = () => navigate(returnPath);
 
   if (!id) {
@@ -150,7 +149,14 @@ function JournalCategoryNotFoundState({
         description={message}
       />
       <Link to={returnPath}>
-        <Button type="primary">Back to journal categories</Button>
+        <Button
+          variant="primary"
+          size="lg"
+          shape="round"
+          className="font-sans !font-bold text-body-md !px-4 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+        >
+          Back to journal categories
+        </Button>
       </Link>
     </div>
   );

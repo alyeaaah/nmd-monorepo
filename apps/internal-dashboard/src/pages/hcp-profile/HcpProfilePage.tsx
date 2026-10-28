@@ -1,3 +1,4 @@
+import { Button } from "@repo/ui/button";
 import {
   ArrowRightOutlined,
   CheckCircleOutlined,
@@ -7,7 +8,6 @@ import {
 } from "@ant-design/icons";
 import {
   Alert,
-  Button,
   Card,
   Checkbox,
   Form,
@@ -130,7 +130,7 @@ function ProfileHeader({ profile }: { profile: HcpProfileDto | null }) {
           <span aria-hidden="true">👋 </span>Hi, {greetingName(profile)}
         </Title>
         {profile?.verificationStatus === "verified" ? (
-          <span className="inline-flex items-center gap-2 rounded-full border border-[#43c6a8] bg-[#ecfffa] px-4 py-2 text-[12px] font-bold text-[#2f9d84]">
+          <span className="inline-flex items-center gap-2 rounded-full border border-[#43c6a8] bg-[#ecfffa] px-4 py-2 text-[12px] !font-semibold text-[#2f9d84]">
             <CheckCircleOutlined /> Verified professional
           </span>
         ) : null}
@@ -189,9 +189,13 @@ function ProfileDetails({ profile }: { profile: HcpProfileDto }) {
         {profile.licenseNumber ?? "-"}
       </DetailField>
       <DetailField label="Phone Number">{profile.phone ?? "-"}</DetailField>
-      <DetailField label="Institution">{profile.institution ?? "-"}</DetailField>
+      <DetailField label="Institution">
+        {profile.institution ?? "-"}
+      </DetailField>
       <DetailField label="Country">{profile.country ?? "-"}</DetailField>
-      <DetailField label="Full Address">{profile.fullAddress ?? "-"}</DetailField>
+      <DetailField label="Full Address">
+        {profile.fullAddress ?? "-"}
+      </DetailField>
       <DetailField label="CREATED ACCOUNT">
         {formatLongDate(profile.createdAt) ?? "-"}
       </DetailField>
@@ -235,7 +239,15 @@ function UnderReviewProfile({
         <ProfileDetails profile={profile} />
       </div>
       <div className="mt-6 flex justify-end">
-        <Button onClick={onUpdate}>Update request</Button>
+        <Button
+          variant="outline"
+          size="lg"
+          shape="round"
+          className="font-sans !font-bold text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+          onClick={onUpdate}
+        >
+          Update request
+        </Button>
       </div>
     </Card>
   );
@@ -259,7 +271,9 @@ function VerifiedProfile({ profile }: { profile: HcpProfileDto }) {
             strokeColor="#17a689"
             trailColor="#e9eef5"
           />
-          <Text className="!text-[12px] font-bold !text-[#17a689]">100%</Text>
+          <Text className="!text-[12px] !font-semibold !text-[#17a689]">
+            100%
+          </Text>
         </div>
       </div>
       <ProfileDetails profile={profile} />
@@ -276,7 +290,7 @@ function SideCard({
 }) {
   return (
     <Card className={cardClass} styles={{ body: { padding: 20 } }}>
-      <Text className="mb-2 block !text-[15px] font-bold !text-[#123966]">
+      <Text className="mb-2 block !text-[15px] !font-semibold !text-[#123966]">
         {title}
       </Text>
       {children}
@@ -296,7 +310,7 @@ function VerifiedSidePanel() {
         </Paragraph>
         <Link
           to="/hcp/journals"
-          className="inline-flex items-center gap-2 text-[13px] font-bold text-[#b72b27]"
+          className="inline-flex items-center gap-2 text-[13px] !font-semibold text-[#b72b27]"
         >
           Browse The Library <ArrowRightOutlined />
         </Link>
@@ -345,7 +359,7 @@ function RequestForm({ profile }: { profile: HcpProfileDto }) {
     const payload: SubmitHcpProfileRequest = {
       professionalTitle: values.professionalTitle!,
       specialists:
-        values.professionalTitle === "Doctor" ? values.specialists ?? [] : [],
+        values.professionalTitle === "Doctor" ? (values.specialists ?? []) : [],
       licenseNumber: values.licenseNumber!,
       phone: values.phone?.trim() || null,
       institution: values.institution!,
@@ -393,7 +407,7 @@ function RequestForm({ profile }: { profile: HcpProfileDto }) {
           <Text className="text-[13px] font-semibold text-[#426083]">
             Profile Completeness
           </Text>
-          <Text className="text-[13px] font-bold text-[#17a689]">
+          <Text className="text-[13px] !font-semibold text-[#17a689]">
             {completeness}%
           </Text>
         </div>
@@ -526,10 +540,12 @@ function RequestForm({ profile }: { profile: HcpProfileDto }) {
           </Checkbox>
         </Form.Item>
         <Button
-          htmlType="submit"
-          type="primary"
+          variant="primary"
+          size="lg"
+          shape="round"
+          type="submit"
+          className="font-sans text-body-md !px-4 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-11 w-full !rounded-full !bg-[#b72b27] !!font-semibold sm:w-auto sm:!min-w-[260px]"
           loading={submitProfile.isLoading}
-          className="!h-11 w-full !rounded-full !bg-[#b72b27] !font-bold sm:w-auto sm:!min-w-[260px]"
         >
           Submit Request
         </Button>
@@ -562,7 +578,13 @@ export function HcpProfilePage() {
         showIcon
         message={apiError.message}
         action={
-          <Button size="small" onClick={() => void profile.refetch()}>
+          <Button
+            variant="outline"
+            size="md"
+            shape="round"
+            className="font-sans !font-bold text-body-sm !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+            onClick={() => void profile.refetch()}
+          >
             Retry
           </Button>
         }
@@ -572,7 +594,7 @@ export function HcpProfilePage() {
 
   if (data?.verificationStatus === "verified") {
     return (
-      <div className="mx-auto grid max-w-[1180px] items-start gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="mx-auto grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
         <div className="grid min-w-0 gap-6">
           <ProfileHeader profile={data} />
           <VerifiedProfile profile={data} />

@@ -1,3 +1,5 @@
+import { useConfirm } from "../../components/confirm/ConfirmProvider";
+import { Button } from "@repo/ui/button";
 import {
   DeleteOutlined,
   EditOutlined,
@@ -8,10 +10,8 @@ import {
 } from "@ant-design/icons";
 import {
   Alert,
-  Button,
   Card,
   Input,
-  Modal,
   Select,
   Space,
   Tag,
@@ -67,6 +67,7 @@ function PremiumContentActions({
   premiumContent: PremiumContentListItemDto;
   returnTo: string;
 }) {
+  const confirm = useConfirm();
   const { can } = useAuthSession();
   const deletePremiumContent = useDeletePremiumContent(premiumContent.id);
   const isDeletingRef = useRef(false);
@@ -76,13 +77,13 @@ function PremiumContentActions({
   const handleDelete = () => {
     if (!canDelete || isDeletingRef.current) return;
 
-    Modal.confirm({
+    void confirm({
+      intent: "delete",
       title: `Delete ${premiumContent.title}?`,
-      content:
+      description:
         "This removes the premium content from publishing. This action cannot be undone.",
-      okText: "Delete",
-      okButtonProps: { danger: true },
-      onOk: async () => {
+      confirmText: "Delete",
+      onConfirm: async () => {
         try {
           isDeletingRef.current = true;
           await deletePremiumContent.mutateAsync(undefined);
@@ -105,16 +106,24 @@ function PremiumContentActions({
           to={`/premium-content/${premiumContent.id}/edit?returnTo=${encodeURIComponent(returnTo)}`}
           aria-label={`Edit ${premiumContent.title}`}
         >
-          <Button icon={<EditOutlined />} size="small" type="primary" />
+          <Button
+            variant="primary"
+            size="md"
+            shape="circle"
+            className="font-sans !font-bold text-body-sm disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+            icon={<EditOutlined />}
+          />
         </Link>
       ) : null}
       {canDelete ? (
         <Button
-          danger
+          variant="danger"
+          size="md"
+          shape="circle"
+          className="font-sans !font-bold text-body-sm disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
           icon={<DeleteOutlined />}
           disabled={isDeletingRef.current}
           loading={deletePremiumContent.isLoading}
-          size="small"
           onClick={handleDelete}
           aria-label={`Delete ${premiumContent.title}`}
         />
@@ -140,7 +149,8 @@ export function PremiumContentListPage() {
     : null;
   const rows = premiumContentList.data?.data ?? [];
   const total = premiumContentList.data?.meta.total ?? 0;
-  const isInitialLoading = premiumContentList.isLoading && !premiumContentList.data;
+  const isInitialLoading =
+    premiumContentList.isLoading && !premiumContentList.data;
   const typeFilterValue: PremiumContentTypeFilter = query.type ?? "all";
   const statusFilterValue: PremiumContentStatusFilter =
     query.publicationStatus ?? "all";
@@ -235,7 +245,7 @@ export function PremiumContentListPage() {
       render: (title: string) => (
         <Text
           strong
-          className="block whitespace-normal break-words text-[13px] leading-5 text-[#111827] [overflow-wrap:anywhere]"
+          className="block whitespace-normal break-words text-[13px] leading-5 text-[#111827] "
         >
           {title}
         </Text>
@@ -301,7 +311,10 @@ export function PremiumContentListPage() {
             message={apiError.message}
             action={
               <Button
-                size="small"
+                variant="outline"
+                size="md"
+                shape="round"
+                className="font-sans !font-bold text-body-sm !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
                 onClick={() => void premiumContentList.refetch()}
               >
                 Retry
@@ -346,8 +359,11 @@ export function PremiumContentListPage() {
               to={`/premium-content/create?returnTo=${encodeURIComponent(returnTo)}`}
             >
               <Button
+                variant="outline"
+                size="md"
+                shape="round"
+                className="font-sans text-body-md hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100  !rounded-full !border-[#b82a24] !bg-[#b82a24] !px-6 !font-semibold !text-white"
                 icon={<PlusOutlined />}
-                className="!h-11 !rounded-full !border-[#b82a24] !bg-[#b82a24] !px-6 !font-semibold !text-white"
               >
                 Add Data
               </Button>

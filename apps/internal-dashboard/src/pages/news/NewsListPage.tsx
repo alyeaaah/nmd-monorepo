@@ -1,11 +1,11 @@
+import { useConfirm } from "../../components/confirm/ConfirmProvider";
+import { Button } from "@repo/ui/button";
 import { DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
 import {
   Alert,
   Avatar,
-  Button,
   Card,
   Input,
-  Modal,
   Select,
   Space,
   Tag,
@@ -47,7 +47,8 @@ const FALLBACK_THUMBNAIL =
 
 function NewsThumbnail({ url, title }: { url: string | null; title: string }) {
   const [failed, setFailed] = useState(false);
-  const src = url && !failed ? imageResizerDimension(url, 300, "w") : FALLBACK_THUMBNAIL;
+  const src =
+    url && !failed ? imageResizerDimension(url, 300, "w") : FALLBACK_THUMBNAIL;
 
   return (
     <Avatar
@@ -73,6 +74,7 @@ function NewsActions({
   news: NewsListItemDto;
   returnTo: string;
 }) {
+  const confirm = useConfirm();
   const { can } = useAuthSession();
   const deleteNews = useDeleteNews(news.id);
   const isDeletingRef = useRef(false);
@@ -82,13 +84,13 @@ function NewsActions({
   const handleDelete = () => {
     if (!canDelete || isDeletingRef.current) return;
 
-    Modal.confirm({
+    void confirm({
+      intent: "delete",
       title: `Delete ${news.title}?`,
-      content:
+      description:
         "This removes the news item from public publishing. This action cannot be undone.",
-      okText: "Delete",
-      okButtonProps: { danger: true },
-      onOk: async () => {
+      confirmText: "Delete",
+      onConfirm: async () => {
         try {
           isDeletingRef.current = true;
           await deleteNews.mutateAsync(undefined);
@@ -111,16 +113,24 @@ function NewsActions({
           to={`/news/${news.id}/edit?returnTo=${encodeURIComponent(returnTo)}`}
           aria-label={`Edit ${news.title}`}
         >
-          <Button icon={<EditOutlined />} size="small" type="primary" />
+          <Button
+            variant="primary"
+            size="sm"
+            shape="circle"
+            className="font-sans !font-semibold text-body-sm disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+            icon={<EditOutlined />}
+          />
         </Link>
       ) : null}
       {canDelete ? (
         <Button
-          danger
+          variant="danger"
+          size="sm"
+          shape="circle"
+          className="font-sans !font-semibold text-body-sm disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
           icon={<DeleteOutlined />}
           disabled={isDeletingRef.current}
           loading={deleteNews.isLoading}
-          size="small"
           onClick={handleDelete}
           aria-label={`Delete ${news.title}`}
         />
@@ -322,7 +332,13 @@ export function NewsListPage() {
             className="!mb-4"
             message={apiError.message}
             action={
-              <Button size="small" onClick={() => void newsList.refetch()}>
+              <Button
+                variant="outline"
+                size="md"
+                shape="round"
+                className="font-sans !font-semibold text-body-sm !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+                onClick={() => void newsList.refetch()}
+              >
                 Retry
               </Button>
             }
@@ -371,8 +387,11 @@ export function NewsListPage() {
           {can("news.create") ? (
             <Link to={`/news/create?returnTo=${encodeURIComponent(returnTo)}`}>
               <Button
+                variant="outline"
+                size="md"
+                shape="round"
+                className="font-sans text-body-md !px-4 hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !rounded-full !border-[#b82a24] !bg-[#b82a24] !font-semibold !text-white"
                 icon={<PlusOutlined />}
-                className="!rounded-full !border-[#b82a24] !bg-[#b82a24] !font-semibold !text-white"
               >
                 Add Data
               </Button>
@@ -381,7 +400,7 @@ export function NewsListPage() {
         </div>
 
         <ResponsiveTable
-          className="[&_.ant-table-thead>tr>th]:!font-display [&_.ant-table-thead>tr>th]:!text-[13px] [&_.ant-table-thead>tr>th]:!font-bold [&_.ant-table-tbody>tr>td]:!font-sans [&_.ant-table-tbody>tr>td]:!text-[14px] [&_.ant-table-tbody>tr>td]:!font-normal [&_.ant-table-tbody>tr>td_.ant-typography]:!font-sans [&_.ant-table-tbody>tr>td_.ant-typography]:!text-[14px] [&_.ant-table-tbody>tr>td_.ant-typography]:!font-normal"
+          className="[&_.ant-table-thead>tr>th]:!font-display [&_.ant-table-thead>tr>th]:!text-[13px] [&_.ant-table-thead>tr>th]:!font-semibold [&_.ant-table-tbody>tr>td]:!font-sans [&_.ant-table-tbody>tr>td]:!text-[14px] [&_.ant-table-tbody>tr>td]:!font-normal [&_.ant-table-tbody>tr>td_.ant-typography]:!font-sans [&_.ant-table-tbody>tr>td_.ant-typography]:!text-[14px] [&_.ant-table-tbody>tr>td_.ant-typography]:!font-normal"
           rowKey="id"
           columns={columns}
           dataSource={rows}

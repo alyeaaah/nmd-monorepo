@@ -1,3 +1,4 @@
+import { Button } from "@repo/ui/button";
 import { useConfirm } from "../../components/confirm";
 import {
   ArrowLeftOutlined,
@@ -8,7 +9,6 @@ import {
 } from "@ant-design/icons";
 import {
   Alert,
-  Button,
   Card,
   Descriptions,
   Form,
@@ -90,10 +90,7 @@ function attachmentName(url: string) {
 
 function isImageAttachment(format: string | undefined, url: string) {
   const normalizedFormat = format?.toLowerCase();
-  if (
-    normalizedFormat &&
-    ["png", "jpg", "jpeg"].includes(normalizedFormat)
-  ) {
+  if (normalizedFormat && ["png", "jpg", "jpeg"].includes(normalizedFormat)) {
     return true;
   }
   return /\.(png|jpe?g)(?:$|\?)/i.test(url);
@@ -154,7 +151,10 @@ function AttachmentPreviewTile({
         <AttachmentFilename filename={filename} />
       </div>
       <Button
-        className="!absolute !right-2 !top-2 !h-7 !w-7 !rounded-md !border-0 !bg-[#ffe4e2] !text-[#e23d3a]"
+        variant="outline"
+        size="lg"
+        shape="circle"
+        className="font-sans !font-bold text-body-md text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !absolute !right-2 !top-2 !h-7 !w-7 !rounded-md !border-0 !bg-[#ffe4e2] !text-[#e23d3a]"
         icon={<DeleteOutlined />}
         aria-label={`Remove attachment ${index + 1}`}
         onClick={onRemove}
@@ -199,14 +199,20 @@ function PendingAttachmentPreviewTile({
         />
       ) : (
         <Button
-          className="!absolute !bottom-7 !left-2 !right-2 !h-6 !rounded-full !border-[#06396b] !px-2 !text-[11px] !font-semibold !text-[#06396b]"
+          variant="outline"
+          size="lg"
+          shape="round"
+          className="font-sans text-body-md px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !absolute !bottom-7 !left-2 !right-2 !h-6 !rounded-full !border-[#06396b] !px-2 !text-[11px] !font-semibold !text-[#06396b]"
           onClick={onRetry}
         >
           Retry
         </Button>
       )}
       <Button
-        className="!absolute !right-2 !top-2 !h-7 !w-7 !rounded-md !border-0 !bg-[#ffe4e2] !text-[#e23d3a]"
+        variant="outline"
+        size="lg"
+        shape="circle"
+        className="font-sans !font-bold text-body-md text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !absolute !right-2 !top-2 !h-7 !w-7 !rounded-md !border-0 !bg-[#ffe4e2] !text-[#e23d3a]"
         icon={<DeleteOutlined />}
         aria-label="Remove pending upload"
         disabled={pending.status === "uploading"}
@@ -229,7 +235,11 @@ function ConversationMessage({
   const isAdmin = conversation.senderType === "admin";
 
   return (
-    <div className={isAdmin ? "rounded-lg bg-[#f5f9ff] p-4" : "rounded-lg bg-[#fff8ed] p-4"}>
+    <div
+      className={
+        isAdmin ? "rounded-lg bg-[#f5f9ff] p-4" : "rounded-lg bg-[#fff8ed] p-4"
+      }
+    >
       <div className="mb-3 flex flex-wrap justify-between gap-3">
         <Text strong className="text-[#06396b]">
           {conversation.senderName}
@@ -336,7 +346,8 @@ export function SafetyMedicalInformationDetailPage() {
         type="error"
         showIcon
         message={
-          apiError?.message ?? "Unable to load this medical information request."
+          apiError?.message ??
+          "Unable to load this medical information request."
         }
       />
     );
@@ -395,14 +406,14 @@ export function SafetyMedicalInformationDetailPage() {
           current.some((item) => item.url === response.data.url)
             ? current
             : [
-              ...current,
-              {
-                id: response.data.publicId,
-                url: response.data.url,
-                name: file.name,
-                format: response.data.format,
-              },
-            ],
+                ...current,
+                {
+                  id: response.data.publicId,
+                  url: response.data.url,
+                  name: file.name,
+                  format: response.data.format,
+                },
+              ],
         );
       })
       .catch((error) => {
@@ -410,10 +421,10 @@ export function SafetyMedicalInformationDetailPage() {
           current.map((item) =>
             item.id === id
               ? {
-                ...item,
-                status: "error",
-                error: toUploadMedicalAttachmentError(error),
-              }
+                  ...item,
+                  status: "error",
+                  error: toUploadMedicalAttachmentError(error),
+                }
               : item,
           ),
         );
@@ -483,6 +494,10 @@ export function SafetyMedicalInformationDetailPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Space>
             <Button
+              variant="outline"
+              size="lg"
+              shape="circle"
+              className="font-sans !font-bold text-body-md text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
               icon={<ArrowLeftOutlined />}
               onClick={() => navigate(backTo)}
             />
@@ -496,7 +511,10 @@ export function SafetyMedicalInformationDetailPage() {
           <Space>
             {canUpdate && !isClosed ? (
               <Button
-                className="!rounded-full !font-semibold"
+                variant="outline"
+                size="lg"
+                shape="round"
+                className="font-sans text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !rounded-full !font-semibold"
                 loading={closeTicket.isLoading}
                 onClick={() => setIsCloseModalOpen(true)}
               >
@@ -505,7 +523,10 @@ export function SafetyMedicalInformationDetailPage() {
             ) : null}
             {canRespond ? (
               <Button
-                className="!rounded-full !border-[#b82a24] !bg-[#b82a24] !font-semibold !text-white"
+                variant="outline"
+                size="lg"
+                shape="round"
+                className="font-sans text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !rounded-full !border-[#b82a24] !bg-[#b82a24] !font-semibold !text-white"
                 onClick={() => setIsComposing(true)}
               >
                 Respond
@@ -524,7 +545,9 @@ export function SafetyMedicalInformationDetailPage() {
             {data.fullName}
           </Descriptions.Item>
           <Descriptions.Item label="Email">{data.email}</Descriptions.Item>
-          <Descriptions.Item label="Phone">{data.phone ?? "-"}</Descriptions.Item>
+          <Descriptions.Item label="Phone">
+            {data.phone ?? "-"}
+          </Descriptions.Item>
           <Descriptions.Item label="Product of Interest">
             {data.productName ?? "-"}
           </Descriptions.Item>
@@ -572,15 +595,21 @@ export function SafetyMedicalInformationDetailPage() {
         destroyOnHidden
         footer={[
           <Button
+            variant="outline"
+            size="lg"
+            shape="round"
+            className="font-sans !font-bold text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !rounded-full"
             key="cancel"
-            className="!rounded-full"
             onClick={() => setIsCloseModalOpen(false)}
           >
             Cancel
           </Button>,
           <Button
+            variant="outline"
+            size="lg"
+            shape="round"
+            className="font-sans text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !rounded-full !border-[#b82a24] !bg-[#b82a24] !font-semibold !text-white"
             key="submit"
-            className="!rounded-full !border-[#b82a24] !bg-[#b82a24] !font-semibold !text-white"
             loading={closeTicket.isLoading}
             onClick={() => closeForm.submit()}
           >
@@ -601,8 +630,15 @@ export function SafetyMedicalInformationDetailPage() {
             label="Admin Note"
             name="note"
             rules={[
-              { required: true, whitespace: true, message: "Please write an admin note." },
-              { max: 2000, message: "Admin note must be 2000 characters or fewer." },
+              {
+                required: true,
+                whitespace: true,
+                message: "Please write an admin note.",
+              },
+              {
+                max: 2000,
+                message: "Admin note must be 2000 characters or fewer.",
+              },
             ]}
           >
             <Input.TextArea
@@ -625,8 +661,11 @@ export function SafetyMedicalInformationDetailPage() {
             <Space>
               <span>Compose Response</span>
               <Button
+                variant="outline"
+                size="md"
+                shape="round"
+                className="font-sans !font-bold text-body-sm !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
                 icon={<PaperClipOutlined />}
-                size="small"
                 onClick={() => setIsUploadModalOpen(true)}
               >
                 Add Attachments
@@ -639,7 +678,9 @@ export function SafetyMedicalInformationDetailPage() {
             <Form.Item
               name="message"
               label="Message"
-              rules={[{ required: true, message: "Response message is required." }]}
+              rules={[
+                { required: true, message: "Response message is required." },
+              ]}
             >
               <Input.TextArea rows={5} />
             </Form.Item>
@@ -664,7 +705,10 @@ export function SafetyMedicalInformationDetailPage() {
 
           <div className="flex justify-end">
             <Button
-              className="!rounded-full !border-[#b82a24] !bg-[#b82a24] !font-semibold !text-white"
+              variant="outline"
+              size="lg"
+              shape="round"
+              className="font-sans text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !rounded-full !border-[#b82a24] !bg-[#b82a24] !font-semibold !text-white"
               loading={respond.isLoading}
               disabled={isUploadingAttachments}
               onClick={() => void confirmSend()}
@@ -686,7 +730,9 @@ export function SafetyMedicalInformationDetailPage() {
                 multiple
                 title="Click to upload or drag and drop"
                 hint="PNG, JPEG, PDF, DOC, DOCX, TXT, or CSV up to 5MB each"
-                onFilesSelected={(files) => files.forEach(startAttachmentUpload)}
+                onFilesSelected={(files) =>
+                  files.forEach(startAttachmentUpload)
+                }
               />
 
               {pendingUploads.length || attachments.length ? (
@@ -741,7 +787,10 @@ export function SafetyMedicalInformationDetailPage() {
               </Text>
               {canRespond ? (
                 <Button
-                  className="mt-4 !rounded-full !border-[#b82a24] !bg-[#b82a24] !font-semibold !text-white"
+                  variant="outline"
+                  size="lg"
+                  shape="round"
+                  className="font-sans text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 mt-4 !rounded-full !border-[#b82a24] !bg-[#b82a24] !font-semibold !text-white"
                   onClick={() => setIsComposing(true)}
                 >
                   Respond

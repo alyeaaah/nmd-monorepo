@@ -13,6 +13,7 @@ export type SiteFooterProps = {
   privacyNoticeHref?: string;
   showAskDexaButton?: boolean;
   askDexaIconSrc?: string;
+  faqUrl?: string;
 };
 
 type FooterLink = { label: string; href: string | null };
@@ -72,6 +73,7 @@ export function SiteFooter({
   privacyNoticeHref = "/privacy-notice",
   showAskDexaButton = true,
   askDexaIconSrc = "/assets/icons/chat.svg",
+  faqUrl,
 }: SiteFooterProps) {
   return (
     <footer className={`relative bg-[#811814] text-white/70 ${className}`}>
@@ -197,7 +199,7 @@ export function SiteFooter({
         </div>
       </div>
       {showAskDexaButton ? (
-        <AskDexaWidget iconSrc={askDexaIconSrc} baseUrl={baseUrl} />
+        <AskDexaWidget iconSrc={askDexaIconSrc} faqUrl={faqUrl} baseUrl={baseUrl} />
       ) : null}
     </footer>
   );

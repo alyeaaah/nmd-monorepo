@@ -1,7 +1,7 @@
+import { Button } from "@repo/ui/button";
 import { ArrowLeftOutlined } from "@ant-design/icons";
 import {
   Alert,
-  Button,
   Card,
   Descriptions,
   Form,
@@ -119,6 +119,10 @@ export function SafetyReportDetailPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Space>
             <Button
+              variant="outline"
+              size="lg"
+              shape="circle"
+              className="font-sans !font-bold text-body-md text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
               icon={<ArrowLeftOutlined />}
               onClick={() => navigate(backTo)}
             />
@@ -131,7 +135,10 @@ export function SafetyReportDetailPage() {
           </Space>
           {canUpdate && data.status !== "closed" ? (
             <Button
-              className="!rounded-full !border-[#b82a24] !bg-[#b82a24] !font-semibold !text-white"
+              variant="outline"
+              size="lg"
+              shape="round"
+              className="font-sans text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !rounded-full !border-[#b82a24] !bg-[#b82a24] !font-semibold !text-white"
               onClick={() => {
                 form.setFieldsValue({ status: data.status });
                 setStatusModalOpen(true);
@@ -221,10 +228,31 @@ export function SafetyReportDetailPage() {
       <Modal
         title="Change Status"
         open={statusModalOpen}
-        okText="Save"
-        confirmLoading={changeStatus.isLoading}
         onCancel={() => setStatusModalOpen(false)}
-        onOk={() => void handleStatusChange()}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="outline"
+              size="lg"
+              shape="round"
+              className="!px-4 font-sans !font-bold text-body-md"
+              onClick={() => setStatusModalOpen(false)}
+              disabled={changeStatus.isLoading}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              size="lg"
+              shape="round"
+              className="!px-4 font-sans !font-bold text-body-md"
+              onClick={() => void handleStatusChange()}
+              loading={changeStatus.isLoading}
+            >
+              Save
+            </Button>
+          </div>
+        }
       >
         <Form form={form} layout="vertical">
           <Form.Item name="status" label="Status" rules={[{ required: true }]}>

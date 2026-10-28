@@ -1,3 +1,4 @@
+import { Button } from "@repo/ui/button";
 import {
   DeleteOutlined,
   EditOutlined,
@@ -7,7 +8,6 @@ import {
 } from "@ant-design/icons";
 import {
   Alert,
-  Button,
   Card,
   Input,
   Modal,
@@ -20,7 +20,6 @@ import type { ColumnsType } from "antd/es/table";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import type { SpaceAccessType, SpaceDto } from "@repo/shared-schema";
-import { Button as SharedButton } from "@repo/ui";
 import { ResponsiveTable } from "../../components/ResponsiveTable";
 import { useDeleteSpace, useSpaceList } from "../../hooks/spaces";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
@@ -58,7 +57,10 @@ function SpaceActions({
     <div className="flex items-center gap-1">
       <Link to={`/spaces/${space.id}?returnTo=${encodeURIComponent(returnTo)}`}>
         <Button
-          size="small"
+          variant="outline"
+          size="md"
+          shape="circle"
+          className="font-sans !font-bold text-body-sm text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
           icon={<EyeOutlined />}
           aria-label={`View ${space.name}`}
         />
@@ -68,7 +70,10 @@ function SpaceActions({
           to={`/spaces/${space.id}/edit?returnTo=${encodeURIComponent(returnTo)}`}
         >
           <Button
-            size="small"
+            variant="outline"
+            size="md"
+            shape="circle"
+            className="font-sans !font-bold text-body-sm text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
             icon={<EditOutlined />}
             aria-label={`Edit ${space.name}`}
           />
@@ -76,8 +81,10 @@ function SpaceActions({
       ) : null}
       {can("space_management.delete") ? (
         <Button
-          danger
-          size="small"
+          variant="danger"
+          size="md"
+          shape="circle"
+          className="font-sans !font-bold text-body-sm disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
           icon={<DeleteOutlined />}
           aria-label={`Delete ${space.name}`}
           onClick={() => setConfirmOpen(true)}
@@ -89,20 +96,20 @@ function SpaceActions({
         onCancel={() => !remove.isLoading && setConfirmOpen(false)}
         footer={
           <div className="flex justify-end gap-2">
-            <SharedButton
+            <Button
               variant="outline"
               disabled={remove.isLoading}
               onClick={() => setConfirmOpen(false)}
             >
               Cancel
-            </SharedButton>
-            <SharedButton
+            </Button>
+            <Button
               variant="danger"
               disabled={remove.isLoading}
               onClick={() => void deleteSpace()}
             >
               {remove.isLoading ? "Deleting..." : "Delete"}
-            </SharedButton>
+            </Button>
           </div>
         }
       >
@@ -280,9 +287,9 @@ export function SpaceListPage() {
               className="lg:ml-auto"
               to={`/spaces/create?returnTo=${encodeURIComponent(returnTo)}`}
             >
-              <SharedButton className="w-full lg:w-auto">
+              <Button className="w-full lg:w-auto">
                 <PlusOutlined /> Add Data
-              </SharedButton>
+              </Button>
             </Link>
           ) : null}
         </div>

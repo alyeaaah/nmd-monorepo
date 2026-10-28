@@ -48,7 +48,7 @@ function JournalCard({
       <div className="absolute inset-x-0 top-0 h-[82px] bg-[repeating-linear-gradient(110deg,rgba(184,42,36,0.09)_0,rgba(184,42,36,0.09)_1px,transparent_1px,transparent_10px)]" />
       <div className="relative grid h-full content-start gap-3 px-6 py-6">
         <div className="flex items-start justify-between gap-4">
-          <span className="max-w-[210px] truncate rounded-full border border-brand-500 bg-white px-4 py-1 !text-overline font-bold uppercase text-brand-500">
+          <span className="max-w-[210px] truncate rounded-full border border-brand-500 bg-white px-4 py-1 !text-overline font-semibold uppercase text-brand-500">
             {categoryLabel(journal)}
           </span>
           <div className="relative z-10">
@@ -61,7 +61,7 @@ function JournalCard({
         </div>
         <Title
           level={4}
-          className="!mb-0 !text-heading-6 !font-bold !text-brand-500"
+          className="!mb-0 !text-heading-6 !font-semibold !text-brand-500"
         >
           <Link
             to={`${detailPath}${queryString ? `?${queryString}` : ""}`}

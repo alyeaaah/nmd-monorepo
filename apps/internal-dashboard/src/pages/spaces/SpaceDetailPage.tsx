@@ -8,20 +8,7 @@ import {
   UserAddOutlined,
   UserDeleteOutlined,
 } from "@ant-design/icons";
-import {
-  Alert,
-  Button as AntButton,
-  Card,
-  Checkbox,
-  Descriptions,
-  Input,
-  Modal,
-  Spin,
-  Tabs,
-  Tag,
-  Typography,
-  message,
-} from "antd";
+import { Alert, Card, Checkbox, Descriptions, Input, Modal, Spin, Tabs, Tag, Typography, message } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { useEffect, useState } from "react";
 import {
@@ -103,46 +90,33 @@ function MemberActions({
     <div className="flex items-center gap-1">
       {pending ? (
         <Link to={`/spaces/${spaceId}/requests/${member.membershipId}`}>
-          <AntButton
-            size="small"
-            icon={<EyeOutlined />}
-            aria-label={`View ${member.fullName}`}
-          />
+          <Button variant="outline" size="md" shape="circle" className="font-sans !font-bold text-body-sm text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+icon={<EyeOutlined />}
+aria-label={`View ${member.fullName}`} />
         </Link>
       ) : (
-        <AntButton
-          size="small"
-          icon={<EyeOutlined />}
-          aria-label={`View ${member.fullName}`}
-          onClick={() => setDetailOpen(true)}
-        />
+        <Button variant="outline" size="md" shape="circle" className="font-sans !font-bold text-body-sm text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+icon={<EyeOutlined />}
+aria-label={`View ${member.fullName}`}
+onClick={() => setDetailOpen(true)} />
       )}
       {can("space_members.update") && pending ? (
         <>
-          <AntButton
-            danger
-            size="small"
-            icon={<CloseOutlined />}
-            aria-label={`Reject ${member.fullName}`}
-            onClick={() => setAction("reject")}
-          />
-          <AntButton
-            size="small"
-            className="!text-emerald-600"
-            icon={<CheckOutlined />}
-            aria-label={`Approve ${member.fullName}`}
-            onClick={() => setAction("approve")}
-          />
+          <Button variant="danger" size="md" shape="circle" className="font-sans !font-bold text-body-sm disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+icon={<CloseOutlined />}
+aria-label={`Reject ${member.fullName}`}
+onClick={() => setAction("reject")} />
+          <Button variant="outline" size="md" shape="circle" className="font-sans !font-bold text-body-sm text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !text-emerald-600"
+icon={<CheckOutlined />}
+aria-label={`Approve ${member.fullName}`}
+onClick={() => setAction("approve")} />
         </>
       ) : null}
       {can("space_members.update") && !pending ? (
-        <AntButton
-          danger
-          size="small"
-          icon={<UserDeleteOutlined />}
-          aria-label={`Remove ${member.fullName}`}
-          onClick={() => setAction("remove")}
-        />
+        <Button variant="danger" size="md" shape="circle" className="font-sans !font-bold text-body-sm disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+icon={<UserDeleteOutlined />}
+aria-label={`Remove ${member.fullName}`}
+onClick={() => setAction("remove")} />
       ) : null}
 
       <Modal
@@ -501,7 +475,7 @@ export function SpaceDetailPage() {
             >
               <ArrowLeftOutlined />
             </Button>
-            <span className="font-display font-bold">{space.name}</span>
+            <span className="!border !font-bold">{space.name}</span>
             <Tag color={space.status === "active" ? "green" : "red"}>
               {space.status}
             </Tag>
@@ -578,7 +552,7 @@ export function SpaceDetailPage() {
               onChange={(event) => setSearch(event.target.value)}
             />
             {space.accessType === "invitation-only" &&
-            can("space_members.update") ? (
+              can("space_members.update") ? (
               <Button
                 className="sm:ml-auto"
                 onClick={() => setInviteOpen(true)}

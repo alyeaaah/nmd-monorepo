@@ -1,14 +1,6 @@
+import { Button } from "@repo/ui/button";
 import { EditOutlined, EyeOutlined } from "@ant-design/icons";
-import {
-  Alert,
-  Button,
-  Card,
-  Input,
-  Select,
-  Space,
-  Tag,
-  Typography,
-} from "antd";
+import { Alert, Card, Input, Select, Space, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
@@ -176,13 +168,25 @@ export function SafetyReportListPage({ type }: SafetyReportListPageProps) {
           <Link
             to={`${sectionPath}/${report.id}?returnTo=${encodeURIComponent(returnTo)}`}
           >
-            <Button icon={<EyeOutlined />} size="small" />
+            <Button
+              variant="outline"
+              size="md"
+              shape="circle"
+              className="font-sans !font-bold text-body-sm text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+              icon={<EyeOutlined />}
+            />
           </Link>
           {canUpdate && report.status !== "closed" ? (
             <Link
               to={`${sectionPath}/${report.id}/edit?returnTo=${encodeURIComponent(returnTo)}`}
             >
-              <Button icon={<EditOutlined />} size="small" type="primary" />
+              <Button
+                variant="primary"
+                size="md"
+                shape="circle"
+                className="font-sans !font-bold text-body-sm disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+                icon={<EditOutlined />}
+              />
             </Link>
           ) : null}
         </Space>
@@ -209,7 +213,13 @@ export function SafetyReportListPage({ type }: SafetyReportListPageProps) {
             className="!mb-4"
             message={apiError.message}
             action={
-              <Button size="small" onClick={() => void reportList.refetch()}>
+              <Button
+                variant="outline"
+                size="md"
+                shape="round"
+                className="font-sans !font-bold text-body-sm !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+                onClick={() => void reportList.refetch()}
+              >
                 Retry
               </Button>
             }

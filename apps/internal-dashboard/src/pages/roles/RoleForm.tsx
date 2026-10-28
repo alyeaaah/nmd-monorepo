@@ -1,6 +1,17 @@
+import { Button } from "@repo/ui/button";
 import { ArrowLeftOutlined, SaveOutlined } from "@ant-design/icons";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Alert, Button, Card, Checkbox, Form, Input, Space, Spin, Switch, Typography } from "antd";
+import {
+  Alert,
+  Card,
+  Checkbox,
+  Form,
+  Input,
+  Space,
+  Spin,
+  Switch,
+  Typography,
+} from "antd";
 import type { CheckboxChangeEvent } from "antd/es/checkbox";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -9,7 +20,7 @@ import {
   type Path,
   useForm,
   useFormContext,
-  useWatch
+  useWatch,
 } from "react-hook-form";
 import type { PermissionCode } from "@repo/shared-schema/v1/permissions";
 import type { RoleDto } from "@repo/shared-schema/v1/roles";
@@ -20,12 +31,12 @@ import {
   defaultRoleFormValues,
   isValidGeneratedRoleName,
   roleFormSchema,
-  type RoleFormValues
+  type RoleFormValues,
 } from "./roleFormSchema";
 import {
   resourcePermissionState,
   toggleAllResourcePermissions,
-  togglePermissionCode
+  togglePermissionCode,
 } from "./rolePermissionMatrix";
 
 const { Paragraph, Text } = Typography;
@@ -33,7 +44,7 @@ const permissionActionLabels: Record<string, string> = {
   create: "Add",
   update: "Update",
   delete: "Delete",
-  view: "View"
+  view: "View",
 };
 const permissionActionOrder = ["create", "update", "delete", "view"] as const;
 
@@ -57,7 +68,7 @@ function valuesFromRole(role?: RoleDto): RoleFormValues {
     label: role.label,
     description: role.description ?? "",
     isActive: role.isActive,
-    permissions: [...role.permissions].sort() as PermissionCode[]
+    permissions: [...role.permissions].sort() as PermissionCode[],
   };
 }
 
@@ -70,7 +81,7 @@ export function RoleForm({
   readOnlyReason,
   onBack,
   onCancel,
-  onSubmit
+  onSubmit,
 }: RoleFormProps) {
   const catalogue = usePermissionCatalogue();
   const { permissions: actorPermissions } = useAuthSession();
@@ -78,7 +89,7 @@ export function RoleForm({
     resolver: zodResolver(roleFormSchema),
     defaultValues: valuesFromRole(initialRole),
     mode: "onBlur",
-    shouldFocusError: true
+    shouldFocusError: true,
   });
   const { control, formState, handleSubmit, reset, setError } = form;
   const hydratedRoleId = useRef<string | null>(null);
@@ -87,28 +98,40 @@ export function RoleForm({
   const apiError = submitError ? toDashboardApiError(submitError) : null;
   const catalogueCodes = useMemo(
     () => new Set((catalogue.data?.data ?? []).flatMap((item) => item.codes)),
-    [catalogue.data?.data]
+    [catalogue.data?.data],
   );
-  const actorPermissionSet = useMemo(() => new Set(actorPermissions), [actorPermissions]);
+  const actorPermissionSet = useMemo(
+    () => new Set(actorPermissions),
+    [actorPermissions],
+  );
   const initialPermissions = initialRole?.permissions ?? [];
-  const unknownInitialPermissions = initialPermissions.filter((code) => !catalogueCodes.has(code));
+  const unknownInitialPermissions = initialPermissions.filter(
+    (code) => !catalogueCodes.has(code),
+  );
   const ungrantableInitialPermissions = initialPermissions.filter(
-    (code) => catalogueCodes.has(code) && !actorPermissionSet.has(code)
+    (code) => catalogueCodes.has(code) && !actorPermissionSet.has(code),
   );
   const hasBlockingPermissionMismatch =
     Boolean(catalogue.data) &&
-    (unknownInitialPermissions.length > 0 || ungrantableInitialPermissions.length > 0);
-  const catalogueReady = Boolean(catalogue.data) && !catalogue.isError && !catalogue.isLoading;
+    (unknownInitialPermissions.length > 0 ||
+      ungrantableInitialPermissions.length > 0);
+  const catalogueReady =
+    Boolean(catalogue.data) && !catalogue.isError && !catalogue.isLoading;
   const isReadOnly = Boolean(readOnlyReason);
-  const formDisabled = isSubmitting || hasBlockingPermissionMismatch || isReadOnly;
+  const formDisabled =
+    isSubmitting || hasBlockingPermissionMismatch || isReadOnly;
   const saveDisabled =
-    isSubmitting || !catalogueReady || hasBlockingPermissionMismatch || isReadOnly;
+    isSubmitting ||
+    !catalogueReady ||
+    hasBlockingPermissionMismatch ||
+    isReadOnly;
 
   useEffect(() => {
     if (!initialRole) return;
 
     const roleIdChanged = hydratedRoleId.current !== initialRole.id;
-    const roleVersionChanged = hydratedRoleVersion.current !== initialRole.updatedAt;
+    const roleVersionChanged =
+      hydratedRoleVersion.current !== initialRole.updatedAt;
 
     if (roleIdChanged) {
       reset(valuesFromRole(initialRole));
@@ -157,10 +180,15 @@ export function RoleForm({
 
   const submit = handleSubmit(async (values) => {
     if (mode === "create" && !isValidGeneratedRoleName(values.label)) {
-      setError("label", {
-        type: "validate",
-        message: "Role Name must include letters or numbers and start with a letter."
-      }, { shouldFocus: true });
+      setError(
+        "label",
+        {
+          type: "validate",
+          message:
+            "Role Name must include letters or numbers and start with a letter.",
+        },
+        { shouldFocus: true },
+      );
       return;
     }
 
@@ -172,13 +200,17 @@ export function RoleForm({
         applyServerValidationErrors(mappedError.issues, setError);
       }
       if (mappedError.kind === "conflict") {
-        setError("label", {
-          type: "server",
-          message:
-            mode === "create"
-              ? "A role with this generated name already exists."
-              : mappedError.message
-        }, { shouldFocus: true });
+        setError(
+          "label",
+          {
+            type: "server",
+            message:
+              mode === "create"
+                ? "A role with this generated name already exists."
+                : mappedError.message,
+          },
+          { shouldFocus: true },
+        );
       }
     }
   });
@@ -189,15 +221,33 @@ export function RoleForm({
         className="[&_.ant-card-head-wrapper]:flex-wrap [&_.ant-card-head-wrapper]:gap-3 [&_.ant-card-extra]:ml-0"
         title={
           <Space>
-            <Button icon={<ArrowLeftOutlined />} onClick={() => confirmIfDirty(onBack)} />
+            <Button
+              variant="outline"
+              size="md"
+              shape="circle"
+              className="font-sans !font-semibold text-body-md text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+              icon={<ArrowLeftOutlined />}
+              onClick={() => confirmIfDirty(onBack)}
+            />
             <span>{title}</span>
           </Space>
         }
         extra={
           <Space>
-            <Button onClick={() => confirmIfDirty(onCancel)}>Cancel</Button>
             <Button
-              type="primary"
+              variant="outline"
+              size="md"
+              shape="round"
+              className="font-sans !font-semibold text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+              onClick={() => confirmIfDirty(onCancel)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              size="md"
+              shape="round"
+              className="font-sans !font-semibold text-body-md !px-4 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
               icon={<SaveOutlined />}
               loading={isSubmitting}
               disabled={saveDisabled}
@@ -214,11 +264,20 @@ export function RoleForm({
               type="error"
               showIcon
               message={apiError.message}
-              description={apiError.kind === "schema" ? "Please refresh and try again." : undefined}
+              description={
+                apiError.kind === "schema"
+                  ? "Please refresh and try again."
+                  : undefined
+              }
             />
           ) : null}
           {readOnlyReason ? (
-            <Alert type="warning" showIcon message="Read-only role" description={readOnlyReason} />
+            <Alert
+              type="warning"
+              showIcon
+              message="Read-only role"
+              description={readOnlyReason}
+            />
           ) : null}
           {newerDataAvailable ? (
             <Alert
@@ -227,7 +286,13 @@ export function RoleForm({
               message="Newer role data is available"
               description="Your unsaved changes were preserved."
               action={
-                <Button size="small" onClick={reloadLatestRole}>
+                <Button
+                  variant="outline"
+                  size="md"
+                  shape="round"
+                  className="font-sans !font-semibold text-body-sm !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+                  onClick={reloadLatestRole}
+                >
                   Reload
                 </Button>
               }
@@ -246,7 +311,11 @@ export function RoleForm({
                     validateStatus={fieldState.error ? "error" : undefined}
                     help={fieldState.error?.message}
                   >
-                    <Input {...field} placeholder="Input role name" disabled={formDisabled} />
+                    <Input
+                      {...field}
+                      placeholder="Input role name"
+                      disabled={formDisabled}
+                    />
                   </Form.Item>
                 )}
               />
@@ -325,7 +394,13 @@ export function RoleForm({
                 showIcon
                 message={toDashboardApiError(catalogue.error).message}
                 action={
-                  <Button size="small" onClick={() => void catalogue.refetch()}>
+                  <Button
+                    variant="outline"
+                    size="md"
+                    shape="round"
+                    className="font-sans !font-semibold text-body-sm !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+                    onClick={() => void catalogue.refetch()}
+                  >
                     Retry
                   </Button>
                 }
@@ -346,7 +421,7 @@ export function RoleForm({
 
 function applyServerValidationErrors(
   issues: unknown,
-  setError: ReturnType<typeof useForm<RoleFormValues>>["setError"]
+  setError: ReturnType<typeof useForm<RoleFormValues>>["setError"],
 ) {
   if (!Array.isArray(issues)) return;
 
@@ -354,7 +429,10 @@ function applyServerValidationErrors(
     if (!issue || typeof issue !== "object") return;
     const candidate = issue as { path?: unknown[]; message?: unknown };
     const firstPath = candidate.path?.[0];
-    const message = typeof candidate.message === "string" ? candidate.message : "Invalid value.";
+    const message =
+      typeof candidate.message === "string"
+        ? candidate.message
+        : "Invalid value.";
     const fieldName =
       firstPath === "name"
         ? "label"
@@ -362,18 +440,22 @@ function applyServerValidationErrors(
           firstPath === "description" ||
           firstPath === "isActive" ||
           firstPath === "permissions"
-        ? firstPath
-        : undefined;
+          ? firstPath
+          : undefined;
 
     if (!fieldName) return;
-    setError(fieldName as Path<RoleFormValues>, { type: "server", message }, { shouldFocus: true });
+    setError(
+      fieldName as Path<RoleFormValues>,
+      { type: "server", message },
+      { shouldFocus: true },
+    );
   });
 }
 
 function PermissionMatrix({
   actorPermissions,
   disabled,
-  items
+  items,
 }: {
   actorPermissions: Set<PermissionCode>;
   disabled: boolean;
@@ -392,7 +474,8 @@ function PermissionMatrix({
     [...items]
       .sort((a, b) => a.displayOrder - b.displayOrder)
       .forEach((item) => {
-        const parent = groups.get(item.parentGroup) ?? new Map<string, typeof items>();
+        const parent =
+          groups.get(item.parentGroup) ?? new Map<string, typeof items>();
         const current = parent.get(item.grouping) ?? [];
         current.push(item);
         parent.set(item.grouping, current);
@@ -436,7 +519,7 @@ function PermissionMatrix({
 function PermissionRow({
   actorPermissions,
   disabled,
-  resource
+  resource,
 }: {
   actorPermissions: Set<PermissionCode>;
   disabled: boolean;
@@ -452,7 +535,7 @@ function PermissionRow({
   const selected = new Set(permissions);
   const resourceCodes = new Set(resource.codes);
   const selectableActions = permissionActionOrder.filter((action) =>
-    resourceCodes.has(`${resource.resource}.${action}` as PermissionCode)
+    resourceCodes.has(`${resource.resource}.${action}` as PermissionCode),
   );
   const viewCode = `${resource.resource}.view` as PermissionCode;
   const canGrantView = actorPermissions.has(viewCode);
@@ -460,26 +543,32 @@ function PermissionRow({
     const action = code.split(".")[1];
     return actorPermissions.has(code) && (action === "view" || canGrantView);
   });
-  const { checked: allSelected, indeterminate: isIndeterminate } = resourcePermissionState(
-    permissions,
-    grantableCodes
-  );
+  const { checked: allSelected, indeterminate: isIndeterminate } =
+    resourcePermissionState(permissions, grantableCodes);
 
   const setPermissions = (next: Set<PermissionCode>) => {
     setValue("permissions", [...next].sort() as PermissionCode[], {
       shouldDirty: true,
       shouldTouch: true,
-      shouldValidate: true
+      shouldValidate: true,
     });
   };
 
   const toggleCode = (code: PermissionCode, checked: boolean) => {
-    setPermissions(new Set(togglePermissionCode(permissions, resource, code, checked)));
+    setPermissions(
+      new Set(togglePermissionCode(permissions, resource, code, checked)),
+    );
   };
 
   const toggleAll = (event: CheckboxChangeEvent) => {
     setPermissions(
-      new Set(toggleAllResourcePermissions(permissions, grantableCodes, event.target.checked))
+      new Set(
+        toggleAllResourcePermissions(
+          permissions,
+          grantableCodes,
+          event.target.checked,
+        ),
+      ),
     );
   };
 

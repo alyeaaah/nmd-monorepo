@@ -1,13 +1,19 @@
+import { Button } from "@repo/ui/button";
 import { useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Spin, Typography, message } from "antd";
+import { Alert, Spin, Typography, message } from "antd";
 import { useRef } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
 import {
   refreshAfterStaffMutation,
   staffKeys,
   useStaffDetail,
-  useUpdateStaff
+  useUpdateStaff,
 } from "../../hooks/staff";
 import { StaffForm } from "./StaffForm";
 import { staffListReturnPath } from "./staffNavigation";
@@ -22,13 +28,20 @@ export function StaffEditPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const staff = useStaffDetail(id);
-  const updateStaff = useUpdateStaff(id ?? "00000000-0000-0000-0000-000000000000");
+  const updateStaff = useUpdateStaff(
+    id ?? "00000000-0000-0000-0000-000000000000",
+  );
   const isSubmittingRef = useRef(false);
   const apiError = staff.error ? toDashboardApiError(staff.error) : null;
   const goBack = () => navigate(returnPath);
 
   if (!id) {
-    return <StaffNotFoundState message="The staff URL is missing an id." returnPath={returnPath} />;
+    return (
+      <StaffNotFoundState
+        message="The staff URL is missing an id."
+        returnPath={returnPath}
+      />
+    );
   }
 
   if (staff.isLoading) {
@@ -41,7 +54,10 @@ export function StaffEditPage() {
 
   if (apiError?.kind === "notFound") {
     return (
-      <StaffNotFoundState message="The requested staff member was not found." returnPath={returnPath} />
+      <StaffNotFoundState
+        message="The requested staff member was not found."
+        returnPath={returnPath}
+      />
     );
   }
 
@@ -57,7 +73,10 @@ export function StaffEditPage() {
 
   if (!staff.data) {
     return (
-      <StaffNotFoundState message="The requested staff member was not found." returnPath={returnPath} />
+      <StaffNotFoundState
+        message="The requested staff member was not found."
+        returnPath={returnPath}
+      />
     );
   }
 
@@ -68,11 +87,15 @@ export function StaffEditPage() {
     isSubmittingRef.current = true;
 
     try {
-      const response = await updateStaff.mutateAsync(toUpdateStaffRequest(values));
+      const response = await updateStaff.mutateAsync(
+        toUpdateStaffRequest(values),
+      );
       queryClient.setQueryData(staffKeys.detail(id), response);
       message.success(`${response.data.name} updated.`);
       void refreshAfterStaffMutation(queryClient, { staffId: id }).catch(() => {
-        message.warning("Staff updated. Refresh if the changes are not visible yet.");
+        message.warning(
+          "Staff updated. Refresh if the changes are not visible yet.",
+        );
       });
       goBack();
     } catch (error) {
@@ -106,12 +129,30 @@ export function StaffEditPage() {
   );
 }
 
-function StaffNotFoundState({ message, returnPath }: { message: string; returnPath: string }) {
+function StaffNotFoundState({
+  message,
+  returnPath,
+}: {
+  message: string;
+  returnPath: string;
+}) {
   return (
     <div className="grid gap-4">
-      <Alert type="warning" showIcon message="Staff not found" description={message} />
+      <Alert
+        type="warning"
+        showIcon
+        message="Staff not found"
+        description={message}
+      />
       <Link to={returnPath}>
-        <Button>Back to CMS Staff</Button>
+        <Button
+          variant="outline"
+          size="lg"
+          shape="round"
+          className="font-sans !font-bold text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+        >
+          Back to CMS Staff
+        </Button>
       </Link>
     </div>
   );

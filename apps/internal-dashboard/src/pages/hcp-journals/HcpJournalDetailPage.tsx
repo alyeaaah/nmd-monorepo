@@ -75,7 +75,7 @@ function DetailCard({
 }) {
   return (
     <section className="rounded-xl border border-navy-100 bg-surface p-5 md:p-6">
-      <h2 className="mb-4 mt-0 border-b border-navy-100 pb-3 font-display text-body-md font-bold text-gray-darkCharcoal">
+      <h2 className="mb-4 mt-0 border-b border-navy-100 pb-3 !font-bold text-body-md text-gray-darkCharcoal">
         {title}
       </h2>
       {children}
@@ -111,7 +111,7 @@ export function HcpJournalDetailPage() {
     return (
       <div className="grid gap-4">
         <Link to={returnPath} className="text-body-sm text-navy-500">
-          Back to Journal Library
+          Back to Journal Libraryss
         </Link>
         <Alert
           type={apiError?.kind === "notFound" || !validId ? "warning" : "error"}
@@ -148,8 +148,8 @@ export function HcpJournalDetailPage() {
             <span className="inline-flex rounded bg-brand-100 px-3 py-1 text-overline uppercase text-brand-500">
               {data.category?.name ?? "Clinical"}
             </span>
-            <h1 className="mb-4 mt-4 font-display text-heading-5 text-gray-darkCharcoal md:text-heading-4">
-              {data.title}
+            <h1 className="mb-4 mt-4 !font-bold text-heading-5 text-gray-darkCharcoal md:text-heading-4">
+              {data.title}s
             </h1>
             <a
               href={data.sourceUrl}
@@ -174,7 +174,7 @@ export function HcpJournalDetailPage() {
             </div>
           )}
           <section className="rounded-lg border border-navy-200 bg-navy-100 p-5 text-navy-500">
-            <h2 className="mb-3 mt-0 font-display text-body-md font-bold">
+            <h2 className="mb-3 mt-0 !font-bold text-body-md">
               Evidence Highlight &amp; Summary
             </h2>
             <RichContent value={data.evidenceSummary} tone="navy" />
@@ -198,7 +198,7 @@ export function HcpJournalDetailPage() {
           </DetailCard>
         </main>
         <aside className="min-w-0 self-start rounded-xl border border-navy-100 bg-surface p-5 lg:sticky lg:top-24 lg:col-span-3">
-          <h2 className="mb-4 mt-0 border-b border-navy-100 pb-3 font-display text-body-md font-bold text-navy-500">
+          <h2 className="mb-4 mt-0 border-b border-navy-100 pb-3 !font-bold text-body-md text-navy-500">
             Document Specifications
           </h2>
           <dl className="m-0 grid gap-4">

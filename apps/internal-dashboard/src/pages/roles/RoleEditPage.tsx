@@ -1,13 +1,19 @@
+import { Button } from "@repo/ui/button";
 import { useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Spin, Typography, message } from "antd";
+import { Alert, Spin, Typography, message } from "antd";
 import { useRef } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
 import {
   refreshAfterRoleMutation,
   rolesKeys,
   useRoleDetail,
-  useUpdateRole
+  useUpdateRole,
 } from "../../hooks/roles";
 import { RoleForm } from "./RoleForm";
 import { toUpdateRoleRequest, type RoleFormValues } from "./roleFormSchema";
@@ -22,13 +28,20 @@ export function RoleEditPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const role = useRoleDetail(id);
-  const updateRole = useUpdateRole(id ?? "00000000-0000-0000-0000-000000000000");
+  const updateRole = useUpdateRole(
+    id ?? "00000000-0000-0000-0000-000000000000",
+  );
   const isSubmittingRef = useRef(false);
   const apiError = role.error ? toDashboardApiError(role.error) : null;
   const navigateBack = () => navigate(returnPath);
 
   if (!id) {
-    return <RoleNotFoundState message="The role URL is missing an id." returnPath={returnPath} />;
+    return (
+      <RoleNotFoundState
+        message="The role URL is missing an id."
+        returnPath={returnPath}
+      />
+    );
   }
 
   if (role.isLoading) {
@@ -40,17 +53,31 @@ export function RoleEditPage() {
   }
 
   if (apiError?.kind === "notFound") {
-    return <RoleNotFoundState message="The requested role was not found." returnPath={returnPath} />;
+    return (
+      <RoleNotFoundState
+        message="The requested role was not found."
+        returnPath={returnPath}
+      />
+    );
   }
 
   if (role.isError) {
     return (
-      <Alert type="error" showIcon message={apiError?.message ?? "Unable to load this role."} />
+      <Alert
+        type="error"
+        showIcon
+        message={apiError?.message ?? "Unable to load this role."}
+      />
     );
   }
 
   if (!role.data) {
-    return <RoleNotFoundState message="The requested role was not found." returnPath={returnPath} />;
+    return (
+      <RoleNotFoundState
+        message="The requested role was not found."
+        returnPath={returnPath}
+      />
+    );
   }
 
   const roleData = role.data.data;
@@ -60,11 +87,15 @@ export function RoleEditPage() {
     isSubmittingRef.current = true;
 
     try {
-      const response = await updateRole.mutateAsync(toUpdateRoleRequest(values));
+      const response = await updateRole.mutateAsync(
+        toUpdateRoleRequest(values),
+      );
       queryClient.setQueryData(rolesKeys.detail(id), response);
       message.success(`${response.data.label} updated.`);
       void refreshAfterRoleMutation(queryClient, { roleId: id }).catch(() => {
-          message.warning("Role updated. Refresh if permission changes are not visible yet.");
+        message.warning(
+          "Role updated. Refresh if permission changes are not visible yet.",
+        );
       });
       navigateBack();
     } catch (error) {
@@ -113,12 +144,30 @@ export function RoleEditPage() {
   );
 }
 
-function RoleNotFoundState({ message, returnPath }: { message: string; returnPath: string }) {
+function RoleNotFoundState({
+  message,
+  returnPath,
+}: {
+  message: string;
+  returnPath: string;
+}) {
   return (
     <div className="grid gap-4">
-      <Alert type="warning" showIcon message="Role not found" description={message} />
+      <Alert
+        type="warning"
+        showIcon
+        message="Role not found"
+        description={message}
+      />
       <Link to={returnPath}>
-        <Button>Back to Role Management</Button>
+        <Button
+          variant="outline"
+          size="lg"
+          shape="round"
+          className="font-sans !font-bold text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+        >
+          Back to Role Management
+        </Button>
       </Link>
     </div>
   );

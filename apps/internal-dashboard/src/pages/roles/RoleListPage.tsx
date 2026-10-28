@@ -1,15 +1,15 @@
+import { useConfirm } from "../../components/confirm/ConfirmProvider";
+import { Button } from "@repo/ui/button";
 import { DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
 import {
   Alert,
-  Button,
   Card,
   Input,
-  Modal,
   Select,
   Space,
   Tag,
   Typography,
-  message
+  message,
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { useQueryClient } from "@tanstack/react-query";
@@ -19,11 +19,17 @@ import type { RoleDto, RoleListQuery } from "@repo/shared-schema/v1/roles";
 import { ResponsiveTable } from "../../components/ResponsiveTable";
 import { useAuthSession } from "../../hooks/useAuth";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
-import { refreshAfterRoleMutation, useDeleteRole, useRoleList } from "../../hooks/roles";
+import {
+  refreshAfterRoleMutation,
+  useDeleteRole,
+  useRoleList,
+} from "../../hooks/roles";
 
 const { Paragraph, Title } = Typography;
 
-function roleListQueryFromSearch(searchParams: URLSearchParams): Partial<RoleListQuery> {
+function roleListQueryFromSearch(
+  searchParams: URLSearchParams,
+): Partial<RoleListQuery> {
   const page = Number(searchParams.get("page") ?? "1");
   const pageSize = Number(searchParams.get("pageSize") ?? "10");
   const status = searchParams.get("isActive");
@@ -33,13 +39,17 @@ function roleListQueryFromSearch(searchParams: URLSearchParams): Partial<RoleLis
     page: Number.isFinite(page) && page > 0 ? page : 1,
     pageSize: Number.isFinite(pageSize) && pageSize > 0 ? pageSize : 10,
     ...(q ? { q } : {}),
-    ...(status === "true" ? { isActive: true } : status === "false" ? { isActive: false } : {})
+    ...(status === "true"
+      ? { isActive: true }
+      : status === "false"
+        ? { isActive: false }
+        : {}),
   };
 }
 
 function updateSearchParams(
   searchParams: URLSearchParams,
-  changes: Record<string, string | undefined>
+  changes: Record<string, string | undefined>,
 ) {
   const next = new URLSearchParams(searchParams);
   Object.entries(changes).forEach(([key, value]) => {
@@ -55,29 +65,45 @@ function updateSearchParams(
 function RoleActions({
   onDeleted,
   role,
-  returnTo
+  returnTo,
 }: {
   onDeleted: (role: RoleDto) => Promise<void>;
   role: RoleDto;
   returnTo: string;
 }) {
+  const confirm = useConfirm();
   const { can } = useAuthSession();
   const deleteRole = useDeleteRole(role.id);
   const isDeletingRef = useRef(false);
   const canEdit = can("roles.update") && !role.isSystem;
-  console.log("-->", can("roles.update"), "isSystem:", role.isSystem, "canEdit:", can("roles.update") && !role.isSystem);
-  console.log("canEdit ->", canEdit, "can('roles.update'):", can("roles.update"), "role.isSystem:", role.isSystem);
+  console.log(
+    "-->",
+    can("roles.update"),
+    "isSystem:",
+    role.isSystem,
+    "canEdit:",
+    can("roles.update") && !role.isSystem,
+  );
+  console.log(
+    "canEdit ->",
+    canEdit,
+    "can('roles.update'):",
+    can("roles.update"),
+    "role.isSystem:",
+    role.isSystem,
+  );
   const canDelete = can("roles.delete");
 
   const handleDelete = () => {
     if (!canDelete || role.isSystem || isDeletingRef.current) return;
 
-    Modal.confirm({
+    void confirm({
+      intent: "delete",
       title: `Delete ${role.label}?`,
-      content: "Only unassigned custom roles can be deleted. This action cannot be undone.",
-      okText: "Delete",
-      okButtonProps: { danger: true },
-      onOk: async () => {
+      description:
+        "Only unassigned custom roles can be deleted. This action cannot be undone.",
+      confirmText: "Delete",
+      onConfirm: async () => {
         try {
           isDeletingRef.current = true;
           await deleteRole.mutateAsync(undefined);
@@ -88,7 +114,7 @@ function RoleActions({
         } finally {
           isDeletingRef.current = false;
         }
-      }
+      },
     });
   };
 
@@ -99,18 +125,26 @@ function RoleActions({
           to={`/roles/${role.id}/edit?returnTo=${encodeURIComponent(returnTo)}`}
           aria-label={`Edit ${role.label}`}
         >
-          <Button icon={<EditOutlined />} size="small" type="primary">
+          <Button
+            variant="primary"
+            size="sm"
+            shape="round"
+            className="font-sans !font-semibold text-body-sm !px-4 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+            icon={<EditOutlined />}
+          >
             Edit
           </Button>
         </Link>
       ) : null}
       {canDelete ? (
         <Button
-          danger
+          variant="danger"
+          size="sm"
+          shape="circle"
+          className="font-sans !font-semibold text-body-sm disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
           icon={<DeleteOutlined />}
           disabled={role.isSystem || isDeletingRef.current}
           loading={deleteRole.isLoading}
-          size="small"
           onClick={handleDelete}
           aria-label={`Delete ${role.label}`}
         />
@@ -125,7 +159,10 @@ export function RoleListPage() {
   const { can } = useAuthSession();
   const queryClient = useQueryClient();
   const returnTo = `${location.pathname}${location.search}`;
-  const query = useMemo(() => roleListQueryFromSearch(searchParams), [searchParams]);
+  const query = useMemo(
+    () => roleListQueryFromSearch(searchParams),
+    [searchParams],
+  );
   const [searchValue, setSearchValue] = useState(query.q ?? "");
   const roles = useRoleList(query);
   const apiError = roles.error ? toDashboardApiError(roles.error) : null;
@@ -145,8 +182,8 @@ export function RoleListPage() {
       setSearchParams(
         updateSearchParams(searchParams, {
           q: nextSearch || undefined,
-          page: "1"
-        })
+          page: "1",
+        }),
       );
     }, 300);
 
@@ -157,8 +194,8 @@ export function RoleListPage() {
     setSearchParams(
       updateSearchParams(searchParams, {
         isActive: value === "all" ? undefined : value,
-        page: "1"
-      })
+        page: "1",
+      }),
     );
   };
 
@@ -169,19 +206,25 @@ export function RoleListPage() {
   const handleRoleDeleted = async (role: RoleDto) => {
     const currentPage = query.page ?? 1;
     const currentRows = roles.data?.data ?? [];
-    const shouldMoveToPreviousPage = currentRows.length === 1 && currentPage > 1;
+    const shouldMoveToPreviousPage =
+      currentRows.length === 1 && currentPage > 1;
 
     if (shouldMoveToPreviousPage) {
       setSearchParams(
         updateSearchParams(searchParams, {
-          page: String(currentPage - 1)
-        })
+          page: String(currentPage - 1),
+        }),
       );
     }
 
     message.success(`${role.label} deleted.`);
-    await refreshAfterRoleMutation(queryClient, { roleId: role.id, removeDetail: true }).catch(() => {
-      message.warning("Role deleted. Refresh the list if the row is still visible.");
+    await refreshAfterRoleMutation(queryClient, {
+      roleId: role.id,
+      removeDetail: true,
+    }).catch(() => {
+      message.warning(
+        "Role deleted. Refresh the list if the row is still visible.",
+      );
     });
   };
 
@@ -195,30 +238,36 @@ export function RoleListPage() {
           <strong>{role.label}</strong>
           <span className="text-xs text-slate-500">{role.name}</span>
         </Space>
-      )
+      ),
     },
     {
       title: "Description",
       dataIndex: "description",
       key: "description",
-      render: (description) => description ?? "-"
+      render: (description) => description ?? "-",
     },
     {
       title: "Status",
       dataIndex: "isActive",
       key: "isActive",
       render: (isActive: boolean) => (
-        <Tag color={isActive ? "success" : "error"}>{isActive ? "Active" : "Inactive"}</Tag>
-      )
+        <Tag color={isActive ? "success" : "error"}>
+          {isActive ? "Active" : "Inactive"}
+        </Tag>
+      ),
     },
     {
       title: "Actions",
       key: "actions",
       width: 160,
       render: (_value, role) => (
-        <RoleActions onDeleted={handleRoleDeleted} role={role} returnTo={returnTo} />
-      )
-    }
+        <RoleActions
+          onDeleted={handleRoleDeleted}
+          role={role}
+          returnTo={returnTo}
+        />
+      ),
+    },
   ];
 
   const total = roles.data?.meta.total ?? 0;
@@ -256,14 +305,20 @@ export function RoleListPage() {
               options={[
                 { value: "all", label: "All Status" },
                 { value: "true", label: "Active" },
-                { value: "false", label: "Inactive" }
+                { value: "false", label: "Inactive" },
               ]}
               onChange={setStatusFilter}
             />
           </div>
           {can("roles.create") ? (
             <Link to={`/roles/create?returnTo=${encodeURIComponent(returnTo)}`}>
-              <Button type="primary" icon={<PlusOutlined />}>
+              <Button
+                variant="primary"
+                size="md"
+                shape="round"
+                className="font-sans !font-semibold text-body-md !px-4 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+                icon={<PlusOutlined />}
+              >
                 Add Role
               </Button>
             </Link>
@@ -271,7 +326,9 @@ export function RoleListPage() {
         </div>
 
         <div className="mb-3 text-sm text-slate-500">
-          {roles.isFetching && !isInitialLoading ? "Refreshing roles..." : `Showing ${rows.length} of ${total} roles`}
+          {roles.isFetching && !isInitialLoading
+            ? "Refreshing roles..."
+            : `Showing ${rows.length} of ${total} roles`}
         </div>
 
         {roles.isError ? (
@@ -281,7 +338,13 @@ export function RoleListPage() {
             showIcon
             message={apiError?.message ?? "Unable to load roles."}
             action={
-              <Button size="small" onClick={retry}>
+              <Button
+                variant="outline"
+                size="sm"
+                shape="round"
+                className="font-sans !font-semibold text-body-sm !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+                onClick={retry}
+              >
                 Retry
               </Button>
             }
@@ -289,7 +352,7 @@ export function RoleListPage() {
         ) : null}
 
         <ResponsiveTable
-          className="[&_.ant-table-thead>tr>th]:!font-display [&_.ant-table-thead>tr>th]:!text-[13px] [&_.ant-table-thead>tr>th]:!font-bold [&_.ant-table-tbody>tr>td]:!font-sans [&_.ant-table-tbody>tr>td]:!text-[14px] [&_.ant-table-tbody>tr>td]:!font-normal [&_.ant-table-tbody>tr>td_.ant-typography]:!font-sans [&_.ant-table-tbody>tr>td_.ant-typography]:!text-[14px] [&_.ant-table-tbody>tr>td_.ant-typography]:!font-normal"
+          className="[&_.ant-table-thead>tr>th]:!text-[13px] [&_.ant-table-thead>tr>th]:!font-semibold [&_.ant-table-tbody>tr>td]:!font-sans [&_.ant-table-tbody>tr>td]:!text-[14px] [&_.ant-table-tbody>tr>td]:!font-normal [&_.ant-table-tbody>tr>td_.ant-typography]:!font-sans [&_.ant-table-tbody>tr>td_.ant-typography]:!text-[14px] [&_.ant-table-tbody>tr>td_.ant-typography]:!font-normal"
           rowKey="id"
           columns={columns}
           dataSource={roles.isError ? [] : rows}
@@ -302,15 +365,17 @@ export function RoleListPage() {
             total,
             showSizeChanger: true,
             showTotal: (count, range) =>
-              count === 0 ? "No roles" : `${range[0]}-${range[1]} of ${count} roles`,
+              count === 0
+                ? "No roles"
+                : `${range[0]}-${range[1]} of ${count} roles`,
             onChange: (page, pageSize) => {
               setSearchParams(
                 updateSearchParams(searchParams, {
                   page: String(page),
-                  pageSize: String(pageSize)
-                })
+                  pageSize: String(pageSize),
+                }),
               );
-            }
+            },
           }}
         />
       </Card>

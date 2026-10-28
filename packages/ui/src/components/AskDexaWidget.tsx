@@ -2,14 +2,16 @@
 
 import { CloseOutlined } from "@ant-design/icons";
 import { useEffect, useId, useRef, useState } from "react";
+import { Button } from "./Button";
 
 export type AskDexaWidgetProps = {
   iconSrc: string;
-  /** Prefix for links (public-site origin); "" keeps them relative. */
+  faqUrl?: string;
+  /** Public-site origin for suggested links when used outside the public site. */
   baseUrl?: string;
 };
 
-const suggestions: { label: string; href: string }[] = [
+const suggestions = [
   { label: "How do I report a side effect?", href: "/safety/side-effect" },
   { label: "How do I report a product quality issue?", href: "/safety/quality-issue" },
   { label: "I have a question about a product", href: "/safety/medical-information" },
@@ -17,11 +19,8 @@ const suggestions: { label: string; href: string }[] = [
   { label: "How can I contact Dexa?", href: "/contact" },
 ];
 
-/**
- * "Ask Dexa" launcher + panel. Until the conversational assistant ships, the
- * panel routes visitors to the right channel through suggested questions.
- */
-export function AskDexaWidget({ iconSrc, baseUrl = "" }: AskDexaWidgetProps) {
+/** "Ask Dexa" launcher with an embedded FAQ or default suggested questions. */
+export function AskDexaWidget({ iconSrc, faqUrl, baseUrl = "" }: AskDexaWidgetProps) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -47,48 +46,57 @@ export function AskDexaWidget({ iconSrc, baseUrl = "" }: AskDexaWidgetProps) {
           id={panelId}
           role="dialog"
           aria-label="Dexa assistant"
-          className="fixed bottom-24 right-8 z-30 w-[340px] max-w-[calc(100vw-36px)] overflow-hidden rounded-2xl bg-white text-[#0d1b2f] shadow-[0_24px_60px_rgba(13,27,47,0.25)] max-[720px]:right-[18px]"
+          className="fixed bottom-24 right-8 z-30 w-[380px] max-w-[calc(100vw-36px)] overflow-hidden rounded-2xl bg-white text-gray-darkCharcoal shadow-2xl max-[720px]:right-[18px]"
         >
-          <div className="flex items-center justify-between bg-[#b92b26] px-5 py-4 text-white">
-            <strong className="font-[raleway] text-[16px]">Dexa assistant</strong>
-            <button
+          <div className="flex items-center justify-between bg-brand-500 px-5 py-4 text-white">
+            <strong className="font-display text-body-md font-semibold">Dexa assistant</strong>
+            <Button
               ref={closeRef}
               type="button"
               aria-label="Close Dexa assistant"
-              className="grid h-8 w-8 place-items-center rounded-full text-white hover:bg-white/15"
+              variant="ghost"
+              className="h-8 min-w-8 rounded-full p-0 !text-white hover:!bg-white/15"
               onClick={() => {
                 setOpen(false);
                 launcherRef.current?.focus();
               }}
             >
               <CloseOutlined />
-            </button>
+            </Button>
           </div>
-          <div className="grid gap-3 p-5">
-            <p className="m-0 text-[14px] text-[#425466]">
-              Hi! I&apos;m the Dexa assistant. How can I help you today?
-            </p>
-            <ul className="m-0 grid list-none gap-2 p-0">
-              {suggestions.map((suggestion) => (
-                <li key={suggestion.href}>
-                  <a
-                    className="block rounded-xl border border-[#e2e8f0] px-4 py-3 text-[13px] font-semibold text-[#b92b26] no-underline hover:bg-[#fff0f0]"
-                    href={`${baseUrl}${suggestion.href}`}
-                  >
-                    {suggestion.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-            <p className="m-0 text-[11px] text-[#8ba0b6]">
-              For a medical emergency, contact your doctor or local emergency services.
-            </p>
-          </div>
+          {faqUrl ? (
+            <iframe
+              src={faqUrl}
+              title="Ask Dexa FAQ"
+              className="block h-[min(560px,calc(100dvh-180px))] w-full border-0 bg-white"
+            />
+          ) : (
+            <div className="grid max-h-[calc(100dvh-180px)] gap-3 overflow-y-auto p-5">
+              <p className="m-0 text-body-sm text-gray-bodyText">
+                Hi! I&apos;m the Dexa assistant. How can I help you today?
+              </p>
+              <ul className="m-0 grid list-none gap-2 p-0">
+                {suggestions.map((suggestion) => (
+                  <li key={suggestion.href}>
+                    <a
+                      className="block rounded-xl border border-slate-200 px-4 py-3 text-body-sm font-semibold text-brand-500 no-underline hover:bg-brand-50"
+                      href={`${baseUrl}${suggestion.href}`}
+                    >
+                      {suggestion.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <p className="m-0 text-caption text-gray-captionGray">
+                For a medical emergency, contact your doctor or local emergency services.
+              </p>
+            </div>
+          )}
         </div>
       ) : null}
-      <button
+      <Button
         ref={launcherRef}
-        className="ds-btn ds-btn-md px-4 ds-btn-primary fixed bottom-6 right-8 z-20 shadow-[0_14px_34px_rgba(67,9,9,0.28)] max-[720px]:bottom-[18px] max-[720px]:right-[18px]"
+        className="!p-2 fixed bottom-6 right-8 z-20 shadow-[0_14px_34px_rgba(67,9,9,0.28)] max-[720px]:bottom-[18px] max-[720px]:right-[18px] !rounded-full"
         type="button"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
@@ -97,10 +105,10 @@ export function AskDexaWidget({ iconSrc, baseUrl = "" }: AskDexaWidgetProps) {
         <img
           src={iconSrc}
           alt=""
-          className="mr-2 inline-block h-6 w-6 rounded-full bg-white object-contain p-[2px]"
+          className="mr-1 inline-block h-6 w-6 rounded-full bg-white object-contain p-[2px]"
         />
         Ask Dexa
-      </button>
+      </Button>
     </>
   );
 }

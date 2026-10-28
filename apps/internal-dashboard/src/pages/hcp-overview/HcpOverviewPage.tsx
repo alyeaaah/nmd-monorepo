@@ -1,3 +1,4 @@
+import { Button } from "@repo/ui/button";
 import {
   ArrowRightOutlined,
   BookOutlined,
@@ -5,7 +6,7 @@ import {
   LoadingOutlined,
   SendOutlined,
 } from "@ant-design/icons";
-import { Alert, Button, Card, Form, Input, Skeleton, Typography, message } from "antd";
+import { Alert, Card, Form, Input, Skeleton, Typography, message } from "antd";
 import type React from "react";
 import { Link } from "react-router-dom";
 import type {
@@ -13,7 +14,10 @@ import type {
   HcpJournalListItemDto,
 } from "@repo/shared-schema/v1";
 import { useBookmarkList } from "../../hooks/bookmarks";
-import { useHcpJournalList, useRecentJournalReads } from "../../hooks/hcp-journals";
+import {
+  useHcpJournalList,
+  useRecentJournalReads,
+} from "../../hooks/hcp-journals";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
 import { useAuthSession } from "../../hooks/useAuth";
 import { useCreateHcpMedicalInquiry } from "../../hooks/hcp-medical-inquiries";
@@ -36,7 +40,7 @@ function EmptyOverviewCard({
 }) {
   return (
     <div className="grid min-h-[130px] content-center gap-2 rounded-lg bg-white px-6 py-5">
-      <Text className="text-[16px] font-bold text-[#123966]">{title}</Text>
+      <Text className="text-[16px] font-semibold text-[#123966]">{title}</Text>
       <Paragraph className="!mb-0 max-w-[320px] text-[13px] leading-5 text-slate-500">
         {description}
       </Paragraph>
@@ -52,7 +56,7 @@ function CompactJournalItem({ journal }: { journal: HcpJournalListItemDto }) {
       className="block rounded-md bg-[#f2f6fc] px-4 py-4 transition hover:bg-[#eaf1fb]"
     >
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        <span className="rounded bg-[#dcecfb] px-2 py-1 !text-overline font-bold text-[#123966]">
+        <span className="rounded bg-[#dcecfb] px-2 py-1 !text-overline font-semibold text-[#123966]">
           {categoryLabel(journal)}
         </span>
         <Text className="!text-caption text-slate-500">
@@ -83,7 +87,7 @@ export function BookmarkItem({ bookmark }: { bookmark: BookmarkDto }) {
         : null;
   const content = (
     <div className="rounded-md bg-[#f2f6fc] px-4 py-3">
-      <Text className="block text-[12px] font-bold text-[#123966]">
+      <Text className="block text-[12px] font-semibold text-[#123966]">
         {bookmark.title ?? `Saved ${label}`}
       </Text>
       <Text className="text-[11px] text-slate-500">{label}</Text>
@@ -95,15 +99,20 @@ export function BookmarkItem({ bookmark }: { bookmark: BookmarkDto }) {
 function OverviewPanel({
   title,
   children,
+  action,
 }: {
   title: string;
   children: React.ReactNode;
+  action?: React.ReactNode;
 }) {
   return (
     <Card className="!rounded-xl !border-[#d9e2ea] shadow-[0_10px_24px_rgba(15,23,42,0.03)]">
-      <Title level={4} className="!mb-4 !text-[16px] !text-[#123966]">
-        {title}
-      </Title>
+      <div className="mb-4 flex items-center justify-between">
+        <Title level={4} className="!mb-4 !text-[16px] !text-[#123966]">
+          {title}
+        </Title>
+        {action ? <div>{action}</div> : null}
+      </div>
       {children}
     </Card>
   );
@@ -113,7 +122,10 @@ function AskMedicalAffairsForm() {
   const [form] = Form.useForm<{ productName?: string; question: string }>();
   const inquiry = useCreateHcpMedicalInquiry();
 
-  const onFinish = async (values: { productName?: string; question: string }) => {
+  const onFinish = async (values: {
+    productName?: string;
+    question: string;
+  }) => {
     try {
       await inquiry.mutateAsync({
         productName: values.productName?.trim() || null,
@@ -127,11 +139,21 @@ function AskMedicalAffairsForm() {
   };
 
   return (
-    <Form form={form} layout="vertical" onFinish={onFinish} requiredMark={false}>
+    <Form
+      form={form}
+      layout="vertical"
+      onFinish={onFinish}
+      requiredMark={false}
+    >
       <Form.Item
         label="Product"
         name="productName"
-        rules={[{ max: 255, message: "Product name must be 255 characters or fewer." }]}
+        rules={[
+          {
+            max: 255,
+            message: "Product name must be 255 characters or fewer.",
+          },
+        ]}
       >
         <Input placeholder="Select e.g., Boska..." maxLength={255} />
       </Form.Item>
@@ -139,19 +161,28 @@ function AskMedicalAffairsForm() {
         label="Question"
         name="question"
         rules={[
-          { required: true, whitespace: true, message: "Please enter your question." },
+          {
+            required: true,
+            whitespace: true,
+            message: "Please enter your question.",
+          },
           { max: 5000, message: "Question must be 5000 characters or fewer." },
         ]}
       >
-        <Input.TextArea rows={4} placeholder="Type your clinical inquiry..." maxLength={5000} />
+        <Input.TextArea
+          rows={4}
+          placeholder="Type your clinical inquiry..."
+          maxLength={5000}
+        />
       </Form.Item>
       <Button
-        block
-        type="primary"
-        htmlType="submit"
+        variant="primary"
+        size="lg"
+        shape="round"
+        type="submit"
+        className="font-sans text-body-md !px-4 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 w-full !h-10 !rounded-full !bg-[#b72b27] !font-semibold"
         loading={inquiry.isLoading}
         icon={<SendOutlined />}
-        className="!h-10 !rounded-full !bg-[#b72b27] !font-bold"
       >
         Submit Inquiry
       </Button>
@@ -188,11 +219,11 @@ export function HcpOverviewPage() {
               Hi, {user?.name ?? "Dr. Adeyemi"}
             </Title>
             {contentUnlocked ? (
-              <span className="rounded-full border border-[#43c6a8] bg-[#ecfffa] px-4 py-2 text-[12px] font-bold text-[#35a98e]">
+              <span className="rounded-full border border-[#43c6a8] bg-[#ecfffa] px-4 py-2 text-[12px] font-semibold text-[#35a98e]">
                 Verified professional
               </span>
             ) : (
-              <span className="rounded-full border border-[#f0c36d] bg-[#fff8e8] px-4 py-2 text-[12px] font-bold text-[#a86b00]">
+              <span className="rounded-full border border-[#f0c36d] bg-[#fff8e8] px-4 py-2 text-[12px] font-semibold text-[#a86b00]">
                 {hcpVerificationStatus === "pending"
                   ? "Verification under review"
                   : hcpVerificationStatus === "rejected"
@@ -211,43 +242,46 @@ export function HcpOverviewPage() {
           <>
             <div className="grid gap-4 lg:grid-cols-2">
               <OverviewPanel title="Recently Read">
-            {recentReads.isLoading ? (
-              <Skeleton active paragraph={{ rows: 3 }} title={false} />
-            ) : recentRows.length > 0 ? (
-              <div className="grid max-h-[230px] gap-3 overflow-y-auto pr-1">
-                {recentRows.map((read) => (
-                  <Link key={read.journalId} to={`/hcp/journals/${read.journalId}`}>
-                    <div className="rounded-md bg-[#f2f6fc] px-4 py-3">
-                      <Text className="block text-[12px] font-bold text-[#123966]">
-                        {read.title}
-                      </Text>
-                      <Text className="text-[11px] text-slate-500">
-                        Read on{" "}
-                        {new Intl.DateTimeFormat("en-GB", {
-                          day: "numeric",
-                          month: "short",
-                          year: "numeric",
-                        }).format(new Date(read.readAt))}
-                      </Text>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <EmptyOverviewCard
-                title="No Reading History Yet"
-                description="Start exploring our library to find articles and educational materials."
-                action={
-                  <Link
-                    to="/hcp/journals"
-                    className="inline-flex items-center gap-2 text-[13px] font-bold text-[#b72b27]"
-                  >
-                    Browse The Library <ArrowRightOutlined />
-                  </Link>
-                }
-              />
-            )}
-          </OverviewPanel>
+                {recentReads.isLoading ? (
+                  <Skeleton active paragraph={{ rows: 3 }} title={false} />
+                ) : recentRows.length > 0 ? (
+                  <div className="grid max-h-[230px] gap-3 overflow-y-auto pr-1">
+                    {recentRows.map((read) => (
+                      <Link
+                        key={read.journalId}
+                        to={`/hcp/journals/${read.journalId}`}
+                      >
+                        <div className="rounded-md bg-[#f2f6fc] px-4 py-3">
+                          <Text className="block text-[12px] font-semibold text-[#123966]">
+                            {read.title}
+                          </Text>
+                          <Text className="text-[11px] text-slate-500">
+                            Read on{" "}
+                            {new Intl.DateTimeFormat("en-GB", {
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                            }).format(new Date(read.readAt))}
+                          </Text>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                ) : (
+                  <EmptyOverviewCard
+                    title="No Reading History Yet"
+                    description="Start exploring our library to find articles and educational materials."
+                    action={
+                      <Link
+                        to="/hcp/journals"
+                        className="inline-flex items-center gap-2 text-[13px] font-semibold text-[#b72b27]"
+                      >
+                        Browse The Library <ArrowRightOutlined />
+                      </Link>
+                    }
+                  />
+                )}
+              </OverviewPanel>
 
               <OverviewPanel title="Saved for Later">
                 {bookmarkError ? (
@@ -257,7 +291,10 @@ export function HcpOverviewPage() {
                     message={bookmarkError.message}
                     action={
                       <Button
-                        size="small"
+                        variant="outline"
+                        size="md"
+                        shape="round"
+                        className="font-sans !font-bold text-body-sm !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
                         onClick={() => void bookmarks.refetch()}
                       >
                         Retry
@@ -281,19 +318,21 @@ export function HcpOverviewPage() {
               </OverviewPanel>
             </div>
 
-            <OverviewPanel title="Latest Journals">
-              <div className="mb-4 flex justify-end">
+            <OverviewPanel
+              title="Latest Journals"
+              action={
                 <Link
                   to="/hcp/journals"
-                  className="inline-flex items-center gap-2 text-[13px] font-bold text-[#b72b27]"
+                  className="inline-flex items-center gap-2 text-[13px] font-semibold text-[#b72b27]"
                 >
                   View All
                   {latestJournals.data?.meta.total
                     ? ` (${latestJournals.data.meta.total})`
                     : ""}
-                  <ArrowRightOutlined />
+                  {/* <ArrowRightOutlined /> */}
                 </Link>
-              </div>
+              }
+            >
               {latestError ? (
                 <Alert
                   type="error"
@@ -301,7 +340,10 @@ export function HcpOverviewPage() {
                   message={latestError.message}
                   action={
                     <Button
-                      size="small"
+                      variant="outline"
+                      size="md"
+                      shape="round"
+                      className="font-sans !font-bold text-body-sm !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
                       onClick={() => void latestJournals.refetch()}
                     >
                       Retry

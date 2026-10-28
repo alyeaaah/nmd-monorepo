@@ -1,16 +1,28 @@
+import { Button } from "@repo/ui/button";
 import { useEffect } from "react";
-import { Routes, Route, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
+import {
+  Routes,
+  Route,
+  Navigate,
+  Outlet,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import { DashboardLayout } from "./layouts/DashboardLayout";
-import { Alert, Button, message, Spin } from "antd";
+import { Alert, message, Spin } from "antd";
 import { NotFoundPage } from "@repo/ui/not-found";
 import { useAuthSession } from "./hooks/useAuth";
 import type { PermissionCode } from "@repo/shared-schema/v1/permissions";
 import {
   dashboardChildRoutes,
   dashboardRoutes,
-  firstAccessibleDashboardPath
+  firstAccessibleDashboardPath,
 } from "./routes/dashboardRoutes";
-import { localDashboardReturnPath, publicLoginUrl, redirectToPublicLogin } from "./lib/authRedirect";
+import {
+  localDashboardReturnPath,
+  publicLoginUrl,
+  redirectToPublicLogin,
+} from "./lib/authRedirect";
 import { SessionHandoffPage } from "./pages/SessionHandoffPage";
 import { VerificationRequired } from "./components/VerificationRequired";
 
@@ -51,8 +63,13 @@ function PrivateRoute() {
   return <Outlet />;
 }
 
-function PermissionRoute({ permissions }: { permissions: readonly PermissionCode[] }) {
-  const { can, awaitsVerification, hcpVerificationStatus, isLoading, status } = useAuthSession();
+function PermissionRoute({
+  permissions,
+}: {
+  permissions: readonly PermissionCode[];
+}) {
+  const { can, awaitsVerification, hcpVerificationStatus, isLoading, status } =
+    useAuthSession();
 
   if (isLoading || status === "loading") {
     return (
@@ -105,7 +122,13 @@ function ForbiddenPage() {
         description="You are signed in, but this area is not available to your role."
       />
       {firstPath ? (
-        <Button type="primary" onClick={() => navigate(firstPath)}>
+        <Button
+          variant="primary"
+          size="lg"
+          shape="round"
+          className="font-sans !font-bold text-body-md !px-4 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+          onClick={() => navigate(firstPath)}
+        >
           Go to first available page
         </Button>
       ) : null}
@@ -129,7 +152,13 @@ function NoAccessPage() {
         message="No dashboard access"
         description="Your account is signed in, but no dashboard modules are available to your role."
       />
-      <Button type="primary" onClick={handleLogout}>
+      <Button
+        variant="primary"
+        size="lg"
+        shape="round"
+        className="font-sans !font-bold text-body-md !px-4 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+        onClick={handleLogout}
+      >
         Logout
       </Button>
     </div>
@@ -146,7 +175,13 @@ function DashboardNotFoundPage() {
       title="Dashboard page not found"
       description="The dashboard page you are looking for does not exist or has been moved."
       action={
-        <Button type="primary" onClick={() => navigate(firstPath ?? "/no-access")}>
+        <Button
+          variant="primary"
+          size="lg"
+          shape="round"
+          className="font-sans !font-bold text-body-md !px-4 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+          onClick={() => navigate(firstPath ?? "/no-access")}
+        >
           Back to dashboard
         </Button>
       }

@@ -1,4 +1,5 @@
-import { CloseOutlined, LoadingOutlined } from "@ant-design/icons";
+import { CloseOutlined } from "@ant-design/icons";
+import { Button } from "@repo/ui/button";
 import { Input, Modal } from "antd";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
@@ -43,7 +44,9 @@ export type ConfirmModalProps = ConfirmOptions & {
   loading?: boolean;
 };
 
-function reasonOptions(reason: ConfirmOptions["reason"]): ConfirmReasonOptions | null {
+function reasonOptions(
+  reason: ConfirmOptions["reason"],
+): ConfirmReasonOptions | null {
   if (!reason) return null;
   return reason === true ? {} : reason;
 }
@@ -76,7 +79,9 @@ export function ConfirmModal({
   const preset = confirmIntentPresets[intent];
   const reasonConfig = reasonOptions(reason);
   const reasonRequired = reasonConfig ? reasonConfig.required !== false : false;
-  const [reasonText, setReasonText] = useState(reasonConfig?.initialValue ?? "");
+  const [reasonText, setReasonText] = useState(
+    reasonConfig?.initialValue ?? "",
+  );
   const [reasonTouched, setReasonTouched] = useState(false);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -136,35 +141,53 @@ export function ConfirmModal({
         body: { padding: 0 },
       }}
       modalRender={(node) => (
-        <div role="alertdialog" aria-labelledby={titleId} aria-describedby={descriptionId}>
+        <div
+          role="alertdialog"
+          aria-labelledby={titleId}
+          aria-describedby={descriptionId}
+        >
           {node}
         </div>
       )}
     >
       <div className="flex items-center justify-between gap-3 bg-[#e6eef8] px-5 py-4">
-        <h3 id={titleId} className="m-0 font-display text-[15px] font-semibold leading-snug text-[#0d1b2f]">
+        <h3
+          id={titleId}
+          className="m-0 font-display text-[15px] font-semibold leading-snug text-[#0d1b2f]"
+        >
           {title ?? preset.title}
         </h3>
-        <button
+        <Button
+          variant="text"
+          size="sm"
+          shape="circle"
           type="button"
           aria-label="Close"
           disabled={loading}
           onClick={onCancel}
-          className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-[14px] text-[#0d1b2f] hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-40"
+          className="h-7 w-7 border-0 text-body-sm text-navy-900 disabled:opacity-40"
         >
           <CloseOutlined />
-        </button>
+        </Button>
       </div>
 
       <div className="border-y border-[#e5e9f0] px-5 py-4">
-        <div id={descriptionId} className="text-[13px] leading-relaxed text-[#6b7a8c]">
+        <div
+          id={descriptionId}
+          className="text-[13px] leading-relaxed text-[#6b7a8c]"
+        >
           {description ?? preset.description}
         </div>
         {reasonConfig ? (
           <div className="mt-4">
-            <label htmlFor={reasonId} className="mb-1 block text-[13px] font-medium text-[#0d1b2f]">
+            <label
+              htmlFor={reasonId}
+              className="mb-1 block text-[13px] font-medium text-[#0d1b2f]"
+            >
               {reasonConfig.label ?? "Reason"}
-              {reasonRequired ? <span className="text-[#b82a24]"> *</span> : null}
+              {reasonRequired ? (
+                <span className="text-[#b82a24]"> *</span>
+              ) : null}
             </label>
             <Input.TextArea
               id={reasonId}
@@ -187,33 +210,42 @@ export function ConfirmModal({
           </div>
         ) : null}
         {error ? (
-          <div role="alert" className="mt-3 rounded-md bg-[#fdecea] px-3 py-2 text-[12px] text-[#b82a24]">
+          <div
+            role="alert"
+            className="mt-3 rounded-md bg-[#fdecea] px-3 py-2 text-[12px] text-[#b82a24]"
+          >
             {error}
           </div>
         ) : null}
       </div>
 
       <div className="flex justify-end gap-2.5 px-5 py-3.5">
-        <button
+        <Button
+          variant="outline"
+          size="sm"
+          shape="round"
           type="button"
           onClick={onCancel}
           disabled={loading}
-          className="inline-flex h-8 min-w-[92px] cursor-pointer items-center justify-center rounded-full border border-[#b82a24] bg-white px-5 text-[12px] font-semibold text-[#b82a24] transition-colors hover:bg-[#fff0f0] disabled:cursor-not-allowed disabled:opacity-50"
+          className="h-8 min-w-[92px] border-brand-500 px-5 font-sans text-caption text-brand-500 hover:border-brand-600 hover:bg-brand-50 hover:text-brand-600"
         >
           {cancelText}
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="primary"
+          size="sm"
+          shape="round"
           type="button"
           autoFocus={!reasonConfig}
           aria-busy={loading}
+          loading={loading}
           data-danger={isDanger || undefined}
           disabled={loading || (reasonTouched && reasonMissing)}
           onClick={() => void handleConfirm()}
-          className="inline-flex h-8 min-w-[92px] cursor-pointer items-center justify-center gap-2 rounded-full border border-[#b82a24] bg-[#b82a24] px-5 text-[12px] font-semibold text-white transition-colors hover:border-[#9f221e] hover:bg-[#9f221e] disabled:cursor-not-allowed disabled:opacity-60"
+          className="h-8 min-w-[92px] gap-2 px-5 font-sans text-caption disabled:opacity-60"
         >
-          {loading ? <LoadingOutlined aria-hidden="true" /> : null}
           {confirmText ?? preset.confirmText}
-        </button>
+        </Button>
       </div>
     </Modal>
   );

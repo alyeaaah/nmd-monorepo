@@ -1,18 +1,11 @@
+import { Button } from "@repo/ui/button";
 import {
   ArrowLeftOutlined,
   DeleteOutlined,
   PlusOutlined,
 } from "@ant-design/icons";
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  Alert,
-  Button,
-  Form,
-  Input,
-  Select,
-  Space,
-  Typography,
-} from "antd";
+import { Alert, Form, Input, Select, Space, Typography } from "antd";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
 import type { JournalDto } from "@repo/shared-schema/v1";
 import { RichTextEditor } from "../../components/RichTextEditor";
@@ -110,7 +103,10 @@ export function JournalForm({
       <div className="flex min-h-[58px] flex-col items-stretch justify-between gap-4 rounded-2xl bg-white px-5 py-3 sm:flex-row sm:items-center">
         <div className="flex items-center gap-4">
           <Button
-            className="!h-9 !w-9 !rounded !border-0 !bg-[#b82a24] !text-white"
+            variant="outline"
+            size="lg"
+            shape="circle"
+            className="font-sans !font-bold text-body-md text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-9 !w-9 !rounded !border-0 !bg-[#b82a24] !text-white"
             icon={<ArrowLeftOutlined />}
             onClick={onBack}
           />
@@ -120,13 +116,19 @@ export function JournalForm({
         </div>
         <div className="grid gap-3 sm:flex sm:flex-wrap sm:justify-end">
           <Button
-            className="!h-9 !min-w-[110px] !rounded-full !border-[#b82a24] !font-semibold !text-[#b82a24]"
+            variant="outline"
+            size="lg"
+            shape="round"
+            className="font-sans text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-9 !min-w-[110px] !rounded-full !border-[#b82a24] !font-semibold !text-[#b82a24]"
             onClick={onCancel}
           >
             Cancel
           </Button>
           <Button
-            className="!h-9 !min-w-[120px] !rounded-full !border-[#06396b] !bg-[#06396b] !font-semibold !text-white disabled:!border-[#d7dde5] disabled:!bg-[#d7dde5]"
+            variant="outline"
+            size="lg"
+            shape="round"
+            className="font-sans text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-9 !min-w-[120px] !rounded-full !border-[#06396b] !bg-[#06396b] !font-semibold !text-white disabled:!border-[#d7dde5] disabled:!bg-[#d7dde5]"
             loading={isSubmitting}
             disabled={formDisabled}
             onClick={() => void submit("draft")}
@@ -134,7 +136,10 @@ export function JournalForm({
             Save As Draft
           </Button>
           <Button
-            className="!h-9 !min-w-[124px] !rounded-full !border-[#b82a24] !bg-[#b82a24] !font-semibold !text-white disabled:!border-[#d7dde5] disabled:!bg-[#d7dde5]"
+            variant="outline"
+            size="lg"
+            shape="round"
+            className="font-sans text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-9 !min-w-[124px] !rounded-full !border-[#b82a24] !bg-[#b82a24] !font-semibold !text-white disabled:!border-[#d7dde5] disabled:!bg-[#d7dde5]"
             loading={isPublishing}
             disabled={formDisabled || !formState.isValid}
             onClick={() => void submit("publish")}
@@ -248,12 +253,17 @@ export function JournalForm({
                     <Space className="mt-3 flex-wrap">
                       {attachments.map((attachment, index) => (
                         <Button
+                          variant="outline"
+                          size="md"
+                          shape="round"
+                          className="font-sans !font-bold text-body-sm !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
                           key={`${attachment.name}-${index}`}
-                          size="small"
                           onClick={() =>
                             setValue(
                               "attachments",
-                              attachments.filter((_, itemIndex) => itemIndex !== index),
+                              attachments.filter(
+                                (_, itemIndex) => itemIndex !== index,
+                              ),
                               { shouldDirty: true, shouldValidate: true },
                             )
                           }
@@ -334,9 +344,10 @@ export function JournalForm({
                         />
                         {keyPoints.fields.length > 1 ? (
                           <Button
-                            size="small"
-                            className="rounded-full aspect-square"
-                            danger
+                            variant="danger"
+                            size="md"
+                            shape="circle"
+                            className="font-sans !font-bold text-body-sm disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 rounded-full aspect-square"
                             icon={<DeleteOutlined />}
                             onClick={() => keyPoints.remove(index)}
                           />
@@ -349,8 +360,11 @@ export function JournalForm({
             </div>
             <div className="col-span-full">
               <Button
+                variant="outline"
+                size="lg"
+                shape="round"
+                className="font-sans text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !rounded-full !border-[#06396b] !bg-[#06396b] !font-semibold !text-white"
                 icon={<PlusOutlined />}
-                className="!rounded-full !border-[#06396b] !bg-[#06396b] !font-semibold !text-white"
                 onClick={() => keyPoints.append({ value: "" })}
               >
                 Add Key Point

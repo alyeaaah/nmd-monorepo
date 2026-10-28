@@ -32,7 +32,7 @@ export function DriftingEllipse() {
             { transform: `translate3d(${next.x}px, ${next.y}px, 0)` },
           ],
           {
-            duration: 2000 + Math.random() * 2000,
+            duration: 8000 + (Math.floor(Math.random() * 9) + 1) * 1000,
             easing: "ease-in-out",
             fill: "forwards",
           },

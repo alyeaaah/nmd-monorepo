@@ -22,6 +22,13 @@ const variantClasses = {
   outline:
     "border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50",
   ghost: "border-transparent bg-transparent text-slate-700 hover:bg-slate-100",
+  text: "border-transparent bg-transparent text-gray-darkCharcoal hover:bg-black/5",
+} as const;
+
+const shapeClasses = {
+  default: "rounded-md",
+  round: "rounded-full",
+  circle: "rounded-full aspect-square !px-0",
 } as const;
 
 export type ButtonProps = Omit<
@@ -33,6 +40,7 @@ export type ButtonProps = Omit<
   loading?: boolean;
   size?: keyof typeof sizeClasses;
   variant?: keyof typeof variantClasses;
+  shape?: keyof typeof shapeClasses;
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
@@ -43,6 +51,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       size = "md",
       type = "button",
       variant = "primary",
+      shape = "default",
       icon,
       loading = false,
       disabled,
@@ -51,7 +60,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     ref,
   ) {
     const classes = [
-      "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md border font-display font-semibold leading-none tracking-normal transition-colors disabled:pointer-events-none disabled:opacity-50",
+      "inline-flex shrink-0 cursor-pointer items-center justify-center border font-display font-semibold leading-none tracking-normal transition-colors disabled:pointer-events-none disabled:opacity-50",
+      shapeClasses[shape],
       sizeClasses[size],
       variantClasses[variant],
       className,

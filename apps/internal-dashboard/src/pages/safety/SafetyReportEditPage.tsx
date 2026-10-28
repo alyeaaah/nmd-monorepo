@@ -1,7 +1,7 @@
+import { Button } from "@repo/ui/button";
 import { ArrowLeftOutlined } from "@ant-design/icons";
 import {
   Alert,
-  Button,
   Card,
   Form,
   Input,
@@ -76,7 +76,15 @@ export function SafetyReportEditPage() {
         message={`Report ${reportCode(data.id)} is closed`}
         description="Closed reports are view only. Their details, admin notes and status history stay as recorded."
         action={
-          <Button onClick={() => navigate(backTo)}>Back</Button>
+          <Button
+            variant="outline"
+            size="lg"
+            shape="round"
+            className="font-sans !font-bold text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+            onClick={() => navigate(backTo)}
+          >
+            Back
+          </Button>
         }
       />
     );
@@ -172,15 +180,22 @@ export function SafetyReportEditPage() {
           </Form.Item>
           <div className="flex flex-wrap justify-between gap-3">
             <Button
+              variant="outline"
+              size="lg"
+              shape="round"
+              className="font-sans !font-bold text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
               icon={<ArrowLeftOutlined />}
               onClick={() => navigate(backTo)}
             >
               Back
             </Button>
             <Button
-              htmlType="submit"
+              variant="outline"
+              size="lg"
+              shape="round"
+              type="submit"
+              className="font-sans text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !rounded-full !border-[#b82a24] !bg-[#b82a24] !font-semibold !text-white"
               loading={updateReport.isLoading}
-              className="!rounded-full !border-[#b82a24] !bg-[#b82a24] !font-semibold !text-white"
             >
               Save Changes
             </Button>

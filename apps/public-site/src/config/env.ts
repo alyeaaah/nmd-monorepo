@@ -10,6 +10,8 @@ const envSchema = z.object({
     .default("true")
     .transform((value) => value === "true"),
   CAPTCHA_SITE_KEY: z.string().min(1),
+  FAQ_URL: z.string().url().optional(),
+  REVALIDATE_SECRET: z.string().min(1).optional(),
 });
 
 export const clientEnv = envSchema.parse({
@@ -21,4 +23,6 @@ export const clientEnv = envSchema.parse({
     process.env.NEXT_PUBLIC_CAPTCHA_ENABLED ?? process.env.CAPTCHA_ENABLED,
   CAPTCHA_SITE_KEY:
     process.env.NEXT_PUBLIC_CAPTCHA_SITE_KEY ?? process.env.CAPTCHA_SITE_KEY,
+  FAQ_URL: process.env.NEXT_PUBLIC_FAQ_URL || undefined,
+  REVALIDATE_SECRET: process.env.NEXT_PUBLIC_REVALIDATE_SECRET || process.env.REVALIDATE_SECRET,
 });

@@ -1,3 +1,4 @@
+import { Button } from "@repo/ui/button";
 import {
   ArrowLeftOutlined,
   DeleteOutlined,
@@ -6,7 +7,6 @@ import {
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   Alert,
-  Button,
   Form,
   Input,
   Progress,
@@ -299,7 +299,10 @@ export function NewsForm({
       <div className="flex min-h-[52px] flex-col items-stretch justify-between gap-4 rounded-xl bg-white px-5 py-3 sm:flex-row sm:items-center">
         <div className="flex min-w-0 items-center gap-4">
           <Button
-            className="!h-9 !w-9 !rounded !border-0 !bg-[#b82a24] !text-white"
+            variant="outline"
+            size="lg"
+            shape="circle"
+            className="font-sans !font-bold text-body-md text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-9 !w-9 !rounded !border-0 !bg-[#b82a24] !text-white"
             icon={<ArrowLeftOutlined />}
             onClick={() => confirmIfDirty(onBack)}
           />
@@ -318,13 +321,19 @@ export function NewsForm({
         </div>
         <div className="grid gap-3 sm:flex sm:flex-wrap sm:justify-end">
           <Button
-            className="!h-9 !min-w-[110px] !rounded-full !border-[#b82a24] !font-semibold !text-[#b82a24]"
+            variant="outline"
+            size="lg"
+            shape="round"
+            className="font-sans text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-9 !min-w-[110px] !rounded-full !border-[#b82a24] !font-semibold !text-[#b82a24]"
             onClick={() => confirmIfDirty(onCancel)}
           >
             Cancel
           </Button>
           <Button
-            className="!h-9 !min-w-[120px] !rounded-full !border-[#06396b] !bg-[#06396b] !font-semibold !text-white disabled:!border-[#d7dde5] disabled:!bg-[#d7dde5] disabled:!text-white"
+            variant="outline"
+            size="lg"
+            shape="round"
+            className="font-sans text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-9 !min-w-[120px] !rounded-full !border-[#06396b] !bg-[#06396b] !font-semibold !text-white disabled:!border-[#d7dde5] disabled:!bg-[#d7dde5] disabled:!text-white"
             loading={isSubmitting}
             disabled={saveDisabled}
             onClick={() => void submit("draft")}
@@ -332,7 +341,10 @@ export function NewsForm({
             Save As Draft
           </Button>
           <Button
-            className="!h-9 !min-w-[124px] !rounded-full !border-[#b82a24] !bg-[#b82a24] !font-semibold !text-white disabled:!border-[#d7dde5] disabled:!bg-[#d7dde5] disabled:!text-white"
+            variant="outline"
+            size="lg"
+            shape="round"
+            className="font-sans text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-9 !min-w-[124px] !rounded-full !border-[#b82a24] !bg-[#b82a24] !font-semibold !text-white disabled:!border-[#d7dde5] disabled:!bg-[#d7dde5] disabled:!text-white"
             loading={isPublishing}
             disabled={publishDisabled}
             onClick={() => void submit("publish")}
@@ -355,7 +367,10 @@ export function NewsForm({
             }
             action={
               <Button
-                size="small"
+                variant="outline"
+                size="md"
+                shape="round"
+                className="font-sans !font-bold text-body-sm !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
                 onClick={() => void categoryOptions.refetch()}
               >
                 Retry
@@ -378,7 +393,13 @@ export function NewsForm({
             message="Newer news data is available"
             description="Your unsaved changes were preserved."
             action={
-              <Button size="small" onClick={reloadLatestNews}>
+              <Button
+                variant="outline"
+                size="md"
+                shape="round"
+                className="font-sans !font-bold text-body-sm !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+                onClick={reloadLatestNews}
+              >
                 Reload
               </Button>
             }
@@ -413,8 +434,10 @@ export function NewsForm({
                         alt="News thumbnail"
                       />
                       <Button
-                        danger
-                        className="!absolute !right-3 !top-3 !h-10 !w-10 !rounded-xl !bg-white"
+                        variant="danger"
+                        size="lg"
+                        shape="circle"
+                        className="font-sans !font-bold text-body-md disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !absolute !right-3 !top-3 !h-10 !w-10 !rounded-xl !bg-white"
                         icon={<DeleteOutlined />}
                         disabled={formDisabled && !pendingUpload}
                         onClick={removeThumbnail}
@@ -432,7 +455,13 @@ export function NewsForm({
                               <Text type="danger">
                                 {pendingUpload.error?.message}
                               </Text>
-                              <Button size="small" onClick={retryUpload}>
+                              <Button
+                                variant="outline"
+                                size="md"
+                                shape="round"
+                                className="font-sans !font-bold text-body-sm !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+                                onClick={retryUpload}
+                              >
                                 Retry
                               </Button>
                             </Space>

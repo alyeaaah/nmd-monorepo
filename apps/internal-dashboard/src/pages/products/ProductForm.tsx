@@ -1,3 +1,4 @@
+import { Button } from "@repo/ui/button";
 import {
   ArrowLeftOutlined,
   DeleteOutlined,
@@ -6,7 +7,6 @@ import {
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   Alert,
-  Button,
   Form,
   Input,
   Progress,
@@ -384,7 +384,10 @@ export function ProductForm({
       <div className="flex min-h-[52px] flex-col items-stretch justify-between gap-4 rounded-xl bg-white px-5 py-3 sm:flex-row sm:items-center">
         <div className="flex min-w-0 items-center gap-4">
           <Button
-            className="!h-9 !w-9 !rounded !border-0 !bg-[#b82a24] !text-white"
+            variant="outline"
+            size="lg"
+            shape="circle"
+            className="font-sans !font-semibold text-body-md text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-9 !w-9 !rounded !border-0 !bg-[#b82a24] !text-white"
             icon={<ArrowLeftOutlined />}
             onClick={() => confirmIfDirty(onBack)}
           />
@@ -403,13 +406,19 @@ export function ProductForm({
         </div>
         <div className="grid gap-3 sm:flex sm:flex-wrap sm:justify-end">
           <Button
-            className="!h-9 !min-w-[110px] !rounded-full !border-[#b82a24] !font-semibold !text-[#b82a24]"
+            variant="outline"
+            size="md"
+            shape="round"
+            className="font-sans text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-9 !min-w-[110px] !rounded-full !border-[#b82a24] !font-semibold !text-[#b82a24]"
             onClick={() => confirmIfDirty(onCancel)}
           >
             Cancel
           </Button>
           <Button
-            className="!h-9 !min-w-[120px] !rounded-full !border-[#06396b] !bg-[#06396b] !font-semibold !text-white disabled:!border-[#d7dde5] disabled:!bg-[#d7dde5] disabled:!text-white"
+            variant="outline"
+            size="md"
+            shape="round"
+            className="font-sans text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-9 !min-w-[120px] !rounded-full !border-[#06396b] !bg-[#06396b] !font-semibold !text-white disabled:!border-[#d7dde5] disabled:!bg-[#d7dde5] disabled:!text-white"
             loading={isSubmitting}
             disabled={saveDisabled}
             onClick={() => void submit("draft")}
@@ -417,7 +426,10 @@ export function ProductForm({
             Save As Draft
           </Button>
           <Button
-            className="!h-9 !min-w-[124px] !rounded-full !border-[#b82a24] !bg-[#b82a24] !font-semibold !text-white disabled:!border-[#d7dde5] disabled:!bg-[#d7dde5] disabled:!text-white"
+            variant="outline"
+            size="md"
+            shape="round"
+            className="font-sans text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-9 !min-w-[124px] !rounded-full !border-[#b82a24] !bg-[#b82a24] !font-semibold !text-white disabled:!border-[#d7dde5] disabled:!bg-[#d7dde5] disabled:!text-white"
             loading={isPublishing}
             disabled={publishDisabled}
             onClick={() => void submit("publish")}
@@ -440,7 +452,10 @@ export function ProductForm({
             }
             action={
               <Button
-                size="small"
+                variant="outline"
+                size="md"
+                shape="round"
+                className="font-sans !font-semibold text-body-sm !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
                 onClick={() => void categoryOptions.refetch()}
               >
                 Retry
@@ -463,7 +478,13 @@ export function ProductForm({
             message="Newer product data is available"
             description="Your unsaved changes were preserved."
             action={
-              <Button size="small" onClick={reloadLatestProduct}>
+              <Button
+                variant="outline"
+                size="md"
+                shape="round"
+                className="font-sans !font-semibold text-body-sm !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+                onClick={reloadLatestProduct}
+              >
                 Reload
               </Button>
             }
@@ -589,7 +610,10 @@ export function ProductForm({
                           className="max-h-full max-w-full object-contain"
                         />
                         <Button
-                          className="!absolute !right-2 !top-2 !h-7 !w-7 !rounded-md !border-0 !bg-[#ffe4e2] !text-[#e23d3a]"
+                          variant="outline"
+                          size="sm"
+                          shape="circle"
+                          className="font-sans !font-semibold text-body-md text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !absolute !right-2 !top-2 !h-7 !w-7 !rounded-md !border-0 !bg-[#ffe4e2] !text-[#e23d3a]"
                           icon={<DeleteOutlined />}
                           aria-label={`Remove image ${index + 1}`}
                           disabled={formDisabled}
@@ -597,7 +621,10 @@ export function ProductForm({
                         />
                         {!image.isPrimary ? (
                           <Button
-                            className="!absolute !bottom-2 !left-2 !right-2 !h-6 !rounded-full !border-[#06396b] !px-2 !text-[11px] !font-semibold !text-[#06396b]"
+                            variant="outline"
+                            size="sm"
+                            shape="round"
+                            className="font-sans text-body-md px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !absolute !bottom-2 !left-2 !right-2 !h-6 !rounded-full !border-[#06396b] !px-2 !text-[11px] !font-semibold !text-[#06396b]"
                             disabled={formDisabled}
                             onClick={() => markPrimaryImage(index)}
                           >
@@ -627,14 +654,20 @@ export function ProductForm({
                         />
                       ) : (
                         <Button
-                          className="!absolute !bottom-2 !left-2 !right-2 !h-6 !rounded-full !border-[#06396b] !px-2 !text-[11px] !font-semibold !text-[#06396b]"
+                          variant="outline"
+                          size="sm"
+                          shape="round"
+                          className="font-sans text-body-md px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !absolute !bottom-2 !left-2 !right-2 !h-6 !rounded-full !border-[#06396b] !px-2 !text-[11px] !font-semibold !text-[#06396b]"
                           onClick={() => retryUpload(pending.id)}
                         >
                           Retry
                         </Button>
                       )}
                       <Button
-                        className="!absolute !right-2 !top-2 !h-7 !w-7 !rounded-md !border-0 !bg-[#ffe4e2] !text-[#e23d3a]"
+                        variant="outline"
+                        size="sm"
+                        shape="circle"
+                        className="font-sans !font-semibold text-body-md text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !absolute !right-2 !top-2 !h-7 !w-7 !rounded-md !border-0 !bg-[#ffe4e2] !text-[#e23d3a]"
                         icon={<DeleteOutlined />}
                         aria-label="Remove pending upload"
                         disabled={pending.status === "uploading"}
@@ -646,7 +679,9 @@ export function ProductForm({
                   <FileUploadDropzone
                     accept="image/png,image/jpeg"
                     multiple
-                    compact={Boolean(images.fields.length || pendingUploads.length)}
+                    compact={Boolean(
+                      images.fields.length || pendingUploads.length,
+                    )}
                     disabled={
                       formDisabled ||
                       isAnyImageUploading ||
@@ -776,7 +811,10 @@ export function ProductForm({
                   </Text>
                   {index > 0 ? (
                     <Button
-                      className="!h-8 !w-8 !rounded-md !border-0 !bg-[#ffe4e2] !text-[#e23d3a]"
+                      variant="outline"
+                      size="lg"
+                      shape="circle"
+                      className="font-sans !font-semibold text-body-md text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-8 !w-8 !rounded-md !border-0 !bg-[#ffe4e2] !text-[#e23d3a]"
                       icon={<DeleteOutlined />}
                       aria-label={`Remove dosage ${index + 1}`}
                       disabled={formDisabled}
@@ -832,7 +870,10 @@ export function ProductForm({
             ))}
             <div className="col-span-full flex items-center gap-3">
               <Button
-                className="!h-9 !rounded-full !border-[#06396b] !bg-[#06396b] !px-4 !text-xs !font-semibold !text-white"
+                variant="outline"
+                size="lg"
+                shape="round"
+                className="font-sans text-body-md px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-9 !rounded-full !border-[#06396b] !bg-[#06396b] !px-4 !text-xs !font-semibold !text-white"
                 icon={<PlusOutlined />}
                 disabled={formDisabled || dosages.fields.length >= MAX_DOSAGES}
                 onClick={() => dosages.append(emptyDosageCard())}
@@ -857,7 +898,10 @@ export function ProductForm({
                   </Text>
                   {index > 0 ? (
                     <Button
-                      className="!h-8 !w-8 !rounded-md !border-0 !bg-[#ffe4e2] !text-[#e23d3a]"
+                      variant="outline"
+                      size="lg"
+                      shape="circle"
+                      className="font-sans !font-semibold text-body-md text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-8 !w-8 !rounded-md !border-0 !bg-[#ffe4e2] !text-[#e23d3a]"
                       icon={<DeleteOutlined />}
                       aria-label={`Remove warning ${index + 1}`}
                       disabled={formDisabled}
@@ -946,7 +990,10 @@ export function ProductForm({
             ))}
             <div className="col-span-full flex items-center gap-3">
               <Button
-                className="!h-9 !rounded-full !border-[#06396b] !bg-[#06396b] !px-4 !text-xs !font-semibold !text-white"
+                variant="outline"
+                size="lg"
+                shape="round"
+                className="font-sans text-body-md px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-9 !rounded-full !border-[#06396b] !bg-[#06396b] !px-4 !text-xs !font-semibold !text-white"
                 icon={<PlusOutlined />}
                 disabled={
                   formDisabled || warnings.fields.length >= MAX_WARNINGS
@@ -958,7 +1005,6 @@ export function ProductForm({
               <Text className="text-xs text-[#7a8190]">Maximum 6 cards</Text>
             </div>
           </div>
-
         </Form>
 
         <Paragraph className="!mb-0 text-slate-500">
@@ -969,7 +1015,7 @@ export function ProductForm({
         </Paragraph>
         {!publishReadiness.ready ? (
           <Alert
-            type="info"
+            type="warning"
             showIcon
             message="Complete these fields to enable Save & Publish"
             description={

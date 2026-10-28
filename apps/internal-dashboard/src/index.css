@@ -72,7 +72,7 @@ flex: 0 1 !important;
 .dashboard-sidebar-menu .ant-menu-submenu-selected > .ant-menu-submenu-title {
   background: #fdecec !important;
   color: #b72b27 !important;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .dashboard-sidebar-menu .ant-menu-item-selected .ant-menu-item-icon,

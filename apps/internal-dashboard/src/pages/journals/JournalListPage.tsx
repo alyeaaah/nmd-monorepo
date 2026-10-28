@@ -1,10 +1,10 @@
+import { useConfirm } from "../../components/confirm/ConfirmProvider";
+import { Button } from "@repo/ui/button";
 import { DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
 import {
   Alert,
-  Button,
   Card,
   Input,
-  Modal,
   Select,
   Space,
   Tag,
@@ -48,7 +48,9 @@ export function JournalListPage() {
   const [searchValue, setSearchValue] = useState(query.q ?? "");
   const journalList = useJournalList(query);
   const categoryOptions = useJournalCategoryOptions(100);
-  const apiError = journalList.error ? toDashboardApiError(journalList.error) : null;
+  const apiError = journalList.error
+    ? toDashboardApiError(journalList.error)
+    : null;
   const categoryApiError = categoryOptions.error
     ? toDashboardApiError(categoryOptions.error)
     : null;
@@ -103,12 +105,12 @@ export function JournalListPage() {
 
   const categoryFilterOptions = [
     { value: "all", label: "All Categories" },
-    ...((categoryOptions.data?.data ?? []) as { id: string; name: string }[]).map(
-      (category) => ({
-        value: category.id,
-        label: category.name,
-      }),
-    ),
+    ...(
+      (categoryOptions.data?.data ?? []) as { id: string; name: string }[]
+    ).map((category) => ({
+      value: category.id,
+      label: category.name,
+    })),
   ];
 
   const columns: ColumnsType<JournalListItemDto> = [
@@ -128,7 +130,7 @@ export function JournalListPage() {
       render: (title: string) => (
         <Text
           strong
-          className="block whitespace-normal break-words text-[14px] leading-5 text-[#111827] [overflow-wrap:anywhere]"
+          className="block whitespace-normal break-words text-[14px] leading-5 text-[#111827] "
         >
           {title}
         </Text>
@@ -163,7 +165,10 @@ export function JournalListPage() {
       key: "publicationStatus",
       width: 140,
       render: (status: "DRAFT" | "PUBLISHED") => (
-        <Tag className="!rounded-full !px-4 !py-1" color={journalStatusColor(status)}>
+        <Tag
+          className="!rounded-full !px-4 !py-1"
+          color={journalStatusColor(status)}
+        >
           {status === "PUBLISHED" ? "Published" : "Draft"}
         </Tag>
       ),
@@ -228,8 +233,7 @@ export function JournalListPage() {
               onChange={(value: JournalStatusFilter) =>
                 setSearchParams(
                   updateSearchParams(searchParams, {
-                    publicationStatus:
-                      value === "all" ? undefined : value,
+                    publicationStatus: value === "all" ? undefined : value,
                     page: "1",
                   }),
                 )
@@ -237,10 +241,15 @@ export function JournalListPage() {
             />
           </div>
           {can("journals.create") ? (
-            <Link to={`/journals/create?returnTo=${encodeURIComponent(returnTo)}`}>
+            <Link
+              to={`/journals/create?returnTo=${encodeURIComponent(returnTo)}`}
+            >
               <Button
+                variant="outline"
+                size="md"
+                shape="round"
+                className="hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !rounded-full !border-[#b82a24] !bg-[#b82a24] !px-8 !font-semibold !text-white"
                 icon={<PlusOutlined />}
-                className="!h-12 !rounded-full !border-[#b82a24] !bg-[#b82a24] !px-8 !font-semibold !text-white"
               >
                 Add Data
               </Button>
@@ -291,6 +300,7 @@ function JournalActions({
   returnTo: string;
   onDeleted: (journal: JournalListItemDto) => Promise<void>;
 }) {
+  const confirm = useConfirm();
   const { can } = useAuthSession();
   const deleteJournal = useDeleteJournal(journal.id);
   const isDeletingRef = useRef(false);
@@ -300,13 +310,13 @@ function JournalActions({
   const handleDelete = () => {
     if (!canDelete || isDeletingRef.current) return;
 
-    Modal.confirm({
+    void confirm({
+      intent: "delete",
       title: `Delete ${journal.title}?`,
-      content:
+      description:
         "This removes the journal from the library. This action cannot be undone.",
-      okText: "Delete",
-      okButtonProps: { danger: true },
-      onOk: async () => {
+      confirmText: "Delete",
+      onConfirm: async () => {
         try {
           isDeletingRef.current = true;
           await deleteJournal.mutateAsync(undefined);
@@ -331,16 +341,24 @@ function JournalActions({
           )}`}
           aria-label={`Edit ${journal.title}`}
         >
-          <Button icon={<EditOutlined />} size="small" />
+          <Button
+            variant="outline"
+            size="md"
+            shape="circle"
+            className="font-sans !font-bold text-body-sm text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+            icon={<EditOutlined />}
+          />
         </Link>
       ) : null}
       {canDelete ? (
         <Button
-          danger
+          variant="danger"
+          size="md"
+          shape="circle"
+          className="font-sans !font-bold text-body-sm disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
           icon={<DeleteOutlined />}
           disabled={isDeletingRef.current}
           loading={deleteJournal.isLoading}
-          size="small"
           onClick={handleDelete}
           aria-label={`Delete ${journal.title}`}
         />

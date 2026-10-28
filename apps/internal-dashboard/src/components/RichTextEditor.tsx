@@ -1,3 +1,4 @@
+import { Button } from "@repo/ui/button";
 import {
   BoldOutlined,
   ItalicOutlined,
@@ -10,7 +11,6 @@ import {
   UnorderedListOutlined,
 } from "@ant-design/icons";
 import {
-  Button,
   Dropdown,
   Form,
   Input,
@@ -541,15 +541,17 @@ function RichTextEditorComponent(
           trigger={["click"]}
           disabled={disabled}
         >
-          <button
+          <Button
+            variant="text"
+            size="sm"
             type="button"
-            className="rich-text-editor-toolbar-button"
+            className="!h-7 !min-w-7 !w-7 !p-0 !rounded-md !border-0 !bg-slate-100 !text-slate-500 font-sans !text-caption !font-semibold hover:!bg-slate-200 hover:!text-slate-600 focus-visible:outline-none focus-visible:shadow-none disabled:!opacity-50"
             disabled={disabled}
             aria-label="Heading"
             title="Heading"
           >
             H
-          </button>
+          </Button>
         </Dropdown>
         <ToolbarButton
           label="Bold"
@@ -600,15 +602,17 @@ function RichTextEditorComponent(
           trigger={["click"]}
           disabled={disabled}
         >
-          <button
+          <Button
+            variant="text"
+            size="sm"
             type="button"
-            className="rich-text-editor-toolbar-button"
+            className="!h-7 !min-w-7 !w-7 !p-0 !rounded-md !border-0 !bg-slate-100 !text-slate-500 font-sans !text-caption !font-semibold hover:!bg-slate-200 hover:!text-slate-600 focus-visible:outline-none focus-visible:shadow-none disabled:!opacity-50"
             disabled={disabled}
             aria-label="Table"
             title="Table"
           >
             <TableOutlined />
-          </button>
+          </Button>
         </Dropdown>
       </div>
 
@@ -623,21 +627,46 @@ function RichTextEditorComponent(
         onBlur={() => onBlur?.()}
         className="rich-text-editor-content rounded-lg border border-[#d9e2ea] bg-white text-[12px] leading-6 text-[#1f2937] outline-none"
         style={
-          { ["--rte-min-height" as string]: `${minHeight}px` } as React.CSSProperties
+          {
+            ["--rte-min-height" as string]: `${minHeight}px`,
+          } as React.CSSProperties
         }
       />
 
       <Modal
         title="Insert hyperlink"
         open={linkModalOpen}
-        onOk={() => void submitLink()}
         onCancel={() => setLinkModalOpen(false)}
-        okText="Insert"
         destroyOnClose
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="outline"
+              size="lg"
+              shape="round"
+              className="!px-4 font-sans !font-bold text-body-md"
+              onClick={() => setLinkModalOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              size="lg"
+              shape="round"
+              className="!px-4 font-sans !font-bold text-body-md"
+              onClick={() => void submitLink()}
+            >
+              Insert
+            </Button>
+          </div>
+        }
       >
         <Form form={linkForm} layout="vertical" requiredMark={false}>
           <Form.Item name="label" label="Label">
-            <Input placeholder="Display text" onPressEnter={() => void submitLink()} />
+            <Input
+              placeholder="Display text"
+              onPressEnter={() => void submitLink()}
+            />
           </Form.Item>
           <Form.Item
             name="url"
@@ -670,17 +699,32 @@ function RichTextEditorComponent(
               />
               <div className="border-t border-[#d9e2ea] bg-white px-4 py-3">
                 {pendingImageUpload.status === "uploading" ? (
-                  <Progress percent={pendingImageUpload.progress} size="small" />
+                  <Progress
+                    percent={pendingImageUpload.progress}
+                    size="small"
+                  />
                 ) : (
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <Text type="danger" className="text-[12px]">
                       {pendingImageUpload.error?.message}
                     </Text>
                     <div className="flex gap-2">
-                      <Button size="small" onClick={retryImageUpload}>
+                      <Button
+                        variant="outline"
+                        size="md"
+                        shape="round"
+                        className="font-sans !font-bold text-body-sm !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+                        onClick={retryImageUpload}
+                      >
                         Retry
                       </Button>
-                      <Button size="small" onClick={clearPendingImageUpload}>
+                      <Button
+                        variant="outline"
+                        size="md"
+                        shape="round"
+                        className="font-sans !font-bold text-body-sm !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+                        onClick={clearPendingImageUpload}
+                      >
                         Remove
                       </Button>
                     </div>
@@ -704,10 +748,30 @@ function RichTextEditorComponent(
       <Modal
         title="Insert table"
         open={tableModalOpen}
-        onOk={() => void submitTable()}
         onCancel={() => setTableModalOpen(false)}
-        okText="Insert"
         destroyOnClose
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="outline"
+              size="lg"
+              shape="round"
+              className="!px-4 font-sans !font-bold text-body-md"
+              onClick={() => setTableModalOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              size="lg"
+              shape="round"
+              className="!px-4 font-sans !font-bold text-body-md"
+              onClick={() => void submitTable()}
+            >
+              Insert
+            </Button>
+          </div>
+        }
       >
         <Form
           form={tableForm}
@@ -751,9 +815,10 @@ function ToolbarButton({
   return (
     <Tooltip title={label}>
       <Button
-        type="text"
-        size="small"
-        className="rich-text-editor-toolbar-button"
+        variant="text"
+        size="md"
+        shape="circle"
+        className="!h-7 !min-w-7 !w-7 !p-0 !rounded-md !border-0 !bg-slate-100 !text-slate-500 font-sans !text-caption !font-semibold hover:!bg-slate-200 hover:!text-slate-600 focus-visible:outline-none focus-visible:shadow-none disabled:!opacity-50"
         icon={icon}
         disabled={disabled}
         onMouseDown={(event) => event.preventDefault()}
@@ -764,6 +829,7 @@ function ToolbarButton({
   );
 }
 
-export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
-  RichTextEditorComponent,
-);
+export const RichTextEditor = forwardRef<
+  RichTextEditorRef,
+  RichTextEditorProps
+>(RichTextEditorComponent);

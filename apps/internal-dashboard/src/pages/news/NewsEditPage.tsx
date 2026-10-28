@@ -1,5 +1,6 @@
+import { Button } from "@repo/ui/button";
 import { useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Spin, Typography, message } from "antd";
+import { Alert, Spin, Typography, message } from "antd";
 import { useRef } from "react";
 import {
   Link,
@@ -96,15 +97,15 @@ export function NewsEditPage() {
       const response =
         intent === "publish"
           ? await publishNews.mutateAsync(
-            toPublishNewsRequest(values, {
-              expectedUpdatedAt: newsData.updatedAt ?? undefined,
-            }),
-          )
+              toPublishNewsRequest(values, {
+                expectedUpdatedAt: newsData.updatedAt ?? undefined,
+              }),
+            )
           : await updateNews.mutateAsync(
-            toUpdateNewsRequest(values, {
-              expectedUpdatedAt: newsData.updatedAt ?? undefined,
-            }),
-          );
+              toUpdateNewsRequest(values, {
+                expectedUpdatedAt: newsData.updatedAt ?? undefined,
+              }),
+            );
       queryClient.setQueryData(newsKeys.detail(id), response);
       message.success(
         intent === "publish"
@@ -166,7 +167,14 @@ function NewsNotFoundState({
         description={message}
       />
       <Link to={returnPath}>
-        <Button>Back to News</Button>
+        <Button
+          variant="outline"
+          size="lg"
+          shape="round"
+          className="font-sans !font-bold text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+        >
+          Back to News
+        </Button>
       </Link>
     </div>
   );

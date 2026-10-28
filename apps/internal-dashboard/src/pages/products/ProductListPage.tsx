@@ -2,7 +2,6 @@ import { DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
 import {
   Alert,
   Avatar,
-  Button,
   Card,
   Input,
   Select,
@@ -43,6 +42,7 @@ import {
   type ProductTypeFilter,
 } from "./productListHelpers";
 import { imageResizerDimension } from "@repo/ui/utils/image";
+import { Button } from "@repo/ui";
 
 const { Paragraph, Text, Title } = Typography;
 
@@ -114,18 +114,18 @@ function ProductActions({
           to={`/products/${product.id}/edit?returnTo=${encodeURIComponent(returnTo)}`}
           aria-label={`Edit ${product.name}`}
         >
-          <Button icon={<EditOutlined />} size="small" type="primary">
+          <Button icon={<EditOutlined />} size="sm" variant="primary">
             Edit
           </Button>
         </Link>
       ) : null}
       {canDelete ? (
         <Button
-          danger
+          className="!p-2"
           icon={<DeleteOutlined />}
           disabled={isDeletingRef.current}
           loading={deleteProduct.isLoading}
-          size="small"
+          size="sm"
           onClick={handleDelete}
           aria-label={`Delete ${product.name}`}
         />
@@ -161,9 +161,9 @@ export function ProductListPage() {
   const typeFilterValue = productTypeFilterFromTypes(query.type);
   const hasFilters = Boolean(
     query.q ||
-      query.categoryId ||
-      query.publicationStatus ||
-      typeFilterValue !== "internal",
+    query.categoryId ||
+    query.publicationStatus ||
+    typeFilterValue !== "internal",
   );
 
   useEffect(() => {
@@ -336,8 +336,8 @@ export function ProductListPage() {
       </div>
 
       <Card>
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-3">
+        <div className="mb-4 flex flex-row items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-3 sm:w-9/12">
             <Input.Search
               allowClear
               className="w-[min(100%,320px)]"
@@ -382,7 +382,7 @@ export function ProductListPage() {
             <Link
               to={`/products/create?returnTo=${encodeURIComponent(returnTo)}`}
             >
-              <Button type="primary" icon={<PlusOutlined />}>
+              <Button className="!rounded-full" icon={<PlusOutlined />}>
                 Add Data
               </Button>
             </Link>
@@ -395,33 +395,37 @@ export function ProductListPage() {
             : `Showing ${rows.length} of ${total} products`}
         </div>
 
-        {productList.isError ? (
-          <Alert
-            className="mb-4"
-            type="error"
-            showIcon
-            message={apiError?.message ?? "Unable to load products."}
-            action={
-              <Button size="small" onClick={() => void productList.refetch()}>
-                Retry
-              </Button>
-            }
-          />
-        ) : null}
+        {
+          productList.isError ? (
+            <Alert
+              className="mb-4"
+              type="error"
+              showIcon
+              message={apiError?.message ?? "Unable to load products."}
+              action={
+                <Button size="md" shape="round" onClick={() => void productList.refetch()}>
+                  Retry
+                </Button>
+              }
+            />
+          ) : null
+        }
 
-        {categoryOptions.isError ? (
-          <Alert
-            className="mb-4"
-            type="warning"
-            showIcon
-            message={
-              categoryApiError?.message ?? "Unable to load category filters."
-            }
-          />
-        ) : null}
+        {
+          categoryOptions.isError ? (
+            <Alert
+              className="mb-4"
+              type="warning"
+              showIcon
+              message={
+                categoryApiError?.message ?? "Unable to load category filters."
+              }
+            />
+          ) : null
+        }
 
         <ResponsiveTable
-          className="[&_.ant-table-thead>tr>th]:!font-display [&_.ant-table-thead>tr>th]:!text-[13px] [&_.ant-table-thead>tr>th]:!font-bold [&_.ant-table-tbody>tr>td]:!font-sans [&_.ant-table-tbody>tr>td]:!text-[14px] [&_.ant-table-tbody>tr>td]:!font-normal [&_.ant-table-tbody>tr>td_.ant-typography]:!font-sans [&_.ant-table-tbody>tr>td_.ant-typography]:!text-[14px] [&_.ant-table-tbody>tr>td_.ant-typography]:!font-normal"
+          className="[&_.ant-table-thead>tr>th]:!font-semibold [&_.ant-table-thead>tr>th]:!text-[13px] [&_.ant-table-tbody>tr>td]:!font-sans [&_.ant-table-tbody>tr>td]:!text-[14px] [&_.ant-table-tbody>tr>td]:!font-normal [&_.ant-table-tbody>tr>td_.ant-typography]:!font-sans [&_.ant-table-tbody>tr>td_.ant-typography]:!text-[14px] [&_.ant-table-tbody>tr>td_.ant-typography]:!font-normal"
           rowKey="id"
           columns={columns}
           dataSource={productList.isError ? [] : rows}
@@ -447,7 +451,7 @@ export function ProductListPage() {
             },
           }}
         />
-      </Card>
-    </div>
+      </Card >
+    </div >
   );
 }

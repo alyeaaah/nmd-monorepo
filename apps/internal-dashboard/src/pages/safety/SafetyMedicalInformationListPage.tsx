@@ -1,5 +1,6 @@
+import { Button } from "@repo/ui/button";
 import { EyeOutlined } from "@ant-design/icons";
-import { Alert, Button, Card, Input, Select, Tag, Typography } from "antd";
+import { Alert, Card, Input, Select, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
@@ -121,7 +122,9 @@ export function SafetyMedicalInformationListPage() {
       dataIndex: "status",
       width: 160,
       render: (status: SafetyMedicalStatus) => (
-        <Tag color={medicalStatusColor(status)}>{medicalStatusLabel(status)}</Tag>
+        <Tag color={medicalStatusColor(status)}>
+          {medicalStatusLabel(status)}
+        </Tag>
       ),
     },
     {
@@ -142,7 +145,13 @@ export function SafetyMedicalInformationListPage() {
         <Link
           to={`/safety/medical-information/${report.id}?returnTo=${encodeURIComponent(returnTo)}`}
         >
-          <Button icon={<EyeOutlined />} size="small" />
+          <Button
+            variant="outline"
+            size="md"
+            shape="circle"
+            className="font-sans !font-bold text-body-sm text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+            icon={<EyeOutlined />}
+          />
         </Link>
       ),
     },
@@ -155,8 +164,8 @@ export function SafetyMedicalInformationListPage() {
           Request Medical Information
         </Title>
         <Paragraph className="!mb-0 text-slate-500">
-          Manage and review incoming medical information requests from healthcare
-          professionals, patients, and caregivers.
+          Manage and review incoming medical information requests from
+          healthcare professionals, patients, and caregivers.
         </Paragraph>
       </div>
 
@@ -168,7 +177,13 @@ export function SafetyMedicalInformationListPage() {
             className="!mb-4"
             message={apiError.message}
             action={
-              <Button size="small" onClick={() => void requestList.refetch()}>
+              <Button
+                variant="outline"
+                size="md"
+                shape="round"
+                className="font-sans !font-bold text-body-sm !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+                onClick={() => void requestList.refetch()}
+              >
                 Retry
               </Button>
             }

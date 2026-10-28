@@ -1,6 +1,7 @@
+import { Button } from "@repo/ui/button";
 import { useMemo, useState } from "react";
 import { LogoutOutlined } from "@ant-design/icons";
-import { Button, Menu, type MenuProps } from "antd";
+import { Menu, type MenuProps } from "antd";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuthSession } from "../hooks/useAuth";
 import { useHcpRequestCounter } from "../hooks/hcp-requests";
@@ -52,12 +53,18 @@ export function SideMenuNavbar({ onNavigate }: SideMenuNavbarProps = {}) {
 
   const visibleItems: MenuProps["items"] = isLoading
     ? []
-    : visibleDashboardSidebarSections((permission) => can(permission) || awaitsVerification(permission))
+    : visibleDashboardSidebarSections(
+        (permission) => can(permission) || awaitsVerification(permission),
+      )
         .map((section) => {
           const children = section.nodes.flatMap((node): MenuItem[] => {
             if (node.type === "leaf") {
               const route = routeByPath.get(node.path);
-              if (!route || !(can(route.permission) || awaitsVerification(route.permission))) return [];
+              if (
+                !route ||
+                !(can(route.permission) || awaitsVerification(route.permission))
+              )
+                return [];
               return [
                 {
                   key: route.path,
@@ -85,7 +92,14 @@ export function SideMenuNavbar({ onNavigate }: SideMenuNavbarProps = {}) {
             const visibleChildren = node.children.flatMap(
               (child): MenuItem[] => {
                 const route = routeByPath.get(child.path);
-                if (!route || !(can(route.permission) || awaitsVerification(route.permission))) return [];
+                if (
+                  !route ||
+                  !(
+                    can(route.permission) ||
+                    awaitsVerification(route.permission)
+                  )
+                )
+                  return [];
                 return [{ key: route.path, label: child.label ?? route.label }];
               },
             );
@@ -133,7 +147,10 @@ export function SideMenuNavbar({ onNavigate }: SideMenuNavbarProps = {}) {
         }}
       />
       <Button
-        className="dashboard-sidebar-logout"
+        variant="outline"
+        size="lg"
+        shape="round"
+        className="m-4 !h-8 rounded-full border-brand-400 px-4 font-sans !text-caption !font-bold text-brand-400 hover:border-brand-500 hover:text-brand-500 focus:border-brand-500 focus:text-brand-500"
         icon={<LogoutOutlined />}
         onClick={handleLogout}
       >

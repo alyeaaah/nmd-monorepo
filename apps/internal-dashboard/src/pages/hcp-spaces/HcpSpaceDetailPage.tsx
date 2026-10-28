@@ -94,12 +94,13 @@ export function HcpSpaceDetailPage() {
           size="sm"
           icon={<ArrowLeftOutlined />}
           aria-label="Back to spaces"
+          className="mt-1"
           onClick={() => navigate(returnTo)}
         />
         <div className="min-w-0">
           <Typography.Title
             level={2}
-            className="!mb-1 !font-display !text-heading-4 !text-navy-500"
+            className="!mb-1 !font-semibold !text-heading-4 !text-navy-500"
           >
             {space.name}
           </Typography.Title>
@@ -129,7 +130,7 @@ export function HcpSpaceDetailPage() {
           <span className="text-sm text-slate-600">Spaces:</span>
           <span
             aria-current="page"
-            className="inline-flex items-center gap-1 rounded-full bg-navy-500 px-4 py-2 text-sm font-semibold text-white"
+            className="inline-flex items-center gap-1 rounded-full bg-navy-500 px-4 py-2 text-sm !font-medium text-white"
           >
             <AppstoreOutlined />
             {space.name}
@@ -141,7 +142,7 @@ export function HcpSpaceDetailPage() {
               <Link
                 key={item.id}
                 to={`/hcp/spaces/${item.id}`}
-                className="rounded-full border border-navy-500 px-4 py-2 text-sm font-semibold text-navy-500 hover:bg-navy-50"
+                className="rounded-full border border-navy-500 px-4 py-2 text-sm font-medium text-navy-500 hover:bg-navy-50"
               >
                 {item.name}
               </Link>
@@ -188,7 +189,7 @@ export function HcpSpaceDetailPage() {
             />
           ) : (
             <div className="max-w-sm">
-              <SpaceAction space={space} onShowReason={() => {}} />
+              <SpaceAction space={space} onShowReason={() => { }} />
             </div>
           )}
         </section>

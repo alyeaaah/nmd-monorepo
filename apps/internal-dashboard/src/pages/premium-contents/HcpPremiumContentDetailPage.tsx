@@ -99,10 +99,10 @@ export function HcpPremiumContentDetailPage() {
       "Last Reviewed",
       data.lastReviewed
         ? new Intl.DateTimeFormat("en-GB", {
-            day: "numeric",
-            month: "short",
-            year: "numeric",
-          }).format(new Date(data.lastReviewed))
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+        }).format(new Date(data.lastReviewed))
         : "—",
     ],
   ];
@@ -129,13 +129,13 @@ export function HcpPremiumContentDetailPage() {
               <span className="inline-flex rounded bg-brand-100 px-3 py-1 text-overline uppercase text-brand-500">
                 {data.type === "VIDEO" ? "Premium Video" : "Product Monograph"}
               </span>
-              <h1 className="mb-0 mt-4 font-display text-heading-5 text-gray-darkCharcoal md:text-heading-4">
+              <h1 className="mb-0 mt-4 !font-bold text-heading-5 text-gray-darkCharcoal md:text-heading-4">
                 {data.title}
               </h1>
             </header>
             {data.shortDescription && (
               <section className="rounded-lg border border-navy-200 bg-navy-100 p-5 text-navy-500">
-                <h2 className="mb-3 mt-0 font-display text-body-md font-bold">
+                <h2 className="mb-3 mt-0 !font-bold text-body-md">
                   {data.type === "ARTICLE"
                     ? "Official Prescriber Highlights"
                     : "Content Highlights"}
@@ -155,7 +155,7 @@ export function HcpPremiumContentDetailPage() {
               />
             )}
             <section className="rounded-lg border border-slate-200 bg-surface p-5 md:p-6">
-              <h2 className="mb-4 mt-0 border-b border-slate-200 pb-3 font-display text-body-md font-bold text-gray-darkCharcoal">
+              <h2 className="mb-4 mt-0 border-b border-slate-200 pb-3 !font-bold text-body-md text-gray-darkCharcoal">
                 Information
               </h2>
               {data.content ? (
@@ -170,7 +170,7 @@ export function HcpPremiumContentDetailPage() {
             <section aria-labelledby="related-premium-heading">
               <h2
                 id="related-premium-heading"
-                className="mb-3 mt-0 font-display text-body-md font-bold text-navy-500"
+                className="mb-3 mt-0 !font-bold text-body-md text-navy-500"
               >
                 Related Premium Resources
               </h2>
@@ -207,7 +207,7 @@ export function HcpPremiumContentDetailPage() {
             className="min-w-0 self-start rounded-lg border border-slate-200 bg-surface p-5 lg:sticky lg:top-24 lg:col-span-3"
             aria-label="Content specifications"
           >
-            <h2 className="mb-4 mt-0 font-display text-body-lg font-bold text-navy-500">
+            <h2 className="mb-4 mt-0  text-body-lg !font-semibold text-navy-500">
               Specifications
             </h2>
             <dl className="m-0 grid gap-4">

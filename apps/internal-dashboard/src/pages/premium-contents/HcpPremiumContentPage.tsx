@@ -90,7 +90,7 @@ function FeaturedContent({
         />
         <div>
           <div className="mb-4 flex flex-wrap items-center gap-2 text-body-xs font-semibold text-navy-500">
-            <span className="rounded bg-brand-50 px-2 py-1 text-overline font-bold uppercase text-brand-500">
+            <span className="rounded bg-brand-50 px-2 py-1 text-overline !font-semibold uppercase text-brand-500">
               Featured
             </span>
             {metaItems(content).map((item) => (
@@ -100,7 +100,7 @@ function FeaturedContent({
           </div>
           <Title
             level={3}
-            className="!mb-3 !font-display !text-heading-5 !text-navy-500"
+            className="!mb-3 !font-bold !text-heading-5 !text-navy-500"
           >
             {content.title}
           </Title>
@@ -177,7 +177,7 @@ export function HcpPremiumContentPage() {
         <div>
           <Title
             level={2}
-            className="!mb-2 !font-display !text-heading-4 !text-navy-500"
+            className="!mb-2 !font-bold !text-heading-4 !text-navy-500"
           >
             Premium content
           </Title>

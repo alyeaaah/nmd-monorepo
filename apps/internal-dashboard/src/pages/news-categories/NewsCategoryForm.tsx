@@ -1,15 +1,7 @@
+import { Button } from "@repo/ui/button";
 import { ArrowLeftOutlined, SaveOutlined } from "@ant-design/icons";
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  Alert,
-  Button,
-  Card,
-  Form,
-  Input,
-  Space,
-  Switch,
-  Typography,
-} from "antd";
+import { Alert, Card, Form, Input, Space, Switch, Typography } from "antd";
 import { useEffect, useRef } from "react";
 import { Controller, useForm } from "react-hook-form";
 import type { NewsCategoryDto } from "@repo/shared-schema";
@@ -61,8 +53,7 @@ export function NewsCategoryForm({
   useEffect(() => {
     if (!initialCategory) return;
 
-    const categoryIdChanged =
-      hydratedCategoryId.current !== initialCategory.id;
+    const categoryIdChanged = hydratedCategoryId.current !== initialCategory.id;
     const categoryVersionChanged =
       hydratedCategoryVersion.current !== initialCategory.updatedAt;
 
@@ -114,6 +105,10 @@ export function NewsCategoryForm({
       title={
         <Space>
           <Button
+            variant="outline"
+            size="md"
+            shape="circle"
+            className="font-sans !font-semibold text-body-md text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
             icon={<ArrowLeftOutlined />}
             onClick={() => confirmIfDirty(onBack)}
           />
@@ -122,9 +117,20 @@ export function NewsCategoryForm({
       }
       extra={
         <Space>
-          <Button onClick={() => confirmIfDirty(onCancel)}>Cancel</Button>
           <Button
-            type="primary"
+            variant="outline"
+            size="md"
+            shape="round"
+            className="font-sans !font-semibold text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+            onClick={() => confirmIfDirty(onCancel)}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="primary"
+            size="md"
+            shape="round"
+            className="font-sans !font-semibold text-body-md !px-4 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
             icon={<SaveOutlined />}
             loading={isSubmitting}
             disabled={formDisabled}

@@ -1,6 +1,7 @@
+import { Button } from "@repo/ui/button";
 import { useEffect, useState } from "react";
 import { MenuOutlined } from "@ant-design/icons";
-import { Button, Drawer, Layout } from "antd";
+import { Drawer, Layout } from "antd";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { SiteFooter, TopNavbar } from "@repo/ui";
 import { ViteChatIconUrl, ViteIconLogo } from "@repo/ui/assets/icons-vite";
@@ -29,20 +30,37 @@ export function DashboardLayout() {
       <TopNavbar
         publicUrl={env.PUBLIC_URL}
         logo={
-          <Link to={env.PUBLIC_URL} style={{ display: "inline-flex", alignItems: "center" }} className="flex w-auto" aria-label="Dexa Nigeria home">
-            <ViteIconLogo className="!max-h-12 w-auto object-contain" height={"100%"} />
+          <Link
+            to={env.PUBLIC_URL}
+            style={{ display: "inline-flex", alignItems: "center" }}
+            className="flex w-auto"
+            aria-label="Dexa Nigeria home"
+          >
+            <ViteIconLogo
+              className="!max-h-12 w-auto object-contain"
+              height={"100%"}
+            />
           </Link>
         }
         activeKey={location.pathname}
-        renderLink={(item, children) => <Link to={item.url ?? item.href ?? item.key}>{children}</Link>}
-        user={user ? { name: user.name, avatarUrl: user.avatarUrl ?? undefined } : undefined}
+        renderLink={(item, children) => (
+          <Link to={item.url ?? item.href ?? item.key}>{children}</Link>
+        )}
+        user={
+          user
+            ? { name: user.name, avatarUrl: user.avatarUrl ?? undefined }
+            : undefined
+        }
         onSignIn={() => {
           window.location.href = publicLoginUrl();
         }}
         onPortalClick={() => {
           // DASHBOARD_URL may be a bare origin (single-origin deploy behind the
           // public site): always land on the app root under its /dashboard/ base.
-          window.location.href = new URL("/dashboard/", env.DASHBOARD_URL).toString();
+          window.location.href = new URL(
+            "/dashboard/",
+            env.DASHBOARD_URL,
+          ).toString();
         }}
       />
       <Layout>
@@ -52,6 +70,10 @@ export function DashboardLayout() {
         <Layout className="min-w-0">
           <div className="flex items-center border-b border-slate-200 bg-white px-4 py-3 lg:hidden">
             <Button
+              variant="outline"
+              size="lg"
+              shape="round"
+              className="font-sans !font-bold text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
               aria-label="Open dashboard navigation"
               icon={<MenuOutlined />}
               onClick={() => setMobileMenuOpen(true)}
@@ -74,7 +96,12 @@ export function DashboardLayout() {
       >
         <SideMenuNavbar onNavigate={() => setMobileMenuOpen(false)} />
       </Drawer>
-      <SiteFooter askDexaIconSrc={ViteChatIconUrl} baseUrl={new URL(env.PUBLIC_URL).origin} />
+      {user?.roles.includes("hcp_access") ? (
+        <SiteFooter
+          askDexaIconSrc={ViteChatIconUrl}
+          baseUrl={new URL(env.PUBLIC_URL).origin}
+        />
+      ) : null}
     </Layout>
   );
 }

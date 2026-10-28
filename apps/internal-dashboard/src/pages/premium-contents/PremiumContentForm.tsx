@@ -1,3 +1,4 @@
+import { Button } from "@repo/ui/button";
 import {
   ArrowLeftOutlined,
   DeleteOutlined,
@@ -7,7 +8,6 @@ import {
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   Alert,
-  Button,
   Form,
   Input,
   Progress,
@@ -104,7 +104,8 @@ export function PremiumContentForm({
   const isUploading = pendingUpload?.status === "uploading";
   const formDisabled = isSubmitting || isUploading;
   const publishReadiness = assessPremiumContentPublishReadiness(watchedValues);
-  const publishDisabled = formDisabled || isPublishing || !publishReadiness.ready;
+  const publishDisabled =
+    formDisabled || isPublishing || !publishReadiness.ready;
 
   useEffect(() => {
     pendingUploadRef.current = pendingUpload;
@@ -294,7 +295,10 @@ export function PremiumContentForm({
       <div className="flex min-h-[52px] flex-col items-stretch justify-between gap-4 rounded-xl bg-white px-5 py-3 sm:flex-row sm:items-center">
         <div className="flex min-w-0 items-center gap-4">
           <Button
-            className="!h-9 !w-9 !rounded !border-0 !bg-[#b82a24] !text-white"
+            variant="outline"
+            size="lg"
+            shape="circle"
+            className="font-sans !font-bold text-body-md text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-9 !w-9 !rounded !border-0 !bg-[#b82a24] !text-white"
             icon={<ArrowLeftOutlined />}
             onClick={() => confirmIfDirty(onBack)}
           />
@@ -313,13 +317,19 @@ export function PremiumContentForm({
         </div>
         <div className="grid gap-3 sm:flex sm:flex-wrap sm:justify-end">
           <Button
-            className="!h-9 !min-w-[110px] !rounded-full !border-[#b82a24] !font-semibold !text-[#b82a24]"
+            variant="outline"
+            size="lg"
+            shape="round"
+            className="font-sans text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-9 !min-w-[110px] !rounded-full !border-[#b82a24] !font-semibold !text-[#b82a24]"
             onClick={() => confirmIfDirty(onCancel)}
           >
             Cancel
           </Button>
           <Button
-            className="!h-9 !min-w-[120px] !rounded-full !border-[#06396b] !bg-[#06396b] !font-semibold !text-white disabled:!border-[#d7dde5] disabled:!bg-[#d7dde5] disabled:!text-white"
+            variant="outline"
+            size="lg"
+            shape="round"
+            className="font-sans text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-9 !min-w-[120px] !rounded-full !border-[#06396b] !bg-[#06396b] !font-semibold !text-white disabled:!border-[#d7dde5] disabled:!bg-[#d7dde5] disabled:!text-white"
             loading={isSubmitting}
             disabled={formDisabled}
             onClick={() => void submit("draft")}
@@ -327,7 +337,10 @@ export function PremiumContentForm({
             Save As Draft
           </Button>
           <Button
-            className="!h-9 !min-w-[124px] !rounded-full !border-[#b82a24] !bg-[#b82a24] !font-semibold !text-white disabled:!border-[#d7dde5] disabled:!bg-[#d7dde5] disabled:!text-white"
+            variant="outline"
+            size="lg"
+            shape="round"
+            className="font-sans text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-9 !min-w-[124px] !rounded-full !border-[#b82a24] !bg-[#b82a24] !font-semibold !text-white disabled:!border-[#d7dde5] disabled:!bg-[#d7dde5] disabled:!text-white"
             loading={isPublishing}
             disabled={publishDisabled}
             onClick={() => void submit("publish")}
@@ -348,7 +361,13 @@ export function PremiumContentForm({
             message="Newer premium content data is available"
             description="Your unsaved changes were preserved."
             action={
-              <Button size="small" onClick={reloadLatest}>
+              <Button
+                variant="outline"
+                size="md"
+                shape="round"
+                className="font-sans !font-bold text-body-sm !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+                onClick={reloadLatest}
+              >
                 Reload
               </Button>
             }
@@ -422,8 +441,10 @@ export function PremiumContentForm({
                         alt="Premium content thumbnail"
                       />
                       <Button
-                        danger
-                        className="!absolute !right-3 !top-3 !h-10 !w-10 !rounded-xl !bg-white"
+                        variant="danger"
+                        size="lg"
+                        shape="circle"
+                        className="font-sans !font-bold text-body-md disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !absolute !right-3 !top-3 !h-10 !w-10 !rounded-xl !bg-white"
                         icon={<DeleteOutlined />}
                         disabled={formDisabled && !pendingUpload}
                         onClick={removeThumbnail}
@@ -441,7 +462,13 @@ export function PremiumContentForm({
                               <Text type="danger">
                                 {pendingUpload.error?.message}
                               </Text>
-                              <Button size="small" onClick={retryUpload}>
+                              <Button
+                                variant="outline"
+                                size="md"
+                                shape="round"
+                                className="font-sans !font-bold text-body-sm !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+                                onClick={retryUpload}
+                              >
                                 Retry
                               </Button>
                             </Space>
@@ -531,7 +558,9 @@ export function PremiumContentForm({
                         {...field}
                         value={field.value ?? ""}
                         disabled={formDisabled}
-                        prefix={<VideoCameraOutlined className="text-[#c93531]" />}
+                        prefix={
+                          <VideoCameraOutlined className="text-[#c93531]" />
+                        }
                         placeholder="https://example.com/premium/video.mp4"
                       />
                     </Form.Item>

@@ -1,16 +1,20 @@
+import { Button } from "@repo/ui/button";
 import { ArrowLeftOutlined, SaveOutlined } from "@ant-design/icons";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Alert, Button, Card, Form, Input, Select, Space, Typography } from "antd";
+import { Alert, Card, Form, Input, Select, Space, Typography } from "antd";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Controller, type Path, useForm } from "react-hook-form";
-import type { StaffRoleOptionDto, StaffUserDto } from "@repo/shared-schema/v1/users";
+import type {
+  StaffRoleOptionDto,
+  StaffUserDto,
+} from "@repo/shared-schema/v1/users";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
 import { useStaffRoleOptions } from "../../hooks/staff";
 import {
   defaultStaffFormValues,
   staffFormSchema,
   valuesFromStaff,
-  type StaffFormValues
+  type StaffFormValues,
 } from "./staffFormSchema";
 
 type StaffFormProps = {
@@ -32,39 +36,50 @@ export function StaffForm({
   submitError,
   onBack,
   onCancel,
-  onSubmit
+  onSubmit,
 }: StaffFormProps) {
   const roleOptions = useStaffRoleOptions({
     pageSize: 100,
-    includeInactive: mode === "edit"
+    includeInactive: mode === "edit",
   });
   const form = useForm<StaffFormValues>({
     resolver: zodResolver(staffFormSchema),
     defaultValues: valuesFromStaff(initialStaff),
     mode: "onBlur",
-    shouldFocusError: true
+    shouldFocusError: true,
   });
   const { control, formState, handleSubmit, reset, setError } = form;
   const hydratedStaffId = useRef<string | null>(null);
   const hydratedStaffVersion = useRef<string | null>(null);
   const [newerDataAvailable, setNewerDataAvailable] = useState(false);
   const apiError = submitError ? toDashboardApiError(submitError) : null;
-  const roleApiError = roleOptions.error ? toDashboardApiError(roleOptions.error) : null;
+  const roleApiError = roleOptions.error
+    ? toDashboardApiError(roleOptions.error)
+    : null;
   const roleItems = roleOptions.data?.data ?? [];
-  const roleNames = useMemo(() => new Set(roleItems.map((role) => role.name)), [roleItems]);
+  const roleNames = useMemo(
+    () => new Set(roleItems.map((role) => role.name)),
+    [roleItems],
+  );
   const missingCurrentRoles =
     mode === "edit" && initialStaff && roleOptions.data
       ? initialStaff.roles.filter((role) => !roleNames.has(role))
       : [];
   const hasUnsafeRoleState = missingCurrentRoles.length > 0;
-  const saveDisabled = isSubmitting || roleOptions.isLoading || roleOptions.isError || hasUnsafeRoleState;
-  const formDisabled = isSubmitting || roleOptions.isLoading || hasUnsafeRoleState;
+  const saveDisabled =
+    isSubmitting ||
+    roleOptions.isLoading ||
+    roleOptions.isError ||
+    hasUnsafeRoleState;
+  const formDisabled =
+    isSubmitting || roleOptions.isLoading || hasUnsafeRoleState;
 
   useEffect(() => {
     if (!initialStaff) return;
 
     const staffIdChanged = hydratedStaffId.current !== initialStaff.id;
-    const staffVersionChanged = hydratedStaffVersion.current !== initialStaff.updatedAt;
+    const staffVersionChanged =
+      hydratedStaffVersion.current !== initialStaff.updatedAt;
 
     if (staffIdChanged) {
       reset(valuesFromStaff(initialStaff));
@@ -105,7 +120,10 @@ export function StaffForm({
   };
 
   const confirmIfDirty = (next: () => void) => {
-    if (!formState.isDirty || window.confirm("Discard unsaved staff changes?")) {
+    if (
+      !formState.isDirty ||
+      window.confirm("Discard unsaved staff changes?")
+    ) {
       next();
     }
   };
@@ -119,7 +137,11 @@ export function StaffForm({
         applyServerValidationErrors(mappedError.issues, setError);
       }
       if (mappedError.kind === "conflict") {
-        setError("email", { type: "server", message: mappedError.message }, { shouldFocus: true });
+        setError(
+          "email",
+          { type: "server", message: mappedError.message },
+          { shouldFocus: true },
+        );
       }
     }
   });
@@ -127,7 +149,7 @@ export function StaffForm({
   const options = roleItems.map((role) => ({
     value: role.name,
     label: role.isActive ? role.label : `${role.label} (Inactive)`,
-    disabled: !role.isActive && !initialStaff?.roles.includes(role.name)
+    disabled: !role.isActive && !initialStaff?.roles.includes(role.name),
   }));
 
   return (
@@ -135,15 +157,33 @@ export function StaffForm({
       className="[&_.ant-card-head-wrapper]:flex-wrap [&_.ant-card-head-wrapper]:gap-3 [&_.ant-card-extra]:ml-0"
       title={
         <Space>
-          <Button icon={<ArrowLeftOutlined />} onClick={() => confirmIfDirty(onBack)} />
+          <Button
+            variant="outline"
+            size="md"
+            shape="circle"
+            className="font-sans !font-semibold text-body-md text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+            icon={<ArrowLeftOutlined />}
+            onClick={() => confirmIfDirty(onBack)}
+          />
           <span>{title}</span>
         </Space>
       }
       extra={
         <Space>
-          <Button onClick={() => confirmIfDirty(onCancel)}>Cancel</Button>
           <Button
-            type="primary"
+            variant="outline"
+            size="md"
+            shape="round"
+            className="font-sans !font-semibold text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+            onClick={() => confirmIfDirty(onCancel)}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="primary"
+            size="md"
+            shape="round"
+            className="font-sans !font-semibold text-body-md !px-4 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
             icon={<SaveOutlined />}
             loading={isSubmitting}
             disabled={saveDisabled}
@@ -162,9 +202,17 @@ export function StaffForm({
           <Alert
             type="error"
             showIcon
-            message={roleApiError?.message ?? "Unable to load assignable roles."}
+            message={
+              roleApiError?.message ?? "Unable to load assignable roles."
+            }
             action={
-              <Button size="small" onClick={() => void roleOptions.refetch()}>
+              <Button
+                variant="outline"
+                size="md"
+                shape="round"
+                className="font-sans !font-semibold text-body-sm !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+                onClick={() => void roleOptions.refetch()}
+              >
                 Retry
               </Button>
             }
@@ -185,7 +233,13 @@ export function StaffForm({
             message="Newer staff data is available"
             description="Your unsaved changes were preserved."
             action={
-              <Button size="small" onClick={reloadLatestStaff}>
+              <Button
+                variant="outline"
+                size="md"
+                shape="round"
+                className="font-sans !font-semibold text-body-sm !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+                onClick={reloadLatestStaff}
+              >
                 Reload
               </Button>
             }
@@ -204,7 +258,11 @@ export function StaffForm({
                   validateStatus={fieldState.error ? "error" : undefined}
                   help={fieldState.error?.message}
                 >
-                  <Input {...field} placeholder="Input full name" disabled={formDisabled} />
+                  <Input
+                    {...field}
+                    placeholder="Input full name"
+                    disabled={formDisabled}
+                  />
                 </Form.Item>
               )}
             />
@@ -218,7 +276,11 @@ export function StaffForm({
                   validateStatus={fieldState.error ? "error" : undefined}
                   help={fieldState.error?.message}
                 >
-                  <Input {...field} placeholder="Input email" disabled={formDisabled} />
+                  <Input
+                    {...field}
+                    placeholder="Input email"
+                    disabled={formDisabled}
+                  />
                 </Form.Item>
               )}
             />
@@ -285,7 +347,7 @@ export function StaffForm({
                         // QA #40: Active is reached by accepting the invitation.
                         disabled: !initialStaff?.staffProfile.acceptedAt,
                       },
-                      { value: "Inactive", label: "Inactive" }
+                      { value: "Inactive", label: "Inactive" },
                     ]}
                   />
                 </Form.Item>
@@ -299,7 +361,12 @@ export function StaffForm({
                   <Select
                     {...field}
                     disabled
-                    options={[{ value: "role-based", label: "Follow selected role policy" }]}
+                    options={[
+                      {
+                        value: "role-based",
+                        label: "Follow selected role policy",
+                      },
+                    ]}
                   />
                 </Form.Item>
               )}
@@ -309,7 +376,11 @@ export function StaffForm({
               name="scopeType"
               render={({ field }) => (
                 <Form.Item label="Approved Scope">
-                  <Select {...field} disabled options={[{ value: "all", label: "All Space" }]} />
+                  <Select
+                    {...field}
+                    disabled
+                    options={[{ value: "all", label: "All Space" }]}
+                  />
                 </Form.Item>
               )}
             />
@@ -317,8 +388,9 @@ export function StaffForm({
         </Form>
 
         <Typography.Paragraph className="!mb-0 text-slate-500">
-          Waiting staff receive an onboarding invitation and cannot use dashboard access until they
-          accept it. Active staff have accepted access, while Inactive staff are disabled.
+          Waiting staff receive an onboarding invitation and cannot use
+          dashboard access until they accept it. Active staff have accepted
+          access, while Inactive staff are disabled.
         </Typography.Paragraph>
       </div>
     </Card>
@@ -327,7 +399,7 @@ export function StaffForm({
 
 function applyServerValidationErrors(
   issues: unknown,
-  setError: ReturnType<typeof useForm<StaffFormValues>>["setError"]
+  setError: ReturnType<typeof useForm<StaffFormValues>>["setError"],
 ) {
   if (!Array.isArray(issues)) return;
 
@@ -335,17 +407,24 @@ function applyServerValidationErrors(
     if (!issue || typeof issue !== "object") return;
     const candidate = issue as { path?: unknown[]; message?: unknown };
     const firstPath = candidate.path?.[0];
-    const message = typeof candidate.message === "string" ? candidate.message : "Invalid value.";
+    const message =
+      typeof candidate.message === "string"
+        ? candidate.message
+        : "Invalid value.";
     const fieldName =
       firstPath === "name" ||
-      firstPath === "email" ||
-      firstPath === "phone" ||
-      firstPath === "roles" ||
-      firstPath === "staffStatus"
+        firstPath === "email" ||
+        firstPath === "phone" ||
+        firstPath === "roles" ||
+        firstPath === "staffStatus"
         ? firstPath
         : undefined;
 
     if (!fieldName) return;
-    setError(fieldName as Path<StaffFormValues>, { type: "server", message }, { shouldFocus: true });
+    setError(
+      fieldName as Path<StaffFormValues>,
+      { type: "server", message },
+      { shouldFocus: true },
+    );
   });
 }

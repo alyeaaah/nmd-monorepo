@@ -53,6 +53,7 @@ import { PremiumContentCreatePage } from "../pages/premium-contents/PremiumConte
 import { PremiumContentEditPage } from "../pages/premium-contents/PremiumContentEditPage";
 import { HcpPremiumContentPage } from "../pages/premium-contents/HcpPremiumContentPage";
 import { HcpOverviewPage } from "../pages/hcp-overview/HcpOverviewPage";
+import { HcpDexanAiPage } from "../pages/hcp-dexan-ai/HcpDexanAiPage";
 import { HcpProfilePage } from "../pages/hcp-profile/HcpProfilePage";
 import { HcpJournalLibraryPage } from "../pages/hcp-journals/HcpJournalLibraryPage";
 import { HcpJournalDetailPage } from "../pages/hcp-journals/HcpJournalDetailPage";
@@ -178,10 +179,7 @@ export const dashboardRoutes = [
     permission: "ai_assistant.view",
     icon: <RobotOutlined />,
     group: "HCP Access",
-    element: blankPage(
-      "Dexan AI",
-      "AI-assisted medical affairs support for HCPs will appear here.",
-    ),
+    element: <HcpDexanAiPage />,
   },
   {
     path: "/hcp/profile",
