@@ -136,7 +136,7 @@ export function HomeHero({
       </section>
 
       <section aria-label="Company assurances" className="bg-white pt-10">
-        <LayoutWrapper className="grid grid-cols-4 gap-4 py-[34px] pb-[74px] max-lg:grid-cols-2 max-md:grid-cols-1">
+        <LayoutWrapper className="grid grid-cols-4 gap-8 md:gap-4 py-[34px] pb-[74px] max-lg:grid-cols-2 max-md:grid-cols-1">
           {infoCards.map((card) => (
             <InfoCard key={card.title} {...card} />
           ))}
