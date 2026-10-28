@@ -67,7 +67,7 @@ function CompactJournalItem({ journal }: { journal: HcpJournalListItemDto }) {
   );
 }
 
-function BookmarkItem({ bookmark }: { bookmark: BookmarkDto }) {
+export function BookmarkItem({ bookmark }: { bookmark: BookmarkDto }) {
   const label =
     bookmark.contentType === "JOURNAL"
       ? "Journal"

@@ -10,7 +10,51 @@ Authorization: Bearer <access-token>
 
 The `open` path requires authentication. The token must belong to a user with the effective `products.view` permission. Permissions follow the existing staff eligibility and active-role rules. Use the access token issued by the existing authentication flow; this endpoint does not define a separate API-key mechanism.
 
-The default local backend origin is `http://localhost:4000`. Replace it with the deployed API origin when integrating.
+The default local backend origin is `https://monorepo-boilerplate-sigma.vercel.app/`. Replace it with the deployed API origin when integrating.
+
+## Getting an access token
+
+The login endpoint issues the session token as an HttpOnly `dx_session` cookie containing a JWT. That JWT is the access token used throughout this document. Capture it from the response's `set-cookie` header.
+
+```sh
+TOKEN=$(curl --silent \
+  --url 'https://monorepo-boilerplate-sigma.vercel.app/api/v1/auth/login' \
+  --header 'content-type: application/json' \
+  --data-raw '{"email":"{{email}}","password":"{{password}}"}' \
+  --dump-header - \
+  --output /dev/null \
+  | sed -n 's/^[Ss]et-[Cc]ookie:[[:space:]]*dx_session=\([^;]*\).*/\1/p' \
+  | tr -d '\r')
+printf '%s\n' "$TOKEN"
+```
+
+The `set-cookie` header includes two cookies: `dx_session` (the JWT token) and `dx_signed_in` (a non-secret hint). Use the `dx_session` value as the bearer token:
+
+```sh
+curl 'https://monorepo-boilerplate-sigma.vercel.app/api/v1/open/products' \
+  --header 'Accept: application/json' \
+  --header "Authorization: Bearer $TOKEN"
+```
+
+Alternatively, keep the cookies in a jar so curl sends them automatically on subsequent requests:
+
+```sh
+curl --silent \
+  --url 'https://monorepo-boilerplate-sigma.vercel.app/api/v1/auth/login' \
+  --header 'content-type: application/json' \
+  --data-raw '{"email":"{{email}}","password":"{{password}}"}' \
+  --cookie-jar cookies.txt
+
+curl 'https://monorepo-boilerplate-sigma.vercel.app/api/v1/open/products' \
+  --header 'Accept: application/json' \
+  --cookie cookies.txt
+```
+
+Notes:
+
+- `dx_session` is HttpOnly and scoped to the API domain. curl does not run in a browser, so read it from the `set-cookie` header or reuse it from the cookie jar as shown above.
+- Set `{{email}}` / `{{password}}` to a staff account that holds the `products.view` permission.
+- The token is a JWT and expires according to the server's `JWT_EXPIRES_IN`; obtain a new one when requests start returning `401`.
 
 ## Query parameters
 
@@ -40,7 +84,7 @@ Results are ordered by `publishedAt` descending, then `createdAt` descending, th
 Default listing:
 
 ```sh
-curl 'http://localhost:4000/api/v1/open/products' \
+curl 'https://monorepo-boilerplate-sigma.vercel.app/api/v1/open/products' \
   --header 'Accept: application/json' \
   --header "Authorization: Bearer ${ACCESS_TOKEN}"
 ```
@@ -48,7 +92,7 @@ curl 'http://localhost:4000/api/v1/open/products' \
 Search within a category and request the second page:
 
 ```sh
-curl --get 'http://localhost:4000/api/v1/open/products' \
+curl --get 'https://monorepo-boilerplate-sigma.vercel.app/api/v1/open/products' \
   --header 'Accept: application/json' \
   --header "Authorization: Bearer ${ACCESS_TOKEN}" \
   --data-urlencode 'q=example tablet' \
@@ -173,6 +217,9 @@ Calculate page count as `Math.ceil(meta.total / meta.pageSize)`. There is no nex
 | `500`  | Unexpected server or database error.                                                                | `{ "error": "<error message>" }`                    |
 
 The `issues` array on a `400` response contains the Zod validation issue details, including the affected parameter path and validation message. An empty collection is a successful response, not a `404`.
+
+- For detail, see [`session.ts`](../apps/backend-api/src/modules/v1/auth/session.ts) — the `dx_session` cookie name, JWT signing, and bearer-token acceptance live here.
+- For the login endpoint shape, see [`auth.controller.ts`](../apps/backend-api/src/modules/v1/auth/auth.controller.ts) and [`auth.http`](../apps/backend-api/src/modules/v1/auth/auth.http).
 
 ## Source contracts
 

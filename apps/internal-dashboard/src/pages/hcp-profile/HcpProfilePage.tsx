@@ -1,5 +1,7 @@
 import {
+  ArrowRightOutlined,
   CheckCircleOutlined,
+  ClockCircleOutlined,
   InfoCircleOutlined,
   UserOutlined,
 } from "@ant-design/icons";
@@ -8,7 +10,6 @@ import {
   Button,
   Card,
   Checkbox,
-  Descriptions,
   Form,
   Input,
   Progress,
@@ -17,14 +18,18 @@ import {
   Typography,
   message,
 } from "antd";
+import type React from "react";
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { env } from "../../config/env";
 import type {
   HcpProfessionalTitle,
   HcpProfileDto,
   SubmitHcpProfileRequest,
 } from "@repo/shared-schema";
+import { useBookmarkList } from "../../hooks/bookmarks";
 import { useHcpProfile, useSubmitHcpProfile } from "../../hooks/hcp-profile";
+import { BookmarkItem } from "../hcp-overview/HcpOverviewPage";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
 
 const { Paragraph, Text, Title } = Typography;
@@ -96,12 +101,33 @@ function initialValues(profile: HcpProfileDto): HcpProfileFormValues {
   };
 }
 
+const cardClass =
+  "!rounded-xl !border-[#d9e2ea] shadow-[0_10px_24px_rgba(15,23,42,0.03)]";
+
+function formatLongDate(value: string | null | undefined) {
+  if (!value) return null;
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(new Date(value));
+}
+
+/** "Dr." is shown once a Doctor's professional access is verified. */
+function greetingName(profile: HcpProfileDto | null) {
+  const name = profile?.fullName?.trim() || "there";
+  const isVerifiedDoctor =
+    profile?.verificationStatus === "verified" &&
+    profile.professionalTitle === "Doctor";
+  return isVerifiedDoctor && !/^dr\.?\s/i.test(name) ? `Dr. ${name}` : name;
+}
+
 function ProfileHeader({ profile }: { profile: HcpProfileDto | null }) {
   return (
-    <Card className="!rounded-xl !border-[#d9e2ea] shadow-[0_10px_24px_rgba(15,23,42,0.03)]">
+    <Card className={cardClass}>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <Title level={2} className="!mb-0 !text-[24px] !text-[#123966]">
-          Hi, {profile?.fullName || "Adeyemi"}
+          <span aria-hidden="true">👋 </span>Hi, {greetingName(profile)}
         </Title>
         {profile?.verificationStatus === "verified" ? (
           <span className="inline-flex items-center gap-2 rounded-full border border-[#43c6a8] bg-[#ecfffa] px-4 py-2 text-[12px] font-bold text-[#2f9d84]">
@@ -113,86 +139,188 @@ function ProfileHeader({ profile }: { profile: HcpProfileDto | null }) {
   );
 }
 
-function VerifiedProfile({ profile }: { profile: HcpProfileDto }) {
+function DetailField({
+  label,
+  children,
+  className,
+}: {
+  label: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
   return (
-    <Card className="!rounded-xl !border-[#d9e2ea] shadow-[0_10px_24px_rgba(15,23,42,0.03)]">
-      <Title level={4} className="!mb-4 !text-[16px] !text-[#123966]">
-        Professional Profile
-      </Title>
-      <Alert
-        className="!mb-5"
-        type="success"
-        showIcon
-        message="Your professional access is verified."
-      />
-      <Descriptions
-        column={{ xs: 1, sm: 1, md: 1, lg: 2, xl: 2, xxl: 2 }}
-        layout="vertical"
-        bordered
-        size="middle"
-        styles={{
-          label: { fontWeight: 600, color: "#426083" },
-          content: { wordBreak: "break-word" },
-        }}
-      >
-        <Descriptions.Item label="Full name">
-          {profile.fullName}
-        </Descriptions.Item>
-        <Descriptions.Item label="Email">{profile.email}</Descriptions.Item>
-        <Descriptions.Item label="Professional Title">
-          {profile.professionalTitle}
-        </Descriptions.Item>
-        {profile.professionalTitle === "Doctor" ? (
-          <Descriptions.Item label="Specialist">
-            {profile.specialists.join(", ") || "-"}
-          </Descriptions.Item>
-        ) : null}
-        <Descriptions.Item label="HCP/License Number">
-          {profile.licenseNumber}
-        </Descriptions.Item>
-        <Descriptions.Item label="Phone Number">
-          {profile.phone ?? "-"}
-        </Descriptions.Item>
-        <Descriptions.Item label="Institution">
-          {profile.institution}
-        </Descriptions.Item>
-        <Descriptions.Item label="Country">{profile.country}</Descriptions.Item>
-        <Descriptions.Item label="Full Address" span={2}>
-          {profile.fullAddress ?? "-"}
-        </Descriptions.Item>
-      </Descriptions>
-    </Card>
+    <div className={`grid min-w-0 content-start gap-1 ${className ?? ""}`}>
+      <Text className="!text-[11px] !text-slate-500">{label}</Text>
+      <div className="break-words text-[14px] text-[#17304d]">{children}</div>
+    </div>
   );
 }
 
-function RequestUnderReview({
+/** Read-only submitted details, shared by the under-review and verified views. */
+function ProfileDetails({ profile }: { profile: HcpProfileDto }) {
+  return (
+    <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
+      <DetailField label="Full Name">{profile.fullName}</DetailField>
+      <DetailField label="Email">{profile.email}</DetailField>
+      <DetailField label="Professional Title">
+        {profile.professionalTitle ?? "-"}
+      </DetailField>
+      {profile.professionalTitle === "Doctor" ? (
+        <DetailField label="Specialist">
+          {profile.specialists.length ? (
+            <div className="flex flex-wrap gap-2">
+              {profile.specialists.map((specialist) => (
+                <span
+                  key={specialist}
+                  className="rounded border border-[#d9e2ea] px-2 py-0.5 text-[12px] text-[#17304d]"
+                >
+                  {specialist}
+                </span>
+              ))}
+            </div>
+          ) : (
+            "-"
+          )}
+        </DetailField>
+      ) : (
+        <div className="hidden sm:block" />
+      )}
+      <DetailField label="HCP/License Number">
+        {profile.licenseNumber ?? "-"}
+      </DetailField>
+      <DetailField label="Phone Number">{profile.phone ?? "-"}</DetailField>
+      <DetailField label="Institution">{profile.institution ?? "-"}</DetailField>
+      <DetailField label="Country">{profile.country ?? "-"}</DetailField>
+      <DetailField label="Full Address">{profile.fullAddress ?? "-"}</DetailField>
+      <DetailField label="CREATED ACCOUNT">
+        {formatLongDate(profile.createdAt) ?? "-"}
+      </DetailField>
+    </div>
+  );
+}
+
+function UnderReviewProfile({
   profile,
   onUpdate,
 }: {
   profile: HcpProfileDto;
   onUpdate: () => void;
 }) {
-  const submitted = profile.submittedAt
-    ? new Intl.DateTimeFormat("en-GB", {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-      }).format(new Date(profile.submittedAt))
-    : null;
+  const submitted = formatLongDate(profile.submittedAt);
   return (
-    <Card className="!rounded-xl !border-[#d9e2ea] shadow-[0_10px_24px_rgba(15,23,42,0.03)]">
-      <div role="status" className="grid justify-items-center gap-3 py-10 text-center">
-        <InfoCircleOutlined className="text-3xl text-[#a86b00]" />
-        <Title level={4} className="!mb-0 !text-[#123966]">
-          Access request under review
-        </Title>
-        <Paragraph className="!mb-0 max-w-md text-slate-500">
-          {submitted ? `Submitted on ${submitted}. ` : ""}
-          We will notify you once your professional access is approved.
-        </Paragraph>
+    <Card className={cardClass}>
+      <Title level={4} className="!mb-4 !text-[16px] !text-[#123966]">
+        Request Professional Access
+      </Title>
+      <div
+        role="status"
+        className="mb-6 flex items-start gap-3 rounded-lg border border-[#f6dcc0] bg-[#fdf4ea] px-4 py-3"
+      >
+        <ClockCircleOutlined
+          aria-hidden="true"
+          className="shrink-0 pt-[3px] text-[16px] leading-none text-[#e48a2f]"
+        />
+        <div className="grid gap-1">
+          <Text strong className="!text-[13px] !text-[#17304d]">
+            Access request under review
+          </Text>
+          <Text className="!text-[13px] !text-[#5b6b7f]">
+            {submitted ? `Submitted ${submitted}. ` : ""}Our team reviews every
+            request manually. You will be able to see professional product
+            information here once your registration is verified.
+          </Text>
+        </div>
+      </div>
+      <div className="border-t border-[#e9eef5] pt-6">
+        <ProfileDetails profile={profile} />
+      </div>
+      <div className="mt-6 flex justify-end">
         <Button onClick={onUpdate}>Update request</Button>
       </div>
     </Card>
+  );
+}
+
+function VerifiedProfile({ profile }: { profile: HcpProfileDto }) {
+  return (
+    <Card className={cardClass}>
+      <Title level={4} className="!mb-4 !text-[16px] !text-[#123966]">
+        Professional Details
+      </Title>
+      <div className="mb-6">
+        <Text className="!text-[12px] font-semibold !text-[#426083]">
+          Profile Completeness
+        </Text>
+        <div className="flex items-center gap-3">
+          <Progress
+            className="!mb-0 flex-1"
+            percent={100}
+            showInfo={false}
+            strokeColor="#17a689"
+            trailColor="#e9eef5"
+          />
+          <Text className="!text-[12px] font-bold !text-[#17a689]">100%</Text>
+        </div>
+      </div>
+      <ProfileDetails profile={profile} />
+    </Card>
+  );
+}
+
+function SideCard({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Card className={cardClass} styles={{ body: { padding: 20 } }}>
+      <Text className="mb-2 block !text-[15px] font-bold !text-[#123966]">
+        {title}
+      </Text>
+      {children}
+    </Card>
+  );
+}
+
+function VerifiedSidePanel() {
+  const bookmarks = useBookmarkList({ page: 1, pageSize: 4 });
+  const rows = bookmarks.data?.data ?? [];
+  return (
+    <aside className="grid content-start gap-4">
+      <SideCard title="No Reading History Yet">
+        <Paragraph className="!mb-3 !text-[13px] leading-5 text-slate-500">
+          Start exploring our library to find articles and educational
+          materials.
+        </Paragraph>
+        <Link
+          to="/hcp/journals"
+          className="inline-flex items-center gap-2 text-[13px] font-bold text-[#b72b27]"
+        >
+          Browse The Library <ArrowRightOutlined />
+        </Link>
+      </SideCard>
+      {bookmarks.isLoading ? (
+        <Card className={cardClass}>
+          <Skeleton active paragraph={{ rows: 2 }} title={false} />
+        </Card>
+      ) : rows.length > 0 ? (
+        <SideCard title="Saved for Later">
+          <div className="grid gap-3">
+            {rows.map((bookmark) => (
+              <BookmarkItem key={bookmark.id} bookmark={bookmark} />
+            ))}
+          </div>
+        </SideCard>
+      ) : (
+        <SideCard title="No Bookmarks Yet">
+          <Paragraph className="!mb-0 !text-[13px] text-slate-500">
+            Save content to find it here later.
+          </Paragraph>
+        </SideCard>
+      )}
+    </aside>
   );
 }
 
@@ -442,13 +570,26 @@ export function HcpProfilePage() {
     );
   }
 
+  if (data?.verificationStatus === "verified") {
+    return (
+      <div className="mx-auto grid max-w-[1180px] items-start gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="grid min-w-0 gap-6">
+          <ProfileHeader profile={data} />
+          <VerifiedProfile profile={data} />
+        </div>
+        <VerifiedSidePanel />
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto grid max-w-[1180px] gap-6">
       <ProfileHeader profile={data} />
-      {data?.verificationStatus === "verified" ? (
-        <VerifiedProfile profile={data} />
-      ) : data?.verificationStatus === "pending" && !editingPending ? (
-        <RequestUnderReview profile={data} onUpdate={() => setEditingPending(true)} />
+      {data?.verificationStatus === "pending" && !editingPending ? (
+        <UnderReviewProfile
+          profile={data}
+          onUpdate={() => setEditingPending(true)}
+        />
       ) : data ? (
         <RequestForm profile={data} />
       ) : (
