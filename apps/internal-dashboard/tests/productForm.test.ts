@@ -14,6 +14,7 @@ import {
   MAX_DOSAGES,
   MAX_WARNINGS,
   productFormSchema,
+  productTypeLabels,
   toCreateProductRequest,
   toPublishProductRequest,
   toUpdateProductRequest,
@@ -34,6 +35,7 @@ const product: ProductDto = {
     deletedAt: null,
   },
   name: "Paracetamol 500mg",
+  type: "internal",
   dosageForm: "tablet",
   isActive: true,
   publicationStatus: "DRAFT",
@@ -154,6 +156,20 @@ test("valuesFromProduct defaults missing category/dosage/detail fields", () => {
   assert.equal(values.dosageForm, null);
   assert.equal(values.indication, null);
   assert.equal(values.atcClassification, null);
+});
+
+test("product type defaults to internal and round-trips to every payload", () => {
+  assert.equal(defaultProductFormValues.type, "internal");
+  assert.deepEqual(productTypeLabels, {
+    internal: "Internal",
+    external: "External",
+  });
+
+  const values = { ...valuesFromProduct(product), type: "external" as const };
+  assert.equal(valuesFromProduct({ ...product, type: "external" }).type, "external");
+  assert.equal(toCreateProductRequest(values).type, "external");
+  assert.equal(toUpdateProductRequest(values).type, "external");
+  assert.equal(toPublishProductRequest(values).type, "external");
 });
 
 test("create payload maps form values to the DTO contract", () => {

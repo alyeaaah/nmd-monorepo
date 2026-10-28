@@ -11,6 +11,10 @@ Authorization: Bearer {{authToken}}
 GET {{baseUrl}}/api/v1/admin/products?q=Boska&publicationStatus=DRAFT&isActive=true&page=1&pageSize=20
 Authorization: Bearer {{authToken}}
 
+### List internal and external products (type defaults to internal when omitted)
+GET {{baseUrl}}/api/v1/admin/products?type=internal,external&page=1&pageSize=20
+Authorization: Bearer {{authToken}}
+
 ### Get product by id
 GET {{baseUrl}}/api/v1/admin/products/{{productId}}
 Authorization: Bearer {{authToken}}

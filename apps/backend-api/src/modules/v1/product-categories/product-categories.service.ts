@@ -81,13 +81,23 @@ export function toProductCategoryOptionDto(
   };
 }
 
-function categoryWhere(query: ProductCategoryListQuery) {
+function categoryWhere(
+  query: ProductCategoryListQuery,
+  productScope: Prisma.ProductWhereInput = {},
+) {
   return {
     deletedAt: null,
     ...(query.q
       ? { name: { contains: query.q, mode: Prisma.QueryMode.insensitive } }
       : {}),
     ...(query.status !== undefined ? { status: query.status } : {}),
+    ...(query.type
+      ? {
+          products: {
+            some: { ...productScope, deletedAt: null, type: { in: query.type } },
+          },
+        }
+      : {}),
   } satisfies Prisma.ProductCategoryWhereInput;
 }
 
@@ -132,7 +142,11 @@ export const productCategoriesService = {
       ...query,
       status: true,
     };
-    const where = categoryWhere(normalizedQuery);
+    // A type filter only counts products the public site can actually show.
+    const where = categoryWhere(normalizedQuery, {
+      isActive: true,
+      publicationStatus: "PUBLISHED",
+    });
     const [categories, total] = await Promise.all([
       prisma.productCategory.findMany({
         where,

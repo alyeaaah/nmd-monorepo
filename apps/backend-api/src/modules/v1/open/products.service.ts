@@ -41,6 +41,7 @@ export function toOpenProductDto(product: OpenProductModel): ProductDto {
     categoryId: stringId(product.categoryId),
     category: product.category ? toProductCategoryDto(product.category) : null,
     name: product.name,
+    type: product.type,
     dosageForm: product.dosageForm,
     isActive: product.isActive,
     publicationStatus: product.publicationStatus,
@@ -85,6 +86,7 @@ export const openProductsService = {
       deletedAt: null,
       isActive: true,
       publicationStatus: "PUBLISHED",
+      type: { in: query.type },
       ...(query.q
         ? {
             OR: [

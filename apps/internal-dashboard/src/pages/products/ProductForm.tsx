@@ -40,6 +40,7 @@ import { useProductCategoryOptions } from "../../hooks/products";
 import {
   defaultProductFormValues,
   dosageFormOptions,
+  productTypeOptions,
   emptyDosageCard,
   emptyImageCard,
   emptyWarningCard,
@@ -490,6 +491,26 @@ export function ProductForm({
                     {...field}
                     placeholder="Input product name"
                     disabled={formDisabled}
+                  />
+                </Form.Item>
+              )}
+            />
+            <Controller
+              control={control}
+              name="type"
+              render={({ field, fieldState }) => (
+                <Form.Item
+                  label="Type"
+                  required
+                  validateStatus={fieldState.error ? "error" : undefined}
+                  help={fieldState.error?.message}
+                >
+                  <Select
+                    value={field.value}
+                    placeholder="Select type"
+                    disabled={formDisabled}
+                    options={productTypeOptions}
+                    onChange={field.onChange}
                   />
                 </Form.Item>
               )}
@@ -990,6 +1011,7 @@ function applyServerValidationErrors(
 
     const isScalarField =
       firstPath === "name" ||
+      firstPath === "type" ||
       firstPath === "categoryId" ||
       firstPath === "dosageForm" ||
       firstPath === "isActive" ||

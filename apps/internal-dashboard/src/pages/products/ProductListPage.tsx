@@ -32,11 +32,15 @@ import {
 import {
   formatCategoryName,
   formatDosageForm,
+  formatProductType,
   productListQueryFromSearch,
+  productTypeColor,
+  productTypeFilterFromTypes,
   publicationColor,
   statusColor,
   updateSearchParams,
   type ProductStatusFilter,
+  type ProductTypeFilter,
 } from "./productListHelpers";
 import { imageResizerDimension } from "@repo/ui/utils/image";
 
@@ -154,8 +158,12 @@ export function ProductListPage() {
   const isInitialLoading = productList.isLoading && !productList.data;
   const statusFilterValue: ProductStatusFilter =
     query.publicationStatus ?? "all";
+  const typeFilterValue = productTypeFilterFromTypes(query.type);
   const hasFilters = Boolean(
-    query.q || query.categoryId || query.publicationStatus,
+    query.q ||
+      query.categoryId ||
+      query.publicationStatus ||
+      typeFilterValue !== "internal",
   );
 
   useEffect(() => {
@@ -182,6 +190,15 @@ export function ProductListPage() {
     setSearchParams(
       updateSearchParams(searchParams, {
         publicationStatus: value === "all" ? undefined : value,
+        page: "1",
+      }),
+    );
+  };
+
+  const setTypeFilter = (value: ProductTypeFilter) => {
+    setSearchParams(
+      updateSearchParams(searchParams, {
+        type: value === "internal" ? undefined : value,
         page: "1",
       }),
     );
@@ -260,6 +277,16 @@ export function ProductListPage() {
       ),
     },
     {
+      title: "Type",
+      dataIndex: "type",
+      key: "type",
+      render: (_value, product) => (
+        <Tag color={productTypeColor(product.type)}>
+          {formatProductType(product.type)}
+        </Tag>
+      ),
+    },
+    {
       title: "Category",
       dataIndex: "category",
       key: "category",
@@ -328,6 +355,17 @@ export function ProductListPage() {
                 { value: "PUBLISHED", label: "Published" },
               ]}
               onChange={setStatusFilter}
+            />
+            <Select
+              aria-label="Filter by type"
+              className="w-[150px]"
+              value={typeFilterValue}
+              options={[
+                { value: "internal", label: "Internal" },
+                { value: "external", label: "External" },
+                { value: "all", label: "All Types" },
+              ]}
+              onChange={setTypeFilter}
             />
             <Select
               allowClear

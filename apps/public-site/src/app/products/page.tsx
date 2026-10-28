@@ -16,6 +16,7 @@ import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { getPublicProductCategories, getPublicProductsPage } from "@/lib/publicApi";
 import { IMAGES } from "@/utils/constants";
+import { dosageFormLabel, productHref } from "@/utils/product";
 
 export const metadata: Metadata = {
   title: "Products | Dexa Nigeria",
@@ -37,16 +38,6 @@ type ProductsPageProps = {
 function normalizedPage(value?: string) {
   const page = Number(value);
   return Number.isInteger(page) && page > 0 ? page : 1;
-}
-
-function productHref(product: Pick<ProductListItemDto, "id">) {
-  return `/products/${product.id}`;
-}
-
-function dosageFormLabel(value: ProductListItemDto["dosageForm"]) {
-  if (value === "tablet") return "Tablet";
-  if (value === "syrup") return "Syrup";
-  return "Product";
 }
 
 function pageHref(params: {

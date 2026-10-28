@@ -8,8 +8,10 @@ import {
 } from "@ant-design/icons";
 import { PlaceholderImage } from "@repo/ui/placeholder-image";
 import LayoutWrapper from "@/components/LayoutWrapper";
+import { ExternalProducts } from "@/components/landing/ExternalProducts";
 import { PageCta } from "@/components/landing/PageCta";
 import { SiteFooter } from "@/components/landing/SiteFooter";
+import { getPublicProductCategories, getPublicProductsPage } from "@/lib/publicApi";
 import { IMAGES } from "@/utils/constants";
 
 export const metadata: Metadata = {
@@ -70,7 +72,31 @@ const paragraph = "text-body-md text-gray-darkCharcoal";
 const primaryPill = "ds-btn ds-btn-md ds-btn-primary max-md:w-full";
 const secondaryPill = "ds-btn ds-btn-md ds-btn-white max-md:w-full";
 
-export default function ScienceQualityPage() {
+const EXTERNAL_PRODUCT_TYPE = "external";
+
+// The section is supplementary: if the API is down the rest of the page still renders.
+async function loadExternalProducts() {
+  try {
+    const [products, categories] = await Promise.all([
+      getPublicProductsPage({ page: 1, pageSize: 100, type: EXTERNAL_PRODUCT_TYPE }),
+      getPublicProductCategories({ type: EXTERNAL_PRODUCT_TYPE }),
+    ]);
+    return { products: products.data, categories: categories.data };
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        level: "error",
+        message: "external products unavailable",
+        error: error instanceof Error ? error.message : String(error),
+      }),
+    );
+    return null;
+  }
+}
+
+export default async function ScienceQualityPage() {
+  const externalProducts = await loadExternalProducts();
+
   return (
     <div className="overflow-hidden bg-[#f4f8fb]">
       <section data-motion="up" className="bg-[#061f35] bg-[radial-gradient(circle_at_18%_20%,rgba(31,73,103,0.42),transparent_28%)] text-white">
@@ -131,6 +157,19 @@ export default function ScienceQualityPage() {
           </div>
         </LayoutWrapper>
       </section>
+
+      {externalProducts && externalProducts.products.length > 0 ? (
+        <section data-motion="up" id="external-products">
+          <LayoutWrapper className="pb-16">
+            <p className={`${kicker} !text-gray-darkCharcoal before:!hidden`}>High quality</p>
+            <h2 className={h2}>Dexa&apos;s Product with High Quality Standards</h2>
+            <ExternalProducts
+              categories={externalProducts.categories}
+              products={externalProducts.products}
+            />
+          </LayoutWrapper>
+        </section>
+      ) : null}
 
       <section data-motion="right">
         <LayoutWrapper className="grid grid-cols-[minmax(360px,1fr)_minmax(0,1fr)] items-center gap-[70px] py-[72px] pb-24 max-lg:grid-cols-1">

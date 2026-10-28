@@ -3,7 +3,10 @@ import { test } from "node:test";
 import {
   formatCategoryName,
   formatDosageForm,
+  formatProductType,
   productListQueryFromSearch,
+  productTypeFilterFromTypes,
+  productTypesFromFilter,
   publicationColor,
   statusColor,
   updateSearchParams,
@@ -39,6 +42,37 @@ test("productListQueryFromSearch parses search params with defaults and validati
     page: 1,
     pageSize: 20,
   });
+});
+
+test("productListQueryFromSearch maps the type filter, defaulting to internal", () => {
+  assert.equal(productListQueryFromSearch(new URLSearchParams("")).type, undefined);
+  assert.equal(
+    productListQueryFromSearch(new URLSearchParams("type=internal")).type,
+    undefined,
+  );
+  assert.deepEqual(
+    productListQueryFromSearch(new URLSearchParams("type=external")).type,
+    ["external"],
+  );
+  assert.deepEqual(
+    productListQueryFromSearch(new URLSearchParams("type=all")).type,
+    ["internal", "external"],
+  );
+  assert.equal(
+    productListQueryFromSearch(new URLSearchParams("type=partner")).type,
+    undefined,
+  );
+});
+
+test("product type filter round-trips between select value and API types", () => {
+  assert.equal(productTypeFilterFromTypes(undefined), "internal");
+  assert.equal(productTypeFilterFromTypes(["internal"]), "internal");
+  assert.equal(productTypeFilterFromTypes(["external"]), "external");
+  assert.equal(productTypeFilterFromTypes(["external", "internal"]), "all");
+  assert.deepEqual(productTypesFromFilter("all"), ["internal", "external"]);
+  assert.deepEqual(productTypesFromFilter("external"), ["external"]);
+  assert.equal(formatProductType("external"), "External");
+  assert.equal(formatProductType("internal"), "Internal");
 });
 
 test("updateSearchParams updates, adds, and removes query keys", () => {
@@ -78,7 +112,11 @@ test("formatCategoryName renders honest placeholder for missing category", () =>
 });
 
 test("normalizeProductListQuery sets default values and preserves filters", () => {
-  assert.deepEqual(normalizeProductListQuery(), { page: 1, pageSize: 20 });
+  assert.deepEqual(normalizeProductListQuery(), {
+    page: 1,
+    pageSize: 20,
+    type: ["internal"],
+  });
   assert.deepEqual(
     normalizeProductListQuery({
       q: "para",
@@ -90,6 +128,7 @@ test("normalizeProductListQuery sets default values and preserves filters", () =
     {
       page: 3,
       pageSize: 20,
+      type: ["internal"],
       q: "para",
       categoryId: "3",
       publicationStatus: "DRAFT",

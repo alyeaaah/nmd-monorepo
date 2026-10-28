@@ -86,7 +86,28 @@ test("public product endpoints use the public v1 prefix", () => {
     categoryId: "12",
     page: 2,
     pageSize: 8,
+    type: ["internal"],
   });
+  assert.deepEqual(
+    productListQuerySchema.parse({ type: "external" }).type,
+    ["external"],
+  );
+  assert.deepEqual(
+    productListQuerySchema.parse({ type: "internal, external,internal" }).type,
+    ["internal", "external"],
+  );
+  assert.deepEqual(
+    productListQuerySchema.parse({ type: ["internal", "external"] }).type,
+    ["internal", "external"],
+  );
+  assert.equal(
+    productListQuerySchema.safeParse({ type: "internal,partner" }).success,
+    false,
+  );
+  assert.equal(
+    productListQuerySchema.safeParse({ type: "partner" }).success,
+    false,
+  );
 });
 
 test("open product list exposes a GET collection with safe filters", () => {
@@ -97,13 +118,17 @@ test("open product list exposes a GET collection with safe filters", () => {
   assert.equal(endpoint.method, "get");
   assert.equal(endpoint.path, "/api/v1/open/products");
   assert.deepEqual(
+    openProductListQuerySchema.parse({ type: "internal,external" }).type,
+    ["internal", "external"],
+  );
+  assert.deepEqual(
     openProductListQuerySchema.parse({
       q: " pain ",
       categoryId: "12",
       page: "2",
       pageSize: "10",
     }),
-    { q: "pain", categoryId: "12", page: 2, pageSize: 10 },
+    { q: "pain", categoryId: "12", page: 2, pageSize: 10, type: ["internal"] },
   );
   assert.equal(
     openProductListQuerySchema.safeParse({ isActive: false }).success,
@@ -112,6 +137,7 @@ test("open product list exposes a GET collection with safe filters", () => {
   assert.deepEqual(openProductListQuerySchema.parse({ isActive: false }), {
     page: 1,
     pageSize: 20,
+    type: ["internal"],
   });
 });
 
@@ -167,6 +193,7 @@ test("Prisma catalog DTO mappers serialize bigint identifiers as strings", () =>
     categoryId: 9007199254740993n,
     category,
     name: "Pain Relief",
+    type: "internal",
     dosageForm: "tablet",
     isActive: true,
     publicationStatus: "DRAFT",

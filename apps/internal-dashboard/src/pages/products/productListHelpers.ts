@@ -1,6 +1,29 @@
-import type { ProductListQuery } from "@repo/shared-schema/v1";
+import type { ProductListQuery, ProductType } from "@repo/shared-schema/v1";
 
 export type ProductStatusFilter = "all" | "DRAFT" | "PUBLISHED";
+export type ProductTypeFilter = ProductType | "all";
+
+const ALL_PRODUCT_TYPES: ProductType[] = ["internal", "external"];
+
+/**
+ * The URL carries `type=external` or `type=all`; no param means internal-only,
+ * matching the API default.
+ */
+export function productTypesFromFilter(filter: ProductTypeFilter): ProductType[] {
+  return filter === "all" ? ALL_PRODUCT_TYPES : [filter];
+}
+
+export function productTypeFilterFromTypes(
+  types: readonly ProductType[] | undefined,
+): ProductTypeFilter {
+  if (!types?.length) return "internal";
+  if (ALL_PRODUCT_TYPES.every((type) => types.includes(type))) return "all";
+  return types[0];
+}
+
+function productTypeFilterFromSearch(value: string | null | undefined) {
+  return value === "external" || value === "all" ? value : "internal";
+}
 
 export function productListQueryFromSearch(
   searchParams: URLSearchParams,
@@ -10,6 +33,9 @@ export function productListQueryFromSearch(
   const q = searchParams.get("q")?.trim();
   const categoryId = searchParams.get("categoryId")?.trim();
   const publicationStatus = searchParams.get("publicationStatus")?.trim();
+  const typeFilter = productTypeFilterFromSearch(
+    searchParams.get("type")?.trim(),
+  );
 
   return {
     page: Number.isFinite(page) && page > 0 ? page : 1,
@@ -18,6 +44,9 @@ export function productListQueryFromSearch(
     ...(categoryId ? { categoryId } : {}),
     ...(publicationStatus === "DRAFT" || publicationStatus === "PUBLISHED"
       ? { publicationStatus }
+      : {}),
+    ...(typeFilter !== "internal"
+      ? { type: productTypesFromFilter(typeFilter) }
       : {}),
   };
 }
@@ -43,6 +72,14 @@ export function statusColor(isActive: boolean) {
 
 export function publicationColor(publicationStatus: "DRAFT" | "PUBLISHED") {
   return publicationStatus === "PUBLISHED" ? "processing" : "warning";
+}
+
+export function formatProductType(type: ProductType) {
+  return type === "external" ? "External" : "Internal";
+}
+
+export function productTypeColor(type: ProductType) {
+  return type === "external" ? "geekblue" : "default";
 }
 
 export function formatDosageForm(dosageForm: "tablet" | "syrup" | null) {

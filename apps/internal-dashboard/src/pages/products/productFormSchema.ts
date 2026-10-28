@@ -3,6 +3,7 @@ import {
   createProductRequestSchema,
   dosageFormSchema,
   productCategoryIdParamSchema,
+  productTypeSchema,
   publishProductRequestSchema,
   updateProductRequestSchema,
   warningStatusSchema,
@@ -33,6 +34,21 @@ export const dosageFormOptions = (
 ).map((value) => ({
   value,
   label: dosageFormLabels[value],
+}));
+
+export const productTypeLabels: Record<
+  z.infer<typeof productTypeSchema>,
+  string
+> = {
+  internal: "Internal",
+  external: "External",
+};
+
+export const productTypeOptions = (
+  Object.keys(productTypeLabels) as Array<z.infer<typeof productTypeSchema>>
+).map((value) => ({
+  value,
+  label: productTypeLabels[value],
 }));
 
 /**
@@ -98,6 +114,7 @@ const imageCardSchema = z.object({
 
 export const productFormSchema = z.object({
   name: z.string().trim().min(1, "Product Name is required.").max(255),
+  type: productTypeSchema,
   categoryId: productCategoryIdParamSchema
     .nullable()
     .optional()
@@ -239,6 +256,7 @@ export function emptyImageCard(
 
 export const defaultProductFormValues: ProductFormValues = {
   name: "",
+  type: "internal",
   categoryId: null,
   dosageForm: null,
   isActive: true,
@@ -289,6 +307,7 @@ export function valuesFromProduct(product?: ProductDto): ProductFormValues {
 
   return {
     name: product.name,
+    type: product.type,
     categoryId: product.categoryId ?? null,
     dosageForm: product.dosageForm ?? null,
     isActive: product.isActive,
@@ -310,6 +329,7 @@ export function toCreateProductRequest(
   const normalized = productFormSchema.parse(values);
   return createProductRequestSchema.parse({
     name: normalized.name,
+    type: normalized.type,
     categoryId: normalized.categoryId ?? undefined,
     dosageForm: normalized.dosageForm ?? undefined,
     isActive: normalized.isActive,
@@ -345,6 +365,7 @@ export function toUpdateProductRequest(
   const normalized = productFormSchema.parse(values);
   return updateProductRequestSchema.parse({
     name: normalized.name,
+    type: normalized.type,
     categoryId: normalized.categoryId ?? undefined,
     dosageForm: normalized.dosageForm ?? undefined,
     isActive: normalized.isActive,
@@ -387,6 +408,7 @@ export function toPublishProductRequest(
   const normalized = productPublishFormSchema.parse(values);
   return publishProductRequestSchema.parse({
     name: normalized.name,
+    type: normalized.type,
     categoryId: normalized.categoryId ?? undefined,
     dosageForm: normalized.dosageForm,
     isActive: normalized.isActive,

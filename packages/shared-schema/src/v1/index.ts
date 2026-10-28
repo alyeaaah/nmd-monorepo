@@ -8,6 +8,7 @@ export * from "./news";
 export * from "./journals";
 export * from "./journal-categories";
 export * from "./products";
+export * from "./product-type";
 export * from "./premium-contents";
 export * from "./bookmarks";
 export * from "./hcp-profile";

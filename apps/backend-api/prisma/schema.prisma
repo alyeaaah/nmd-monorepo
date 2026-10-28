@@ -17,6 +17,11 @@ enum publication_status_enum {
   PUBLISHED
 }
 
+enum product_type_enum {
+  internal
+  external
+}
+
 enum warning_status_enum {
   CONSULT_DOCTOR
   NOT_RECOMMENDED
@@ -294,6 +299,7 @@ model Product {
   id                BigInt                  @id @default(autoincrement())
   categoryId        BigInt?                 @map("category_id")
   name              String                  @db.VarChar(255)
+  type              product_type_enum       @default(internal)
   dosageForm        dosage_form_enum?       @map("dosage_form")
   isActive          Boolean                 @default(true) @map("is_active")
   publicationStatus publication_status_enum @default(DRAFT) @map("publication_status")
@@ -314,6 +320,7 @@ model Product {
   @@index([categoryId], map: "idx_products_category")
   @@index([deletedAt], map: "idx_products_deleted_at")
   @@index([publicationStatus], map: "idx_products_publication_status")
+  @@index([type], map: "idx_products_type")
   @@map("products")
 }
 

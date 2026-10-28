@@ -1,6 +1,7 @@
 import { makeApi } from "@zodios/core";
 import { z } from "zod";
 import { dataResponseSchema, isoDateStringSchema } from "../common";
+import { productTypeListQuerySchema, productTypeSchema } from "./product-type";
 import {
   productCategoryDtoSchema,
   productCategoryIdParamSchema,
@@ -16,13 +17,13 @@ export const warningStatusSchema = z.enum([
   "NOT_RECOMMENDED",
 ]);
 export const publicationStatusSchema = z.enum(["DRAFT", "PUBLISHED"]);
-
 export const productListQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
   q: z.string().trim().min(1).max(128).optional(),
   categoryId: productCategoryIdParamSchema.optional(),
   publicationStatus: publicationStatusSchema.optional(),
+  type: productTypeListQuerySchema,
   isActive: z
     .preprocess((value) => {
       if (typeof value === "boolean") return value;
@@ -65,6 +66,7 @@ export const productWarningPayloadSchema = z.object({
 const productBasePayloadSchema = z.object({
   categoryId: productCategoryIdParamSchema.nullable().optional(),
   name: z.string().trim().min(1).max(255),
+  type: productTypeSchema.optional(),
   dosageForm: dosageFormSchema.nullable().optional(),
   isActive: z.boolean().optional(),
   publicationStatus: publicationStatusSchema.optional(),
@@ -93,6 +95,7 @@ export const publishProductRequestSchema = productBasePayloadSchema
   .pick({
     categoryId: true,
     name: true,
+    type: true,
     dosageForm: true,
     indication: true,
     composition: true,
@@ -163,6 +166,7 @@ export const productDtoSchema = z.object({
   categoryId: z.string().nullable(),
   category: productCategoryDtoSchema.nullable(),
   name: z.string(),
+  type: productTypeSchema,
   dosageForm: dosageFormSchema.nullable(),
   isActive: z.boolean(),
   publicationStatus: publicationStatusSchema,
@@ -185,6 +189,7 @@ export const productListItemDtoSchema = z.object({
   categoryId: z.string().nullable(),
   category: productCategoryOptionDtoSchema.nullable(),
   name: z.string(),
+  type: productTypeSchema,
   dosageForm: dosageFormSchema.nullable(),
   publicationStatus: publicationStatusSchema,
   isActive: z.boolean(),
@@ -208,6 +213,7 @@ export const openProductListQuerySchema = productListQuerySchema.pick({
   pageSize: true,
   q: true,
   categoryId: true,
+  type: true,
 });
 
 export const openProductListResponseSchema = z.object({

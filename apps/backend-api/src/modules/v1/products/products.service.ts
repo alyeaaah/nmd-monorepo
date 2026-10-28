@@ -40,6 +40,7 @@ const productListSelect = {
   id: true,
   categoryId: true,
   name: true,
+  type: true,
   dosageForm: true,
   publicationStatus: true,
   isActive: true,
@@ -61,6 +62,7 @@ export type ProductListRow = Prisma.ProductGetPayload<{
 const DEFAULT_PRODUCT_LIST_QUERY: ProductListQuery = {
   page: 1,
   pageSize: 20,
+  type: ["internal"],
 };
 
 export class ProductServiceError extends Error {
@@ -174,6 +176,7 @@ export function toProductDto(product: ProductModel): ProductDto {
     categoryId: productId(product.categoryId),
     category: product.category ? toProductCategoryDto(product.category) : null,
     name: product.name,
+    type: product.type,
     dosageForm: product.dosageForm ?? null,
     isActive: product.isActive,
     publicationStatus: product.publicationStatus,
@@ -232,6 +235,7 @@ export function toProductListItemDto(
       ? toProductCategoryOptionDto(product.category)
       : null,
     name: product.name,
+    type: product.type,
     dosageForm: product.dosageForm ?? null,
     publicationStatus: product.publicationStatus,
     isActive: product.isActive,
@@ -245,6 +249,7 @@ export function toProductListItemDto(
 function productWhere(query: ProductListQuery) {
   return {
     deletedAt: null,
+    type: { in: query.type },
     ...(query.q
       ? { name: { contains: query.q, mode: Prisma.QueryMode.insensitive } }
       : {}),
@@ -272,6 +277,7 @@ function productData(input: UpdateProductRequest | CreateProductRequest) {
       ? { categoryId: categoryId(input.categoryId) }
       : {}),
     ...(input.name !== undefined ? { name: input.name } : {}),
+    ...(input.type !== undefined ? { type: input.type } : {}),
     ...(input.dosageForm !== undefined
       ? { dosageForm: input.dosageForm }
       : {}),
@@ -420,6 +426,7 @@ export const productsService = {
           data: {
             categoryId: categoryId(input.categoryId),
             name: input.name,
+            type: input.type ?? "internal",
             dosageForm: input.dosageForm ?? null,
             isActive: input.isActive ?? true,
             publicationStatus,

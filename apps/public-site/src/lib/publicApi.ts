@@ -77,6 +77,9 @@ async function required<T>(promise: Promise<T | null>, what: string): Promise<T>
 
 export type ListQuery = { page: number; pageSize: number; q?: string; categoryId?: string };
 
+/** Comma-separated product types, e.g. "external" or "internal,external". */
+export type ProductTypeQuery = { type?: string };
+
 export function getPublicNewsPage(
   query: ListQuery & { sortBy?: "publishedAt" | "createdAt" },
 ) {
@@ -110,7 +113,7 @@ export const getPublicNewsArticle = cache(async (slugOrId: string) => {
   return body?.data ?? null;
 });
 
-export function getPublicProductsPage(query: ListQuery) {
+export function getPublicProductsPage(query: ListQuery & ProductTypeQuery) {
   return required(
     publicGet("/api/v1/public/products", productListResponseSchema, {
       tags: [PUBLIC_CACHE_TAGS.products],
@@ -120,11 +123,12 @@ export function getPublicProductsPage(query: ListQuery) {
   );
 }
 
-export function getPublicProductCategories() {
+/** With a type, only categories that contain published products of that type. */
+export function getPublicProductCategories(query: ProductTypeQuery = {}) {
   return required(
     publicGet("/api/v1/public/product-categories", productCategoryListResponseSchema, {
       tags: [PUBLIC_CACHE_TAGS.products],
-      query: { page: 1, pageSize: 100 },
+      query: { page: 1, pageSize: 100, ...query },
     }),
     "product categories",
   );

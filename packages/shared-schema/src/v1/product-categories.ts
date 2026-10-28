@@ -1,6 +1,7 @@
 import { makeApi } from "@zodios/core";
 import { z } from "zod";
 import { dataResponseSchema, isoDateStringSchema } from "../common";
+import { productTypeFilterSchema } from "./product-type";
 
 export const productCategoryIdParamSchema = z
   .string()
@@ -16,6 +17,8 @@ export const productCategoryListQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
   q: z.string().trim().min(1).max(128).optional(),
+  // Only categories that contain products of these types; all when omitted.
+  type: productTypeFilterSchema,
   status: z
     .preprocess((value) => {
       if (typeof value === "boolean") return value;

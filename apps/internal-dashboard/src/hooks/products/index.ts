@@ -26,6 +26,7 @@ export function normalizeProductListQuery(
   return {
     page: query.page ?? 1,
     pageSize: query.pageSize ?? 20,
+    type: query.type?.length ? query.type : ["internal"],
     ...(query.q ? { q: query.q } : {}),
     ...(query.categoryId ? { categoryId: query.categoryId } : {}),
     ...(query.publicationStatus
@@ -45,6 +46,7 @@ export function useProductList(query: Partial<ProductListQuery> = {}) {
       query.categoryId,
       query.publicationStatus,
       query.isActive,
+      query.type?.join(","),
     ],
   );
 
