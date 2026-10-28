@@ -13,7 +13,10 @@ const IMAGES = {
   companyBeta: "https://res.cloudinary.com/k5kkwsbd/image/upload/v1790206654/company-beta-pharm.jpg",
   distribution: "https://res.cloudinary.com/k5kkwsbd/image/upload/v1790206653/global-distribution.jpg",
   foundation: "https://res.cloudinary.com/k5kkwsbd/image/upload/v1790206653/scientific-foundation.jpg",
-  sirine:"https://res.cloudinary.com/k5kkwsbd/image/upload/v1790536489/sirine.webp"
+  sirine:"https://res.cloudinary.com/k5kkwsbd/image/upload/v1790536489/sirine.webp",
+  wave: "/images/wave.webp",
+  pillGreen: "/images/pills-green.png",
+  pillRed: "/images/pills-red.png",
 }
 export {
   IMAGES

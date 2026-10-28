@@ -8,6 +8,7 @@ import {
 } from "@ant-design/icons";
 import { PlaceholderImage } from "@repo/ui/placeholder-image";
 import LayoutWrapper from "@/components/LayoutWrapper";
+import { DriftingEllipse } from "@/components/landing/DriftingEllipse";
 import { ExternalProducts } from "@/components/landing/ExternalProducts";
 import { PageCta } from "@/components/landing/PageCta";
 import { SiteFooter } from "@/components/landing/SiteFooter";
@@ -158,6 +159,38 @@ export default async function ScienceQualityPage() {
         </LayoutWrapper>
       </section>
 
+      <section data-motion="up" className="relative isolate overflow-hidden">
+        <img
+          src={IMAGES.wave}
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none blur-[4px] absolute inset-0 -z-10 h-full w-full object-contain"
+        />
+        <LayoutWrapper className="relative flex min-h-[340px] items-center justify-center py-20 max-md:min-h-[220px] max-md:py-12">
+          {/* The wrappers hold the position; the images float inside them so the
+              animation's transform doesn't override the positioning translate. */}
+          <div className="pointer-events-none absolute left-[8%] top-1/2 w-[240px] -translate-y-[55%] max-lg:left-0 max-lg:w-[180px] max-md:-left-6 max-md:top-2 max-md:w-[120px] max-md:translate-y-0">
+            <img
+              src={IMAGES.pillGreen}
+              alt=""
+              aria-hidden="true"
+              className="w-full blur-[1px]  animate-float opacity-80 motion-reduce:animate-none"
+            />
+          </div>
+          <h2 className="relative text-center text-heading-2 font-bold text-navy-500 max-lg:text-heading-3 max-lg:font-bold max-md:text-heading-5 max-md:font-bold">
+            Dexa #TheReflectionofQuality
+          </h2>
+          <div className="pointer-events-none absolute right-[6%] top-1/2 w-[260px] -translate-y-[40%] max-lg:right-0 max-lg:w-[190px] max-md:-right-6 max-md:bottom-0 max-md:top-auto max-md:w-[130px] max-md:translate-y-0">
+            <img
+              src={IMAGES.pillRed}
+              alt=""
+              aria-hidden="true"
+              className="w-full animate-float opacity-80 blur-[2px] [animation-delay:-2s] motion-reduce:animate-none"
+            />
+          </div>
+        </LayoutWrapper>
+      </section>
+
       {externalProducts && externalProducts.products.length > 0 ? (
         <section data-motion="up" id="external-products">
           <LayoutWrapper className="pb-16">
@@ -190,11 +223,16 @@ export default async function ScienceQualityPage() {
         </LayoutWrapper>
       </section>
 
-      <section data-motion="up" id="process">
-        <LayoutWrapper className="py-[88px]">
+      <section data-motion="up" id="process" className="relative isolate overflow-hidden bg-[#071A2B]">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,currentColor_1px,transparent_1px),linear-gradient(to_bottom,currentColor_1px,transparent_1px)] bg-[size:60px_60px] text-white/10"
+        />
+        <DriftingEllipse />
+        <LayoutWrapper className="relative py-[88px] ">
           <div className="border-b border-[#15314e1f] pb-[34px]">
-            <p className={`${kicker} !text-gray-darkCharcoal before:!hidden`}>From lab to patient</p>
-            <h2 className={h2}>How a product reaches Nigeria</h2>
+            <p className={`${kicker} !text-white before:!hidden`}>From lab to patient</p>
+            <h2 className={`${h2} !text-white`}>How a product reaches Nigeria</h2>
           </div>
           <div className="grid grid-cols-4 gap-6 pt-[34px] max-lg:grid-cols-2 max-md:grid-cols-1">
             {processSteps.map((step, index) => (

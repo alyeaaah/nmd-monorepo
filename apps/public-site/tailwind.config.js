@@ -89,6 +89,10 @@ module.exports = {
           from: { filter: "grayscale(1) opacity(0.5)" },
           to: { filter: "grayscale(0) opacity(1)" },
         },
+        float: {
+          "0%, 100%": { transform: "translate3d(0, -12px, 0)" },
+          "50%": { transform: "translate3d(0, 12px, 0)" },
+        },
       },
       animation: {
         "fade-slide-up":
@@ -99,6 +103,7 @@ module.exports = {
           "fade-slide-right 640ms cubic-bezier(0.22, 1, 0.36, 1) both",
         "timeline-progress": "timeline-progress 6s linear both",
         "timeline-step-color": "timeline-step-color 600ms ease both",
+        float: "float 4s ease-in-out infinite",
       },
       borderRadius: {
         DEFAULT: "8px",

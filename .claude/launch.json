@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "public-site",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "public-site", "exec", "next", "dev", "-p", "5173"],
+      "port": 5173
+    }
+  ]
+}
