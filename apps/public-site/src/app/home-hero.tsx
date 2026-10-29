@@ -60,16 +60,19 @@ const safetyActions = [
   {
     title: "Side Effect Reporting",
     body: "Report a suspected adverse reaction to any Dexa product.",
+    href: "/safety/side-effect",
     cta: "Report Now"
   },
   {
     title: "Product Quality Issue",
     body: "Flag suspected damage, defects, or counterfeit products.",
+    href: "/safety/quality-issue",
     cta: "Report Now"
   },
   {
     title: "Medical Information Request",
     body: "For healthcare professionals who need detailed product data.",
+    href: "/safety/medical-information",
     cta: "Request Info"
   }
 ];
@@ -222,7 +225,7 @@ export function HomeHero({
                 <MedicineBoxOutlined className="text-xl text-[#c8322b]" />
                 <h3 className="text-heading-7 mt-2">{item.title}</h3>
                 <p className="my-2 text-body-sm text-gray-captionGray h-full">{item.body}</p>
-                <a className="inline-flex items-center gap-2 text-heading-7 text-brand-500 !text-[16px] font-[raleway]" href="/contact">
+                <a className="inline-flex items-center gap-2 text-heading-7 text-brand-500 !text-[16px] font-[raleway]" href={item.href}>
                   {item.cta} <ArrowRightOutlined />
                 </a>
               </article>
