@@ -562,7 +562,7 @@ export function SpaceDetailPage() {
             ) : null}
           </div>
           <ResponsiveTable
-            className="[&_.ant-table-thead>tr>th]:!font-display [&_.ant-table-thead>tr>th]:!text-[13px] [&_.ant-table-thead>tr>th]:!font-bold [&_.ant-table-tbody>tr>td]:!font-sans [&_.ant-table-tbody>tr>td]:!text-[14px]"
+            className="[&_.ant-table-tbody>tr>td]:!font-sans [&_.ant-table-tbody>tr>td]:!text-[14px]"
             rowKey="membershipId"
             columns={columns}
             dataSource={rows}

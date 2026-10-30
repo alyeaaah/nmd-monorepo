@@ -146,7 +146,7 @@ export function SafetyReportListPage({ type }: SafetyReportListPageProps) {
       dataIndex: "status",
       width: 130,
       render: (status) => (
-        <Tag color={statusColor(status)}>{statusLabel(status)}</Tag>
+        <Tag color={statusColor(status)} className="border-none rounded-full px-3">{statusLabel(status)}</Tag>
       ),
     },
     {
@@ -170,9 +170,8 @@ export function SafetyReportListPage({ type }: SafetyReportListPageProps) {
           >
             <Button
               variant="outline"
-              size="md"
-              shape="circle"
-              className="font-sans !font-bold text-body-sm text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+              size="sm"
+              className="!bg-navy-100 font-sans !font-bold text-body-sm text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
               icon={<EyeOutlined />}
             />
           </Link>
@@ -181,10 +180,9 @@ export function SafetyReportListPage({ type }: SafetyReportListPageProps) {
               to={`${sectionPath}/${report.id}/edit?returnTo=${encodeURIComponent(returnTo)}`}
             >
               <Button
-                variant="primary"
-                size="md"
-                shape="circle"
-                className="font-sans !font-bold text-body-sm disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+                variant="outline"
+                size="sm"
+                className="!bg-navy-100 font-sans !font-bold text-body-sm text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
                 icon={<EditOutlined />}
               />
             </Link>
@@ -248,7 +246,7 @@ export function SafetyReportListPage({ type }: SafetyReportListPageProps) {
         </div>
 
         <ResponsiveTable
-          className="[&_.ant-table-thead>tr>th]:!font-display [&_.ant-table-thead>tr>th]:!text-[13px] [&_.ant-table-thead>tr>th]:!font-bold [&_.ant-table-tbody>tr>td]:!font-sans [&_.ant-table-tbody>tr>td]:!text-[14px] [&_.ant-table-tbody>tr>td]:!font-normal [&_.ant-table-tbody>tr>td_.ant-typography]:!font-sans [&_.ant-table-tbody>tr>td_.ant-typography]:!text-[14px] [&_.ant-table-tbody>tr>td_.ant-typography]:!font-normal"
+          className="[&_.ant-table-tbody>tr>td]:!font-sans [&_.ant-table-tbody>tr>td]:!text-[14px] [&_.ant-table-tbody>tr>td]:!font-normal [&_.ant-table-tbody>tr>td_.ant-typography]:!font-sans [&_.ant-table-tbody>tr>td_.ant-typography]:!text-[14px] [&_.ant-table-tbody>tr>td_.ant-typography]:!font-normal"
           rowKey="id"
           columns={columns}
           dataSource={rows}

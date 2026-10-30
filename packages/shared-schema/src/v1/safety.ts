@@ -49,6 +49,27 @@ const consentSchema = z.literal(true, {
 
 const captchaTokenSchema = z.string().trim().min(1, "Captcha verification is required.");
 
+export const safetyPatientGenderSchema = z.enum(["female", "male", "other"], {
+  errorMap: () => ({ message: "Please select the patient's gender." }),
+});
+export type SafetyPatientGender = z.infer<typeof safetyPatientGenderSchema>;
+
+// Patient detail is optional: the reporter may not know it.
+const patientInitialsSchema = z
+  .string()
+  .trim()
+  .max(10, "Initials must be 10 characters or fewer.")
+  .nullable()
+  .optional();
+const patientAgeSchema = z
+  .number({ invalid_type_error: "Please enter the age as a number." })
+  .int("Please enter the age in whole years.")
+  .min(0, "Age cannot be negative.")
+  .max(130, "Please enter a valid age.")
+  .nullable()
+  .optional();
+const patientGenderSchema = safetyPatientGenderSchema.nullable().optional();
+
 export const createSafetyReportRequestSchema = z.object({
   type: safetyReportTypeSchema,
   reporterType: reporterSchema,
@@ -66,6 +87,9 @@ export const createSafetyReportRequestSchema = z.object({
     .max(120, "Batch number must be 120 characters or fewer.")
     .nullable()
     .optional(),
+  patientInitials: patientInitialsSchema,
+  patientAge: patientAgeSchema,
+  patientGender: patientGenderSchema,
   description: z
     .string()
     .trim()
@@ -130,6 +154,9 @@ export const updateSafetyReportRequestSchema = z
     phone: z.string().trim().max(64).nullable().optional(),
     productName: z.string().trim().min(1).max(255).optional(),
     batchNumber: z.string().trim().max(120).nullable().optional(),
+    patientInitials: patientInitialsSchema,
+    patientAge: patientAgeSchema,
+    patientGender: patientGenderSchema,
     description: z.string().trim().min(1).max(5000).optional(),
     adminNote: z.string().trim().max(5000).nullable().optional(),
   })
@@ -153,6 +180,9 @@ export const safetyReportDtoSchema = z.object({
   phone: z.string().nullable(),
   productName: z.string(),
   batchNumber: z.string().nullable(),
+  patientInitials: z.string().nullable(),
+  patientAge: z.number().int().nullable(),
+  patientGender: safetyPatientGenderSchema.nullable(),
   description: z.string(),
   consent: z.boolean(),
   createdAt: isoDateStringSchema,

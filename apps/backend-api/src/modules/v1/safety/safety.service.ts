@@ -1,6 +1,7 @@
 import { runInTransaction } from "../../../config/transaction";
 import { Prisma } from "../../../generated/prisma/client";
 import { prisma } from "../../../config/prisma";
+import { safetyPatientGenderSchema } from "@repo/shared-schema";
 import type {
   ChangeSafetyReportStatusRequest,
   SafetyAccountStatus,
@@ -177,6 +178,9 @@ export function toSafetyReportDto(report: SafetyReportModel): SafetyReportDto {
     phone: report.phone ?? null,
     productName: report.productName,
     batchNumber: report.batchNumber ?? null,
+    patientInitials: report.patientInitials ?? null,
+    patientAge: report.patientAge ?? null,
+    patientGender: safetyPatientGenderSchema.safeParse(report.patientGender).data ?? null,
     description: report.description,
     consent: report.consent,
     createdAt: report.createdAt.toISOString(),
@@ -396,6 +400,15 @@ export const safetyReportService = {
             : {}),
           ...(payload.batchNumber !== undefined
             ? { batchNumber: nullableText(payload.batchNumber) }
+            : {}),
+          ...(payload.patientInitials !== undefined
+            ? { patientInitials: nullableText(payload.patientInitials) }
+            : {}),
+          ...(payload.patientAge !== undefined
+            ? { patientAge: payload.patientAge }
+            : {}),
+          ...(payload.patientGender !== undefined
+            ? { patientGender: payload.patientGender }
             : {}),
           ...(payload.description !== undefined
             ? { description: payload.description }

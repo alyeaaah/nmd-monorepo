@@ -1,6 +1,7 @@
 import type {
   SafetyMedicalListQuery,
   SafetyMedicalStatus,
+  SafetyPatientGender,
   SafetyReportListQuery,
   SafetyReportStatus,
 } from "@repo/shared-schema/v1";
@@ -76,6 +77,16 @@ export function statusColor(status: SafetyReportStatus) {
   if (status === "new") return "blue";
   if (status === "in-progress") return "gold";
   return "default";
+}
+
+export const patientGenderOptions: { value: SafetyPatientGender; label: string }[] = [
+  { value: "female", label: "Female" },
+  { value: "male", label: "Male" },
+  { value: "other", label: "Other" },
+];
+
+export function patientGenderLabel(gender: SafetyPatientGender | null) {
+  return patientGenderOptions.find((option) => option.value === gender)?.label ?? null;
 }
 
 export function medicalStatusLabel(status: SafetyMedicalStatus) {

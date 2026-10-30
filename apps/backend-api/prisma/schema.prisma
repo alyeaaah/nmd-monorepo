@@ -501,20 +501,24 @@ model SpaceMembership {
 }
 
 model SafetyReport {
-  id           BigInt                    @id @default(autoincrement())
-  type         safety_report_type_enum
-  status       safety_report_status_enum @default(new)
-  reporterType String?                   @map("reporter_type") @db.VarChar(80)
-  fullName     String                    @map("full_name") @db.VarChar(160)
-  email        String                    @db.VarChar(255)
-  phone        String?                   @db.VarChar(64)
-  productName  String                    @map("product_name") @db.VarChar(255)
-  batchNumber  String?                   @map("batch_number") @db.VarChar(120)
-  description  String
-  consent      Boolean                   @default(true)
-  createdAt    DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime                  @default(now()) @map("updated_at") @db.Timestamptz(6)
-  logs         SafetyReportLog[]
+  id              BigInt                    @id @default(autoincrement())
+  type            safety_report_type_enum
+  status          safety_report_status_enum @default(new)
+  reporterType    String?                   @map("reporter_type") @db.VarChar(80)
+  fullName        String                    @map("full_name") @db.VarChar(160)
+  email           String                    @db.VarChar(255)
+  phone           String?                   @db.VarChar(64)
+  productName     String                    @map("product_name") @db.VarChar(255)
+  batchNumber     String?                   @map("batch_number") @db.VarChar(120)
+  /// Side-effect reports only; the reporter may not know these, so all optional.
+  patientInitials String?                   @map("patient_initials") @db.VarChar(10)
+  patientAge      Int?                      @map("patient_age") @db.SmallInt
+  patientGender   String?                   @map("patient_gender") @db.VarChar(20)
+  description     String
+  consent         Boolean                   @default(true)
+  createdAt       DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime                  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  logs            SafetyReportLog[]
 
   @@index([type], map: "idx_safety_reports_type")
   @@index([status], map: "idx_safety_reports_status")
@@ -711,4 +715,3 @@ model AuthzState {
 
   @@map("authz_state")
 }
-

@@ -68,6 +68,17 @@ function rowKeyFor<T extends object>(
   return defaultKey ?? index;
 }
 
+// Design-system column header: Raleway Bold 13px, uppercase, navy.
+const headerCellClasses = [
+  "[&_.ant-table-thead>tr>th]:!font-display",
+  "[&_.ant-table-thead>tr>th]:!text-[13px]",
+  "[&_.ant-table-thead>tr>th]:!font-bold",
+  "[&_.ant-table-thead>tr>th]:!leading-none",
+  "[&_.ant-table-thead>tr>th]:!tracking-[0.5px]",
+  "[&_.ant-table-thead>tr>th]:!uppercase",
+  "[&_.ant-table-thead>tr>th]:!text-navy-500",
+].join(" ");
+
 function loadingState(loading: TableProps<object>["loading"]) {
   return typeof loading === "boolean" ? loading : Boolean(loading?.spinning);
 }
@@ -87,6 +98,7 @@ export function ResponsiveTable<T extends object>({
   rowKey,
   loading,
   locale,
+  className,
   ...tableProps
 }: ResponsiveTableProps<T>) {
   const mobileColumns = flattenColumns(columns);
@@ -112,6 +124,7 @@ export function ResponsiveTable<T extends object>({
         <Table<T>
           scroll={{ x: "max-content" }}
           {...tableProps}
+          className={[headerCellClasses, className].filter(Boolean).join(" ")}
           columns={desktopColumns}
           dataSource={dataSource}
           pagination={pagination}

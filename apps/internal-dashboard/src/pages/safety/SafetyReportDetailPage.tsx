@@ -3,12 +3,10 @@ import { ArrowLeftOutlined } from "@ant-design/icons";
 import {
   Alert,
   Card,
-  Descriptions,
   Form,
   Input,
   Modal,
   Select,
-  Space,
   Spin,
   Tag,
   Timeline,
@@ -16,14 +14,14 @@ import {
   message,
 } from "antd";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   Link,
   useNavigate,
   useParams,
   useSearchParams,
 } from "react-router-dom";
-import type { SafetyReportStatus } from "@repo/shared-schema/v1";
+import type { SafetyReportLogDto, SafetyReportStatus } from "@repo/shared-schema/v1";
 import { useAuthSession } from "../../hooks/useAuth";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
 import {
@@ -34,15 +32,51 @@ import {
 } from "../../hooks/safety";
 import {
   formatDateTime,
+  patientGenderLabel,
   reportCode,
   statusColor,
   statusLabel,
 } from "./safetyReportHelpers";
 
-const { Paragraph, Text, Title } = Typography;
+const { Paragraph, Title } = Typography;
 
 function returnPath(searchParams: URLSearchParams) {
   return searchParams.get("returnTo") || "/safety/side-effects";
+}
+
+// Edits that only add a note keep the status unchanged (from === to).
+function logSummary(log: SafetyReportLogDto) {
+  if (!log.fromStatus) return "Report submitted";
+  if (log.fromStatus === log.toStatus) return "Note added";
+  return `Status changed to ${statusLabel(log.toStatus)}`;
+}
+
+function SectionTitle({ children }: { children: ReactNode }) {
+  return (
+    <h3 className="font-display text-body-md font-bold text-navy-500">
+      {children}
+    </h3>
+  );
+}
+
+function DetailSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section>
+      <SectionTitle>{title}</SectionTitle>
+      <div className="mt-3 grid gap-4">{children}</div>
+    </section>
+  );
+}
+
+function DetailField({ label, value }: { label: string; value: string | null }) {
+  return (
+    <div className="grid gap-1">
+      <span className="text-caption text-gray-captionGray">{label}</span>
+      <span className="break-words text-body-sm text-gray-darkCharcoal">
+        {value || "-"}
+      </span>
+    </div>
+  );
 }
 
 export function SafetyReportDetailPage() {
@@ -100,7 +134,6 @@ export function SafetyReportDetailPage() {
     setStatusModalOpen(false);
   };
 
-  const notes = data.logs.filter((log) => log.note && log.actorName);
 
   return (
     <div className="grid gap-5">
@@ -115,24 +148,30 @@ export function SafetyReportDetailPage() {
         </Paragraph>
       </div>
 
-      <Card className="!rounded-xl !border-0">
+      <Card className="!rounded-xl !border-0 [&_.ant-card-body]:!px-4 [&_.ant-card-body]:!py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Space>
+          <div className="flex flex-wrap items-center gap-3">
             <Button
-              variant="outline"
-              size="lg"
-              shape="circle"
-              className="font-sans !font-bold text-body-md text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+              variant="primary"
+              size="md"
+              aria-label="Back"
+              className="!px-0"
               icon={<ArrowLeftOutlined />}
               onClick={() => navigate(backTo)}
             />
-            <Title level={4} className="!mb-0">
+            <Title level={4} className="!mb-0 !font-display !text-navy-500">
               Report {reportCode(data.id)}
             </Title>
-            <Tag color={statusColor(data.status)}>
+            <Tag color={statusColor(data.status)} className="!m-0 !rounded-full">
               {statusLabel(data.status)}
             </Tag>
-          </Space>
+            <span className="border-l border-slate-200 pl-3 text-caption text-gray-captionGray">
+              Submitted at{" "}
+              <span className="text-gray-darkCharcoal">
+                {formatDateTime(data.createdAt)}
+              </span>
+            </span>
+          </div>
           {canUpdate && data.status !== "closed" ? (
             <Button
               variant="outline"
@@ -150,80 +189,94 @@ export function SafetyReportDetailPage() {
         </div>
       </Card>
 
-      <Card title="Report Information" className="!rounded-xl">
-        <Descriptions column={{ xs: 1, md: 2 }} colon={false}>
-          <Descriptions.Item label="Reporter Type">
-            {data.reporterType ?? "-"}
-          </Descriptions.Item>
-          <Descriptions.Item label="Full Name">
-            {data.fullName}
-          </Descriptions.Item>
-          <Descriptions.Item label="Email">{data.email}</Descriptions.Item>
-          <Descriptions.Item label="Phone">
-            {data.phone ?? "-"}
-          </Descriptions.Item>
-          <Descriptions.Item label="Product Name">
-            {data.productName}
-          </Descriptions.Item>
-          <Descriptions.Item label="Batch/Lot Number">
-            {data.batchNumber ?? "-"}
-          </Descriptions.Item>
-          <Descriptions.Item label="Date Submitted">
-            {formatDateTime(data.createdAt)}
-          </Descriptions.Item>
-        </Descriptions>
-      </Card>
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)]">
+        <Card className="!rounded-xl">
+          <div className="grid gap-6">
+            <DetailSection title="Reporter Detail">
+              <DetailField label="Reporter Type" value={data.reporterType} />
+              <DetailField
+                label={`${data.reporterType ?? "Reporter"} Full Name`}
+                value={data.fullName}
+              />
+              <DetailField
+                label={`${data.reporterType ?? "Reporter"} Email`}
+                value={data.email}
+              />
+              <DetailField
+                label={`${data.reporterType ?? "Reporter"} Phone`}
+                value={data.phone}
+              />
+            </DetailSection>
 
-      <Card
-        title={
-          data.type === "side-effect"
-            ? "Description Of Suspected Reaction"
-            : "Description Of Quality Issue"
-        }
-        className="!rounded-xl"
-      >
-        <Paragraph className="!mb-0 text-slate-500">
-          {data.description}
-        </Paragraph>
-      </Card>
+            {data.type === "side-effect" ? (
+              <DetailSection title="Patient Detail">
+                <DetailField label="Patient Initials" value={data.patientInitials} />
+                <DetailField
+                  label="Patient Age"
+                  value={data.patientAge === null ? null : String(data.patientAge)}
+                />
+                <DetailField
+                  label="Patient Gender"
+                  value={patientGenderLabel(data.patientGender)}
+                />
+              </DetailSection>
+            ) : null}
 
-      <Card title="Admin Notes" className="!rounded-xl">
-        {notes.length ? (
-          <div className="grid gap-4">
-            {notes.map((note) => (
-              <div key={note.id} className="rounded-lg bg-[#f1f6fe] px-5 py-4">
-                <div className="mb-2 flex flex-wrap justify-between gap-3">
-                  <Text strong className="text-[#06396b]">
-                    {note.actorName ?? "System"}
-                  </Text>
-                  <Text type="secondary">{formatDateTime(note.createdAt)}</Text>
-                </div>
-                <Paragraph className="!mb-0 text-[#17304d]">
-                  {note.note}
-                </Paragraph>
-              </div>
-            ))}
+            <DetailSection title="Product Detail">
+              <DetailField label="Product Name" value={data.productName} />
+              <DetailField label="Batch/Lot Number" value={data.batchNumber} />
+            </DetailSection>
+
+            <DetailSection
+              title={
+                data.type === "side-effect"
+                  ? "Description Of Suspected Reaction"
+                  : "Description Of Quality Issue"
+              }
+            >
+              <p className="whitespace-pre-line text-body-sm text-gray-darkCharcoal">
+                {data.description}
+              </p>
+            </DetailSection>
           </div>
-        ) : (
-          <Text type="secondary">No admin notes yet.</Text>
-        )}
-      </Card>
+        </Card>
 
-      <Card title="Status History" className="!rounded-xl">
-        <Timeline
-          items={data.logs.map((log) => ({
-            children: (
-              <Space wrap size={24}>
-                <Text strong>{formatDateTime(log.createdAt)}</Text>
-                <Text type="secondary">
-                  Status changed to {statusLabel(log.toStatus)}
-                  {log.actorName ? ` (${log.actorName})` : " (System)"}
-                </Text>
-              </Space>
-            ),
-          }))}
-        />
-      </Card>
+        {/* Each admin note is shown under the status change it was written with. */}
+        <Card className="!rounded-xl">
+          <SectionTitle>Status History</SectionTitle>
+          <Timeline
+            className="!mt-4 [&_.ant-timeline-item-head]:!border-navy-400 [&_.ant-timeline-item-head]:!bg-navy-400 [&_.ant-timeline-item-last]:!pb-0"
+            items={data.logs.map((log) => ({
+              children: (
+                <div className="grid gap-2">
+                  <span className="text-caption font-semibold text-navy-500">
+                    {formatDateTime(log.createdAt)}
+                  </span>
+                  <span className="text-caption text-gray-captionGray">
+                    {logSummary(log)}
+                    {log.actorName ? ` (${log.actorName})` : " (System)"}
+                  </span>
+                  {log.note && log.actorName ? (
+                    <div className="rounded-lg bg-navy-50 px-3 py-2.5">
+                      <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
+                        <span className="text-caption font-semibold text-navy-500">
+                          {log.actorName}
+                        </span>
+                        <span className="text-overline font-normal text-gray-captionGray">
+                          {formatDateTime(log.createdAt)}
+                        </span>
+                      </div>
+                      <p className="whitespace-pre-line text-caption text-navy-500">
+                        {log.note}
+                      </p>
+                    </div>
+                  ) : null}
+                </div>
+              ),
+            }))}
+          />
+        </Card>
+      </div>
 
       <Modal
         title="Change Status"
