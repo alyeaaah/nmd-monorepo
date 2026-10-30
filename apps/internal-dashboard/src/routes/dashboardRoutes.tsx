@@ -57,6 +57,7 @@ import { HcpOverviewPage } from "../pages/hcp-overview/HcpOverviewPage";
 import { HcpMedicalInformationListPage } from "../pages/hcp-medical-information/HcpMedicalInformationListPage";
 import { HcpMedicalInformationDetailPage } from "../pages/hcp-medical-information/HcpMedicalInformationDetailPage";
 import { HcpDexanAiPage } from "../pages/hcp-dexan-ai/HcpDexanAiPage";
+import { AiAssistantPage } from "../pages/ai-assistant/AiAssistantPage";
 import { HcpProfilePage } from "../pages/hcp-profile/HcpProfilePage";
 import { HcpJournalLibraryPage } from "../pages/hcp-journals/HcpJournalLibraryPage";
 import { HcpJournalDetailPage } from "../pages/hcp-journals/HcpJournalDetailPage";
@@ -281,10 +282,7 @@ export const dashboardRoutes = [
     permission: "ai_assistant.update", // admin settings page; HCP Dexan AI uses ai_assistant.view (QA #47)
     icon: <RobotOutlined />,
     group: "AI Assistant",
-    element: blankPage(
-      "AI Assistant",
-      "Assistant configuration and review tools will appear here.",
-    ),
+    element: <AiAssistantPage />,
   },
   {
     path: "/products",

@@ -4,26 +4,28 @@ import { RobotOutlined } from "@ant-design/icons";
 export function HcpDexanAiPage() {
   return (
     <div className="grid gap-6">
-      <header>
-        <h1 className="m-0 font-display text-heading-4 text-navy-500">
-          Dexan AI
-        </h1>
-        <p className="mb-0 mt-2 text-body-md text-gray-captionGray">
-          AI-assisted medical affairs support for healthcare professionals.
-        </p>
-      </header>
-
-      <section
-        aria-label="Dexan AI workspace"
-        className="min-h-96 rounded-xl border border-navy-200 bg-surface sm:min-h-[75vh]"
-      >
-        {env.DEXAN_AI_URL ? (
+      {env.DEXAN_AI_URL ? (
+        <div className="!bg-white shadow rounded-2xl overflow-hidden">
           <iframe
             src={env.DEXAN_AI_URL}
             title="Dexan AI"
             className="block min-h-96 sm:min-h-[75vh] rounded-xl w-full border-0 bg-white"
           />
-        ) : (
+        </div>
+      ) : (<>
+        <header>
+          <h1 className="m-0 font-display text-heading-4 text-navy-500">
+            Dexan AI
+          </h1>
+          <p className="mb-0 mt-2 text-body-md text-gray-captionGray">
+            AI-assisted medical affairs support for healthcare professionals.
+          </p>
+        </header>
+
+        <section
+          aria-label="Dexan AI workspace"
+          className="min-h-96 rounded-xl border border-navy-200 bg-surface sm:min-h-[75vh]"
+        >
           <div className="flex min-h-96 flex-col items-center justify-center px-6 py-12 text-center sm:min-h-[75vh]">
             <span className="mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-navy-50 text-heading-3 text-navy-500" aria-hidden="true">
               <RobotOutlined />
@@ -35,8 +37,10 @@ export function HcpDexanAiPage() {
               We’re getting your AI-assisted workspace ready. Please check back soon.
             </p>
           </div>
-        )}
-      </section>
+        </section>
+      </>
+      )}
+
     </div>
   );
 }
