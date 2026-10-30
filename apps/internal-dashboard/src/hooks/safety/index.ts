@@ -137,6 +137,14 @@ export function useChangeSafetyReportStatus(id: string) {
   return SafetyReportsApiHooks.useChangeSafetyReportStatus({ params: { id } });
 }
 
+/** Short-lived (5 min) download link for a privately stored attachment. */
+export async function createSafetyAttachmentDownload(id: string, attachmentId: string) {
+  const response = await SafetyReportsApiClient.createSafetyAttachmentDownload(undefined, {
+    params: { id, attachmentId },
+  });
+  return response.data;
+}
+
 function isSafetyReportQueryPath(queryKey: QueryKey, path: string) {
   const firstKey = queryKey[0];
   return Boolean(

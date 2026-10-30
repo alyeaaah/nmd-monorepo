@@ -1,5 +1,5 @@
 import { Button } from "@repo/ui/button";
-import { ArrowLeftOutlined } from "@ant-design/icons";
+import { ArrowLeftOutlined, FileTextOutlined } from "@ant-design/icons";
 import {
   Alert,
   Card,
@@ -13,7 +13,7 @@ import {
   Typography,
   message,
 } from "antd";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import {
   Link,
@@ -21,10 +21,16 @@ import {
   useParams,
   useSearchParams,
 } from "react-router-dom";
-import type { SafetyReportLogDto, SafetyReportStatus } from "@repo/shared-schema/v1";
+import type {
+  SafetyReportAttachmentDto,
+  SafetyReportLogDto,
+  SafetyReportStatus,
+} from "@repo/shared-schema/v1";
+import { ImagePreviewModal } from "../../components/ImagePreviewModal";
 import { useAuthSession } from "../../hooks/useAuth";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
 import {
+  createSafetyAttachmentDownload,
   refreshAfterSafetyReportMutation,
   safetyReportKeys,
   useChangeSafetyReportStatus,
@@ -51,6 +57,77 @@ function logSummary(log: SafetyReportLogDto) {
   return `Status changed to ${statusLabel(log.toStatus)}`;
 }
 
+function formatBytes(bytes: number) {
+  return bytes < 1024 * 1024
+    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
+    : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+const IMAGE_FORMATS = new Set(["png", "jpg"]);
+
+function isImageAttachment(attachment: SafetyReportAttachmentDto) {
+  return IMAGE_FORMATS.has(attachment.format);
+}
+
+/**
+ * Short-lived (5 minute) link for showing a private image. The tile and the
+ * preview modal share it through the query cache; it refreshes before expiry.
+ */
+function useAttachmentImageUrl(
+  reportId: string,
+  attachment: SafetyReportAttachmentDto | null,
+) {
+  const preview = useQuery({
+    queryKey: ["safety-attachment-preview", reportId, attachment?.id],
+    queryFn: () => createSafetyAttachmentDownload(reportId, attachment!.id),
+    enabled: Boolean(attachment && isImageAttachment(attachment)),
+    staleTime: 4 * 60 * 1000,
+  });
+  return preview.data?.url;
+}
+
+/** Square preview of one attachment. Images open a preview; other files download. */
+function AttachmentTile({
+  reportId,
+  attachment,
+  downloading,
+  onOpen,
+}: {
+  reportId: string;
+  attachment: SafetyReportAttachmentDto;
+  downloading: boolean;
+  onOpen: () => void;
+}) {
+  const isImage = isImageAttachment(attachment);
+  const imageUrl = useAttachmentImageUrl(reportId, attachment);
+
+  return (
+    <Button
+      variant="ghost"
+      aria-label={`${isImage ? "Preview" : "Download"} ${attachment.fileName}`}
+      title={`${attachment.fileName} (${formatBytes(attachment.bytes)})`}
+      // Not `loading`: its spinner would push the preview down.
+      disabled={downloading}
+      aria-busy={downloading}
+      onClick={onOpen}
+      className="!flex !h-auto !w-full !flex-col !items-stretch !gap-2 !p-0 hover:!bg-transparent"
+    >
+      <span className="grid aspect-square place-items-center overflow-hidden rounded-lg border border-slate-200 bg-white">
+        {isImage && imageUrl ? (
+          <img src={imageUrl} alt="" className="h-full w-full object-cover" />
+        ) : (
+          <span className="grid h-10 w-10 place-items-center rounded-md bg-navy-50 text-body-md text-gray-captionGray">
+            <FileTextOutlined />
+          </span>
+        )}
+      </span>
+      <span className="truncate text-center text-caption font-normal text-gray-darkCharcoal">
+        {attachment.fileName}
+      </span>
+    </Button>
+  );
+}
+
 function SectionTitle({ children }: { children: ReactNode }) {
   return (
     <h3 className="font-display text-body-md font-bold text-navy-500">
@@ -59,7 +136,13 @@ function SectionTitle({ children }: { children: ReactNode }) {
   );
 }
 
-function DetailSection({ title, children }: { title: string; children: ReactNode }) {
+function DetailSection({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
   return (
     <section>
       <SectionTitle>{title}</SectionTitle>
@@ -68,7 +151,13 @@ function DetailSection({ title, children }: { title: string; children: ReactNode
   );
 }
 
-function DetailField({ label, value }: { label: string; value: string | null }) {
+function DetailField({
+  label,
+  value,
+}: {
+  label: string;
+  value: string | null;
+}) {
   return (
     <div className="grid gap-1">
       <span className="text-caption text-gray-captionGray">{label}</span>
@@ -87,6 +176,10 @@ export function SafetyReportDetailPage() {
   const report = useSafetyReportDetail(id);
   const changeStatus = useChangeSafetyReportStatus(id ?? "0");
   const [statusModalOpen, setStatusModalOpen] = useState(false);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [previewAttachment, setPreviewAttachment] =
+    useState<SafetyReportAttachmentDto | null>(null);
+  const previewUrl = useAttachmentImageUrl(id ?? "", previewAttachment);
   const [form] = Form.useForm<{ status: SafetyReportStatus; note?: string }>();
   const apiError = report.error ? toDashboardApiError(report.error) : null;
   const backTo = returnPath(searchParams);
@@ -125,6 +218,22 @@ export function SafetyReportDetailPage() {
     );
   }
 
+  // Files are private: each download asks the API for a fresh 5-minute link.
+  // The link is served as an attachment, so the page does not navigate away.
+  const downloadAttachment = async (attachmentId: string) => {
+    setDownloadingId(attachmentId);
+    try {
+      const link = await createSafetyAttachmentDownload(id, attachmentId);
+      window.location.assign(link.url);
+    } catch (error) {
+      message.error(
+        toDashboardApiError(error).message ?? "Unable to download this file.",
+      );
+    } finally {
+      setDownloadingId(null);
+    }
+  };
+
   const handleStatusChange = async () => {
     const values = await form.validateFields();
     const response = await changeStatus.mutateAsync(values);
@@ -133,7 +242,6 @@ export function SafetyReportDetailPage() {
     message.success("Safety report status updated.");
     setStatusModalOpen(false);
   };
-
 
   return (
     <div className="grid gap-5">
@@ -155,14 +263,17 @@ export function SafetyReportDetailPage() {
               variant="primary"
               size="md"
               aria-label="Back"
-              className="!px-0"
+              className="!px-0 !min-w-8"
               icon={<ArrowLeftOutlined />}
               onClick={() => navigate(backTo)}
             />
             <Title level={4} className="!mb-0 !font-display !text-navy-500">
               Report {reportCode(data.id)}
             </Title>
-            <Tag color={statusColor(data.status)} className="!m-0 !rounded-full">
+            <Tag
+              color={statusColor(data.status)}
+              className="!m-0 !rounded-full"
+            >
               {statusLabel(data.status)}
             </Tag>
             <span className="border-l border-slate-200 pl-3 text-caption text-gray-captionGray">
@@ -175,9 +286,9 @@ export function SafetyReportDetailPage() {
           {canUpdate && data.status !== "closed" ? (
             <Button
               variant="outline"
-              size="lg"
+              size="md"
               shape="round"
-              className="font-sans text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !rounded-full !border-[#b82a24] !bg-[#b82a24] !font-semibold !text-white"
+              className="font-sans text-body-md !px-4 hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !rounded-full !border-[#b82a24] !bg-[#b82a24] !font-semibold !text-white"
               onClick={() => {
                 form.setFieldsValue({ status: data.status });
                 setStatusModalOpen(true);
@@ -190,56 +301,92 @@ export function SafetyReportDetailPage() {
       </Card>
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)]">
-        <Card className="!rounded-xl">
-          <div className="grid gap-6">
-            <DetailSection title="Reporter Detail">
-              <DetailField label="Reporter Type" value={data.reporterType} />
-              <DetailField
-                label={`${data.reporterType ?? "Reporter"} Full Name`}
-                value={data.fullName}
-              />
-              <DetailField
-                label={`${data.reporterType ?? "Reporter"} Email`}
-                value={data.email}
-              />
-              <DetailField
-                label={`${data.reporterType ?? "Reporter"} Phone`}
-                value={data.phone}
-              />
-            </DetailSection>
+        <div className="grid min-w-0 gap-5">
+          <Card className="!rounded-xl">
+            <div className="grid gap-6">
+              <DetailSection title="Reporter Detail">
+                <DetailField label="Reporter Type" value={data.reporterType} />
+                <DetailField
+                  label={`${data.reporterType ?? "Reporter"} Full Name`}
+                  value={data.fullName}
+                />
+                <DetailField
+                  label={`${data.reporterType ?? "Reporter"} Email`}
+                  value={data.email}
+                />
+                <DetailField
+                  label={`${data.reporterType ?? "Reporter"} Phone`}
+                  value={data.phone}
+                />
+              </DetailSection>
 
-            {data.type === "side-effect" ? (
               <DetailSection title="Patient Detail">
-                <DetailField label="Patient Initials" value={data.patientInitials} />
+                <DetailField
+                  label="Patient Initials"
+                  value={data.patientInitials}
+                />
                 <DetailField
                   label="Patient Age"
-                  value={data.patientAge === null ? null : String(data.patientAge)}
+                  value={
+                    data.patientAge === null ? null : String(data.patientAge)
+                  }
                 />
                 <DetailField
                   label="Patient Gender"
                   value={patientGenderLabel(data.patientGender)}
                 />
               </DetailSection>
-            ) : null}
+            </div>
+          </Card>
 
+          <Card className="!rounded-xl">
             <DetailSection title="Product Detail">
               <DetailField label="Product Name" value={data.productName} />
               <DetailField label="Batch/Lot Number" value={data.batchNumber} />
-            </DetailSection>
 
-            <DetailSection
-              title={
-                data.type === "side-effect"
-                  ? "Description Of Suspected Reaction"
-                  : "Description Of Quality Issue"
-              }
-            >
-              <p className="whitespace-pre-line text-body-sm text-gray-darkCharcoal">
-                {data.description}
-              </p>
+              <div className="grid gap-5 rounded-lg bg-navy-50 p-4">
+                <div className="grid gap-1">
+                  <span className="text-caption text-gray-captionGray">
+                    {data.type === "side-effect"
+                      ? "Description of Suspected Reaction"
+                      : "Description of Quality Issue"}
+                  </span>
+                  <p className="whitespace-pre-line text-body-sm text-gray-darkCharcoal">
+                    {data.description}
+                  </p>
+                </div>
+
+                <div className="grid gap-2">
+                  <span className="text-caption text-gray-captionGray">
+                    Attachments
+                  </span>
+                  {data.attachments.length ? (
+                    <ul className="flex flex-wrap gap-3">
+                      {data.attachments.map((attachment) => (
+                        <li key={attachment.id} className="w-24">
+                          <AttachmentTile
+                            reportId={id}
+                            attachment={attachment}
+                            downloading={downloadingId === attachment.id}
+                            onOpen={() =>
+                              isImageAttachment(attachment)
+                                ? setPreviewAttachment(attachment)
+                                : void downloadAttachment(attachment.id)
+                            }
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <span className="text-body-sm text-gray-darkCharcoal">
+                      -
+                    </span>
+                  )}
+                </div>
+              </div>
             </DetailSection>
-          </div>
-        </Card>
+          </Card>
+        </div>
 
         {/* Each admin note is shown under the status change it was written with. */}
         <Card className="!rounded-xl">
@@ -277,6 +424,19 @@ export function SafetyReportDetailPage() {
           />
         </Card>
       </div>
+
+      <ImagePreviewModal
+        open={previewAttachment !== null}
+        src={previewUrl}
+        title={previewAttachment?.fileName ?? ""}
+        onClose={() => setPreviewAttachment(null)}
+        downloading={downloadingId === previewAttachment?.id}
+        onDownload={
+          previewAttachment
+            ? () => void downloadAttachment(previewAttachment.id)
+            : undefined
+        }
+      />
 
       <Modal
         title="Change Status"

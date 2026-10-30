@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { SafetyFormShell } from "../_components/SafetyFormShell";
-import { SideEffectReportForm } from "../_components/SideEffectReportForm";
+import { SafetyReportForm } from "../_components/SafetyReportForm";
 
 export const metadata: Metadata = {
   title: "Report a Side Effect | Dexa Nigeria",
@@ -15,7 +15,7 @@ export default function SideEffectPage() {
       description="Tell us about a suspected adverse reaction to a Dexa product supplied in Nigeria."
       tone="brand"
     >
-      <SideEffectReportForm />
+      <SafetyReportForm type="side-effect" />
     </SafetyFormShell>
   );
 }

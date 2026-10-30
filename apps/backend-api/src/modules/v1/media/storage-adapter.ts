@@ -11,6 +11,8 @@ export type UploadResult = {
 };
 
 export type StorageResourceType = "image" | "raw";
+/** "upload" is publicly deliverable; "authenticated" needs a signed URL. */
+export type StorageDeliveryType = "upload" | "authenticated";
 
 export type UploadInput = {
   buffer: Buffer;
@@ -56,8 +58,13 @@ export const storageAdapter = {
   async destroy(
     publicId: string,
     resourceType: StorageResourceType = "image",
+    deliveryType: StorageDeliveryType = "upload",
   ): Promise<void> {
-    await cloudinary.uploader.destroy(publicId, { resource_type: resourceType });
+    await cloudinary.uploader.destroy(publicId, {
+      resource_type: resourceType,
+      type: deliveryType,
+      invalidate: true,
+    });
   },
 
   /**
@@ -69,6 +76,7 @@ export const storageAdapter = {
     publicId: string;
     resourceType: StorageResourceType;
     allowedFormats?: string[];
+    deliveryType?: StorageDeliveryType;
   }) {
     const config = cloudinary.config();
     if (!config.cloud_name || !config.api_key || !config.api_secret) {
@@ -79,6 +87,9 @@ export const storageAdapter = {
       overwrite: "false",
       timestamp: Math.floor(Date.now() / 1000),
       ...(input.allowedFormats ? { allowed_formats: input.allowedFormats.join(",") } : {}),
+      ...(input.deliveryType && input.deliveryType !== "upload"
+        ? { type: input.deliveryType }
+        : {}),
     };
     const signature = cloudinary.utils.api_sign_request(params, config.api_secret);
     const fields: Record<string, string> = {
@@ -96,10 +107,12 @@ export const storageAdapter = {
   async findResource(
     publicId: string,
     resourceType: StorageResourceType,
+    deliveryType: StorageDeliveryType = "upload",
   ): Promise<UploadResult | null> {
     try {
       const resource = await cloudinary.api.resource(publicId, {
         resource_type: resourceType,
+        type: deliveryType,
       });
       return {
         publicId: resource.public_id,
@@ -122,5 +135,64 @@ export const storageAdapter = {
     });
     if (!response.ok) throw new Error(`Asset fetch failed with ${response.status}`);
     return Buffer.from(await response.arrayBuffer()).subarray(0, length);
+  },
+
+  /**
+   * Signed delivery URL for an "authenticated" asset. Server-side use only
+   * (it does not expire): for reading bytes during validation.
+   */
+  signedDeliveryUrl(publicId: string, resourceType: StorageResourceType, format?: string) {
+    return cloudinary.url(publicId, {
+      resource_type: resourceType,
+      type: "authenticated",
+      sign_url: true,
+      secure: true,
+      ...(format && resourceType === "image" ? { format } : {}),
+    });
+  },
+
+  /** Expiring download link for a non-public asset, served as an attachment. */
+  privateDownloadUrl(input: {
+    publicId: string;
+    resourceType: StorageResourceType;
+    format: string;
+    deliveryType: StorageDeliveryType;
+    expiresAt: Date;
+  }) {
+    return cloudinary.utils.private_download_url(
+      input.publicId,
+      input.resourceType === "raw" ? "" : input.format,
+      {
+        resource_type: input.resourceType,
+        type: input.deliveryType,
+        expires_at: Math.floor(input.expiresAt.getTime() / 1000),
+        attachment: true,
+      },
+    );
+  },
+
+  /** One page of assets under `prefix`, for housekeeping jobs. */
+  async listResources(input: {
+    prefix: string;
+    resourceType: StorageResourceType;
+    deliveryType: StorageDeliveryType;
+    nextCursor?: string;
+  }): Promise<{ resources: { publicId: string; createdAt: Date }[]; nextCursor?: string }> {
+    const page = await cloudinary.api.resources({
+      type: input.deliveryType,
+      prefix: input.prefix,
+      resource_type: input.resourceType,
+      max_results: 500,
+      ...(input.nextCursor ? { next_cursor: input.nextCursor } : {}),
+    });
+    return {
+      resources: (page.resources as { public_id: string; created_at: string }[]).map(
+        (resource) => ({
+          publicId: resource.public_id,
+          createdAt: new Date(resource.created_at),
+        }),
+      ),
+      nextCursor: page.next_cursor ?? undefined,
+    };
   },
 };

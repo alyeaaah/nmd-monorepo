@@ -10,6 +10,19 @@
       "maxDuration": 30
     }
   },
-  "rewrites": [{ "source": "/(.*)", "destination": "/api/index" }],
-  "regions": ["sin1"]
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/api/index"
+    }
+  ],
+  "regions": [
+    "sin1"
+  ],
+  "crons": [
+    {
+      "path": "/api/v1/internal/cron/safety-attachments-cleanup",
+      "schedule": "0 3 * * *"
+    }
+  ]
 }

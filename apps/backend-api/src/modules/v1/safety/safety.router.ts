@@ -21,6 +21,7 @@ import {
   toSafetyMedicalDetailDto,
   toSafetyReportDetailDto,
 } from "./safety.service";
+import { safetyAttachmentService } from "../public/safety-attachments.service";
 
 export const safetyReportsRouter = Router();
 export const safetyMedicalRouter = Router();
@@ -124,6 +125,42 @@ safetyReportsRouter.get(
       return requirePermissions(permission)(req, res, (err?: unknown) => {
         if (err) return next(err);
         return res.json({ data: toSafetyReportDetailDto(report) });
+      });
+    } catch (err) {
+      return handleSafetyError(err, res, next);
+    }
+  },
+);
+
+/**
+ * Mints a 5-minute download link for one attachment. Files are stored
+ * privately, so this (behind the report's view permission) is the only way
+ * to open them. POST: every call creates a fresh link and must not be cached.
+ */
+safetyReportsRouter.post(
+  "/:id/attachments/:attachmentId/download",
+  requireAuth,
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const attachmentId = safetyReportIdParamSchema.safeParse(req.params.attachmentId);
+      if (!attachmentId.success) return validationError(res, attachmentId.error.issues);
+      const report = await findReportOr404(req.params.id, res);
+      if (!report) return;
+
+      const permission = permissionForType(
+        report.type === "side_effect" ? "side-effect" : "quality-issue",
+        "view",
+      );
+      return requirePermissions(permission)(req, res, (err?: unknown) => {
+        if (err) return next(err);
+        const attachment = report.attachments.find(
+          (item) => String(item.id) === attachmentId.data,
+        );
+        if (!attachment) {
+          return res.status(404).json({ error: "Attachment not found" });
+        }
+        res.setHeader("Cache-Control", "no-store");
+        return res.json({ data: safetyAttachmentService.downloadLink(attachment) });
       });
     } catch (err) {
       return handleSafetyError(err, res, next);

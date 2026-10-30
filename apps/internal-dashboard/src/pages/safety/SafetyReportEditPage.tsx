@@ -92,12 +92,11 @@ export function SafetyReportEditPage() {
   }
 
   const handleFinish = async (values: UpdateSafetyReportRequest) => {
-    const response = await updateReport.mutateAsync(
-      data?.type === "side-effect"
-        ? // A cleared Select yields undefined, which would leave the old value.
-          { ...values, patientGender: values.patientGender ?? null }
-        : values,
-    );
+    // A cleared Select yields undefined, which would leave the old value.
+    const response = await updateReport.mutateAsync({
+      ...values,
+      patientGender: values.patientGender ?? null,
+    });
     queryClient.setQueryData(safetyReportKeys.detail(id), response);
     await refreshAfterSafetyReportMutation(queryClient, id);
     message.success("Safety report updated.");
@@ -173,19 +172,20 @@ export function SafetyReportEditPage() {
             <Form.Item name="batchNumber" label="Batch/Lot Number">
               <Input />
             </Form.Item>
-            {data.type === "side-effect" ? (
-              <>
-                <Form.Item name="patientInitials" label="Patient Initials">
-                  <Input maxLength={10} />
-                </Form.Item>
-                <Form.Item name="patientAge" label="Patient Age">
-                  <InputNumber min={0} max={130} precision={0} className="!w-full" />
-                </Form.Item>
-                <Form.Item name="patientGender" label="Patient Gender">
-                  <Select allowClear options={patientGenderOptions} />
-                </Form.Item>
-              </>
-            ) : null}
+            <Form.Item name="patientInitials" label="Patient Initials">
+              <Input maxLength={10} />
+            </Form.Item>
+            <Form.Item name="patientAge" label="Patient Age">
+              <InputNumber
+                min={0}
+                max={130}
+                precision={0}
+                className="!w-full"
+              />
+            </Form.Item>
+            <Form.Item name="patientGender" label="Patient Gender">
+              <Select allowClear options={patientGenderOptions} />
+            </Form.Item>
           </div>
           <Form.Item
             name="description"

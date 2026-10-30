@@ -59,6 +59,17 @@ type SafetyFormValues =
 
 const RECAPTCHA_ACTION = "safety_submit";
 
+// Same limits as the API schemas in @repo/shared-schema.
+const FIELD_MAX_LENGTH: Record<string, number> = {
+  fullName: 160,
+  email: 255,
+  phone: 64,
+  productName: 255,
+  batchNumber: 120,
+  description: 5000,
+  question: 5000,
+};
+
 function optionalText(value: string | null | undefined) {
   const trimmed = value?.trim();
   return trimmed ? trimmed : null;
@@ -261,6 +272,7 @@ export function SafetyPublicFormPage({
                 <>
                   <textarea
                     className="min-h-[128px] w-full resize-y rounded-lg border border-[#dbe3ec] px-3 py-3 text-sm outline-none placeholder:text-[#b8c2ce] focus:border-[#b92b26] focus:ring-2 focus:ring-[#b92b2626]"
+                    maxLength={FIELD_MAX_LENGTH[field.name]}
                     placeholder={field.placeholder}
                     {...register(field.name as keyof SafetyFormValues)}
                   />
@@ -274,6 +286,7 @@ export function SafetyPublicFormPage({
                 <>
                   <input
                     className="h-11 w-full rounded-lg border border-[#dbe3ec] px-3 text-sm outline-none placeholder:text-[#b8c2ce] focus:border-[#b92b26] focus:ring-2 focus:ring-[#b92b2626]"
+                    maxLength={FIELD_MAX_LENGTH[field.name]}
                     placeholder={field.placeholder}
                     type={field.name === "email" ? "email" : "text"}
                     {...register(field.name as keyof SafetyFormValues)}

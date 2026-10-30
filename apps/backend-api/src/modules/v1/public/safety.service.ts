@@ -1,5 +1,6 @@
 import { runInTransaction } from "../../../config/transaction";
 import { prisma } from "../../../config/prisma";
+import type { ClaimedAttachment } from "./safety-attachments.service";
 import { safetyPatientGenderSchema } from "@repo/shared-schema";
 import type {
   CreateSafetyMedicalRequest,
@@ -87,7 +88,10 @@ export function toSafetyMedicalDto(
 }
 
 export const publicSafetyService = {
-  async createReport(payload: CreateSafetyReportRequest) {
+  async createReport(
+    payload: CreateSafetyReportRequest,
+    attachments: ClaimedAttachment[] = [],
+  ) {
     return runInTransaction(async (tx) => {
       const report = await tx.safetyReport.create({
         data: {
@@ -115,6 +119,17 @@ export const publicSafetyService = {
           note: "Report submitted",
         },
       });
+
+      // The unique storage id makes a concurrent replay of the same upload
+      // token fail here, rolling back the whole report.
+      if (attachments.length) {
+        await tx.safetyReportAttachment.createMany({
+          data: attachments.map((attachment) => ({
+            safetyReportId: report.id,
+            ...attachment,
+          })),
+        });
+      }
 
       return report;
     });

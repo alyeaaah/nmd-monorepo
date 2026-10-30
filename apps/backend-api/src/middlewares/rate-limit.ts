@@ -149,4 +149,6 @@ export const authRateLimits = {
   tokenRedemption: rateLimit({ name: "token:ip", max: 20, window: "15 m", key: byIp }),
   googleAuth: rateLimit({ name: "google:ip", max: 30, window: "10 m", key: byIp }),
   publicForm: rateLimit({ name: "form:ip", max: 10, window: "1 h", key: byIp }),
+  // One request per file, up to 3 files per report.
+  publicUpload: rateLimit({ name: "upload:ip", max: 20, window: "1 h", key: byIp }),
 };

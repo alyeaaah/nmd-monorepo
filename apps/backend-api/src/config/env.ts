@@ -33,6 +33,9 @@ const envSchema = z
     SESSION_COOKIE_DOMAIN: z.string().min(1).optional(),
     GOOGLE_CLIENT_ID: z.string().optional(),
     PUBLIC_SITE_URL: z.string().url().default("http://localhost:5173"),
+    // Vercel Cron sends "Authorization: Bearer <CRON_SECRET>". Cron endpoints
+    // refuse every request while it is unset.
+    CRON_SECRET: z.string().min(16).optional(),
     // Shared with apps/public-site (REVALIDATE_SECRET). When set, admin writes
     // to public content trigger on-demand revalidation of the public site.
     REVALIDATE_SECRET: z.string().min(16).optional(),

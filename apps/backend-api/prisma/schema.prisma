@@ -519,6 +519,7 @@ model SafetyReport {
   createdAt       DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime                  @default(now()) @map("updated_at") @db.Timestamptz(6)
   logs            SafetyReportLog[]
+  attachments     SafetyReportAttachment[]
 
   @@index([type], map: "idx_safety_reports_type")
   @@index([status], map: "idx_safety_reports_status")
@@ -542,6 +543,23 @@ model SafetyReportLog {
   @@index([actorId], map: "idx_safety_reports_logs_actor")
   @@index([createdAt], map: "idx_safety_reports_logs_created_at")
   @@map("safety-reports-logs")
+}
+
+/// Supporting files uploaded with a public safety report. Stored privately in
+/// Cloudinary (delivery type "authenticated"); admins get short-lived links.
+model SafetyReportAttachment {
+  id              BigInt       @id @default(autoincrement())
+  safetyReportId  BigInt       @map("safety_report_id")
+  storagePublicId String       @unique(map: "uq_safety_report_attachments_public_id") @map("storage_public_id") @db.VarChar(255)
+  resourceType    String       @map("resource_type") @db.VarChar(10)
+  format          String       @db.VarChar(10)
+  fileName        String       @map("file_name") @db.VarChar(255)
+  bytes           Int
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  report          SafetyReport @relation(fields: [safetyReportId], references: [id], onDelete: Cascade, map: "fk_safety_report_attachments_report")
+
+  @@index([safetyReportId], map: "idx_safety_report_attachments_report")
+  @@map("safety-report-attachments")
 }
 
 model SafetyReportMedical {

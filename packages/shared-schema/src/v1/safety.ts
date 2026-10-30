@@ -41,8 +41,28 @@ const phoneSchema = z
   .string()
   .trim()
   .max(64, "Phone number must be 64 characters or fewer.")
+  .regex(/^[0-9+\-()\s]*$/, "Phone number can only contain digits, spaces and + - ( ).")
   .nullable()
   .optional();
+
+export const SAFETY_ATTACHMENT_MAX_BYTES = 5 * 1024 * 1024;
+export const SAFETY_ATTACHMENT_MAX_FILES = 3;
+/** Lower-case extensions accepted for supporting files (checked again by file content). */
+export const SAFETY_ATTACHMENT_EXTENSIONS = ["pdf", "jpg", "jpeg", "png"] as const;
+
+function hasAllowedAttachmentExtension(fileName: string) {
+  const extension = fileName.toLowerCase().split(".").pop() ?? "";
+  return (SAFETY_ATTACHMENT_EXTENSIONS as readonly string[]).includes(extension);
+}
+
+/** Opaque, server-signed reference to one uploaded supporting file. */
+const attachmentTokensSchema = z
+  .array(z.string().min(1).max(2048))
+  .max(
+    SAFETY_ATTACHMENT_MAX_FILES,
+    `You can attach up to ${SAFETY_ATTACHMENT_MAX_FILES} files.`,
+  )
+  .default([]);
 const consentSchema = z.literal(true, {
   errorMap: () => ({ message: "Please confirm your consent to continue." }),
 });
@@ -95,8 +115,47 @@ export const createSafetyReportRequestSchema = z.object({
     .trim()
     .min(1, "Please describe what happened.")
     .max(5000, "Description must be 5000 characters or fewer."),
+  attachmentTokens: attachmentTokensSchema,
   consent: consentSchema,
   captchaToken: captchaTokenSchema,
+});
+
+/** Step one of a public file upload: ask for a signed, single-file upload slot. */
+export const createSafetyUploadRequestSchema = z.object({
+  fileName: z
+    .string()
+    .trim()
+    .min(1, "File name is required.")
+    .max(255, "File name must be 255 characters or fewer.")
+    .refine(hasAllowedAttachmentExtension, "Only PDF, JPG, JPEG and PNG files are allowed."),
+  byteSize: z
+    .number()
+    .int()
+    .min(1, "The file is empty.")
+    .max(SAFETY_ATTACHMENT_MAX_BYTES, "Each file must be 5MB or smaller."),
+  captchaToken: captchaTokenSchema,
+});
+
+export const safetyUploadDtoSchema = z.object({
+  /** Cloudinary endpoint the browser posts the file to, with `fields`. */
+  uploadUrl: z.string().url(),
+  fields: z.record(z.string()),
+  /** Send this back in `attachmentTokens` when submitting the report. */
+  uploadToken: z.string(),
+  expiresAt: isoDateStringSchema,
+});
+
+export const safetyReportAttachmentDtoSchema = z.object({
+  id: z.string(),
+  fileName: z.string(),
+  format: z.string(),
+  bytes: z.number().int(),
+  createdAt: isoDateStringSchema,
+});
+
+export const safetyAttachmentDownloadDtoSchema = z.object({
+  url: z.string().url(),
+  expiresAt: isoDateStringSchema,
 });
 
 export const createSafetyMedicalRequestSchema = z.object({
@@ -200,6 +259,7 @@ export const safetyReportLogDtoSchema = z.object({
 
 export const safetyReportDetailDtoSchema = safetyReportDtoSchema.extend({
   logs: z.array(safetyReportLogDtoSchema),
+  attachments: z.array(safetyReportAttachmentDtoSchema),
 });
 
 export const safetyReportListItemDtoSchema = safetyReportDtoSchema.pick({
@@ -302,6 +362,15 @@ export const publicSafetyApi = makeApi([
   },
   {
     method: "post",
+    path: "/api/v1/public/safety/uploads",
+    alias: "createSafetyUpload",
+    parameters: [
+      { name: "body", type: "Body", schema: createSafetyUploadRequestSchema },
+    ],
+    response: dataResponseSchema(safetyUploadDtoSchema),
+  },
+  {
+    method: "post",
     path: "/api/v1/public/safety/medical-information",
     alias: "createSafetyMedical",
     parameters: [
@@ -348,6 +417,12 @@ export const safetyReportsApi = makeApi([
       },
     ],
     response: dataResponseSchema(safetyReportDetailDtoSchema),
+  },
+  {
+    method: "post",
+    path: "/api/v1/admin/safety/reports/:id/attachments/:attachmentId/download",
+    alias: "createSafetyAttachmentDownload",
+    response: dataResponseSchema(safetyAttachmentDownloadDtoSchema),
   },
 ]);
 
@@ -454,3 +529,7 @@ export const closeSafetyMedicalRequestSchema = z.object({
     .max(2000, "Admin note must be 2000 characters or fewer."),
 });
 export type CloseSafetyMedicalRequest = z.infer<typeof closeSafetyMedicalRequestSchema>;
+export type CreateSafetyUploadRequest = z.infer<typeof createSafetyUploadRequestSchema>;
+export type SafetyUploadDto = z.infer<typeof safetyUploadDtoSchema>;
+export type SafetyReportAttachmentDto = z.infer<typeof safetyReportAttachmentDtoSchema>;
+export type SafetyAttachmentDownloadDto = z.infer<typeof safetyAttachmentDownloadDtoSchema>;

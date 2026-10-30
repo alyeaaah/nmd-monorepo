@@ -5,6 +5,7 @@ import {
   safetyMedicalListQuerySchema,
   safetyMedicalListResponseSchema,
   safetyMedicalDetailDtoSchema,
+  safetyAttachmentDownloadDtoSchema,
   safetyReportDetailDtoSchema,
   safetyReportIdParamSchema,
   safetyReportListQuerySchema,
@@ -65,6 +66,17 @@ const ChangeSafetyReportStatusApi = makeEndpoint({
   response: dataResponseSchema(safetyReportDetailDtoSchema),
 });
 
+const CreateSafetyAttachmentDownloadApi = makeEndpoint({
+  method: "post",
+  path: "/api/v1/admin/safety/reports/:id/attachments/:attachmentId/download",
+  alias: "createSafetyAttachmentDownload",
+  parameters: parametersBuilder()
+    .addPath("id", safetyReportIdParamSchema)
+    .addPath("attachmentId", safetyReportIdParamSchema)
+    .build(),
+  response: dataResponseSchema(safetyAttachmentDownloadDtoSchema),
+});
+
 const ListSafetyMedicalApi = makeEndpoint({
   method: "get",
   path: "/api/v1/admin/safety/medical-information",
@@ -117,6 +129,7 @@ export const SafetyReportsApiEndpoints = [
   GetSafetyReportApi,
   UpdateSafetyReportApi,
   ChangeSafetyReportStatusApi,
+  CreateSafetyAttachmentDownloadApi,
   ListSafetyMedicalApi,
   GetSafetyMedicalApi,
   SendSafetyMedicalResponseApi,
@@ -126,6 +139,7 @@ export const SafetyReportsApiEndpoints = [
   typeof GetSafetyReportApi,
   typeof UpdateSafetyReportApi,
   typeof ChangeSafetyReportStatusApi,
+  typeof CreateSafetyAttachmentDownloadApi,
   typeof ListSafetyMedicalApi,
   typeof GetSafetyMedicalApi,
   typeof SendSafetyMedicalResponseApi,

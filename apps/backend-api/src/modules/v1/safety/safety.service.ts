@@ -26,6 +26,9 @@ const reportInclude = {
   logs: {
     orderBy: { createdAt: "desc" },
   },
+  attachments: {
+    orderBy: { id: "asc" },
+  },
 } satisfies Prisma.SafetyReportInclude;
 
 export type SafetyReportModel = Prisma.SafetyReportGetPayload<{
@@ -220,6 +223,13 @@ export function toSafetyReportDetailDto(
       note: log.note ?? null,
       actorName: log.actorName ?? null,
       createdAt: log.createdAt.toISOString(),
+    })),
+    attachments: report.attachments.map((attachment) => ({
+      id: reportId(attachment.id),
+      fileName: attachment.fileName,
+      format: attachment.format,
+      bytes: attachment.bytes,
+      createdAt: attachment.createdAt.toISOString(),
     })),
   };
 }

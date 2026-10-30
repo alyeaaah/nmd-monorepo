@@ -35,6 +35,7 @@ import { spacesRouter } from "./spaces/spaces.router";
 import { bookmarksRouter } from "./bookmarks/bookmarks.router";
 
 import { postsRouter } from "./posts/posts.router";
+import { cronRouter } from "./internal/cron.router";
 import {
   PUBLIC_CACHE_TAGS,
   revalidatePublicOnWrite,
@@ -111,3 +112,4 @@ v1Router.use("/public/safety", publicSafetyRouter);
 v1Router.use("/public/contact", publicContactRouter);
 v1Router.use("/public/share-links", publicShareLinksRouter);
 v1Router.use("/open/products", openProductsRouter);
+v1Router.use("/internal/cron", cronRouter);
