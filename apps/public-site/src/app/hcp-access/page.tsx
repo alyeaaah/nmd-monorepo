@@ -57,11 +57,10 @@ function LockedNotice({
 }) {
   return (
     <div
-      className={`mx-auto inline-flex max-w-full items-center justify-center gap-2 rounded-md px-4 py-2 text-[14px] font-medium ${
-        tone === "red"
-          ? "bg-[#fff0ed] text-[#b92b26]"
-          : "bg-[#eaf3ff] text-[#07315f]"
-      }`}
+      className={`mx-auto inline-flex max-w-full items-center justify-center gap-2 rounded-md px-4 py-2 text-[14px] font-medium ${tone === "red"
+        ? "bg-[#fff0ed] text-[#b92b26]"
+        : "bg-[#eaf3ff] text-[#07315f]"
+        }`}
     >
       <LockOutlined />
       <span>{children}</span>
@@ -135,10 +134,10 @@ function PremiumCard({
         </span>
       </div>
       <div className="min-h-[215px] p-6">
-        <h3 className="m-0 text-heading-7 font-semibold font-manrope text-[#07315f]">
+        <h3 className="m-0 text-heading-7 font-semibold font-manrope text-[#07315f] line-clamp-2">
           {title}
         </h3>
-        <p className="mt-4 mb-0 text-[14px] font-normal leading-5 tracking-[0.15px] text-gray-captionGray">
+        <p className="mt-4 mb-0 text-[14px] font-normal leading-5 tracking-[0.15px] text-gray-captionGray line-clamp-3">
           {summary}
         </p>
         <p className="mt-5 text-[11px] font-medium tracking-[0.15px] text-[#9ba8b7]">
