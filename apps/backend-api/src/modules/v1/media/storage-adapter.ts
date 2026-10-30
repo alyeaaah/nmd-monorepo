@@ -137,20 +137,6 @@ export const storageAdapter = {
     return Buffer.from(await response.arrayBuffer()).subarray(0, length);
   },
 
-  /**
-   * Signed delivery URL for an "authenticated" asset. Server-side use only
-   * (it does not expire): for reading bytes during validation.
-   */
-  signedDeliveryUrl(publicId: string, resourceType: StorageResourceType, format?: string) {
-    return cloudinary.url(publicId, {
-      resource_type: resourceType,
-      type: "authenticated",
-      sign_url: true,
-      secure: true,
-      ...(format && resourceType === "image" ? { format } : {}),
-    });
-  },
-
   /** Expiring download link for a non-public asset, served as an attachment. */
   privateDownloadUrl(input: {
     publicId: string;

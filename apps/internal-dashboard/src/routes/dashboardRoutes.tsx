@@ -5,6 +5,7 @@ import {
   BookOutlined,
   DashboardOutlined,
   FileProtectOutlined,
+  FileTextOutlined,
   FolderOpenOutlined,
   MedicineBoxOutlined,
   ProfileOutlined,
@@ -53,6 +54,8 @@ import { PremiumContentCreatePage } from "../pages/premium-contents/PremiumConte
 import { PremiumContentEditPage } from "../pages/premium-contents/PremiumContentEditPage";
 import { HcpPremiumContentPage } from "../pages/premium-contents/HcpPremiumContentPage";
 import { HcpOverviewPage } from "../pages/hcp-overview/HcpOverviewPage";
+import { HcpMedicalInformationListPage } from "../pages/hcp-medical-information/HcpMedicalInformationListPage";
+import { HcpMedicalInformationDetailPage } from "../pages/hcp-medical-information/HcpMedicalInformationDetailPage";
 import { HcpDexanAiPage } from "../pages/hcp-dexan-ai/HcpDexanAiPage";
 import { HcpProfilePage } from "../pages/hcp-profile/HcpProfilePage";
 import { HcpJournalLibraryPage } from "../pages/hcp-journals/HcpJournalLibraryPage";
@@ -144,6 +147,15 @@ export const dashboardRoutes = [
     icon: <SolutionOutlined />,
     group: "HCP Access",
     element: <HcpOverviewPage />,
+  },
+  {
+    path: "/hcp/medical-information",
+    label: "Request Medical Information",
+    title: "Request Medical Information",
+    permission: "hcp_medical_information.view",
+    icon: <FileTextOutlined />,
+    group: "HCP Access",
+    element: <HcpMedicalInformationListPage />,
   },
   {
     path: "/hcp/journals",
@@ -363,6 +375,7 @@ const childRouteElements: Record<
   "/journals/create": <JournalCreatePage />,
   "/journals/:id/edit": <JournalEditPage />,
   "/hcp/premium-content/:id": <HcpPremiumContentDetailPage />,
+  "/hcp/medical-information/:id": <HcpMedicalInformationDetailPage />,
   "/hcp/journals/:id": <HcpJournalDetailPage />,
   "/hcp/spaces/:id": <HcpSpaceDetailPage />,
   "/journal-categories/create": <JournalCategoryCreatePage />,
@@ -451,6 +464,7 @@ export const dashboardSidebarSections: SidebarSection[] = [
     title: "HCP Access",
     nodes: [
       { type: "leaf", path: "/hcp/overview" },
+      { type: "leaf", path: "/hcp/medical-information" },
       { type: "leaf", path: "/hcp/journals" },
       { type: "leaf", path: "/hcp/premium-content" },
       { type: "leaf", path: "/hcp/spaces" },

@@ -23,6 +23,7 @@ export const ADMIN_ROLE_NAME = "admin";
 export const SUPER_ADMIN_ROLE_NAME = "superadmin";
 export const DEFAULT_HCP_PERMISSIONS = [
   "hcp_dashboard.view",
+  "hcp_medical_information.view",
   "hcp_journals.view",
   "hcp_premium_content.view",
   "hcp_profile.view",

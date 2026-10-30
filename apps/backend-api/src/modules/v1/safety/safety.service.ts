@@ -37,9 +37,10 @@ export type SafetyReportModel = Prisma.SafetyReportGetPayload<{
 
 export type SafetyMedicalModel = Prisma.SafetyReportMedicalGetPayload<object>;
 
-const medicalInclude = {
+export const medicalInclude = {
   conversations: {
     orderBy: { createdAt: "asc" },
+    include: { attachments: { orderBy: { id: "asc" } } },
   },
 } satisfies Prisma.SafetyReportMedicalInclude;
 
@@ -297,6 +298,13 @@ export function toSafetyMedicalDetailDto(
       senderEmail: conversation.senderEmail ?? null,
       message: conversation.message,
       attachmentUrls: conversationAttachmentUrls(conversation.attachmentUrls),
+      attachments: conversation.attachments.map((attachment) => ({
+        id: reportId(attachment.id),
+        fileName: attachment.fileName,
+        format: attachment.format,
+        bytes: attachment.bytes,
+        createdAt: attachment.createdAt.toISOString(),
+      })),
       createdAt: conversation.createdAt.toISOString(),
     })),
     accountStatus,

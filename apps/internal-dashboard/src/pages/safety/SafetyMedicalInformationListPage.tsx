@@ -122,7 +122,7 @@ export function SafetyMedicalInformationListPage() {
       dataIndex: "status",
       width: 160,
       render: (status: SafetyMedicalStatus) => (
-        <Tag color={medicalStatusColor(status)}>
+        <Tag color={medicalStatusColor(status)} className="!rounded-full !border-none px-3">
           {medicalStatusLabel(status)}
         </Tag>
       ),
@@ -147,9 +147,8 @@ export function SafetyMedicalInformationListPage() {
         >
           <Button
             variant="outline"
-            size="md"
-            shape="circle"
-            className="font-sans !font-bold text-body-sm text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+            size="sm"
+            className="!bg-navy-100 font-sans !font-bold text-body-sm text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
             icon={<EyeOutlined />}
           />
         </Link>

@@ -15,14 +15,14 @@ const can =
     grants.includes(permission);
 
 test("all matrix destinations are distinct and dashboard paths are basename-relative", () => {
-  assert.equal(dashboardRouteItems.length, 23);
+  assert.equal(dashboardRouteItems.length, 24);
   assert.equal(
     new Set(dashboardRouteItems.map((route) => route.path)).size,
-    23,
+    24,
   );
   assert.equal(
     new Set(dashboardRouteItems.map((route) => route.title)).size,
-    23,
+    24,
   );
   assert.ok(
     dashboardRouteItems.every((route) => !route.path.startsWith("/dashboard")),
@@ -135,6 +135,7 @@ test("HCP Access menu exposes view-only portal items separately from management"
   const hcpSections = visibleDashboardSidebarSections(
     can(
       "hcp_dashboard.view",
+      "hcp_medical_information.view",
       "hcp_journals.view",
       "hcp_premium_content.view",
       "hcp_profile.view",
@@ -152,6 +153,7 @@ test("HCP Access menu exposes view-only portal items separately from management"
     }),
     [
       ["/hcp/overview", undefined],
+      ["/hcp/medical-information", undefined],
       ["/hcp/journals", undefined],
       ["/hcp/premium-content", undefined],
       ["/hcp/spaces", undefined],

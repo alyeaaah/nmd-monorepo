@@ -77,6 +77,17 @@ const CreateSafetyAttachmentDownloadApi = makeEndpoint({
   response: dataResponseSchema(safetyAttachmentDownloadDtoSchema),
 });
 
+const CreateSafetyMedicalAttachmentDownloadApi = makeEndpoint({
+  method: "post",
+  path: "/api/v1/admin/safety/medical-information/:id/attachments/:attachmentId/download",
+  alias: "createSafetyMedicalAttachmentDownload",
+  parameters: parametersBuilder()
+    .addPath("id", safetyReportIdParamSchema)
+    .addPath("attachmentId", safetyReportIdParamSchema)
+    .build(),
+  response: dataResponseSchema(safetyAttachmentDownloadDtoSchema),
+});
+
 const ListSafetyMedicalApi = makeEndpoint({
   method: "get",
   path: "/api/v1/admin/safety/medical-information",
@@ -130,6 +141,7 @@ export const SafetyReportsApiEndpoints = [
   UpdateSafetyReportApi,
   ChangeSafetyReportStatusApi,
   CreateSafetyAttachmentDownloadApi,
+  CreateSafetyMedicalAttachmentDownloadApi,
   ListSafetyMedicalApi,
   GetSafetyMedicalApi,
   SendSafetyMedicalResponseApi,
@@ -140,6 +152,7 @@ export const SafetyReportsApiEndpoints = [
   typeof UpdateSafetyReportApi,
   typeof ChangeSafetyReportStatusApi,
   typeof CreateSafetyAttachmentDownloadApi,
+  typeof CreateSafetyMedicalAttachmentDownloadApi,
   typeof ListSafetyMedicalApi,
   typeof GetSafetyMedicalApi,
   typeof SendSafetyMedicalResponseApi,

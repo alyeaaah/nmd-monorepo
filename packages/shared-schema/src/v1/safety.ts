@@ -320,6 +320,8 @@ export const safetyMedicalConversationDtoSchema = z.object({
   senderEmail: z.string().nullable(),
   message: z.string(),
   attachmentUrls: z.array(z.string().url()),
+  /** Private files from the requester (HCP replies); fetch via a download link. */
+  attachments: z.array(safetyReportAttachmentDtoSchema),
   createdAt: isoDateStringSchema,
 });
 
@@ -520,6 +522,35 @@ export const createHcpMedicalInquiryRequestSchema = z.object({
 export type CreateHcpMedicalInquiryRequest = z.infer<
   typeof createHcpMedicalInquiryRequestSchema
 >;
+
+/** HCP portal: the signed-in user's own requests (matched by verified email). */
+export const hcpMedicalInquiryListQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(10),
+  /** Searches the product name. */
+  q: z.string().trim().min(1).max(128).optional(),
+  status: safetyMedicalStatusSchema.optional(),
+});
+export type HcpMedicalInquiryListQuery = z.infer<typeof hcpMedicalInquiryListQuerySchema>;
+
+/** HCP follow-up message; allowed only right after a representative replied. */
+export const replyHcpMedicalInquiryRequestSchema = z.object({
+  message: z
+    .string()
+    .trim()
+    .min(1, "Please write your message.")
+    .max(5000, "Message must be 5000 characters or fewer."),
+  attachmentTokens: attachmentTokensSchema,
+});
+export type ReplyHcpMedicalInquiryRequest = z.infer<
+  typeof replyHcpMedicalInquiryRequestSchema
+>;
+
+/** HCP reply attachment slot: signed-in, so no captcha. */
+export const createHcpMedicalUploadRequestSchema = createSafetyUploadRequestSchema.omit({
+  captchaToken: true,
+});
+export type CreateHcpMedicalUploadRequest = z.infer<typeof createHcpMedicalUploadRequestSchema>;
 
 export const closeSafetyMedicalRequestSchema = z.object({
   note: z

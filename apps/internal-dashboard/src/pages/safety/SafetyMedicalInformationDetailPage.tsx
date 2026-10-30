@@ -26,6 +26,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import type { SafetyMedicalConversationDto } from "@repo/shared-schema/v1";
 import { FileUploadDropzone } from "../../components/upload/FileUploadDropzone";
+import { PrivateAttachmentList } from "../../components/PrivateAttachmentList";
 import {
   ACCEPTED_MEDICAL_ATTACHMENT_TYPES,
   toUploadMedicalAttachmentError,
@@ -36,6 +37,7 @@ import {
 import { useAuthSession } from "../../hooks/useAuth";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
 import {
+  createSafetyMedicalAttachmentDownload,
   refreshSafetyMedicalLists,
   safetyReportKeys,
   useSafetyMedicalDetail,
@@ -228,8 +230,10 @@ function PendingAttachmentPreviewTile({
 }
 
 function ConversationMessage({
+  requestId,
   conversation,
 }: {
+  requestId: string;
   conversation: SafetyMedicalConversationDto;
 }) {
   const isAdmin = conversation.senderType === "admin";
@@ -273,6 +277,17 @@ function ConversationMessage({
               </span>
             </a>
           ))}
+        </div>
+      ) : null}
+      {/* Private files from the requester (HCP replies). */}
+      {conversation.attachments.length ? (
+        <div className="mt-4">
+          <PrivateAttachmentList
+            attachments={conversation.attachments}
+            getDownloadLink={(attachmentId) =>
+              createSafetyMedicalAttachmentDownload(requestId, attachmentId)
+            }
+          />
         </div>
       ) : null}
     </div>
@@ -770,6 +785,7 @@ export function SafetyMedicalInformationDetailPage() {
               {data.conversations.map((conversation) => (
                 <ConversationMessage
                   key={conversation.id}
+                  requestId={data.id}
                   conversation={conversation}
                 />
               ))}

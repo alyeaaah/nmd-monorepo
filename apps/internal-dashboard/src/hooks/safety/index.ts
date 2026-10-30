@@ -138,10 +138,16 @@ export function useChangeSafetyReportStatus(id: string) {
 }
 
 /** Short-lived (5 min) download link for a privately stored attachment. */
-export async function createSafetyAttachmentDownload(id: string, attachmentId: string) {
-  const response = await SafetyReportsApiClient.createSafetyAttachmentDownload(undefined, {
-    params: { id, attachmentId },
-  });
+export async function createSafetyAttachmentDownload(
+  id: string,
+  attachmentId: string,
+) {
+  const response = await SafetyReportsApiClient.createSafetyAttachmentDownload(
+    undefined,
+    {
+      params: { id, attachmentId },
+    },
+  );
   return response.data;
 }
 
@@ -190,4 +196,19 @@ export async function refreshAfterSafetyReportMutation(
   }
 
   await refreshSafetyReportLists(queryClient);
+}
+
+/** Short-lived (5 min) link for a private file an HCP attached to a reply. */
+export async function createSafetyMedicalAttachmentDownload(
+  id: string,
+  attachmentId: string,
+) {
+  const response =
+    await SafetyReportsApiClient.createSafetyMedicalAttachmentDownload(
+      undefined,
+      {
+        params: { id, attachmentId },
+      },
+    );
+  return response.data;
 }

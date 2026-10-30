@@ -5,6 +5,7 @@ import { Menu, type MenuProps } from "antd";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuthSession } from "../hooks/useAuth";
 import { useHcpRequestCounter } from "../hooks/hcp-requests";
+import { useHcpMedicalInquiriesAwaitingReply } from "../hooks/hcp-medical-inquiries";
 import {
   dashboardRoutes,
   dashboardSidebarSections,
@@ -35,6 +36,19 @@ export function SideMenuNavbar({ onNavigate }: SideMenuNavbarProps = {}) {
   const canViewHcpRequests = can("hcp_requests.view");
   const hcpRequestCounter = useHcpRequestCounter(canViewHcpRequests);
   const pendingHcpRequests = hcpRequestCounter.data?.data.pending ?? 0;
+  const canViewOwnMedicalRequests = can("hcp_medical_information.view");
+  const awaitingReply = useHcpMedicalInquiriesAwaitingReply(
+    canViewOwnMedicalRequests,
+  );
+  const medicalRequestsAwaitingReply = awaitingReply.data?.meta.total ?? 0;
+  // Menu count bubbles: path -> [count, screen-reader label].
+  const menuBadges: Record<string, [number, string]> = {
+    "/hcp-requests": [pendingHcpRequests, "pending HCP access requests"],
+    "/hcp/medical-information": [
+      medicalRequestsAwaitingReply,
+      "medical information requests waiting for your response",
+    ],
+  };
   const [expandedKeys, setExpandedKeys] = useState<string[]>([]);
   const activeSidebarPath = sidebarPathForLocation(location.pathname);
   const activeParentKeys = useMemo(
@@ -74,13 +88,14 @@ export function SideMenuNavbar({ onNavigate }: SideMenuNavbarProps = {}) {
                       <span className="min-w-0">
                         {node.label ?? route.label}
                       </span>
-                      {route.path === "/hcp-requests" &&
-                      pendingHcpRequests > 0 ? (
+                      {(menuBadges[route.path]?.[0] ?? 0) > 0 ? (
                         <span
                           className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-[#b92b26] px-1.5 font-sans text-[11px] font-semibold leading-none text-white"
-                          aria-label={`${pendingHcpRequests} pending HCP access requests`}
+                          aria-label={`${menuBadges[route.path]![0]} ${menuBadges[route.path]![1]}`}
                         >
-                          {pendingHcpRequests > 99 ? "99+" : pendingHcpRequests}
+                          {menuBadges[route.path]![0] > 99
+                            ? "99+"
+                            : menuBadges[route.path]![0]}
                         </span>
                       ) : null}
                     </span>

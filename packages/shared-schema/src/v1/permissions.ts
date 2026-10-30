@@ -150,6 +150,13 @@ const permissionResources = {
     displayOrder: 180,
     actions: ["view"] as const,
   },
+  hcp_medical_information: {
+    parentGroup: "hcp-dashboard",
+    label: "Request medical information",
+    grouping: "HCP Access",
+    displayOrder: 185,
+    actions: ["view"] as const,
+  },
   hcp_journals: {
     parentGroup: "hcp-dashboard",
     label: "Journal library",
@@ -354,6 +361,11 @@ export const permissionCatalogue: PermissionCatalogue = {
     ...permissionResources.hcp_dashboard,
     resource: "hcp_dashboard",
     codes: ["hcp_dashboard.view"],
+  },
+  hcp_medical_information: {
+    ...permissionResources.hcp_medical_information,
+    resource: "hcp_medical_information",
+    codes: ["hcp_medical_information.view"],
   },
   hcp_journals: {
     ...permissionResources.hcp_journals,

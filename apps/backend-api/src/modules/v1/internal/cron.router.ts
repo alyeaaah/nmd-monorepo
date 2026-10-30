@@ -3,6 +3,7 @@ import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
 import { env } from "../../../config/env";
 import { safetyAttachmentService } from "../public/safety-attachments.service";
+import { medicalReplyAttachmentService } from "../hcp/medical-reply-attachments";
 
 /** Scheduled jobs, called by Vercel Cron (see vercel.json). */
 export const cronRouter = Router();
@@ -20,12 +21,15 @@ cronRouter.use((req: Request, res: Response, next: NextFunction) => {
   return next();
 });
 
-/** Deletes supporting-file uploads that were never submitted with a report. */
+/** Deletes private uploads (safety reports, HCP replies) that were never submitted. */
 cronRouter.get(
   "/safety-attachments-cleanup",
   async (_req: Request, res: Response, next: NextFunction) => {
     try {
-      const result = await safetyAttachmentService.deleteAbandonedUploads();
+      const result = {
+        safetyReports: (await safetyAttachmentService.deleteAbandonedUploads()).deleted,
+        medicalReplies: (await medicalReplyAttachmentService.deleteAbandonedUploads()).deleted,
+      };
       console.info(JSON.stringify({ level: "info", message: "safety attachment cleanup", ...result }));
       return res.json({ data: result });
     } catch (err) {

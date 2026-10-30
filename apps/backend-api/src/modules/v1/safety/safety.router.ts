@@ -22,6 +22,7 @@ import {
   toSafetyReportDetailDto,
 } from "./safety.service";
 import { safetyAttachmentService } from "../public/safety-attachments.service";
+import { privateDownloadLink } from "../media/private-attachments";
 
 export const safetyReportsRouter = Router();
 export const safetyMedicalRouter = Router();
@@ -323,6 +324,28 @@ safetyMedicalRouter.post(
       );
       const accountStatus = await accountStatusForMedical(updated);
       return res.json({ data: toSafetyMedicalDetailDto(updated, accountStatus) });
+    } catch (err) {
+      return handleSafetyError(err, res, next);
+    }
+  },
+);
+
+/** 5-minute download link for a private file an HCP attached to a reply. */
+safetyMedicalRouter.post(
+  "/:id/attachments/:attachmentId/download",
+  requirePermissions("safety_medical_information.view"),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const attachmentId = safetyReportIdParamSchema.safeParse(req.params.attachmentId);
+      if (!attachmentId.success) return validationError(res, attachmentId.error.issues);
+      const report = await findMedicalReportOr404(req.params.id, res);
+      if (!report) return;
+      const attachment = report.conversations
+        .flatMap((conversation) => conversation.attachments)
+        .find((item) => String(item.id) === attachmentId.data);
+      if (!attachment) return res.status(404).json({ error: "Attachment not found" });
+      res.setHeader("Cache-Control", "no-store");
+      return res.json({ data: privateDownloadLink(attachment) });
     } catch (err) {
       return handleSafetyError(err, res, next);
     }

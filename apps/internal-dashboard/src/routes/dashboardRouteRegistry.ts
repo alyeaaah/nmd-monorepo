@@ -63,6 +63,13 @@ export const dashboardRouteItems = [
     group: "HCP Access",
   },
   {
+    path: "/hcp/medical-information",
+    label: "Request Medical Information",
+    title: "Request Medical Information",
+    permission: "hcp_medical_information.view",
+    group: "HCP Access",
+  },
+  {
     path: "/hcp/journals",
     label: "Journal library",
     title: "HCP Journal Library",
@@ -341,6 +348,12 @@ export const dashboardChildRouteItems = [
     permissions: ["hcp_premium_content.view"],
   },
   {
+    path: "/hcp/medical-information/:id",
+    parentPath: "/hcp/medical-information",
+    title: "Medical Information Detail",
+    permissions: ["hcp_medical_information.view"],
+  },
+  {
     path: "/hcp/journals/:id",
     parentPath: "/hcp/journals",
     title: "Journal Detail",
@@ -469,6 +482,7 @@ export const dashboardSidebarSections: SidebarSection[] = [
     title: "HCP Access",
     nodes: [
       { type: "leaf", path: "/hcp/overview" },
+      { type: "leaf", path: "/hcp/medical-information" },
       { type: "leaf", path: "/hcp/journals" },
       { type: "leaf", path: "/hcp/premium-content" },
       { type: "leaf", path: "/hcp/spaces" },

@@ -587,22 +587,40 @@ model SafetyReportMedical {
 }
 
 model SafetyReportMedicalConversation {
-  id              BigInt              @id @default(autoincrement())
-  medicalReportId BigInt              @map("medical_report_id")
-  senderType      String              @map("sender_type") @db.VarChar(32)
-  senderName      String              @map("sender_name") @db.VarChar(255)
-  senderEmail     String?             @map("sender_email") @db.VarChar(255)
+  id              BigInt                                      @id @default(autoincrement())
+  medicalReportId BigInt                                      @map("medical_report_id")
+  senderType      String                                      @map("sender_type") @db.VarChar(32)
+  senderName      String                                      @map("sender_name") @db.VarChar(255)
+  senderEmail     String?                                     @map("sender_email") @db.VarChar(255)
   message         String
-  attachmentUrls  Json                @default("[]") @map("attachment_urls") @db.JsonB
-  actorId         String?             @map("actor_id") @db.Uuid
-  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
-  medicalReport   SafetyReportMedical @relation(fields: [medicalReportId], references: [id], onDelete: Cascade, map: "fk_safety_reports_medical_conversation_report")
-  actor           User?               @relation(fields: [actorId], references: [id], onDelete: SetNull, map: "fk_safety_reports_medical_conversation_actor")
+  attachmentUrls  Json                                        @default("[]") @map("attachment_urls") @db.JsonB
+  actorId         String?                                     @map("actor_id") @db.Uuid
+  createdAt       DateTime                                    @default(now()) @map("created_at") @db.Timestamptz(6)
+  medicalReport   SafetyReportMedical                         @relation(fields: [medicalReportId], references: [id], onDelete: Cascade, map: "fk_safety_reports_medical_conversation_report")
+  actor           User?                                       @relation(fields: [actorId], references: [id], onDelete: SetNull, map: "fk_safety_reports_medical_conversation_actor")
+  attachments     SafetyReportMedicalConversationAttachment[]
 
   @@index([medicalReportId], map: "idx_safety_reports_medical_conversation_report")
   @@index([actorId], map: "idx_safety_reports_medical_conversation_actor")
   @@index([createdAt], map: "idx_safety_reports_medical_conversation_created_at")
   @@map("safety-reports-medical-conversation")
+}
+
+/// Private files an HCP attaches to a reply. Stored like safety report
+/// attachments (Cloudinary "authenticated"); readers get short-lived links.
+model SafetyReportMedicalConversationAttachment {
+  id              BigInt                          @id @default(autoincrement())
+  conversationId  BigInt                          @map("conversation_id")
+  storagePublicId String                          @unique(map: "uq_safety_medical_conversation_attachments_public_id") @map("storage_public_id") @db.VarChar(255)
+  resourceType    String                          @map("resource_type") @db.VarChar(10)
+  format          String                          @db.VarChar(10)
+  fileName        String                          @map("file_name") @db.VarChar(255)
+  bytes           Int
+  createdAt       DateTime                        @default(now()) @map("created_at") @db.Timestamptz(6)
+  conversation    SafetyReportMedicalConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade, map: "fk_safety_medical_conversation_attachments_conversation")
+
+  @@index([conversationId], map: "idx_safety_medical_conversation_attachments_conversation")
+  @@map("safety-reports-medical-conversation-attachments")
 }
 
 enum contact_submission_topic_enum {
