@@ -21,6 +21,7 @@ publicNewsRouter.get(
       if (!parsed.success) return validationError(res, parsed.error.issues);
 
       const { news, total } = await newsService.findPublicPage(parsed.data);
+      console.log(news);
       return res.json({
         data: news.map(toNewsListItemDto),
         meta: {
@@ -29,6 +30,7 @@ publicNewsRouter.get(
           total,
         },
       });
+
     } catch (err) {
       return next(err);
     }

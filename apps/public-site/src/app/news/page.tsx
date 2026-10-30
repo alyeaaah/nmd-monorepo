@@ -7,6 +7,7 @@ import { NewsCard } from "@repo/ui/news-card";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { getPublicNewsCategories, getPublicNewsPage } from "@/lib/publicApi";
+import { plainTextFromRichText } from "@/lib/richText";
 import { NewsSearchBox } from "./NewsSearchBox";
 
 export const metadata: Metadata = {
@@ -47,7 +48,7 @@ function excerptFromArticle(article: NewsListItemDto) {
   // The CMS meta description is the card excerpt (QA #42); the generic line
   // is only a fallback for articles saved without one.
   return (
-    article.metaDescription?.trim() ||
+    plainTextFromRichText(article.metaDescription) || plainTextFromRichText(article.content) ||
     `Read the latest update from ${article.category?.name ?? "Dexa Nigeria"}.`
   );
 }
@@ -110,22 +111,20 @@ export default async function NewsPage({ searchParams }: NewsPageProps) {
             <NewsSearchBox categoryId={categoryId} defaultValue={q} />
             <div className="flex flex-wrap gap-3">
               <Link
-                className={`min-h-10 rounded-full border px-4 py-2 text-[13px] font-inter font-semibold uppercase ${
-                  !categoryId
+                className={`min-h-10 rounded-full border px-4 py-2 text-[13px] font-inter font-semibold uppercase ${!categoryId
                     ? "border-[#061f35] bg-[#061f35] text-white"
                     : "border-[#d9e2ea] bg-white text-[#64748B]"
-                }`}
+                  }`}
                 href={pageHref({ q })}
               >
                 All
               </Link>
               {categoriesResponse.data.map((category) => (
                 <Link
-                  className={`min-h-10 rounded-full border px-4 py-2 text-[13px] font-inter font-semibold uppercase ${
-                    categoryId === category.id
+                  className={`min-h-10 rounded-full border px-4 py-2 text-[13px] font-inter font-semibold uppercase ${categoryId === category.id
                       ? "border-[#061f35] bg-[#061f35] text-white"
                       : "border-[#d9e2ea] bg-white text-[#64748B]"
-                  }`}
+                    }`}
                   href={pageHref({ q, categoryId: category.id })}
                   key={category.id}
                 >
@@ -160,11 +159,10 @@ export default async function NewsPage({ searchParams }: NewsPageProps) {
               <div className="inline-flex items-center gap-2 rounded-lg border border-[#dbe5ee] bg-white p-1">
                 <Link
                   aria-disabled={newsResponse.meta.page <= 1}
-                  className={`grid h-8 w-8 place-items-center rounded-md ${
-                    newsResponse.meta.page <= 1
+                  className={`grid h-8 w-8 place-items-center rounded-md ${newsResponse.meta.page <= 1
                       ? "pointer-events-none text-[#c4cbd5]"
                       : "text-[#8b9bb0]"
-                  }`}
+                    }`}
                   href={pageHref({
                     page: newsResponse.meta.page - 1,
                     q,
@@ -175,11 +173,10 @@ export default async function NewsPage({ searchParams }: NewsPageProps) {
                 </Link>
                 {pages.map((candidatePage) => (
                   <Link
-                    className={`grid h-8 w-8 place-items-center rounded-md text-[12px] font-black ${
-                      candidatePage === newsResponse.meta.page
+                    className={`grid h-8 w-8 place-items-center rounded-md text-[12px] font-black ${candidatePage === newsResponse.meta.page
                         ? "bg-[#c8322b] text-white"
                         : "text-[#8b9bb0]"
-                    }`}
+                      }`}
                     href={pageHref({ page: candidatePage, q, categoryId })}
                     key={candidatePage}
                   >
@@ -188,11 +185,10 @@ export default async function NewsPage({ searchParams }: NewsPageProps) {
                 ))}
                 <Link
                   aria-disabled={newsResponse.meta.page >= totalPages}
-                  className={`grid h-8 w-8 place-items-center rounded-md ${
-                    newsResponse.meta.page >= totalPages
+                  className={`grid h-8 w-8 place-items-center rounded-md ${newsResponse.meta.page >= totalPages
                       ? "pointer-events-none text-[#c4cbd5]"
                       : "text-[#8b9bb0]"
-                  }`}
+                    }`}
                   href={pageHref({
                     page: newsResponse.meta.page + 1,
                     q,

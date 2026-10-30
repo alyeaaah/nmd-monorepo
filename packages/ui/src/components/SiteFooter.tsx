@@ -91,7 +91,7 @@ export function SiteFooter({
                 </span>
                 {index !== 0 ? (
                   <a
-                    className="mt-1 block text-body-md text-gray-whiteText no-underline"
+                    className="mt-1 block text-body-md text-gray-whiteText no-underline break-all"
                     href={`mailto:${value}`}
                   >
                     {value}

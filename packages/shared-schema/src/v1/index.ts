@@ -44,3 +44,4 @@ export * from "./posts";
 export * from "./hcp-space-posts";
 
 export * from "./share-previews";
+export * from "./public-hcp-resources";

@@ -120,6 +120,7 @@ export const newsListItemDtoSchema = z.object({
   category: newsCategoryOptionDtoSchema.nullable(),
   title: z.string(),
   author: z.string().nullable(),
+  content: z.string().nullable(),
   thumbnailUrl: z.string().nullable(),
   metaDescription: z.string().nullable(),
   slug: z.string().nullable(),

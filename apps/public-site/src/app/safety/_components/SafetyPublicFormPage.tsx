@@ -15,7 +15,7 @@ import {
   type SafetyReportType,
 } from "@repo/shared-schema";
 import { message as toast } from "antd";
-import { AlertTriangle } from "react-feather";
+import { AlertTriangle, ChevronDown } from "react-feather";
 import { ExperimentOutlined } from "@ant-design/icons";
 import { z } from "zod";
 import { isAxiosError } from "axios";
@@ -243,17 +243,23 @@ export function SafetyPublicFormPage({
             <span className="mb-2 block text-sm text-gray-darkCharcoal">
               Who is reporting?
             </span>
-            <select
-              className="h-11 w-full rounded-lg border border-[#dbe3ec] bg-white px-3 text-sm text-gray-darkCharcoal outline-none focus:border-[#b92b26] focus:ring-2 focus:ring-[#b92b2626]"
-              {...register("reporterType", {
-                setValueAs: (value: string) => value || undefined,
-              })}
-            >
-              <option value="">Select an option</option>
-              <option>Patient</option>
-              <option>Caregiver</option>
-              <option>Healthcare professional</option>
-            </select>
+            <div className="relative">
+              <select
+                className="h-11 w-full appearance-none rounded-lg border border-[#dbe3ec] bg-white pl-3 pr-10 text-body-sm text-gray-darkCharcoal outline-none focus:border-[#b92b26] focus:ring-2 focus:ring-[#b92b2626]"
+                {...register("reporterType", {
+                  setValueAs: (value: string) => value || undefined,
+                })}
+              >
+                <option value="">Select an option</option>
+                <option>Patient</option>
+                <option>Caregiver</option>
+                <option>Healthcare professional</option>
+              </select>
+              <ChevronDown
+                aria-hidden="true"
+                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-darkCharcoal"
+              />
+            </div>
             {fieldError(errors, "reporterType") ? (
               <span className="mt-1 block text-xs text-[#c34a43]">
                 {fieldError(errors, "reporterType")}
