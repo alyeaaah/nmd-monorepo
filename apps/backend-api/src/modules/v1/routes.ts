@@ -63,8 +63,16 @@ v1Router.use(
   revalidatePublicOnWrite(PUBLIC_CACHE_TAGS.news),
   newsRouter,
 );
-v1Router.use("/admin/journals/categories", journalCategoriesRouter);
-v1Router.use("/admin/journals", journalsRouter);
+v1Router.use(
+  "/admin/journals/categories",
+  revalidatePublicOnWrite(PUBLIC_CACHE_TAGS.journals),
+  journalCategoriesRouter,
+);
+v1Router.use(
+  "/admin/journals",
+  revalidatePublicOnWrite(PUBLIC_CACHE_TAGS.journals),
+  journalsRouter,
+);
 v1Router.use(
   "/admin/products",
   revalidatePublicOnWrite(PUBLIC_CACHE_TAGS.products),

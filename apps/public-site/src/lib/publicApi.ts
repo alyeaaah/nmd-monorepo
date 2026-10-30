@@ -32,6 +32,7 @@ export const PUBLIC_CACHE_TAGS = {
   news: "news",
   products: "products",
   premiumContents: "premium-contents",
+  journals: "journals",
   spaces: "spaces",
 } as const;
 

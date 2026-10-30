@@ -12,6 +12,7 @@ export const PUBLIC_CACHE_TAGS = {
   products: "products",
   /** Share-link previews of premium content (title, description, thumbnail). */
   premiumContents: "premium-contents",
+  journals: "journals",
   /** Share-link previews of space posts (post title, space name, cover). */
   spaces: "spaces",
 } as const;
@@ -21,13 +22,13 @@ export type PublicCacheTag = (typeof PUBLIC_CACHE_TAGS)[keyof typeof PUBLIC_CACH
 let warnedMissingSecret = false;
 
 export async function revalidatePublicSite(tags: readonly PublicCacheTag[]) {
-  if (!env.PUBLIC_SITE_REVALIDATE_SECRET) {
+  if (!env.REVALIDATE_SECRET) {
     if (!warnedMissingSecret && env.NODE_ENV === "production") {
       warnedMissingSecret = true;
       console.warn(
         JSON.stringify({
           level: "warn",
-          message: "PUBLIC_SITE_REVALIDATE_SECRET not set: public site serves cached content until its TTL",
+          message: "REVALIDATE_SECRET not set: public site serves cached content until its TTL",
         }),
       );
     }
@@ -39,7 +40,7 @@ export async function revalidatePublicSite(tags: readonly PublicCacheTag[]) {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "x-revalidate-secret": env.PUBLIC_SITE_REVALIDATE_SECRET,
+        "x-revalidate-secret": env.REVALIDATE_SECRET,
       },
       body: JSON.stringify({ tags }),
       signal: AbortSignal.timeout(5_000),
