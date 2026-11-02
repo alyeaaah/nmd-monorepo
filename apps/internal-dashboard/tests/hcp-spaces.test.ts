@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  isMyHcpSpacesView,
   hcpSpaceListQueryFromSearch,
   updateHcpSpaceSearch,
   hcpSpaceReturnPath,
@@ -45,4 +46,15 @@ test("space detail return paths preserve discovery filters and reject external d
     "/hcp/spaces/other",
   ])
     assert.equal(hcpSpaceReturnPath(value), "/hcp/spaces");
+});
+
+test("only the plain Joined filter counts as the my-spaces view (TC-SPACE-01 empty state)", () => {
+  const view = (search: string) =>
+    isMyHcpSpacesView(hcpSpaceListQueryFromSearch(new URLSearchParams(search)));
+  assert.equal(view("joinStatus=active"), true);
+  assert.equal(view("joinStatus=active&page=2"), true);
+  assert.equal(view(""), false);
+  assert.equal(view("joinStatus=pending"), false);
+  assert.equal(view("joinStatus=active&q=cardio"), false);
+  assert.equal(view("joinStatus=active&accessType=open"), false);
 });

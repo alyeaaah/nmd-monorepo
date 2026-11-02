@@ -27,6 +27,7 @@ import { useAuthSession } from "../../hooks/useAuth";
 import {
   hcpSpaceListQueryFromSearch,
   updateHcpSpaceSearch,
+  isMyHcpSpacesView,
 } from "./hcpSpaceHelpers";
 
 const { Paragraph, Title } = Typography;
@@ -255,6 +256,30 @@ export function HcpSpacesPage() {
           {rows.map((space) => (
             <SpaceCard key={space.id} space={space} />
           ))}
+        </div>
+      ) : isMyHcpSpacesView(query) ? (
+        // No joined spaces yet (TC-SPACE-01).
+        <div className="rounded-lg bg-white py-14">
+          <Empty
+            description={
+              <span className="grid gap-1">
+                <span className="font-display text-heading-6 text-navy-500">
+                  Your Discussion Spaces is Empty
+                </span>
+                <span className="text-body-sm text-gray-captionGray">
+                  Join a space to start discussing with other healthcare
+                  professionals.
+                </span>
+              </span>
+            }
+          >
+            <Button
+              size="sm"
+              onClick={() => setFilter({ joinStatus: undefined })}
+            >
+              Discover Spaces
+            </Button>
+          </Empty>
         </div>
       ) : (
         <div className="rounded-lg bg-white py-14">

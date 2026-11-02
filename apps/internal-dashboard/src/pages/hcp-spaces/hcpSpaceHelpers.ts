@@ -25,6 +25,11 @@ export function hcpSpaceListQueryFromSearch(
   };
 }
 
+/** "My spaces": only the Joined filter, so an empty result means none joined yet. */
+export function isMyHcpSpacesView(query: HcpSpaceListQuery) {
+  return query.joinStatus === "active" && !query.q && !query.accessType;
+}
+
 export function updateHcpSpaceSearch(
   params: URLSearchParams,
   updates: Record<string, string | undefined>,
