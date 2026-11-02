@@ -31,7 +31,9 @@ test("bookmark buttons restore saved state independently for journals and premiu
       </QueryClientProvider>,
     );
     assert.match(html, new RegExp(`aria-pressed="${saved}"`));
-    assert.equal(html.includes('disabled=""'), saved);
+    // A saved bookmark stays clickable so it can be removed (TC-JRNL-04).
+    assert.equal(html.includes('disabled=""'), false);
+    assert.equal(html.includes("Remove bookmark Clinical resource"), saved);
   }
   cache.clear();
 });

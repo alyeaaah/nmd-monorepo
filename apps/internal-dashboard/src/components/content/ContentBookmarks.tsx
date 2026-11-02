@@ -18,7 +18,7 @@ interface BookmarkContextValue {
   pending: Set<string>;
   loading: boolean;
   failed: boolean;
-  save: (id: string) => Promise<void>;
+  toggle: (id: string) => Promise<void>;
   retry: () => void;
 }
 const BookmarkContext = createContext<BookmarkContextValue | null>(null);
@@ -55,21 +55,37 @@ export function ContentBookmarksProvider({
   });
   const mutation = useMutation({
     meta: { showGlobalLoading: false },
-    mutationFn: (id: string) =>
-      BookmarkApiClient.createBookmark({ contentType, contentId: Number(id) }),
+    mutationFn: async ({ id, remove }: { id: string; remove: boolean }) => {
+      const contentId = Number(id);
+      if (remove) {
+        await BookmarkApiClient.removeBookmark(undefined, {
+          params: { contentType, contentId },
+        });
+      } else {
+        await BookmarkApiClient.createBookmark({ contentType, contentId });
+      }
+    },
   });
   const saved = new Set(status.data ?? []);
 
-  async function save(id: string) {
-    if (saved.has(id) || inFlight.current.has(id)) return;
+  /** Saves the item, or removes it when it is already saved (TC-JRNL-04, TC-PREM-04). */
+  async function toggle(id: string) {
+    if (inFlight.current.has(id)) return;
+    const remove = saved.has(id);
     inFlight.current.add(id);
     setPending(new Set(inFlight.current));
     try {
-      await mutation.mutateAsync(id);
+      await mutation.mutateAsync({ id, remove });
       cache.setQueriesData<string[]>(
         { queryKey: ["content-bookmarks", contentType] },
-        (previous) => (previous ? [...new Set([...previous, id])] : previous),
+        (previous) =>
+          previous
+            ? remove
+              ? previous.filter((savedId) => savedId !== id)
+              : [...new Set([...previous, id])]
+            : previous,
       );
+      if (remove) void message.success("Removed from Saved for Later");
       await Promise.all([
         cache.invalidateQueries({
           queryKey: ["content-bookmarks", contentType],
@@ -93,7 +109,7 @@ export function ContentBookmarksProvider({
         pending,
         loading: Boolean(ids) && status.isLoading,
         failed: status.isError,
-        save,
+        toggle,
         retry: () => {
           void status.refetch();
         },
@@ -121,14 +137,14 @@ export function ContentBookmarkButton({
     <Button
       variant={saved ? "success" : "outline"}
       size="sm"
-      className={`${iconOnly ? "h-9 w-9 p-0 !text-body-md" : "!text-caption"} rounded-full ${saved ? "!border-emerald-100 !bg-emerald-100 !text-emerald-800 disabled:opacity-100" : "border-brand-500 bg-surface text-brand-500"}`}
-      aria-label={`${saved ? "Bookmarked" : "Bookmark"} ${title}`}
+      className={`${iconOnly ? "h-9 w-9 p-0 !text-body-md" : "!text-caption"} rounded-full ${saved ? "!border-emerald-100 !bg-emerald-100 !text-emerald-800" : "border-brand-500 bg-surface text-brand-500"}`}
+      aria-label={`${saved ? "Remove bookmark" : "Bookmark"} ${title}`}
       aria-pressed={saved}
       title={
         state.failed
           ? "Unable to load bookmark status. Click to retry."
           : saved
-            ? "Saved to your bookmarks"
+            ? "Saved. Click to remove from your bookmarks"
             : "Save to bookmarks"
       }
       icon={
@@ -141,9 +157,9 @@ export function ContentBookmarkButton({
         )
       }
       loading={state.pending.has(contentId)}
-      disabled={state.loading || saved}
+      disabled={state.loading}
       onClick={() =>
-        state.failed ? state.retry() : void state.save(contentId)
+        state.failed ? state.retry() : void state.toggle(contentId)
       }
     >
       {iconOnly ? undefined : "Bookmark"}

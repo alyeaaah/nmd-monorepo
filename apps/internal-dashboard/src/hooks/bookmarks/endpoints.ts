@@ -1,10 +1,12 @@
 import { makeEndpoint, parametersBuilder } from "@zodios/core";
 import {
+  bookmarkContentParamsSchema,
   bookmarkListQuerySchema,
   bookmarkListResponseSchema,
   createBookmarkRequestSchema,
   dataResponseSchema,
   bookmarkDtoSchema,
+  removeBookmarkResultSchema,
 } from "@repo/shared-schema";
 
 const bookmarkListQueryShape = bookmarkListQuerySchema.shape;
@@ -31,7 +33,23 @@ const CreateBookmarkApi = makeEndpoint({
   response: dataResponseSchema(bookmarkDtoSchema),
 });
 
+const RemoveBookmarkApi = makeEndpoint({
+  method: "delete",
+  path: "/api/v1/bookmarks/:contentType/:contentId",
+  alias: "removeBookmark",
+  parameters: parametersBuilder()
+    .addPath("contentType", bookmarkContentParamsSchema.shape.contentType)
+    .addPath("contentId", bookmarkContentParamsSchema.shape.contentId)
+    .build(),
+  response: dataResponseSchema(removeBookmarkResultSchema),
+});
+
 export const BookmarkApiEndpoints = [
   ListBookmarksApi,
   CreateBookmarkApi,
-] satisfies [typeof ListBookmarksApi, typeof CreateBookmarkApi];
+  RemoveBookmarkApi,
+] satisfies [
+  typeof ListBookmarksApi,
+  typeof CreateBookmarkApi,
+  typeof RemoveBookmarkApi,
+];

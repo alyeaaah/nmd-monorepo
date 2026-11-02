@@ -106,3 +106,35 @@ test("bookmark status lookup filters visible IDs and the current user instead of
     { bookmarks: [], total: 0, titles: new Map() },
   );
 });
+
+test("removing a bookmark soft-deletes only the current user's active bookmark and is idempotent", async (t) => {
+  const { prisma } = await import("../src/config/prisma");
+  const { bookmarkService } =
+    await import("../src/modules/v1/bookmarks/bookmarks.service");
+  const originalUpdateMany = prisma.bookmark.updateMany;
+  t.after(() => {
+    prisma.bookmark.updateMany = originalUpdateMany;
+  });
+  const active = new Set(["user-a:JOURNAL:42"]);
+  prisma.bookmark.updateMany = (async ({ where, data }: any) => {
+    assert.equal(where.deletedAt, null);
+    assert.ok(data.deletedAt instanceof Date);
+    const key = `${where.userId}:${where.contentType}:${where.contentId}`;
+    const count = active.delete(key) ? 1 : 0;
+    return { count };
+  }) as any;
+
+  assert.equal(
+    await bookmarkService.remove("user-b", { contentType: "JOURNAL", contentId: 42 }),
+    false,
+  );
+  assert.equal(active.has("user-a:JOURNAL:42"), true);
+  assert.equal(
+    await bookmarkService.remove("user-a", { contentType: "JOURNAL", contentId: 42 }),
+    true,
+  );
+  assert.equal(
+    await bookmarkService.remove("user-a", { contentType: "JOURNAL", contentId: 42 }),
+    false,
+  );
+});

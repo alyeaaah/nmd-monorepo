@@ -193,4 +193,22 @@ export const bookmarkService = {
       throw err;
     }
   },
+
+  /**
+   * Soft-deletes the user's active bookmark. Idempotent: returns false when
+   * nothing was bookmarked. Re-bookmarking later creates a new row (the
+   * unique index only covers rows where deleted_at is null).
+   */
+  async remove(userId: string, input: CreateBookmarkRequest): Promise<boolean> {
+    const result = await prisma.bookmark.updateMany({
+      where: {
+        userId,
+        contentType: input.contentType,
+        contentId: contentId(input.contentId),
+        deletedAt: null,
+      },
+      data: { deletedAt: new Date() },
+    });
+    return result.count > 0;
+  },
 };

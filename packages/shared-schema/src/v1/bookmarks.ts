@@ -13,6 +13,14 @@ export const createBookmarkRequestSchema = z.object({
   contentId: z.coerce.number().int().positive(),
 });
 
+/** Path parameters of DELETE /bookmarks/:contentType/:contentId. */
+export const bookmarkContentParamsSchema = createBookmarkRequestSchema;
+
+export const removeBookmarkResultSchema = z.object({
+  /** False when there was no active bookmark (the call is idempotent). */
+  removed: z.boolean(),
+});
+
 export const bookmarkListQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
@@ -60,12 +68,31 @@ export const bookmarkApi = makeApi([
     ],
     response: dataResponseSchema(bookmarkDtoSchema),
   },
+  {
+    method: "delete",
+    path: "/api/v1/bookmarks/:contentType/:contentId",
+    alias: "removeBookmark",
+    parameters: [
+      {
+        name: "contentType",
+        type: "Path",
+        schema: bookmarkContentParamsSchema.shape.contentType,
+      },
+      {
+        name: "contentId",
+        type: "Path",
+        schema: bookmarkContentParamsSchema.shape.contentId,
+      },
+    ],
+    response: dataResponseSchema(removeBookmarkResultSchema),
+  },
 ]);
 
 export type BookmarkContentType = z.infer<typeof bookmarkContentTypeSchema>;
 export type CreateBookmarkRequest = z.infer<
   typeof createBookmarkRequestSchema
 >;
+export type RemoveBookmarkResult = z.infer<typeof removeBookmarkResultSchema>;
 export type BookmarkListQuery = z.infer<typeof bookmarkListQuerySchema>;
 export type BookmarkDto = z.infer<typeof bookmarkDtoSchema>;
 export type BookmarkListResponse = z.infer<typeof bookmarkListResponseSchema>;
