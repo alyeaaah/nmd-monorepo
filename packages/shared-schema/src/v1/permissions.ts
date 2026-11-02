@@ -453,4 +453,6 @@ export const hcpVerificationGatedPermissions = [
   "hcp_premium_content.view",
   "spaces.view",
   "spaces.update",
+  // Dexan AI (QA TC-DEXAN-02); the admin AI Assistant page uses ai_assistant.update.
+  "ai_assistant.view",
 ] as const satisfies readonly PermissionCode[];
