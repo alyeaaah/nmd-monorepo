@@ -83,7 +83,6 @@ export function SafetyMedicalInformationListPage() {
     {
       title: "Ticket ID",
       dataIndex: "id",
-      width: 130,
       render: (id: string) => <Text strong>{medicalReportCode(id)}</Text>,
     },
     {
@@ -101,26 +100,24 @@ export function SafetyMedicalInformationListPage() {
     {
       title: "Product",
       dataIndex: "productName",
-      width: 220,
       render: (value: string | null) => value || "-",
     },
     {
       title: "Date Submitted",
       dataIndex: "createdAt",
-      width: 150,
       render: formatDate,
     },
     {
       title: "Last Updated",
+      // Secondary on laptops: hidden below 1280px so the table fits (QA #46).
+      responsive: ["xl"],
       dataIndex: "updatedAt",
-      width: 150,
       render: (value: string, report) =>
         value === report.createdAt ? "-" : formatDate(value),
     },
     {
       title: "Status",
       dataIndex: "status",
-      width: 160,
       render: (status: SafetyMedicalStatus) => (
         <Tag color={medicalStatusColor(status)} className="!rounded-full !border-none px-3">
           {medicalStatusLabel(status)}
@@ -129,8 +126,9 @@ export function SafetyMedicalInformationListPage() {
     },
     {
       title: "Account Status",
+      // Secondary on laptops: hidden below 1280px so the table fits (QA #46).
+      responsive: ["xl"],
       dataIndex: "accountStatus",
-      width: 170,
       render: (status: SafetyAccountStatus) => (
         <Tag color={accountStatusColor(status)}>
           {accountStatusLabel(status)}
@@ -140,7 +138,6 @@ export function SafetyMedicalInformationListPage() {
     {
       title: "Actions",
       key: "actions",
-      width: 100,
       render: (_value, report) => (
         <Link
           to={`/safety/medical-information/${report.id}?returnTo=${encodeURIComponent(returnTo)}`}
@@ -216,7 +213,6 @@ export function SafetyMedicalInformationListPage() {
           rowKey="id"
           columns={columns}
           dataSource={rows}
-          scroll={{ x: "max-content" }}
           loading={isInitialLoading}
           pagination={{
             current: query.page,

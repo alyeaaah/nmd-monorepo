@@ -250,7 +250,6 @@ export function ProductListPage() {
     {
       title: "No.",
       key: "number",
-      width: 64,
       align: "center",
       render: (_value, _product, index) => {
         const page = productList.data?.meta.page ?? query.page ?? 1;
@@ -263,7 +262,6 @@ export function ProductListPage() {
       title: "Product",
       dataIndex: "name",
       key: "name",
-      width: 320,
       render: (_value, product) => (
         <Space align="center">
           <ProductThumbnail url={product.primaryImageUrl} name={product.name} />
@@ -309,7 +307,6 @@ export function ProductListPage() {
     {
       title: "Actions",
       key: "actions",
-      width: 150,
       render: (_value, product) => (
         <ProductActions
           onDeleted={handleProductDeleted}
@@ -429,7 +426,6 @@ export function ProductListPage() {
           rowKey="id"
           columns={columns}
           dataSource={productList.isError ? [] : rows}
-          scroll={{ x: "max-content" }}
           loading={isInitialLoading}
           locale={{ emptyText: emptyDescription }}
           pagination={{

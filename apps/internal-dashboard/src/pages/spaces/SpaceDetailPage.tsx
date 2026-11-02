@@ -266,7 +266,6 @@ function InviteMembersModal({
     {
       title: "",
       key: "select",
-      width: 48,
       render: (_v, row) => (
         <Checkbox
           checked={selected.includes(row.userId)}
@@ -342,7 +341,6 @@ function InviteMembersModal({
         dataSource={rows}
         loading={candidates.isLoading}
         pagination={false}
-        scroll={{ x: 720 }}
         locale={{ emptyText: "No eligible verified HCP users found." }}
       />
     </Modal>
@@ -380,7 +378,6 @@ export function SpaceDetailPage() {
     {
       title: "User Name",
       key: "user",
-      width: 220,
       render: (_v, row) => (
         <div>
           <Text strong>{row.fullName}</Text>
@@ -391,7 +388,6 @@ export function SpaceDetailPage() {
     {
       title: "Professional Title",
       dataIndex: "professionalTitle",
-      width: 170,
       render: (value, row) => (
         <div>
           {value || "-"}
@@ -406,26 +402,23 @@ export function SpaceDetailPage() {
     {
       title: "Institution",
       dataIndex: "institution",
-      width: 180,
       render: (value) => value || "-",
     },
     {
       title: "Registration",
       dataIndex: "licenseNumber",
-      width: 160,
       render: (value) => value || "-",
     },
     {
       title: "Phone",
+      // Secondary on laptops: hidden below 1280px so the table fits (QA #46).
+      responsive: ["xl"],
       dataIndex: "phone",
-      width: 150,
       render: (value) => value || "-",
     },
     {
       title: "Actions",
       key: "actions",
-      fixed: "right",
-      width: 120,
       render: (_v, row) => (
         <MemberActions
           spaceId={id}
@@ -567,7 +560,6 @@ export function SpaceDetailPage() {
             columns={columns}
             dataSource={rows}
             loading={members.isLoading && !members.data}
-            scroll={{ x: 1000 }}
             locale={{
               emptyText:
                 memberStatus === "pending"

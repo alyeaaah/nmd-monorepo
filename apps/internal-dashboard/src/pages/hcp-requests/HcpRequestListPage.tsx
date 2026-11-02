@@ -67,7 +67,6 @@ export function HcpRequestListPage() {
     {
       title: "Applicant",
       key: "applicant",
-      width: 210,
       render: (_value, request) => (
         <div className="grid min-w-0">
           <Text strong className="break-words">
@@ -82,7 +81,6 @@ export function HcpRequestListPage() {
     {
       title: "Professional Title",
       key: "professionalTitle",
-      width: 180,
       render: (_value, request) => (
         <div className="grid">
           <span>{request.professionalTitle}</span>
@@ -97,31 +95,30 @@ export function HcpRequestListPage() {
     {
       title: "Institution",
       dataIndex: "institution",
-      width: 200,
       render: (value: string) => <span className="break-words">{value}</span>,
     },
     {
       title: "Registration",
+      // Secondary on laptops: hidden below 1280px so the table fits (QA #46).
+      responsive: ["xl"],
       dataIndex: "licenseNumber",
-      width: 160,
       render: (value: string) => <Text strong>{value}</Text>,
     },
     {
       title: "Phone",
+      // Secondary on laptops: hidden below 1280px so the table fits (QA #46).
+      responsive: ["xl"],
       dataIndex: "phone",
-      width: 150,
       render: (value: string | null) => value || "-",
     },
     {
       title: "Submitted",
       dataIndex: "submittedAt",
-      width: 140,
       render: formatHcpRequestDate,
     },
     {
       title: "Status",
       dataIndex: "status",
-      width: 110,
       render: (status: HcpRequestStatus) => (
         <Tag color={hcpRequestStatusColor(status)}>
           {hcpRequestStatusLabel(status)}
@@ -131,7 +128,6 @@ export function HcpRequestListPage() {
     {
       title: "Actions",
       key: "actions",
-      fixed: "right",
       width: can("hcp_requests.update") ? 140 : 70,
       render: (_value, request) => (
         <div className="flex items-center gap-1">
@@ -248,7 +244,6 @@ export function HcpRequestListPage() {
           columns={columns}
           dataSource={rows}
           loading={requestList.isLoading && !requestList.data}
-          scroll={{ x: 1280 }}
           pagination={{
             current: query.page,
             pageSize: query.pageSize,

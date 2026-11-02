@@ -214,7 +214,6 @@ export function NewsCategoryListPage() {
     {
       title: "Actions",
       key: "actions",
-      width: 160,
       render: (_value, category) => (
         <NewsCategoryActions
           onDeleted={handleCategoryDeleted}
@@ -310,7 +309,6 @@ export function NewsCategoryListPage() {
           rowKey="id"
           columns={columns}
           dataSource={categories.isError ? [] : rows}
-          scroll={{ x: "max-content" }}
           loading={isInitialLoading}
           locale={{ emptyText: emptyDescription }}
           pagination={{

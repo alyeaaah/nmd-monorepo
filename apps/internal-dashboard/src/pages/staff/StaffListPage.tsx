@@ -224,7 +224,6 @@ export function StaffListPage() {
       title: "Name",
       dataIndex: "name",
       key: "name",
-      width: 260,
       render: (_value, staff) => (
         <Space direction="vertical" size={0}>
           <strong>{staff.name}</strong>
@@ -248,6 +247,8 @@ export function StaffListPage() {
     },
     {
       title: "Phone",
+      // Secondary on laptops: hidden below 1280px so the table fits (QA #46).
+      responsive: ["xl"],
       dataIndex: "phone",
       key: "phone",
       render: (phone: string | null) => phone ?? "-",
@@ -280,7 +281,6 @@ export function StaffListPage() {
     {
       title: "Actions",
       key: "actions",
-      width: 150,
       render: (_value, staff) => (
         <StaffActions
           onRemoved={handleStaffRemoved}
@@ -394,7 +394,6 @@ export function StaffListPage() {
           rowKey="id"
           columns={columns}
           dataSource={staffList.isError ? [] : rows}
-          scroll={{ x: "max-content" }}
           loading={isInitialLoading}
           locale={{ emptyText: emptyDescription }}
           pagination={{

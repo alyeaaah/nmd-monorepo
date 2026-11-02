@@ -79,7 +79,6 @@ export function HcpMedicalInformationListPage() {
     {
       title: "Ticket ID",
       dataIndex: "id",
-      width: 130,
       render: (id: string) => <Text strong>{medicalReportCode(id)}</Text>,
     },
     {
@@ -90,20 +89,17 @@ export function HcpMedicalInformationListPage() {
     {
       title: "Date Submitted",
       dataIndex: "createdAt",
-      width: 150,
       render: formatDate,
     },
     {
       title: "Last Updated",
       dataIndex: "updatedAt",
-      width: 150,
       render: (value: string, report) =>
         value === report.createdAt ? "-" : formatDate(value),
     },
     {
       title: "Status",
       dataIndex: "status",
-      width: 160,
       render: (status: SafetyMedicalStatus) => (
         <Tag color={hcpMedicalStatusColor(status)} className="!rounded-full border-none">
           {hcpMedicalStatusLabel(status)}
@@ -113,7 +109,6 @@ export function HcpMedicalInformationListPage() {
     {
       title: "Actions",
       key: "actions",
-      width: 100,
       render: (_value, report) => (
         <Link
           to={`/hcp/medical-information/${report.id}`}

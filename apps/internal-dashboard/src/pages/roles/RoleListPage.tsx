@@ -259,7 +259,6 @@ export function RoleListPage() {
     {
       title: "Actions",
       key: "actions",
-      width: 160,
       render: (_value, role) => (
         <RoleActions
           onDeleted={handleRoleDeleted}
@@ -356,7 +355,6 @@ export function RoleListPage() {
           rowKey="id"
           columns={columns}
           dataSource={roles.isError ? [] : rows}
-          scroll={{ x: "max-content" }}
           loading={isInitialLoading}
           locale={{ emptyText: emptyDescription }}
           pagination={{

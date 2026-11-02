@@ -145,7 +145,6 @@ export function SpaceListPage() {
     {
       title: "Space Name",
       key: "name",
-      width: 280,
       render: (_value, row) => (
         <div className="flex items-center gap-3">
           <img
@@ -165,7 +164,6 @@ export function SpaceListPage() {
     {
       title: "Member",
       key: "member",
-      width: 160,
       render: (_value, row) => (
         <div>
           <div>
@@ -188,13 +186,11 @@ export function SpaceListPage() {
     {
       title: "Access Type",
       dataIndex: "accessType",
-      width: 150,
       render: spaceAccessLabel,
     },
     {
       title: "Description",
       dataIndex: "description",
-      width: 280,
       render: (value: string) => (
         <span className="line-clamp-2 break-words">{value}</span>
       ),
@@ -202,7 +198,6 @@ export function SpaceListPage() {
     {
       title: "Status",
       dataIndex: "status",
-      width: 100,
       render: (status: string) => (
         <Tag color={status === "active" ? "green" : "red"}>
           {status === "active" ? "Active" : "Inactive"}
@@ -212,8 +207,6 @@ export function SpaceListPage() {
     {
       title: "Actions",
       key: "actions",
-      fixed: "right",
-      width: 130,
       render: (_value, row) => <SpaceActions space={row} returnTo={returnTo} />,
     },
   ];
@@ -299,7 +292,6 @@ export function SpaceListPage() {
           columns={columns}
           dataSource={rows}
           loading={spaces.isLoading && !spaces.data}
-          scroll={{ x: 1150 }}
           locale={{ emptyText: "No spaces match the current filters." }}
           pagination={{
             current: query.page,

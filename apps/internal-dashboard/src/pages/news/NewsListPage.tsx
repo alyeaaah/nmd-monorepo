@@ -239,7 +239,6 @@ export function NewsListPage() {
     {
       title: "No",
       key: "number",
-      width: 58,
       align: "center",
       render: (_value, _record, index) =>
         ((query.page ?? 1) - 1) * (query.pageSize ?? 20) + index + 1,
@@ -248,7 +247,6 @@ export function NewsListPage() {
       title: "Thumbnail",
       dataIndex: "thumbnailUrl",
       key: "thumbnailUrl",
-      width: 94,
       render: (thumbnailUrl, record) => (
         <NewsThumbnail url={thumbnailUrl} title={record.title} />
       ),
@@ -257,7 +255,6 @@ export function NewsListPage() {
       title: "Title",
       dataIndex: "title",
       key: "title",
-      width: 320,
       render: (title: string) => (
         <Text
           strong
@@ -271,22 +268,21 @@ export function NewsListPage() {
       title: "Category",
       dataIndex: "category",
       key: "category",
-      width: 180,
       render: (category: NewsListItemDto["category"]) =>
         category?.name ?? "Uncategorized",
     },
     {
       title: "Author",
+      // Secondary on laptops: hidden below 1280px so the table fits (QA #46).
+      responsive: ["xl"],
       dataIndex: "author",
       key: "author",
-      width: 170,
       render: (author: string | null) => author ?? "-",
     },
     {
       title: "Status",
       dataIndex: "publicationStatus",
       key: "publicationStatus",
-      width: 130,
       render: (status: "DRAFT" | "PUBLISHED") => (
         <Tag color={publicationColor(status)}>
           {status === "PUBLISHED" ? "Published" : "Draft"}
@@ -296,7 +292,6 @@ export function NewsListPage() {
     {
       title: "Actions",
       key: "actions",
-      width: 120,
       render: (_value, news) => (
         <NewsActions
           onDeleted={handleNewsDeleted}
@@ -404,7 +399,6 @@ export function NewsListPage() {
           rowKey="id"
           columns={columns}
           dataSource={rows}
-          scroll={{ x: "max-content" }}
           loading={isInitialLoading}
           size="middle"
           pagination={{

@@ -214,7 +214,6 @@ export function ProductCategoryListPage() {
     {
       title: "Actions",
       key: "actions",
-      width: 160,
       render: (_value, category) => (
         <ProductCategoryActions
           onDeleted={handleCategoryDeleted}
@@ -310,7 +309,6 @@ export function ProductCategoryListPage() {
           rowKey="id"
           columns={columns}
           dataSource={categories.isError ? [] : rows}
-          scroll={{ x: "max-content" }}
           loading={isInitialLoading}
           locale={{ emptyText: emptyDescription }}
           pagination={{

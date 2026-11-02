@@ -1,5 +1,5 @@
 import { isValidElement, type Key, type ReactNode } from "react";
-import { Empty, Pagination, Spin, Table } from "antd";
+import { ConfigProvider, Empty, Pagination, Spin, Table } from "antd";
 import type {
   ColumnType,
   ColumnsType,
@@ -79,6 +79,21 @@ const headerCellClasses = [
   "[&_.ant-table-thead>tr>th]:!text-navy-500",
 ].join(" ");
 
+// Laptop fit (QA #46): body text wraps between words, secondary lines such as
+// emails may also break mid-word, and cells are tighter below 1280px.
+const cellFitClasses = [
+  "[&_.ant-table-tbody>tr>td]:break-words",
+  "[&_.ant-table-tbody_.ant-typography-secondary]:[overflow-wrap:anywhere]",
+  "max-xl:[&_.ant-table-cell]:!px-3",
+].join(" ");
+
+// Column `responsive` breakpoints follow Tailwind's xl (1280px) instead of
+// antd's (1200px), so hidden columns and the tighter cell padding switch at the
+// same width.
+const tableBreakpoints = {
+  token: { screenLGMax: 1279, screenXL: 1280, screenXLMin: 1280 },
+};
+
 function loadingState(loading: TableProps<object>["loading"]) {
   return typeof loading === "boolean" ? loading : Boolean(loading?.spinning);
 }
@@ -102,11 +117,17 @@ export function ResponsiveTable<T extends object>({
   ...tableProps
 }: ResponsiveTableProps<T>) {
   const mobileColumns = flattenColumns(columns);
-  // Keep row actions reachable when the table scrolls horizontally.
+  // Row actions keep their buttons on one line; other columns give way.
   const desktopColumns = columns?.map((column) =>
-    !column.fixed &&
-    (column.key === "actions" || column.title === "Actions" || column.title === "Action")
-      ? { ...column, fixed: "right" as const }
+    column.key === "actions" ||
+    column.title === "Actions" ||
+    column.title === "Action"
+      ? {
+          ...column,
+          className: [column.className, "whitespace-nowrap"]
+            .filter(Boolean)
+            .join(" "),
+        }
       : column,
   );
   const paginationConfig =
@@ -118,20 +139,27 @@ export function ResponsiveTable<T extends object>({
 
   return (
     <>
-      {/* min-w-0 + internal x-scroll: a wide table scrolls inside its card
-          instead of stretching the page (QA #46). */}
-      <div className="hidden min-w-0 max-w-full md:block">
-        <Table<T>
-          scroll={{ x: "max-content" }}
-          {...tableProps}
-          className={[headerCellClasses, className].filter(Boolean).join(" ")}
-          columns={desktopColumns}
-          dataSource={dataSource}
-          pagination={pagination}
-          rowKey={rowKey}
-          loading={loading}
-          locale={locale}
-        />
+      {/* Columns size to their content and text wraps, so the table fits
+          laptop widths without a horizontal scroll (QA #46); pages hide
+          secondary columns below xl with `responsive`. The x-scroll only
+          catches content that still cannot shrink, so it never stretches
+          the page. */}
+      <div className="hidden min-w-0 max-w-full overflow-x-auto md:block">
+        <ConfigProvider theme={tableBreakpoints}>
+          <Table<T>
+            tableLayout="auto"
+            {...tableProps}
+            className={[headerCellClasses, cellFitClasses, className]
+              .filter(Boolean)
+              .join(" ")}
+            columns={desktopColumns}
+            dataSource={dataSource}
+            pagination={pagination}
+            rowKey={rowKey}
+            loading={loading}
+            locale={locale}
+          />
+        </ConfigProvider>
       </div>
 
       <div className="md:hidden">

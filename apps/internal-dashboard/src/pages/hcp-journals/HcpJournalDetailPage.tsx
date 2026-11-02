@@ -111,7 +111,7 @@ export function HcpJournalDetailPage() {
     return (
       <div className="grid gap-4">
         <Link to={returnPath} className="text-body-sm text-navy-500">
-          Back to Journal Libraryss
+          Back to Journal Library
         </Link>
         <Alert
           type={apiError?.kind === "notFound" || !validId ? "warning" : "error"}
@@ -144,12 +144,12 @@ export function HcpJournalDetailPage() {
     <ContentBookmarksProvider contentType="JOURNAL" contentIds={[data.id]}>
       <div className="grid items-start gap-6 text-body-sm lg:grid-cols-12">
         <main className="grid min-w-0 grid-cols-1 gap-5 lg:col-span-9 [&>*]:min-w-0">
-          <header className="min-w-0 break-normal">
+          <header className="min-w-0 break-words">
             <span className="inline-flex rounded bg-brand-100 px-3 py-1 text-overline uppercase text-brand-500">
               {data.category?.name ?? "Clinical"}
             </span>
             <h1 className="mb-4 mt-4 !font-bold text-heading-5 text-gray-darkCharcoal md:text-heading-4">
-              {data.title}s
+              {data.title}
             </h1>
             <a
               href={data.sourceUrl}
@@ -157,7 +157,7 @@ export function HcpJournalDetailPage() {
               rel="noreferrer"
               className="inline-flex max-w-full items-center gap-2 rounded-full bg-brand-500 px-4 py-2 text-body-xs font-semibold text-white hover:bg-brand-600 hover:text-white"
             >
-              <span className="min-w-0 break-normal">
+              <span className="min-w-0 break-words">
                 View Source ({data.publisher})
               </span>
               <ExportOutlined className="shrink-0" />
@@ -205,7 +205,7 @@ export function HcpJournalDetailPage() {
             {rows.map(([label, value]) => (
               <div key={label} className="grid grid-cols-2 gap-3 text-body-xs">
                 <dt className="text-gray-captionGray">{label}</dt>
-                <dd className="m-0 break-normal text-right font-medium text-gray-darkCharcoal">
+                <dd className="m-0 break-words text-right font-medium text-gray-darkCharcoal">
                   {value}
                 </dd>
               </div>

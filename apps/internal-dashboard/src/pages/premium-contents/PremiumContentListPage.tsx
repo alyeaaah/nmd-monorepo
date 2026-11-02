@@ -223,7 +223,6 @@ export function PremiumContentListPage() {
     {
       title: "No",
       key: "number",
-      width: 64,
       align: "center",
       render: (_value, _record, index) =>
         ((query.page ?? 1) - 1) * (query.pageSize ?? 20) + index + 1,
@@ -232,7 +231,6 @@ export function PremiumContentListPage() {
       title: "Type",
       dataIndex: "type",
       key: "type",
-      width: 150,
       render: (type: "ARTICLE" | "VIDEO") => (
         <PremiumContentTypeTag type={type} />
       ),
@@ -241,7 +239,6 @@ export function PremiumContentListPage() {
       title: "Title",
       dataIndex: "title",
       key: "title",
-      width: 320,
       render: (title: string) => (
         <Text
           strong
@@ -255,14 +252,12 @@ export function PremiumContentListPage() {
       title: "Author",
       dataIndex: "author",
       key: "author",
-      width: 210,
       render: (author: string | null) => author ?? "-",
     },
     {
       title: "Status",
       dataIndex: "publicationStatus",
       key: "publicationStatus",
-      width: 150,
       render: (status: "DRAFT" | "PUBLISHED") => (
         <Tag
           color={publicationColor(status)}
@@ -275,7 +270,6 @@ export function PremiumContentListPage() {
     {
       title: "Actions",
       key: "actions",
-      width: 130,
       render: (_value, premiumContent) => (
         <PremiumContentActions
           onDeleted={handlePremiumContentDeleted}
@@ -376,7 +370,6 @@ export function PremiumContentListPage() {
           rowKey="id"
           columns={columns}
           dataSource={rows}
-          scroll={{ x: "max-content" }}
           loading={isInitialLoading}
           size="middle"
           pagination={{

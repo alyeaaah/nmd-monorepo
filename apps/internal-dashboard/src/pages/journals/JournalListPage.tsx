@@ -117,7 +117,6 @@ export function JournalListPage() {
     {
       title: "NO",
       key: "number",
-      width: 70,
       align: "center",
       render: (_value, _record, index) =>
         ((query.page ?? 1) - 1) * (query.pageSize ?? 10) + index + 1,
@@ -126,7 +125,6 @@ export function JournalListPage() {
       title: "TITLE",
       dataIndex: "title",
       key: "title",
-      width: 320,
       render: (title: string) => (
         <Text
           strong
@@ -140,7 +138,6 @@ export function JournalListPage() {
       title: "CATEGORY",
       dataIndex: "category",
       key: "category",
-      width: 210,
       render: (category: JournalListItemDto["category"]) =>
         category?.name ?? "-",
     },
@@ -148,22 +145,21 @@ export function JournalListPage() {
       title: "ACCESS TYPE",
       dataIndex: "accessType",
       key: "accessType",
-      width: 210,
       render: (accessType: JournalListItemDto["accessType"]) =>
         journalAccessTypeLabel(accessType),
     },
     {
       title: "CONTENT OWNER",
+      // Secondary on laptops: hidden below 1280px so the table fits (QA #46).
+      responsive: ["xl"],
       dataIndex: "contentOwner",
       key: "contentOwner",
-      width: 220,
       render: (owner: string | null) => owner ?? "-",
     },
     {
       title: "STATUS",
       dataIndex: "publicationStatus",
       key: "publicationStatus",
-      width: 140,
       render: (status: "DRAFT" | "PUBLISHED") => (
         <Tag
           className="!rounded-full !px-4 !py-1"
@@ -176,7 +172,6 @@ export function JournalListPage() {
     {
       title: "ACTIONS",
       key: "actions",
-      width: 130,
       align: "center",
       render: (_value, journal) => (
         <JournalActions
@@ -271,7 +266,6 @@ export function JournalListPage() {
           rowKey="id"
           columns={columns}
           dataSource={rows}
-          scroll={{ x: "max-content" }}
           loading={journalList.isFetching || isInitialLoading}
           pagination={{
             current: query.page,
