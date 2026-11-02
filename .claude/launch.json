@@ -23,7 +23,7 @@
         "backend-api",
         "dev"
       ],
-      "port": 3000
+      "port": 4000
     },
     {
       "name": "internal-dashboard",
