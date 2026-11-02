@@ -31,6 +31,13 @@ export function hcpPremiumContentListQueryFromSearch(
   };
 }
 
+/** True when search or a filter narrows the list (sort and paging do not). */
+export function hasHcpPremiumContentFilters(query: HcpPremiumContentListQuery) {
+  return Boolean(
+    query.q || query.type || query.therapeuticArea || query.year,
+  );
+}
+
 export function updateSearchParams(
   current: URLSearchParams,
   updates: Record<string, string | undefined>,

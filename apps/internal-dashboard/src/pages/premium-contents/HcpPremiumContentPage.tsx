@@ -25,6 +25,7 @@ import type { PremiumContentListItemDto } from "@repo/shared-schema/v1";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
 import { useHcpPremiumContentList } from "../../hooks/premium-contents";
 import {
+  hasHcpPremiumContentFilters,
   hcpPremiumContentListQueryFromSearch,
   premiumContentTypeLabel,
   updateSearchParams,
@@ -303,9 +304,25 @@ export function HcpPremiumContentPage() {
               />
             ))}
           </div>
-        ) : (
+        ) : hasHcpPremiumContentFilters(query) ? (
           <Card className="!rounded-xl !border-navy-200">
             <Empty description="No premium content matches the current filters." />
+          </Card>
+        ) : (
+          // Nothing published yet (TC-PREM-07).
+          <Card className="!rounded-xl !border-navy-200">
+            <Empty
+              description={
+                <span className="grid gap-1">
+                  <span className="font-display text-heading-6 text-navy-500">
+                    No content yet
+                  </span>
+                  <span className="text-body-sm text-gray-captionGray">
+                    We are preparing great content for you, Stay tuned
+                  </span>
+                </span>
+              }
+            />
           </Card>
         )}
 
