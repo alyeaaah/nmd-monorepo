@@ -117,7 +117,7 @@ export function SafetyPublicFormPage({
       submission.kind === "report"
         ? {
             type: submission.type,
-            reporterType: undefined,
+            reporterType: "Patient",
             fullName: "",
             email: "",
             phone: "",
@@ -127,7 +127,7 @@ export function SafetyPublicFormPage({
             consent: false as unknown as true,
           }
         : {
-            reporterType: undefined,
+            reporterType: "Patient",
             fullName: "",
             email: "",
             phone: "",
