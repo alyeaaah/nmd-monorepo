@@ -2,7 +2,13 @@ import { Button } from "@repo/ui/button";
 import { useEffect, useState } from "react";
 import { MenuOutlined } from "@ant-design/icons";
 import { Drawer, Layout } from "antd";
-import { Link, Outlet, useLocation } from "react-router-dom";
+import {
+  Link,
+  Outlet,
+  useHref,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import { SiteFooter, TopNavbar } from "@repo/ui";
 import { ViteChatIconUrl, ViteIconLogo } from "@repo/ui/assets/icons-vite";
 import { SideMenuNavbar } from "../components/SideMenuNavbar";
@@ -14,7 +20,9 @@ const { Sider, Content } = Layout;
 
 export function DashboardLayout() {
   const location = useLocation();
-  const { user } = useAuthSession();
+  const { user, can } = useAuthSession();
+  const navigate = useNavigate();
+  const dexanAiHref = useHref("/hcp/dexan-ai");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -100,6 +108,19 @@ export function DashboardLayout() {
         <SiteFooter
           askDexaIconSrc={ViteChatIconUrl}
           baseUrl={new URL(env.PUBLIC_URL).origin}
+          // Verified HCPs only: ai_assistant.view is withheld until
+          // professional access is approved (TC-DEXAN-01/02).
+          dexanAiLink={
+            can("ai_assistant.view")
+              ? {
+                  href: dexanAiHref,
+                  onClick: (event) => {
+                    event.preventDefault();
+                    navigate("/hcp/dexan-ai");
+                  },
+                }
+              : undefined
+          }
         />
       ) : null}
     </Layout>

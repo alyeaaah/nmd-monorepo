@@ -4,7 +4,7 @@ import {
   LinkedinOutlined,
   YoutubeOutlined,
 } from "@ant-design/icons";
-import { AskDexaWidget } from "./AskDexaWidget";
+import { AskDexaWidget, type AskDexaWidgetProps } from "./AskDexaWidget";
 
 export type SiteFooterProps = {
   className?: string;
@@ -14,6 +14,8 @@ export type SiteFooterProps = {
   showAskDexaButton?: boolean;
   askDexaIconSrc?: string;
   faqUrl?: string;
+  /** Shown in the Ask Dexa panel; pass it only to users who may open Dexan AI. */
+  dexanAiLink?: AskDexaWidgetProps["dexanAiLink"];
 };
 
 type FooterLink = { label: string; href: string | null };
@@ -74,6 +76,7 @@ export function SiteFooter({
   showAskDexaButton = true,
   askDexaIconSrc = "/assets/icons/chat.svg",
   faqUrl,
+  dexanAiLink,
 }: SiteFooterProps) {
   return (
     <footer className={`relative bg-[#811814] text-white/70 ${className}`}>
@@ -199,7 +202,12 @@ export function SiteFooter({
         </div>
       </div>
       {showAskDexaButton ? (
-        <AskDexaWidget iconSrc={askDexaIconSrc} faqUrl={faqUrl} baseUrl={baseUrl} />
+        <AskDexaWidget
+          iconSrc={askDexaIconSrc}
+          faqUrl={faqUrl}
+          baseUrl={baseUrl}
+          dexanAiLink={dexanAiLink}
+        />
       ) : null}
     </footer>
   );

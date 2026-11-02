@@ -1,7 +1,13 @@
 "use client";
 
 import { CloseOutlined } from "@ant-design/icons";
-import { useEffect, useId, useRef, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type MouseEvent,
+} from "react";
 import { Button } from "./Button";
 
 export type AskDexaWidgetProps = {
@@ -9,6 +15,14 @@ export type AskDexaWidgetProps = {
   faqUrl?: string;
   /** Public-site origin for suggested links when used outside the public site. */
   baseUrl?: string;
+  /**
+   * Link to the full Dexan AI page. Pass it only to users who may open Dexan
+   * AI (verified HCPs); without it the link is not shown.
+   */
+  dexanAiLink?: {
+    href: string;
+    onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
+  };
 };
 
 const suggestions = [
@@ -20,7 +34,12 @@ const suggestions = [
 ];
 
 /** "Ask Dexa" launcher with an embedded FAQ or default suggested questions. */
-export function AskDexaWidget({ iconSrc, faqUrl, baseUrl = "" }: AskDexaWidgetProps) {
+export function AskDexaWidget({
+  iconSrc,
+  faqUrl,
+  baseUrl = "",
+  dexanAiLink,
+}: AskDexaWidgetProps) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -52,7 +71,7 @@ export function AskDexaWidget({ iconSrc, faqUrl, baseUrl = "" }: AskDexaWidgetPr
             <iframe
               src={faqUrl}
               title="Ask Dexa FAQ"
-              className="block h-[min(560px,calc(100dvh-180px))] w-full border-0 bg-white"
+              className={`block w-full border-0 bg-white ${dexanAiLink ? "h-[min(512px,calc(100dvh-228px))]" : "h-[min(560px,calc(100dvh-180px))]"}`}
             />
           ) : (<>
 
@@ -93,6 +112,18 @@ export function AskDexaWidget({ iconSrc, faqUrl, baseUrl = "" }: AskDexaWidgetPr
               </p>
             </div></>
           )}
+          {dexanAiLink ? (
+            <a
+              href={dexanAiLink.href}
+              className="block border-t border-slate-200 px-5 py-3 text-center text-body-sm font-semibold text-brand-500 no-underline hover:bg-brand-50"
+              onClick={(event) => {
+                dexanAiLink.onClick?.(event);
+                setOpen(false);
+              }}
+            >
+              Go to Dexan AI for a wider and more focused window
+            </a>
+          ) : null}
         </div>
       ) : null}
       <Button
