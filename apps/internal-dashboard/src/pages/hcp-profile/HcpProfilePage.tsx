@@ -3,6 +3,7 @@ import {
   ArrowRightOutlined,
   CheckCircleOutlined,
   ClockCircleOutlined,
+  EditOutlined,
   InfoCircleOutlined,
   UserOutlined,
 } from "@ant-design/icons";
@@ -28,8 +29,16 @@ import type {
   SubmitHcpProfileRequest,
 } from "@repo/shared-schema";
 import { useBookmarkList } from "../../hooks/bookmarks";
-import { useHcpProfile, useSubmitHcpProfile } from "../../hooks/hcp-profile";
-import { BookmarkItem } from "../hcp-overview/HcpOverviewPage";
+import {
+  useHcpProfile,
+  useSubmitHcpProfile,
+  useUpdateHcpProfile,
+} from "../../hooks/hcp-profile";
+import { useRecentJournalReads } from "../../hooks/hcp-journals";
+import {
+  BookmarkItem,
+  RecentReadItem,
+} from "../hcp-overview/HcpOverviewPage";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
 
 const { Paragraph, Text, Title } = Typography;
@@ -253,12 +262,124 @@ function UnderReviewProfile({
   );
 }
 
+type EditProfileFormValues = HcpProfileFormValues & { fullName?: string };
+
+/** Verified HCPs edit their details in place; the email stays read-only. */
+function EditProfileForm({
+  profile,
+  onDone,
+}: {
+  profile: HcpProfileDto;
+  onDone: () => void;
+}) {
+  const [form] = Form.useForm<EditProfileFormValues>();
+  const updateProfile = useUpdateHcpProfile();
+
+  const onFinish = async (values: EditProfileFormValues) => {
+    try {
+      await updateProfile.update({
+        fullName: values.fullName!,
+        professionalTitle: values.professionalTitle!,
+        specialists:
+          values.professionalTitle === "Doctor"
+            ? (values.specialists ?? [])
+            : [],
+        licenseNumber: values.licenseNumber!,
+        phone: values.phone?.trim() || null,
+        institution: values.institution!,
+        country: values.country!,
+        fullAddress: values.fullAddress?.trim() || null,
+      });
+      message.success("Profile updated.");
+      onDone();
+    } catch (error) {
+      message.error(toDashboardApiError(error).message);
+    }
+  };
+
+  return (
+    <Form
+      form={form}
+      layout="vertical"
+      onFinish={onFinish}
+      initialValues={{ ...initialValues(profile), fullName: profile.fullName }}
+      className="product-form-surface"
+    >
+      <div className="grid gap-x-6 md:grid-cols-2">
+        <Form.Item
+          name="fullName"
+          label="Full name"
+          rules={[
+            { required: true, whitespace: true, message: "Input full name" },
+          ]}
+        >
+          <Input placeholder="Input full name" maxLength={255} />
+        </Form.Item>
+        <Form.Item label="Email" extra="Email can't be changed.">
+          <Input disabled value={profile.email} />
+        </Form.Item>
+        <ProfessionalFields />
+      </div>
+      <div className="flex flex-wrap justify-end gap-3">
+        <Button
+          variant="outline"
+          size="lg"
+          shape="round"
+          className="font-sans !font-bold text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500"
+          disabled={updateProfile.isLoading}
+          onClick={onDone}
+        >
+          Cancel
+        </Button>
+        <Button
+          variant="primary"
+          size="lg"
+          shape="round"
+          type="submit"
+          className="font-sans !font-semibold text-body-md !px-6"
+          loading={updateProfile.isLoading}
+        >
+          Save changes
+        </Button>
+      </div>
+    </Form>
+  );
+}
+
 function VerifiedProfile({ profile }: { profile: HcpProfileDto }) {
+  const [editing, setEditing] = useState(false);
+
   return (
     <Card className={cardClass}>
-      <Title level={4} className="!mb-4 !text-[16px] !text-[#123966]">
-        Professional Details
-      </Title>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <Title level={4} className="!mb-0 !text-[16px] !text-[#123966]">
+          {editing ? "Edit Professional Details" : "Professional Details"}
+        </Title>
+        {editing ? null : (
+          <Button
+            variant="outline"
+            size="md"
+            shape="round"
+            className="font-sans !font-bold text-body-sm !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500"
+            icon={<EditOutlined />}
+            onClick={() => setEditing(true)}
+          >
+            Edit profile
+          </Button>
+        )}
+      </div>
+      {editing ? (
+        <EditProfileForm profile={profile} onDone={() => setEditing(false)} />
+      ) : (
+        <VerifiedProfileSummary profile={profile} />
+      )}
+    </Card>
+  );
+}
+
+function VerifiedProfileSummary({ profile }: { profile: HcpProfileDto }) {
+  return (
+    <>
       <div className="mb-6">
         <Text className="!text-[12px] font-semibold !text-[#426083]">
           Profile Completeness
@@ -277,7 +398,7 @@ function VerifiedProfile({ profile }: { profile: HcpProfileDto }) {
         </div>
       </div>
       <ProfileDetails profile={profile} />
-    </Card>
+    </>
   );
 }
 
@@ -301,20 +422,37 @@ function SideCard({
 function VerifiedSidePanel() {
   const bookmarks = useBookmarkList({ page: 1, pageSize: 4 });
   const rows = bookmarks.data?.data ?? [];
+  // Same source and items as the overview's "Recently Read" panel.
+  const recentReads = useRecentJournalReads(4);
+  const recentRows = recentReads.data?.data ?? [];
   return (
     <aside className="grid content-start gap-4">
-      <SideCard title="No Reading History Yet">
-        <Paragraph className="!mb-3 !text-[13px] leading-5 text-slate-500">
-          Start exploring our library to find articles and educational
-          materials.
-        </Paragraph>
-        <Link
-          to="/hcp/journals"
-          className="inline-flex items-center gap-2 text-[13px] !font-semibold text-[#b72b27]"
-        >
-          Browse The Library <ArrowRightOutlined />
-        </Link>
-      </SideCard>
+      {recentReads.isLoading ? (
+        <Card className={cardClass}>
+          <Skeleton active paragraph={{ rows: 2 }} title={false} />
+        </Card>
+      ) : recentRows.length > 0 ? (
+        <SideCard title="Recently Read">
+          <div className="grid gap-3">
+            {recentRows.map((read) => (
+              <RecentReadItem key={read.journalId} read={read} />
+            ))}
+          </div>
+        </SideCard>
+      ) : (
+        <SideCard title="No Reading History Yet">
+          <Paragraph className="!mb-3 !text-[13px] leading-5 text-slate-500">
+            Start exploring our library to find articles and educational
+            materials.
+          </Paragraph>
+          <Link
+            to="/hcp/journals"
+            className="inline-flex items-center gap-2 text-[13px] !font-semibold text-[#b72b27]"
+          >
+            Browse The Library <ArrowRightOutlined />
+          </Link>
+        </SideCard>
+      )}
       {bookmarks.isLoading ? (
         <Card className={cardClass}>
           <Skeleton active paragraph={{ rows: 2 }} title={false} />
@@ -338,22 +476,98 @@ function VerifiedSidePanel() {
   );
 }
 
-function RequestForm({ profile }: { profile: HcpProfileDto }) {
-  const [form] = Form.useForm<HcpProfileFormValues>();
-  const submitProfile = useSubmitHcpProfile();
+/**
+ * Professional fields shared by the access request and the verified edit
+ * form. Must render inside an antd `Form`.
+ */
+function ProfessionalFields() {
+  const form = Form.useFormInstance<HcpProfileFormValues>();
   const selectedTitle = Form.useWatch("professionalTitle", form);
-  const values = Form.useWatch([], form) ?? {};
-  const completeness = useMemo(() => profileCompleteness(values), [values]);
-
-  useEffect(() => {
-    form.setFieldsValue(initialValues(profile));
-  }, [form, profile]);
 
   useEffect(() => {
     if (selectedTitle && selectedTitle !== "Doctor") {
       form.setFieldValue("specialists", []);
     }
   }, [form, selectedTitle]);
+
+  const licenseField = (
+    <Form.Item
+      name="licenseNumber"
+      label="HCP/License Number"
+      rules={[{ required: true, message: "Input license number" }]}
+    >
+      <Input placeholder="Input number" />
+    </Form.Item>
+  );
+
+  return (
+    <>
+      <Form.Item
+        name="professionalTitle"
+        label="Professional Title"
+        rules={[{ required: true, message: "Select professional title" }]}
+      >
+        <Select
+          placeholder="Select professional title"
+          options={professionalTitleOptions.map((value) => ({
+            value,
+            label: value,
+          }))}
+        />
+      </Form.Item>
+      {selectedTitle === "Doctor" ? (
+        <>
+          <Form.Item
+            name="specialists"
+            label="Specialist"
+            rules={[{ required: true, message: "Select specialist" }]}
+            extra="You can select max. 3 specialists"
+          >
+            <Select
+              mode="multiple"
+              maxCount={3}
+              placeholder="Select Specialist"
+              options={specialistOptions}
+            />
+          </Form.Item>
+          {licenseField}
+        </>
+      ) : (
+        licenseField
+      )}
+      <Form.Item name="phone" label="Phone Number">
+        <Input placeholder="Input phone number" />
+      </Form.Item>
+      <Form.Item
+        name="institution"
+        label="Institution"
+        rules={[{ required: true, message: "Input institution" }]}
+      >
+        <Input placeholder="Input hospital, clinic or pharmacy name" />
+      </Form.Item>
+      <Form.Item
+        name="country"
+        label="Country"
+        rules={[{ required: true, message: "Select country" }]}
+      >
+        <Select placeholder="Select country" options={countryOptions} />
+      </Form.Item>
+      <Form.Item name="fullAddress" label="Full Address">
+        <Input.TextArea rows={4} placeholder="Input address" />
+      </Form.Item>
+    </>
+  );
+}
+
+function RequestForm({ profile }: { profile: HcpProfileDto }) {
+  const [form] = Form.useForm<HcpProfileFormValues>();
+  const submitProfile = useSubmitHcpProfile();
+  const values = Form.useWatch([], form) ?? {};
+  const completeness = useMemo(() => profileCompleteness(values), [values]);
+
+  useEffect(() => {
+    form.setFieldsValue(initialValues(profile));
+  }, [form, profile]);
 
   const onFinish = async (values: HcpProfileFormValues) => {
     const payload: SubmitHcpProfileRequest = {
@@ -432,71 +646,7 @@ function RequestForm({ profile }: { profile: HcpProfileDto }) {
           <Form.Item label="Email">
             <Input disabled value={profile.email} />
           </Form.Item>
-          <Form.Item
-            name="professionalTitle"
-            label="Professional Title"
-            rules={[{ required: true, message: "Select professional title" }]}
-          >
-            <Select
-              placeholder="Select professional title"
-              options={professionalTitleOptions.map((value) => ({
-                value,
-                label: value,
-              }))}
-            />
-          </Form.Item>
-          {selectedTitle === "Doctor" ? (
-            <Form.Item
-              name="specialists"
-              label="Specialist"
-              rules={[{ required: true, message: "Select specialist" }]}
-              extra="You can select max. 3 specialists"
-            >
-              <Select
-                mode="multiple"
-                maxCount={3}
-                placeholder="Select Specialist"
-                options={specialistOptions}
-              />
-            </Form.Item>
-          ) : (
-            <Form.Item
-              name="licenseNumber"
-              label="HCP/License Number"
-              rules={[{ required: true, message: "Input license number" }]}
-            >
-              <Input placeholder="Input number" />
-            </Form.Item>
-          )}
-          {selectedTitle === "Doctor" ? (
-            <Form.Item
-              name="licenseNumber"
-              label="HCP/License Number"
-              rules={[{ required: true, message: "Input license number" }]}
-            >
-              <Input placeholder="Input number" />
-            </Form.Item>
-          ) : null}
-          <Form.Item name="phone" label="Phone Number">
-            <Input placeholder="Input phone number" />
-          </Form.Item>
-          <Form.Item
-            name="institution"
-            label="Institution"
-            rules={[{ required: true, message: "Input institution" }]}
-          >
-            <Input placeholder="Input hospital, clinic or pharmacy name" />
-          </Form.Item>
-          <Form.Item
-            name="country"
-            label="Country"
-            rules={[{ required: true, message: "Select country" }]}
-          >
-            <Select placeholder="Select country" options={countryOptions} />
-          </Form.Item>
-          <Form.Item name="fullAddress" label="Full Address">
-            <Input.TextArea rows={4} placeholder="Input address" />
-          </Form.Item>
+          <ProfessionalFields />
         </div>
 
         <Form.Item

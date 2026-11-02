@@ -66,6 +66,31 @@ export const submitHcpProfileRequestSchema = z
     }
   });
 
+/**
+ * Edits a verified HCP's own profile. Email is the sign-in identity and is
+ * deliberately not part of this payload, so it can never be changed here.
+ */
+export const updateHcpProfileRequestSchema = z
+  .object({
+    fullName: z.string().trim().min(1).max(255),
+    professionalTitle: hcpProfessionalTitleSchema,
+    specialists: z.array(hcpSpecialistSchema).max(3).default([]),
+    licenseNumber: z.string().trim().min(1).max(120),
+    phone: z.string().trim().max(64).nullable().optional(),
+    institution: z.string().trim().min(1).max(255),
+    country: z.string().trim().min(1).max(120),
+    fullAddress: z.string().trim().max(1000).nullable().optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.professionalTitle === "Doctor" && value.specialists.length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["specialists"],
+        message: "Select at least one specialist for doctors.",
+      });
+    }
+  });
+
 export const hcpProfileApi = makeApi([
   {
     method: "get",
@@ -82,6 +107,15 @@ export const hcpProfileApi = makeApi([
     ],
     response: dataResponseSchema(hcpProfileDtoSchema),
   },
+  {
+    method: "patch",
+    path: "/api/v1/hcp/profile",
+    alias: "updateHcpProfile",
+    parameters: [
+      { name: "body", type: "Body", schema: updateHcpProfileRequestSchema },
+    ],
+    response: dataResponseSchema(hcpProfileDtoSchema),
+  },
 ]);
 
 export type HcpProfessionalTitle = z.infer<typeof hcpProfessionalTitleSchema>;
@@ -91,4 +125,7 @@ export type HcpVerificationStatus = z.infer<
 export type HcpProfileDto = z.infer<typeof hcpProfileDtoSchema>;
 export type SubmitHcpProfileRequest = z.infer<
   typeof submitHcpProfileRequestSchema
+>;
+export type UpdateHcpProfileRequest = z.infer<
+  typeof updateHcpProfileRequestSchema
 >;

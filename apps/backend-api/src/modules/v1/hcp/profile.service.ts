@@ -1,6 +1,7 @@
 import type {
   HcpProfileDto,
   SubmitHcpProfileRequest,
+  UpdateHcpProfileRequest,
 } from "@repo/shared-schema";
 import { prisma } from "../../../config/prisma";
 import type { Prisma } from "../../../generated/prisma/client";
@@ -118,5 +119,46 @@ export const hcpProfileService = {
     });
 
     return toHcpProfileDto({ ...user, profile });
+  },
+
+  /** Edits a verified profile in place; email and verification are untouched. */
+  async update(userId: string, input: UpdateHcpProfileRequest) {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      include: { profile: true },
+    });
+    if (!user) throw new HcpProfileServiceError(404, "User not found");
+    if (
+      !user.profile?.hasHcpProfile ||
+      user.profile.verificationStatus !== "verified"
+    ) {
+      throw new HcpProfileServiceError(
+        409,
+        "Only verified professional profiles can be edited.",
+      );
+    }
+
+    const [updatedUser, profile] = await prisma.$transaction([
+      prisma.user.update({
+        where: { id: userId },
+        data: { name: input.fullName },
+      }),
+      prisma.userProfile.update({
+        where: { userId },
+        data: {
+          professionalTitle: input.professionalTitle,
+          specialists:
+            input.professionalTitle === "Doctor" ? input.specialists : [],
+          licenseNumber: input.licenseNumber,
+          phone: input.phone ?? null,
+          institution: input.institution,
+          country: input.country,
+          fullAddress: input.fullAddress ?? null,
+          hcpUpdatedAt: new Date(),
+        },
+      }),
+    ]);
+
+    return toHcpProfileDto({ ...updatedUser, profile });
   },
 };

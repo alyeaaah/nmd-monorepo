@@ -3,6 +3,7 @@ import {
   dataResponseSchema,
   hcpProfileDtoSchema,
   submitHcpProfileRequestSchema,
+  updateHcpProfileRequestSchema,
 } from "@repo/shared-schema";
 
 const GetHcpProfileApi = makeEndpoint({
@@ -20,7 +21,20 @@ const SubmitHcpProfileApi = makeEndpoint({
   response: dataResponseSchema(hcpProfileDtoSchema),
 });
 
+const UpdateHcpProfileApi = makeEndpoint({
+  method: "patch",
+  path: "/api/v1/hcp/profile",
+  alias: "updateHcpProfile",
+  parameters: parametersBuilder().addBody(updateHcpProfileRequestSchema).build(),
+  response: dataResponseSchema(hcpProfileDtoSchema),
+});
+
 export const HcpProfileApiEndpoints = [
   GetHcpProfileApi,
   SubmitHcpProfileApi,
-] satisfies [typeof GetHcpProfileApi, typeof SubmitHcpProfileApi];
+  UpdateHcpProfileApi,
+] satisfies [
+  typeof GetHcpProfileApi,
+  typeof SubmitHcpProfileApi,
+  typeof UpdateHcpProfileApi,
+];

@@ -12,6 +12,7 @@ import { Link } from "react-router-dom";
 import type {
   BookmarkDto,
   HcpJournalListItemDto,
+  RecentJournalReadDto,
 } from "@repo/shared-schema/v1";
 import { useBookmarkList } from "../../hooks/bookmarks";
 import {
@@ -94,6 +95,27 @@ export function BookmarkItem({ bookmark }: { bookmark: BookmarkDto }) {
     </div>
   );
   return path ? <Link to={path}>{content}</Link> : content;
+}
+
+/** A recently read journal; shared with the profile's reading history. */
+export function RecentReadItem({ read }: { read: RecentJournalReadDto }) {
+  return (
+    <Link to={`/hcp/journals/${read.journalId}`}>
+      <div className="rounded-md bg-[#f2f6fc] px-4 py-3">
+        <Text className="block text-[12px] font-semibold text-[#123966]">
+          {read.title}
+        </Text>
+        <Text className="text-[11px] text-slate-500">
+          Read on{" "}
+          {new Intl.DateTimeFormat("en-GB", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+          }).format(new Date(read.readAt))}
+        </Text>
+      </div>
+    </Link>
+  );
 }
 
 function OverviewPanel({
@@ -247,24 +269,7 @@ export function HcpOverviewPage() {
                 ) : recentRows.length > 0 ? (
                   <div className="grid max-h-[230px] gap-3 overflow-y-auto pr-1">
                     {recentRows.map((read) => (
-                      <Link
-                        key={read.journalId}
-                        to={`/hcp/journals/${read.journalId}`}
-                      >
-                        <div className="rounded-md bg-[#f2f6fc] px-4 py-3">
-                          <Text className="block text-[12px] font-semibold text-[#123966]">
-                            {read.title}
-                          </Text>
-                          <Text className="text-[11px] text-slate-500">
-                            Read on{" "}
-                            {new Intl.DateTimeFormat("en-GB", {
-                              day: "numeric",
-                              month: "short",
-                              year: "numeric",
-                            }).format(new Date(read.readAt))}
-                          </Text>
-                        </div>
-                      </Link>
+                      <RecentReadItem key={read.journalId} read={read} />
                     ))}
                   </div>
                 ) : (

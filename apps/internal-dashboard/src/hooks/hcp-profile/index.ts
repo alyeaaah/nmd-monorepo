@@ -1,7 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { ZodiosHooks } from "@zodios/react";
-import { submitHcpProfileRequestSchema } from "@repo/shared-schema";
-import type { SubmitHcpProfileRequest } from "@repo/shared-schema";
+import {
+  submitHcpProfileRequestSchema,
+  updateHcpProfileRequestSchema,
+} from "@repo/shared-schema";
+import type {
+  SubmitHcpProfileRequest,
+  UpdateHcpProfileRequest,
+} from "@repo/shared-schema";
 import { createAuthenticatedZodiosClient } from "../../lib/apiClient";
 import { authKeys } from "../useAuth";
 import { HcpProfileApiEndpoints } from "./endpoints";
@@ -37,5 +43,26 @@ export function useSubmitHcpProfile() {
     ...mutation,
     submit: (values: SubmitHcpProfileRequest) =>
       mutation.mutateAsync(submitHcpProfileRequestSchema.parse(values)),
+  };
+}
+
+export function useUpdateHcpProfile() {
+  const queryClient = useQueryClient();
+  const mutation = HcpProfileApiHooks.useUpdateHcpProfile(undefined, {
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries(
+          HcpProfileApiHooks.getKeyByAlias("getHcpProfile"),
+        ),
+        // The header greeting reads the signed-in user's name.
+        queryClient.invalidateQueries({ queryKey: authKeys.me }),
+      ]);
+    },
+  });
+
+  return {
+    ...mutation,
+    update: (values: UpdateHcpProfileRequest) =>
+      mutation.mutateAsync(updateHcpProfileRequestSchema.parse(values)),
   };
 }
