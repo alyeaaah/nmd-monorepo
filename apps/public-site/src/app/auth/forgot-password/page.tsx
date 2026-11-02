@@ -80,7 +80,7 @@ export default function ForgotPasswordPage() {
           size="lg"
           type="submit"
         >
-          {forgotPasswordIsPending || isSubmitting ? "Sending..." : "Send reset link"}
+          {forgotPasswordIsPending || isSubmitting ? "Sending..." : "Request Reset Password"}
         </Button>
       </Form>
       <Text type="secondary">

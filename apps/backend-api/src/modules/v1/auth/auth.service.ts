@@ -257,7 +257,8 @@ export const authService = {
     });
     const response: { message: string; resetToken?: string } = {
       message:
-        "If that email is registered, a password reset link will be sent.",
+        // Same answer for unknown emails, so the form can't reveal accounts.
+        "Please check your email. If that email is registered, we've sent a password reset link.",
     };
 
     if (!user) {
