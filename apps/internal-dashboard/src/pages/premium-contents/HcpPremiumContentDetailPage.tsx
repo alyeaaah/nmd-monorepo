@@ -125,7 +125,7 @@ export function HcpPremiumContentDetailPage() {
         )}
         <div className="grid items-start gap-6 lg:grid-cols-12">
           <main className="grid min-w-0 grid-cols-1 gap-5 lg:col-span-9 [&>*]:min-w-0">
-            <header className="min-w-0 break-normal">
+            <header className="min-w-0 break-words">
               <span className="inline-flex rounded bg-brand-100 px-3 py-1 text-overline uppercase text-brand-500">
                 {data.type === "VIDEO" ? "Premium Video" : "Product Monograph"}
               </span>
@@ -161,9 +161,10 @@ export function HcpPremiumContentDetailPage() {
               {data.content ? (
                 <RichContent value={data.content} />
               ) : (
-                <p className="m-0 whitespace-pre-wrap text-body-sm text-gray-secondaryText">
-                  {data.shortDescription ??
-                    "Further information is not available."}
+                // The short description already shows in Content Highlights
+                // above, so don't repeat it here (TC-PREM-03).
+                <p className="m-0 text-body-sm text-gray-secondaryText">
+                  Further information is not available.
                 </p>
               )}
             </section>
@@ -217,7 +218,7 @@ export function HcpPremiumContentDetailPage() {
                   className="grid grid-cols-2 gap-3 text-body-xs"
                 >
                   <dt className="text-gray-captionGray">{label}</dt>
-                  <dd className="m-0 break-normal text-right font-semibold text-gray-darkCharcoal">
+                  <dd className="m-0 break-words text-right font-semibold text-gray-darkCharcoal">
                     {value}
                   </dd>
                 </div>
