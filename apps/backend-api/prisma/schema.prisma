@@ -403,6 +403,7 @@ model PremiumContent {
   thumbnailUrl       String?                                @map("thumbnail_url")
   thumbnailPublicId  String?                                @map("thumbnail_public_id") @db.VarChar(255)
   content            String?
+  information        String?
   videoUrl           String?                                @map("video_url")
   videoPublicId      String?                                @map("video_public_id") @db.VarChar(255)
   shortDescription   String?                                @map("short_description")

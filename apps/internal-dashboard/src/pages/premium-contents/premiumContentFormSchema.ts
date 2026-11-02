@@ -1,5 +1,7 @@
 import { z } from "zod";
 import {
+  parseVideoUrl,
+  VIDEO_URL_REQUIREMENT,
   createPremiumContentRequestSchema,
   premiumContentAccessTypeSchema,
   premiumContentCopyrightStatusSchema,
@@ -42,6 +44,7 @@ export const premiumContentFormSchema = z
     thumbnailUrl: nullableText(),
     thumbnailPublicId: nullableText(255),
     content: nullableText(),
+    information: nullableText(10000),
     videoUrl: nullableText(),
     videoPublicId: nullableText(255),
     shortDescription: nullableText(),
@@ -59,6 +62,13 @@ export const premiumContentFormSchema = z
         code: z.ZodIssueCode.custom,
         path: ["videoUrl"],
         message: "Video URL is only available for video content.",
+      });
+    }
+    if (value.videoUrl && !parseVideoUrl(value.videoUrl)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["videoUrl"],
+        message: VIDEO_URL_REQUIREMENT,
       });
     }
     if (value.type === "VIDEO" && value.content) {
@@ -142,6 +152,7 @@ export const defaultPremiumContentFormValues: PremiumContentFormValues = {
   thumbnailUrl: null,
   thumbnailPublicId: null,
   content: null,
+  information: null,
   videoUrl: null,
   videoPublicId: null,
   shortDescription: null,
@@ -173,6 +184,7 @@ export function valuesFromPremiumContent(
     thumbnailUrl: premiumContent.thumbnailUrl,
     thumbnailPublicId: premiumContent.thumbnailPublicId,
     content: premiumContent.content,
+    information: premiumContent.information,
     videoUrl: premiumContent.videoUrl,
     videoPublicId: premiumContent.videoPublicId,
     shortDescription: premiumContent.shortDescription,

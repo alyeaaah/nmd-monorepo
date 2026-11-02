@@ -2,6 +2,7 @@ import { makeApi } from "@zodios/core";
 import { z } from "zod";
 import { dataResponseSchema, isoDateStringSchema } from "../common";
 import { publicationStatusSchema } from "./products";
+import { parseVideoUrl, VIDEO_URL_REQUIREMENT } from "../video-source";
 
 export const premiumContentIdParamSchema = z
   .string()
@@ -49,7 +50,15 @@ const premiumContentBasePayloadSchema = z.object({
   thumbnailUrl: z.string().trim().min(1).nullable().optional(),
   thumbnailPublicId: z.string().trim().min(1).nullable().optional(),
   content: z.string().trim().min(1).nullable().optional(),
-  videoUrl: z.string().trim().min(1).nullable().optional(),
+  /** Plain-text notes shown in the detail page's "Information" section. */
+  information: z.string().trim().min(1).max(10000).nullable().optional(),
+  videoUrl: z
+    .string()
+    .trim()
+    .min(1)
+    .refine((value) => parseVideoUrl(value) !== null, VIDEO_URL_REQUIREMENT)
+    .nullable()
+    .optional(),
   videoPublicId: z.string().trim().min(1).nullable().optional(),
   shortDescription: z.string().trim().min(1).nullable().optional(),
   durationMinutes: z.coerce.number().int().min(1).nullable().optional(),
@@ -170,6 +179,7 @@ export const premiumContentDtoSchema = z.object({
   thumbnailUrl: z.string().nullable(),
   thumbnailPublicId: z.string().nullable(),
   content: z.string().nullable(),
+  information: z.string().nullable(),
   videoUrl: z.string().nullable(),
   videoPublicId: z.string().nullable(),
   shortDescription: z.string().nullable(),
@@ -189,6 +199,7 @@ export const premiumContentDtoSchema = z.object({
 
 export const premiumContentListItemDtoSchema = premiumContentDtoSchema.omit({
   content: true,
+  information: true,
   videoUrl: true,
   videoPublicId: true,
 });

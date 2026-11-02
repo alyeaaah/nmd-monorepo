@@ -173,6 +173,9 @@ function premiumContentData(
       ? { thumbnailPublicId: input.thumbnailPublicId }
       : {}),
     ...(input.content !== undefined ? { content: sanitizeStoredRichText(input.content) } : {}),
+    ...(input.information !== undefined
+      ? { information: input.information }
+      : {}),
     ...(input.videoUrl !== undefined ? { videoUrl: input.videoUrl } : {}),
     ...(input.videoPublicId !== undefined
       ? { videoPublicId: input.videoPublicId }
@@ -256,6 +259,7 @@ export function toPremiumContentDto(
     thumbnailUrl: premiumContent.thumbnailUrl ?? null,
     thumbnailPublicId: premiumContent.thumbnailPublicId ?? null,
     content: premiumContent.content ?? null,
+    information: premiumContent.information ?? null,
     videoUrl: premiumContent.videoUrl ?? null,
     videoPublicId: premiumContent.videoPublicId ?? null,
     shortDescription: premiumContent.shortDescription ?? null,
@@ -278,7 +282,7 @@ export function toPremiumContentListItemDto(
   premiumContent: PremiumContentModel,
 ): PremiumContentListItemDto {
   const dto = toPremiumContentDto(premiumContent);
-  const { content, videoUrl, videoPublicId, ...listItem } = dto;
+  const { content, information, videoUrl, videoPublicId, ...listItem } = dto;
   return listItem;
 }
 
@@ -386,6 +390,7 @@ export const premiumContentService = {
             thumbnailUrl: input.thumbnailUrl ?? null,
             thumbnailPublicId: input.thumbnailPublicId ?? null,
             content: sanitizeStoredRichText(input.content ?? null),
+            information: input.information ?? null,
             videoUrl: input.videoUrl ?? null,
             videoPublicId: input.videoPublicId ?? null,
             shortDescription: input.shortDescription ?? null,

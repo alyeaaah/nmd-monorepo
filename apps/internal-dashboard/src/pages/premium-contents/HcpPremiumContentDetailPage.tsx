@@ -158,8 +158,15 @@ export function HcpPremiumContentDetailPage() {
               <h2 className="mb-4 mt-0 border-b border-slate-200 pb-3 !font-bold text-body-md text-gray-darkCharcoal">
                 Information
               </h2>
-              {data.content ? (
-                <RichContent value={data.content} />
+              {data.content || data.information ? (
+                <div className="grid gap-4">
+                  {data.content ? <RichContent value={data.content} /> : null}
+                  {data.information ? (
+                    <p className="m-0 whitespace-pre-wrap break-words text-body-sm text-gray-darkCharcoal">
+                      {data.information}
+                    </p>
+                  ) : null}
+                </div>
               ) : (
                 // The short description already shows in Content Highlights
                 // above, so don't repeat it here (TC-PREM-03).

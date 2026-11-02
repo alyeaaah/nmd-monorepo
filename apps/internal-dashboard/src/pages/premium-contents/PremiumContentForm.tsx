@@ -19,6 +19,7 @@ import {
 } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
+import { parseVideoUrl } from "@repo/shared-schema";
 import type { PremiumContentDto } from "@repo/shared-schema/v1";
 import { RichTextEditor } from "../../components/RichTextEditor";
 import { FileUploadDropzone } from "../../components/upload/FileUploadDropzone";
@@ -35,6 +36,7 @@ import {
   valuesFromPremiumContent,
   type PremiumContentFormValues,
 } from "./premiumContentFormSchema";
+import { PremiumVideoPlayer } from "./PremiumVideoPlayer";
 
 export type PremiumContentSubmitIntent = "draft" | "publish";
 
@@ -551,7 +553,7 @@ export function PremiumContentForm({
                       validateStatus={fieldState.error ? "error" : undefined}
                       help={
                         fieldState.error?.message ??
-                        "Paste the hosted MP4/MOV URL after uploading it to your video storage."
+                        "Paste a YouTube link or a Google Drive link shared as \"Anyone with the link\"."
                       }
                     >
                       <Input
@@ -561,8 +563,17 @@ export function PremiumContentForm({
                         prefix={
                           <VideoCameraOutlined className="text-[#c93531]" />
                         }
-                        placeholder="https://example.com/premium/video.mp4"
+                        placeholder="https://www.youtube.com/watch?v=… or https://drive.google.com/file/d/…/view"
                       />
+                      {field.value && !fieldState.error && parseVideoUrl(field.value) ? (
+                        <div className="mt-3 max-w-[560px]">
+                          <PremiumVideoPlayer
+                            id="video-preview"
+                            title="Video preview"
+                            url={field.value}
+                          />
+                        </div>
+                      ) : null}
                     </Form.Item>
                   )}
                 />
@@ -610,6 +621,31 @@ export function PremiumContentForm({
                 />
               </>
             )}
+
+            <Controller
+              control={control}
+              name="information"
+              render={({ field, fieldState }) => (
+                <Form.Item
+                  className="col-span-full"
+                  label="Information"
+                  validateStatus={fieldState.error ? "error" : undefined}
+                  help={
+                    fieldState.error?.message ??
+                    "Shown in the \"Information\" section of the content detail page."
+                  }
+                >
+                  <Input.TextArea
+                    {...field}
+                    value={field.value ?? ""}
+                    disabled={formDisabled}
+                    rows={5}
+                    maxLength={10000}
+                    placeholder="Add further information HCPs should know about this content"
+                  />
+                </Form.Item>
+              )}
+            />
 
             <SectionHeader title="Specifications" />
             <Controller
