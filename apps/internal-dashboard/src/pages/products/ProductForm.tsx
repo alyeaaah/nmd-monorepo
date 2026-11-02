@@ -28,6 +28,8 @@ import type {
   ProductCategoryOptionDto,
   ProductDto,
 } from "@repo/shared-schema/v1";
+import { PRODUCT_ATC_CLASSIFICATION_MAX_LENGTH } from "@repo/shared-schema";
+import { RichTextEditor } from "../../components/RichTextEditor";
 import { FileUploadDropzone } from "../../components/upload/FileUploadDropzone";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
 import {
@@ -305,13 +307,17 @@ export function ProductForm({
         setPendingUploads((current) =>
           current.filter((item) => item.id !== id),
         );
+        // Read the live list: with a multi-file pick every upload started in
+        // the same render, so `images.fields` here is stale (still empty) and
+        // would mark each finished upload as primary.
+        const current = form.getValues("images");
         images.append({
           ...emptyImageCard(
             response.data.url,
-            images.fields.length,
+            current.length,
             response.data.publicId,
           ),
-          isPrimary: images.fields.length === 0,
+          isPrimary: !current.some((image) => image.isPrimary),
         });
       })
       .catch((error) => {
@@ -602,12 +608,12 @@ export function ProductForm({
                     return (
                       <div
                         key={field.key}
-                        className="relative grid h-28 aspect-square place-items-center rounded-lg border border-[#f1a6a1] bg-white p-2"
+                        className="relative h-28 aspect-square overflow-hidden rounded-lg border border-[#f1a6a1] bg-white p-2"
                       >
                         <img
                           src={image.imageUrl}
                           alt={`Product image ${index + 1}`}
-                          className="max-h-full max-w-full object-contain"
+                          className="h-full w-full object-contain"
                         />
                         <Button
                           variant="outline"
@@ -624,7 +630,7 @@ export function ProductForm({
                             variant="outline"
                             size="sm"
                             shape="round"
-                            className="font-sans text-body-md px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !absolute !bottom-2 !left-2 !right-2 !h-6 !rounded-full !border-[#06396b] !px-2 !text-[11px] !font-semibold !text-[#06396b]"
+                            className="font-sans text-body-md px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !absolute !bottom-2 !left-1 !right-1 !h-6 !whitespace-nowrap !rounded-full !border-[#06396b] !px-1 !text-[11px] !font-semibold !text-[#06396b]"
                             disabled={formDisabled}
                             onClick={() => markPrimaryImage(index)}
                           >
@@ -638,12 +644,12 @@ export function ProductForm({
                   {pendingUploads.map((pending) => (
                     <div
                       key={pending.id}
-                      className="relative grid h-28 aspect-square place-items-center rounded-lg border border-[#f1a6a1] bg-white p-2"
+                      className="relative h-28 aspect-square overflow-hidden rounded-lg border border-[#f1a6a1] bg-white p-2"
                     >
                       <img
                         src={pending.objectUrl}
                         alt="Pending upload"
-                        className="max-h-full max-w-full object-contain"
+                        className="h-full w-full object-contain"
                       />
                       {pending.status === "uploading" ? (
                         <Progress
@@ -704,17 +710,19 @@ export function ProductForm({
               name="indication"
               render={({ field, fieldState }) => (
                 <Form.Item
+                  className="col-span-full"
                   label="Indication"
                   required
                   validateStatus={fieldState.error ? "error" : undefined}
                   help={fieldState.error?.message}
                 >
-                  <Input.TextArea
-                    {...field}
-                    value={field.value ?? ""}
-                    rows={4}
+                  <RichTextEditor
+                    value={field.value}
+                    minHeight={140}
                     placeholder="Input product indication"
                     disabled={formDisabled}
+                    onBlur={field.onBlur}
+                    onChange={field.onChange}
                   />
                 </Form.Item>
               )}
@@ -724,17 +732,19 @@ export function ProductForm({
               name="composition"
               render={({ field, fieldState }) => (
                 <Form.Item
+                  className="col-span-full"
                   label="Composition"
                   required
                   validateStatus={fieldState.error ? "error" : undefined}
                   help={fieldState.error?.message}
                 >
-                  <Input.TextArea
-                    {...field}
-                    value={field.value ?? ""}
-                    rows={4}
+                  <RichTextEditor
+                    value={field.value}
+                    minHeight={140}
                     placeholder="Input product composition"
                     disabled={formDisabled}
+                    onBlur={field.onBlur}
+                    onChange={field.onChange}
                   />
                 </Form.Item>
               )}
@@ -789,6 +799,8 @@ export function ProductForm({
                   <Input
                     {...field}
                     value={field.value ?? ""}
+                    maxLength={PRODUCT_ATC_CLASSIFICATION_MAX_LENGTH}
+                    showCount
                     placeholder="Input ATC code"
                     disabled={formDisabled}
                   />
@@ -880,7 +892,9 @@ export function ProductForm({
               >
                 Add Dosage Card
               </Button>
-              <Text className="text-xs text-[#7a8190]">Maximum 5 cards</Text>
+              <Text className="text-xs text-[#7a8190]">
+                Maximum {MAX_DOSAGES} cards
+              </Text>
             </div>
           </div>
 

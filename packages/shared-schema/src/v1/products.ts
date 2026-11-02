@@ -17,6 +17,8 @@ export const warningStatusSchema = z.enum([
   "NOT_RECOMMENDED",
 ]);
 export const publicationStatusSchema = z.enum(["DRAFT", "PUBLISHED"]);
+export const PRODUCT_MAX_DOSAGES = 20;
+export const PRODUCT_ATC_CLASSIFICATION_MAX_LENGTH = 200;
 export const productListQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
@@ -70,12 +72,20 @@ const productBasePayloadSchema = z.object({
   dosageForm: dosageFormSchema.nullable().optional(),
   isActive: z.boolean().optional(),
   publicationStatus: publicationStatusSchema.optional(),
+  /** Rich text: editor HTML, URL-encoded by the dashboard, sanitized on write. */
   indication: z.string().trim().min(1).nullable().optional(),
+  /** Rich text: editor HTML, URL-encoded by the dashboard, sanitized on write. */
   composition: z.string().trim().min(1).nullable().optional(),
   package: z.string().trim().min(1).max(255).nullable().optional(),
   flavour: z.string().trim().max(100).nullable().optional(),
-  atcClassification: z.string().trim().min(1).max(50).nullable().optional(),
-  dosages: z.array(productDosageSchema).max(5).optional(),
+  atcClassification: z
+    .string()
+    .trim()
+    .min(1)
+    .max(PRODUCT_ATC_CLASSIFICATION_MAX_LENGTH)
+    .nullable()
+    .optional(),
+  dosages: z.array(productDosageSchema).max(PRODUCT_MAX_DOSAGES).optional(),
   images: z.array(productImagePayloadSchema).max(5).optional(),
   warnings: z.array(productWarningPayloadSchema).max(6).optional(),
 });
@@ -122,7 +132,7 @@ export const publishProductRequestSchema = productBasePayloadSchema
           productDosageSchema.required({ labelTitle: true, description: true }),
         )
         .min(1)
-        .max(5),
+        .max(PRODUCT_MAX_DOSAGES),
       warnings: z
         .array(
           productWarningPayloadSchema.required({

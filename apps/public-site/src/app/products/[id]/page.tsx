@@ -10,10 +10,11 @@ import {
   SafetyCertificateOutlined,
   ToolOutlined
 } from "@ant-design/icons";
-import { PlaceholderImage } from "@repo/ui/placeholder-image";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { getPublicProduct, getPublicProductsPage } from "@/lib/publicApi";
+import { plainTextFromRichText, renderableRichText } from "@/lib/richText";
+import { ProductGallery } from "./_components/ProductGallery";
 import { ChevronRight } from "react-feather";
 
 type ProductDetailPageProps = {
@@ -45,13 +46,15 @@ export async function generateMetadata({
   return {
     title: `${product.name} | Dexa Nigeria`,
     description:
-      product.indication ??
+      plainTextFromRichText(product.indication) ||
       "Product information for medicines and health products supplied by Dexa Nigeria.",
   };
 }
 
 const labelClass = "m-0 mb-2 text-[15px] font-semibold text-[#c8322b]";
 const bodyClass = "m-0 text-[14px] leading-normal text-[#333b45]";
+const richTextClass =
+  "break-words [&_a]:underline [&_ol]:m-0 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:m-0 [&_ul]:m-0 [&_ul]:list-disc [&_ul]:pl-6";
 
 const warningIcons = [ExperimentOutlined, ToolOutlined, HeartOutlined, SafetyCertificateOutlined];
 
@@ -67,12 +70,14 @@ function formatWarningStatus(value: ProductDto["warnings"][number]["status"]) {
   return "Consult Your Doctor";
 }
 
-function primaryImage(product: ProductDto) {
-  const sortedImages = product.images.slice().sort((a, b) => {
-    if (a.isPrimary !== b.isPrimary) return a.isPrimary ? -1 : 1;
-    return a.sortOrder - b.sortOrder;
-  });
-  return sortedImages[0]?.imageUrl ?? null;
+/**
+ * Indication and composition are editor HTML (URL-encoded, sanitized on write
+ * and again here). Returns null for values saved before they became rich
+ * text, which keep their plain-text layout.
+ */
+function richTextHtml(stored: string | null) {
+  const html = renderableRichText(stored);
+  return /<[a-z][^>]*>/i.test(html) ? html : null;
 }
 
 function compositionItems(product: ProductDto) {
@@ -91,8 +96,9 @@ export default async function ProductDetailPage({
 
   const category = product.category?.name ?? "Product";
   const dosageForm = formatDosageForm(product.dosageForm);
-  const imageUrl = primaryImage(product);
   const composition = compositionItems(product);
+  const indicationHtml = richTextHtml(product.indication);
+  const compositionHtml = richTextHtml(product.composition);
 
   return (
     <div className="overflow-hidden bg-white">
@@ -107,42 +113,7 @@ export default async function ProductDetailPage({
           </nav>
 
           <section className="grid grid-cols-[minmax(340px,0.82fr)_minmax(0,1.18fr)] gap-10 max-lg:grid-cols-1">
-            <div>
-              <div className="grid min-h-[360px] place-items-center rounded-[14px] bg-[#f4f9fc] p-8">
-                {imageUrl ? (
-                  <img
-                    src={imageUrl}
-                    alt={product.name}
-                    className="max-h-[340px] w-full object-contain"
-                  />
-                ) : (
-                  <PlaceholderImage label={product.name} variant="product" />
-                )}
-              </div>
-              {product.images.length > 1 ? (
-                <div className="mt-5 flex justify-center gap-4">
-                  {product.images.slice(0, 4).map((image, index) => (
-                    <button
-                      className={`grid h-[54px] w-[54px] place-items-center rounded-lg border bg-white p-2 ${index === 0 ? "border-[#c8322b]" : "border-[#dfe7ee]"
-                        }`}
-                      key={image.id}
-                      type="button"
-                      aria-label={`${product.name} image ${index + 1}`}
-                    >
-                      {image.imageUrl ? (
-                        <img
-                          src={image.imageUrl}
-                          alt={`${product.name} image ${index + 1}`}
-                          className="h-full w-full object-contain"
-                        />
-                      ) : (
-                        <span className="h-5 w-7 rounded-sm bg-[#dbece7]" />
-                      )}
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-            </div>
+            <ProductGallery name={product.name} images={product.images} />
 
             <div>
               <span className="inline-flex rounded-full border border-[#07315f] px-3 py-1 text-[11px] font-semibold text-[#07315f]">
@@ -157,19 +128,33 @@ export default async function ProductDetailPage({
 
               <section className="mt-8 rounded-[14px] bg-[#fff5f5] p-6">
                 <h2 className={labelClass}>Indication</h2>
-                <p className={bodyClass}>
-                  {product.indication ?? "Product information is available on approved label and packaging."}
-                </p>
+                {indicationHtml ? (
+                  <div
+                    className={`${bodyClass} ${richTextClass}`}
+                    dangerouslySetInnerHTML={{ __html: indicationHtml }}
+                  />
+                ) : (
+                  <p className={`${bodyClass} whitespace-pre-line`}>
+                    {product.indication ?? "Product information is available on approved label and packaging."}
+                  </p>
+                )}
               </section>
 
               <div className="mt-8 grid gap-7">
                 <section>
                   <h2 className={labelClass}>Composition</h2>
-                  <ul className="m-0 list-disc pl-6 text-[14px] leading-normal text-[#333b45]">
-                    {(composition.length > 0 ? composition : ["Refer to approved label"]).map((item) => (
-                      <li key={item}>{item}</li>
-                    ))}
-                  </ul>
+                  {compositionHtml ? (
+                    <div
+                      className={`${bodyClass} ${richTextClass}`}
+                      dangerouslySetInnerHTML={{ __html: compositionHtml }}
+                    />
+                  ) : (
+                    <ul className="m-0 list-disc pl-6 text-[14px] leading-normal text-[#333b45]">
+                      {(composition.length > 0 ? composition : ["Refer to approved label"]).map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                  )}
                 </section>
                 <section>
                   <h2 className={labelClass}>Package</h2>

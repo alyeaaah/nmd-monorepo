@@ -15,6 +15,7 @@ import {
   MAX_WARNINGS,
   productFormSchema,
   productTypeLabels,
+  richTextFromStored,
   toCreateProductRequest,
   toPublishProductRequest,
   toUpdateProductRequest,
@@ -135,7 +136,9 @@ test("valuesFromProduct hydrates existing data faithfully", () => {
   assert.equal(values.categoryId, "42");
   assert.equal(values.dosageForm, "tablet");
   assert.equal(values.isActive, true);
-  assert.equal(values.indication, "Fever and mild pain relief.");
+  // Plain text saved before indication became rich text loads as a paragraph.
+  assert.equal(values.indication, "<p>Fever and mild pain relief.</p>");
+  assert.equal(values.composition, "<ul><li>Paracetamol 500mg</li></ul>");
   assert.equal(values.flavour, null);
 });
 
@@ -212,7 +215,11 @@ test("publish payload requires a primary image and complete details", () => {
 
   assert.equal(payload.name, "Paracetamol 500mg");
   assert.equal(payload.dosageForm, "tablet");
-  assert.equal(payload.indication, "Fever and mild pain relief.");
+  // Rich text is sent URL-encoded, like news and premium content.
+  assert.equal(
+    decodeURIComponent(payload.indication),
+    "<p>Fever and mild pain relief.</p>",
+  );
   assert.equal(payload.atcClassification, "N02BE01");
   assert.equal(payload.expectedUpdatedAt, "2026-09-30T01:00:00.000Z");
   assert.equal(payload.dosages?.length, 2);
@@ -350,6 +357,81 @@ test("schema rejects dosage, warning, and image arrays over their limits", () =>
     }).success,
     false,
   );
+});
+
+test("dosages allow up to 20 cards and ATC classification up to 200 characters", () => {
+  assert.equal(MAX_DOSAGES, 20);
+  const base = { ...defaultProductFormValues, name: "Test" };
+  assert.equal(
+    productFormSchema.safeParse({
+      ...base,
+      dosages: Array.from({ length: 20 }, emptyDosageCard),
+    }).success,
+    true,
+  );
+  assert.equal(
+    productFormSchema.safeParse({ ...base, atcClassification: "A".repeat(200) })
+      .success,
+    true,
+  );
+  assert.equal(
+    productFormSchema.safeParse({ ...base, atcClassification: "A".repeat(201) })
+      .success,
+    false,
+  );
+});
+
+test("indication and composition round-trip as URL-encoded rich text", () => {
+  const indication = "<p>Relief of <strong>fever</strong> &amp; pain</p>";
+  const composition = "<ul><li>Paracetamol 500 mg</li><li>Caffeine 30 mg</li></ul>";
+  const stored = {
+    ...product,
+    indication: encodeURIComponent(indication),
+    composition: encodeURIComponent(composition),
+  };
+
+  const values = valuesFromProduct(stored);
+  assert.equal(values.indication, indication);
+  assert.equal(values.composition, composition);
+
+  const payload = toUpdateProductRequest(values);
+  assert.equal(payload.indication, encodeURIComponent(indication));
+  assert.equal(payload.composition, encodeURIComponent(composition));
+});
+
+test("editor non-breaking spaces are stored as ordinary spaces", () => {
+  const values = {
+    ...valuesFromProduct(product),
+    indication: "<p>Relief&nbsp;of&nbsp;fever&nbsp;&amp;&nbsp;pain</p>",
+  };
+  assert.equal(
+    decodeURIComponent(toUpdateProductRequest(values).indication!),
+    "<p>Relief of fever &amp; pain</p>",
+  );
+});
+
+test("a cleared rich text editor counts as empty", () => {
+  const values = {
+    ...valuesFromProduct(product),
+    indication: "<p><br></p>",
+    composition: "<p>  </p>",
+  };
+  const payload = toUpdateProductRequest(values);
+  assert.equal(payload.indication, undefined);
+  assert.equal(payload.composition, undefined);
+  assert.equal(assessPublishReadiness(values).ready, false);
+});
+
+test("legacy multi-line text becomes escaped paragraphs or bullets", () => {
+  assert.equal(
+    richTextFromStored("Line <1>\nLine 2", "paragraphs"),
+    "<p>Line &lt;1&gt;</p><p>Line 2</p>",
+  );
+  assert.equal(
+    richTextFromStored("A 5 mg\r\n\nB 10 mg", "bullets"),
+    "<ul><li>A 5 mg</li><li>B 10 mg</li></ul>",
+  );
+  assert.equal(richTextFromStored(null, "bullets"), null);
 });
 
 test("product return path preserves product-list context and rejects external paths", () => {

@@ -308,7 +308,7 @@ model Product {
   composition       String?
   package           String?                 @db.VarChar(255)
   flavour           String?                 @db.VarChar(100)
-  atcClassification String?                 @map("atc_classification") @db.VarChar(50)
+  atcClassification String?                 @map("atc_classification") @db.VarChar(200)
   dosages           Json                    @default("[]") @db.JsonB
   createdAt         DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime                @default(now()) @map("updated_at") @db.Timestamptz(6)

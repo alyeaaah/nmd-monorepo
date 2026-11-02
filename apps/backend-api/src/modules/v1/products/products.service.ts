@@ -2,6 +2,7 @@ import { runInTransaction } from "../../../config/transaction";
 import crypto from "node:crypto";
 import { Prisma } from "../../../generated/prisma/client";
 import { prisma } from "../../../config/prisma";
+import { sanitizeStoredRichText } from "../../../lib/rich-text";
 import type {
   CreateProductRequest,
   ProductDto,
@@ -285,9 +286,11 @@ function productData(input: UpdateProductRequest | CreateProductRequest) {
     ...(input.publicationStatus !== undefined
       ? { publicationStatus: input.publicationStatus }
       : {}),
-    ...(input.indication !== undefined ? { indication: input.indication } : {}),
+    ...(input.indication !== undefined
+      ? { indication: sanitizeStoredRichText(input.indication) }
+      : {}),
     ...(input.composition !== undefined
-      ? { composition: input.composition }
+      ? { composition: sanitizeStoredRichText(input.composition) }
       : {}),
     ...(input.package !== undefined ? { package: input.package } : {}),
     ...(input.flavour !== undefined ? { flavour: input.flavour } : {}),
@@ -431,8 +434,8 @@ export const productsService = {
             isActive: input.isActive ?? true,
             publicationStatus,
             publishedAt: publicationStatus === "PUBLISHED" ? new Date() : null,
-            indication: input.indication ?? null,
-            composition: input.composition ?? null,
+            indication: sanitizeStoredRichText(input.indication ?? null),
+            composition: sanitizeStoredRichText(input.composition ?? null),
             package: input.package ?? null,
             flavour: input.flavour ?? null,
             atcClassification: input.atcClassification ?? null,

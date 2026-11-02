@@ -1,5 +1,8 @@
 import { z } from "zod";
 import {
+  PRODUCT_ATC_CLASSIFICATION_MAX_LENGTH,
+  PRODUCT_MAX_DOSAGES,
+  decodeStoredRichText,
   createProductRequestSchema,
   dosageFormSchema,
   productCategoryIdParamSchema,
@@ -10,7 +13,7 @@ import {
   type ProductDto,
 } from "@repo/shared-schema";
 
-export const MAX_DOSAGES = 5;
+export const MAX_DOSAGES = PRODUCT_MAX_DOSAGES;
 export const MAX_WARNINGS = 6;
 export const MAX_IMAGES = 5;
 export const INITIAL_DOSAGE_CARDS = 2;
@@ -62,6 +65,54 @@ export const productTypeOptions = (
 function nullishText(value: unknown) {
   if (typeof value === "string" && value.trim() === "") return null;
   return value;
+}
+
+/** An editor that was cleared still holds markup such as `<p><br></p>`. */
+function nullishRichText(value: unknown) {
+  if (typeof value !== "string") return value;
+  const hasText = value.replace(/<[^>]*>|&nbsp;/g, "").trim() !== "";
+  return hasText || /<img\b/i.test(value) ? value : null;
+}
+
+function escapeHtml(value: string) {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+/**
+ * Indication and composition are stored as URL-encoded editor HTML. Values
+ * saved before they became rich text are plain lines: those load into the
+ * editor as one paragraph (indication) or one bullet (composition) per line.
+ */
+export function richTextFromStored(
+  value: string | null,
+  legacyLines: "paragraphs" | "bullets",
+): string | null {
+  if (!value) return null;
+  const decoded = decodeStoredRichText(value);
+  if (/<[a-z][^>]*>/i.test(decoded)) return decoded;
+  const lines = decoded
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map(escapeHtml);
+  if (!lines.length) return null;
+  return legacyLines === "bullets"
+    ? `<ul>${lines.map((line) => `<li>${line}</li>`).join("")}</ul>`
+    : lines.map((line) => `<p>${line}</p>`).join("");
+}
+
+/**
+ * Quill 2's semantic HTML writes every space as `&nbsp;`, which stops the
+ * public page from wrapping lines; store ordinary spaces instead.
+ */
+function encodeRichText<T extends string | null>(value: T): T {
+  return (
+    value ? encodeURIComponent(value.replace(/&nbsp;/g, " ")) : value
+  ) as T;
 }
 
 /**
@@ -122,10 +173,10 @@ export const productFormSchema = z.object({
   dosageForm: dosageFormSchema.nullable().optional(),
   isActive: z.boolean(),
   indication: z
-    .preprocess(nullishText, z.string().trim().nullable().optional())
+    .preprocess(nullishRichText, z.string().trim().nullable().optional())
     .transform((value) => value ?? null),
   composition: z
-    .preprocess(nullishText, z.string().trim().nullable().optional())
+    .preprocess(nullishRichText, z.string().trim().nullable().optional())
     .transform((value) => value ?? null),
   package: z
     .preprocess(nullishText, z.string().trim().max(255).nullable().optional())
@@ -134,7 +185,15 @@ export const productFormSchema = z.object({
     .preprocess(nullishText, z.string().trim().max(100).nullable().optional())
     .transform((value) => value ?? null),
   atcClassification: z
-    .preprocess(nullishText, z.string().trim().max(50).nullable().optional())
+    .preprocess(
+      nullishText,
+      z
+        .string()
+        .trim()
+        .max(PRODUCT_ATC_CLASSIFICATION_MAX_LENGTH)
+        .nullable()
+        .optional(),
+    )
     .transform((value) => value ?? null),
   dosages: z.array(dosageCardSchema).max(MAX_DOSAGES),
   warnings: z.array(warningCardSchema).max(MAX_WARNINGS),
@@ -155,22 +214,28 @@ export const productPublishFormSchema = productFormSchema.extend({
     (value) => Boolean(value),
     "Dosage Form is required to publish.",
   ),
-  indication: z
-    .string()
-    .trim()
-    .min(1, "Indication is required to publish.")
-    .max(10000),
-  composition: z
-    .string()
-    .trim()
-    .min(1, "Composition is required to publish.")
-    .max(10000),
+  indication: z.preprocess(
+    nullishRichText,
+    z
+      .string({ invalid_type_error: "Indication is required to publish." })
+      .trim()
+      .min(1, "Indication is required to publish.")
+      .max(20000),
+  ),
+  composition: z.preprocess(
+    nullishRichText,
+    z
+      .string({ invalid_type_error: "Composition is required to publish." })
+      .trim()
+      .min(1, "Composition is required to publish.")
+      .max(20000),
+  ),
   package: z.string().trim().min(1, "Package is required to publish.").max(255),
   atcClassification: z
     .string()
     .trim()
     .min(1, "ATC Classification is required to publish.")
-    .max(50),
+    .max(PRODUCT_ATC_CLASSIFICATION_MAX_LENGTH),
   dosages: z
     .array(
       dosageCardSchema.extend({
@@ -311,8 +376,8 @@ export function valuesFromProduct(product?: ProductDto): ProductFormValues {
     categoryId: product.categoryId ?? null,
     dosageForm: product.dosageForm ?? null,
     isActive: product.isActive,
-    indication: product.indication ?? null,
-    composition: product.composition ?? null,
+    indication: richTextFromStored(product.indication, "paragraphs"),
+    composition: richTextFromStored(product.composition, "bullets"),
     package: product.package ?? null,
     flavour: product.flavour ?? null,
     atcClassification: product.atcClassification ?? null,
@@ -334,8 +399,8 @@ export function toCreateProductRequest(
     dosageForm: normalized.dosageForm ?? undefined,
     isActive: normalized.isActive,
     publicationStatus,
-    indication: normalized.indication ?? undefined,
-    composition: normalized.composition ?? undefined,
+    indication: encodeRichText(normalized.indication) ?? undefined,
+    composition: encodeRichText(normalized.composition) ?? undefined,
     package: normalized.package ?? undefined,
     flavour: normalized.flavour ?? undefined,
     atcClassification: normalized.atcClassification ?? undefined,
@@ -369,8 +434,8 @@ export function toUpdateProductRequest(
     categoryId: normalized.categoryId ?? undefined,
     dosageForm: normalized.dosageForm ?? undefined,
     isActive: normalized.isActive,
-    indication: normalized.indication ?? undefined,
-    composition: normalized.composition ?? undefined,
+    indication: encodeRichText(normalized.indication) ?? undefined,
+    composition: encodeRichText(normalized.composition) ?? undefined,
     package: normalized.package ?? undefined,
     flavour: normalized.flavour ?? undefined,
     atcClassification: normalized.atcClassification ?? undefined,
@@ -412,8 +477,8 @@ export function toPublishProductRequest(
     categoryId: normalized.categoryId ?? undefined,
     dosageForm: normalized.dosageForm,
     isActive: normalized.isActive,
-    indication: normalized.indication,
-    composition: normalized.composition,
+    indication: encodeRichText(normalized.indication),
+    composition: encodeRichText(normalized.composition),
     package: normalized.package,
     flavour: normalized.flavour ?? undefined,
     atcClassification: normalized.atcClassification,

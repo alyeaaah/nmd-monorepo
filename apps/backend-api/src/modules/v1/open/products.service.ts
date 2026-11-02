@@ -91,18 +91,25 @@ export const openProductsService = {
         ? {
             OR: [
               { name: { contains: query.q, mode: Prisma.QueryMode.insensitive } },
-              {
-                indication: {
-                  contains: query.q,
-                  mode: Prisma.QueryMode.insensitive,
-                },
-              },
-              {
-                composition: {
-                  contains: query.q,
-                  mode: Prisma.QueryMode.insensitive,
-                },
-              },
+              // Indication/composition are stored URL-encoded rich text, so
+              // match the encoded search term as well as the raw one (rows
+              // saved as plain text before the editor change).
+              ...[...new Set([query.q, encodeURIComponent(query.q)])].flatMap(
+                (term) => [
+                  {
+                    indication: {
+                      contains: term,
+                      mode: Prisma.QueryMode.insensitive,
+                    },
+                  },
+                  {
+                    composition: {
+                      contains: term,
+                      mode: Prisma.QueryMode.insensitive,
+                    },
+                  },
+                ],
+              ),
             ],
           }
         : {}),
