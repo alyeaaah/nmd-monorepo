@@ -55,7 +55,7 @@ const footerColumns: { title: string; links: FooterLink[] }[] = [
     links: [
       { label: "Privacy Notice", href: "/privacy-notice" },
       { label: "Cookie Notice", href: "/cookie-notice" },
-      { label: "Terms of Use", href: "/terms-of-use" },
+      { label: "Terms and Conditions", href: "/terms-of-use" },
       { label: "Accessibility", href: "/accessibility" },
     ],
   },

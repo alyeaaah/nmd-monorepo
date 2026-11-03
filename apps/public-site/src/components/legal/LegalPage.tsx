@@ -6,7 +6,7 @@ export type LegalSection = { id: string; title: string; body: ReactNode };
 
 /**
  * Shared layout for the Legal pages linked from the footer (Privacy Notice,
- * Cookie Notice, Terms of Use, Accessibility): hero with an on-page index,
+ * Cookie Notice, Terms and Conditions, Accessibility): hero with an on-page index,
  * then one section per heading.
  */
 export function LegalPage({
@@ -69,11 +69,13 @@ export function LegalPage({
             >
               <h2
                 id={`${section.id}-heading`}
-                className="mb-2 mt-0 font-display text-heading-6 text-navy-900"
+                className="mb-2 mt-0 font-semibold text-heading-6 text-navy-900"
               >
                 {section.title}
               </h2>
-              <p className="m-0 text-body-md text-slate-600 md:text-body-lg">{section.body}</p>
+              <div className="grid gap-4 font-normal text-body-md text-slate-600 md:text-body-lg [&_p]:m-0">
+                {section.body}
+              </div>
             </section>
           ))}
         </article>
