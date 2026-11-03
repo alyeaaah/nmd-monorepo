@@ -1,6 +1,7 @@
 export {
   changeSafetyReportStatusRequestSchema as changeSafetyReportStatusSchema,
   closeSafetyMedicalRequestSchema,
+  createSafetyReportLogCommentRequestSchema as createSafetyReportLogCommentSchema,
   sendSafetyMedicalResponseRequestSchema,
   safetyMedicalListQuerySchema,
   safetyReportIdParamSchema,

@@ -127,6 +127,7 @@ model User {
   bookmarks                          Bookmark[]
   journalReads                       JournalRead[]
   safetyReportLogs                   SafetyReportLog[]
+  safetyReportLogComments            SafetyReportLogComment[]
   safetyMedicalClosed                SafetyReportMedical[]             @relation("SafetyMedicalClosedBy")
   safetyMedicalMessages              SafetyReportMedicalConversation[]
   postsCreated                       SpacePost[]                       @relation("PostAuthor")
@@ -553,11 +554,29 @@ model SafetyReportLog {
   createdAt      DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
   report         SafetyReport               @relation(fields: [safetyReportId], references: [id], onDelete: Cascade, map: "fk_safety_reports_logs_report")
   actor          User?                      @relation(fields: [actorId], references: [id], onDelete: SetNull, map: "fk_safety_reports_logs_actor")
+  comments       SafetyReportLogComment[]
 
   @@index([safetyReportId], map: "idx_safety_reports_logs_report")
   @@index([actorId], map: "idx_safety_reports_logs_actor")
   @@index([createdAt], map: "idx_safety_reports_logs_created_at")
   @@map("safety-reports-logs")
+}
+
+/// Admin discussion under a status change in a safety report's history.
+/// Only users who can update that report type can read or add them.
+model SafetyReportLogComment {
+  id         BigInt          @id @default(autoincrement())
+  logId      BigInt          @map("log_id")
+  authorId   String?         @map("author_id") @db.Uuid
+  authorName String?         @map("author_name") @db.VarChar(255)
+  body       String
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  log        SafetyReportLog @relation(fields: [logId], references: [id], onDelete: Cascade, map: "fk_safety_reports_log_comments_log")
+  author     User?           @relation(fields: [authorId], references: [id], onDelete: SetNull, map: "fk_safety_reports_log_comments_author")
+
+  @@index([logId, createdAt], map: "idx_safety_reports_log_comments_log")
+  @@index([authorId], map: "idx_safety_reports_log_comments_author")
+  @@map("safety-reports-log-comments")
 }
 
 /// Supporting files uploaded with a public safety report. Stored privately in

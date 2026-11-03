@@ -7,6 +7,7 @@ import {
 import {
   changeSafetyReportStatusSchema,
   closeSafetyMedicalRequestSchema,
+  createSafetyReportLogCommentSchema,
   sendSafetyMedicalResponseRequestSchema,
   safetyMedicalListQuerySchema,
   safetyReportIdParamSchema,
@@ -38,6 +39,17 @@ function permissionForType(
   return type === "side-effect"
     ? (`safety_side_effects.${action}` as const)
     : (`safety_quality_issues.${action}` as const);
+}
+
+function reportTypeParam(report: { type: string }) {
+  return report.type === "side_effect" ? "side-effect" : "quality-issue";
+}
+
+/** Status-history comments are only shown to people who can update the report. */
+function canUpdateReport(req: Request, report: { type: string }) {
+  return (req.authContext?.permissions ?? []).includes(
+    permissionForType(reportTypeParam(report), "update"),
+  );
 }
 
 async function findReportOr404(id: string, res: Response) {
@@ -125,7 +137,11 @@ safetyReportsRouter.get(
       );
       return requirePermissions(permission)(req, res, (err?: unknown) => {
         if (err) return next(err);
-        return res.json({ data: toSafetyReportDetailDto(report) });
+        return res.json({
+          data: toSafetyReportDetailDto(report, {
+            includeComments: canUpdateReport(req, report),
+          }),
+        });
       });
     } catch (err) {
       return handleSafetyError(err, res, next);
@@ -190,7 +206,7 @@ async function updateReport(req: Request, res: Response, next: NextFunction) {
             parsed.data,
             req.authContext,
           );
-          return res.json({ data: toSafetyReportDetailDto(updated) });
+          return res.json({ data: toSafetyReportDetailDto(updated, { includeComments: true }) });
         } catch (updateErr) {
           return handleSafetyError(updateErr, res, next);
         }
@@ -200,6 +216,42 @@ async function updateReport(req: Request, res: Response, next: NextFunction) {
     return handleSafetyError(err, res, next);
   }
 }
+
+safetyReportsRouter.post(
+  "/:id/logs/:logId/comments",
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const logId = safetyReportIdParamSchema.safeParse(req.params.logId);
+      if (!logId.success) return validationError(res, logId.error.issues);
+      const report = await findReportOr404(req.params.id, res);
+      if (!report) return;
+
+      const parsed = createSafetyReportLogCommentSchema.safeParse(req.body);
+      if (!parsed.success) return validationError(res, parsed.error.issues);
+
+      return requirePermissions(
+        permissionForType(reportTypeParam(report), "update"),
+      )(req, res, async (err?: unknown) => {
+        if (err) return next(err);
+        try {
+          const updated = await safetyReportService.addLogComment(
+            report,
+            logId.data,
+            parsed.data,
+            req.authContext,
+          );
+          return res
+            .status(201)
+            .json({ data: toSafetyReportDetailDto(updated, { includeComments: true }) });
+        } catch (commentErr) {
+          return handleSafetyError(commentErr, res, next);
+        }
+      });
+    } catch (err) {
+      return handleSafetyError(err, res, next);
+    }
+  },
+);
 
 safetyReportsRouter.patch("/:id", updateReport);
 safetyReportsRouter.put("/:id", updateReport);
@@ -229,7 +281,7 @@ safetyReportsRouter.post(
               parsed.data,
               req.authContext,
             );
-            return res.json({ data: toSafetyReportDetailDto(updated) });
+            return res.json({ data: toSafetyReportDetailDto(updated, { includeComments: true }) });
           } catch (statusErr) {
             return handleSafetyError(statusErr, res, next);
           }

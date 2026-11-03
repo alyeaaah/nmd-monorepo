@@ -1,6 +1,7 @@
 import { makeEndpoint, parametersBuilder } from "@zodios/core";
 import {
   changeSafetyReportStatusRequestSchema,
+  createSafetyReportLogCommentRequestSchema,
   dataResponseSchema,
   safetyMedicalListQuerySchema,
   safetyMedicalListResponseSchema,
@@ -62,6 +63,18 @@ const ChangeSafetyReportStatusApi = makeEndpoint({
   parameters: parametersBuilder()
     .addPath("id", safetyReportIdParamSchema)
     .addBody(changeSafetyReportStatusRequestSchema)
+    .build(),
+  response: dataResponseSchema(safetyReportDetailDtoSchema),
+});
+
+const CreateSafetyReportLogCommentApi = makeEndpoint({
+  method: "post",
+  path: "/api/v1/admin/safety/reports/:id/logs/:logId/comments",
+  alias: "createSafetyReportLogComment",
+  parameters: parametersBuilder()
+    .addPath("id", safetyReportIdParamSchema)
+    .addPath("logId", safetyReportIdParamSchema)
+    .addBody(createSafetyReportLogCommentRequestSchema)
     .build(),
   response: dataResponseSchema(safetyReportDetailDtoSchema),
 });
@@ -140,6 +153,7 @@ export const SafetyReportsApiEndpoints = [
   GetSafetyReportApi,
   UpdateSafetyReportApi,
   ChangeSafetyReportStatusApi,
+  CreateSafetyReportLogCommentApi,
   CreateSafetyAttachmentDownloadApi,
   CreateSafetyMedicalAttachmentDownloadApi,
   ListSafetyMedicalApi,
@@ -151,6 +165,7 @@ export const SafetyReportsApiEndpoints = [
   typeof GetSafetyReportApi,
   typeof UpdateSafetyReportApi,
   typeof ChangeSafetyReportStatusApi,
+  typeof CreateSafetyReportLogCommentApi,
   typeof CreateSafetyAttachmentDownloadApi,
   typeof CreateSafetyMedicalAttachmentDownloadApi,
   typeof ListSafetyMedicalApi,

@@ -137,6 +137,18 @@ export function useChangeSafetyReportStatus(id: string) {
   return SafetyReportsApiHooks.useChangeSafetyReportStatus({ params: { id } });
 }
 
+/** Adds a comment under one status-history entry; returns the updated report. */
+export async function createSafetyReportLogComment(
+  id: string,
+  logId: string,
+  body: string,
+) {
+  return SafetyReportsApiClient.createSafetyReportLogComment(
+    { body },
+    { params: { id, logId } },
+  );
+}
+
 /** Short-lived (5 min) download link for a privately stored attachment. */
 export async function createSafetyAttachmentDownload(
   id: string,

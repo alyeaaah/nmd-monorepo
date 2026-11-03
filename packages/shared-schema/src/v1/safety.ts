@@ -248,6 +248,20 @@ export const safetyReportDtoSchema = z.object({
   updatedAt: isoDateStringSchema,
 });
 
+export const SAFETY_REPORT_LOG_COMMENT_MAX_LENGTH = 2000;
+
+export const createSafetyReportLogCommentRequestSchema = z.object({
+  body: z.string().trim().min(1).max(SAFETY_REPORT_LOG_COMMENT_MAX_LENGTH),
+});
+
+export const safetyReportLogCommentDtoSchema = z.object({
+  id: z.string(),
+  body: z.string(),
+  authorId: z.string().nullable(),
+  authorName: z.string().nullable(),
+  createdAt: isoDateStringSchema,
+});
+
 export const safetyReportLogDtoSchema = z.object({
   id: z.string(),
   fromStatus: safetyReportStatusSchema.nullable(),
@@ -255,6 +269,11 @@ export const safetyReportLogDtoSchema = z.object({
   note: z.string().nullable(),
   actorName: z.string().nullable(),
   createdAt: isoDateStringSchema,
+  /**
+   * Comments under a status change, oldest first. Empty for the "submitted"
+   * entry and for viewers without update permission on the report type.
+   */
+  comments: z.array(safetyReportLogCommentDtoSchema).default([]),
 });
 
 export const safetyReportDetailDtoSchema = safetyReportDtoSchema.extend({
@@ -422,6 +441,19 @@ export const safetyReportsApi = makeApi([
   },
   {
     method: "post",
+    path: "/api/v1/admin/safety/reports/:id/logs/:logId/comments",
+    alias: "createSafetyReportLogComment",
+    parameters: [
+      {
+        name: "body",
+        type: "Body",
+        schema: createSafetyReportLogCommentRequestSchema,
+      },
+    ],
+    response: dataResponseSchema(safetyReportDetailDtoSchema),
+  },
+  {
+    method: "post",
     path: "/api/v1/admin/safety/reports/:id/attachments/:attachmentId/download",
     alias: "createSafetyAttachmentDownload",
     response: dataResponseSchema(safetyAttachmentDownloadDtoSchema),
@@ -481,6 +513,12 @@ export type ChangeSafetyReportStatusRequest = z.infer<
 >;
 export type SafetyReportDto = z.infer<typeof safetyReportDtoSchema>;
 export type SafetyReportLogDto = z.infer<typeof safetyReportLogDtoSchema>;
+export type SafetyReportLogCommentDto = z.infer<
+  typeof safetyReportLogCommentDtoSchema
+>;
+export type CreateSafetyReportLogCommentRequest = z.infer<
+  typeof createSafetyReportLogCommentRequestSchema
+>;
 export type SafetyReportDetailDto = z.infer<typeof safetyReportDetailDtoSchema>;
 export type SafetyReportListItemDto = z.infer<
   typeof safetyReportListItemDtoSchema

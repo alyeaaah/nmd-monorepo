@@ -19,12 +19,14 @@ import type {
   SendSafetyMedicalResponseRequest,
   CloseSafetyMedicalRequest,
   UpdateSafetyReportRequest,
+  CreateSafetyReportLogCommentRequest,
 } from "@repo/shared-schema";
 import type { AuthContext } from "../../../middlewares/require-auth";
 
 const reportInclude = {
   logs: {
     orderBy: { createdAt: "desc" },
+    include: { comments: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] } },
   },
   attachments: {
     orderBy: { id: "asc" },
@@ -212,8 +214,13 @@ export function toSafetyReportListItemDto(
   };
 }
 
+/**
+ * `includeComments` must only be true for callers who can update the report
+ * type: comments are an internal discussion for people handling the report.
+ */
 export function toSafetyReportDetailDto(
   report: SafetyReportModel,
+  options: { includeComments: boolean },
 ): SafetyReportDetailDto {
   return {
     ...toSafetyReportDto(report),
@@ -224,6 +231,15 @@ export function toSafetyReportDetailDto(
       note: log.note ?? null,
       actorName: log.actorName ?? null,
       createdAt: log.createdAt.toISOString(),
+      comments: options.includeComments
+        ? log.comments.map((comment) => ({
+            id: reportId(comment.id),
+            body: comment.body,
+            authorId: comment.authorId ?? null,
+            authorName: comment.authorName ?? null,
+            createdAt: comment.createdAt.toISOString(),
+          }))
+        : [],
     })),
     attachments: report.attachments.map((attachment) => ({
       id: reportId(attachment.id),
@@ -449,6 +465,39 @@ export const safetyReportService = {
 
       return reloadReport(existing.id, tx);
     });
+  },
+
+  /**
+   * Adds a comment under a status change. The "report submitted" entry has
+   * no previous status and takes no comments. Closed reports still accept
+   * them: closing is itself a status change people may need to discuss.
+   */
+  async addLogComment(
+    existing: SafetyReportModel,
+    logIdValue: string,
+    payload: CreateSafetyReportLogCommentRequest,
+    authContext?: AuthContext,
+  ) {
+    const log = existing.logs.find((item) => reportId(item.id) === logIdValue);
+    if (!log) {
+      throw new SafetyReportServiceError(404, "Status history entry not found");
+    }
+    if (!log.fromStatus) {
+      throw new SafetyReportServiceError(
+        400,
+        "Comments are only available on status changes",
+      );
+    }
+
+    await prisma.safetyReportLogComment.create({
+      data: {
+        logId: log.id,
+        body: payload.body.trim(),
+        authorId: authContext?.user.id ?? null,
+        authorName: authContext?.user.name ?? null,
+      },
+    });
+    return reloadReport(existing.id);
   },
 
   async changeStatus(

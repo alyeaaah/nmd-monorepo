@@ -27,6 +27,7 @@ import type {
   SafetyReportStatus,
 } from "@repo/shared-schema/v1";
 import { ImagePreviewModal } from "../../components/ImagePreviewModal";
+import { SafetyStatusLogComments } from "./SafetyStatusLogComments";
 import { useAuthSession } from "../../hooks/useAuth";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
 import {
@@ -184,7 +185,7 @@ export function SafetyReportDetailPage() {
   const apiError = report.error ? toDashboardApiError(report.error) : null;
   const backTo = returnPath(searchParams);
   const data = report.data?.data;
-  const { can } = useAuthSession();
+  const { can, user } = useAuthSession();
   const canUpdate =
     data?.type === "side-effect"
       ? can("safety_side_effects.update")
@@ -417,6 +418,15 @@ export function SafetyReportDetailPage() {
                         {log.note}
                       </p>
                     </div>
+                  ) : null}
+                  {/* Discussion is for people handling the report, and never
+                      on the "Report submitted" entry. */}
+                  {canUpdate && log.fromStatus ? (
+                    <SafetyStatusLogComments
+                      reportId={id}
+                      log={log}
+                      currentUserId={user?.id}
+                    />
                   ) : null}
                 </div>
               ),
