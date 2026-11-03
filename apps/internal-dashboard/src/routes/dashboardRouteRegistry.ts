@@ -470,18 +470,6 @@ export const dashboardSidebarSections: SidebarSection[] = [
     ],
   },
   {
-    title: "HCP Access",
-    nodes: [
-      { type: "leaf", path: "/hcp/overview" },
-      { type: "leaf", path: "/hcp/medical-information" },
-      { type: "leaf", path: "/hcp/journals" },
-      { type: "leaf", path: "/hcp/premium-content" },
-      { type: "leaf", path: "/hcp/spaces" },
-      { type: "leaf", path: "/hcp/dexan-ai" },
-      { type: "leaf", path: "/hcp/profile" },
-    ],
-  },
-  {
     title: "Content Management",
     nodes: [
       {
@@ -521,6 +509,18 @@ export const dashboardSidebarSections: SidebarSection[] = [
         ],
       },
       { type: "leaf", path: "/premium-content" },
+    ],
+  },
+  {
+    title: "HCP Access",
+    nodes: [
+      { type: "leaf", path: "/hcp/overview" },
+      { type: "leaf", path: "/hcp/medical-information" },
+      { type: "leaf", path: "/hcp/journals" },
+      { type: "leaf", path: "/hcp/premium-content" },
+      { type: "leaf", path: "/hcp/spaces" },
+      { type: "leaf", path: "/hcp/dexan-ai" },
+      { type: "leaf", path: "/hcp/profile" },
     ],
   },
 ];
