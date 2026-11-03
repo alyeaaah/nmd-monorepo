@@ -446,15 +446,6 @@ export const dashboardSidebarSections: SidebarSection[] = [
     title: "Admin Management",
     nodes: [
       { type: "leaf", path: "/overview" },
-      {
-        type: "parent",
-        key: "admin-management",
-        label: "Admin Management",
-        children: [
-          { type: "leaf", path: "/users" },
-          { type: "leaf", path: "/roles" },
-        ],
-      },
       { type: "leaf", path: "/hcp-requests" },
       {
         type: "parent",
@@ -493,6 +484,15 @@ export const dashboardSidebarSections: SidebarSection[] = [
   {
     title: "Content Management",
     nodes: [
+      {
+        type: "parent",
+        key: "admin-management",
+        label: "Admin Management",
+        children: [
+          { type: "leaf", path: "/users" },
+          { type: "leaf", path: "/roles" },
+        ],
+      },
       {
         type: "parent",
         key: "product-management",
