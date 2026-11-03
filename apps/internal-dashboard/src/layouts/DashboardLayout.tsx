@@ -110,15 +110,16 @@ export function DashboardLayout() {
           baseUrl={new URL(env.PUBLIC_URL).origin}
           // Verified HCPs only: ai_assistant.view is withheld until
           // professional access is approved (TC-DEXAN-01/02).
+          faqUrl={env.PUBLIC_AI_URL}
           dexanAiLink={
             can("ai_assistant.view")
               ? {
-                  href: dexanAiHref,
-                  onClick: (event) => {
-                    event.preventDefault();
-                    navigate("/hcp/dexan-ai");
-                  },
-                }
+                href: dexanAiHref,
+                onClick: (event) => {
+                  event.preventDefault();
+                  navigate("/hcp/dexan-ai");
+                },
+              }
               : undefined
           }
         />

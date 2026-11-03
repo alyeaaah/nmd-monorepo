@@ -110,20 +110,22 @@ export function AskDexaWidget({
               <p className="m-0 text-caption text-gray-captionGray">
                 For a medical emergency, contact your doctor or local emergency services.
               </p>
-            </div></>
+            </div>
+            {dexanAiLink ? (
+              <a
+                href={dexanAiLink.href}
+                className="block border-t border-slate-200 px-5 py-3 text-center text-body-sm font-semibold text-brand-500 no-underline hover:bg-brand-50"
+                onClick={(event) => {
+                  dexanAiLink.onClick?.(event);
+                  setOpen(false);
+                }}
+              >
+                Go to Dexan AI for a wider and more focused window
+              </a>
+            ) : null}
+          </>
           )}
-          {dexanAiLink ? (
-            <a
-              href={dexanAiLink.href}
-              className="block border-t border-slate-200 px-5 py-3 text-center text-body-sm font-semibold text-brand-500 no-underline hover:bg-brand-50"
-              onClick={(event) => {
-                dexanAiLink.onClick?.(event);
-                setOpen(false);
-              }}
-            >
-              Go to Dexan AI for a wider and more focused window
-            </a>
-          ) : null}
+
         </div>
       ) : null}
       <Button
