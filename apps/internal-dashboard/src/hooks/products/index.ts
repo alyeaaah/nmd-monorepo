@@ -33,6 +33,7 @@ export function normalizeProductListQuery(
       ? { publicationStatus: query.publicationStatus }
       : {}),
     ...(query.isActive === undefined ? {} : { isActive: query.isActive }),
+    ...(query.createdFrom ? { createdFrom: query.createdFrom } : {}),
   };
 }
 
@@ -46,6 +47,7 @@ export function useProductList(query: Partial<ProductListQuery> = {}) {
       query.categoryId,
       query.publicationStatus,
       query.isActive,
+      query.createdFrom,
       query.type?.join(","),
     ],
   );

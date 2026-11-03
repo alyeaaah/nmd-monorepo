@@ -13,6 +13,8 @@ export const hcpRequestStatusSchema = z.enum([
 export const hcpRequestListQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
   status: hcpRequestStatusSchema.optional(),
+  /** Only requests submitted at or after this time (dashboard date range). */
+  createdFrom: isoDateStringSchema.optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });

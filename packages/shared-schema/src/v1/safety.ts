@@ -188,6 +188,8 @@ export const safetyReportListQuerySchema = z.object({
   q: z.string().trim().min(1).max(128).optional(),
   type: safetyReportTypeSchema,
   status: safetyReportStatusSchema.optional(),
+  /** Only items created at or after this time (dashboard date range). */
+  createdFrom: isoDateStringSchema.optional(),
   sortBy: z
     .enum(["createdAt", "updatedAt", "fullName", "productName"])
     .default("createdAt"),
@@ -199,6 +201,8 @@ export const safetyMedicalListQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
   q: z.string().trim().min(1).max(128).optional(),
   status: safetyMedicalStatusSchema.optional(),
+  /** Only items created at or after this time (dashboard date range). */
+  createdFrom: isoDateStringSchema.optional(),
   sortBy: z
     .enum(["createdAt", "updatedAt", "fullName", "productName"])
     .default("createdAt"),

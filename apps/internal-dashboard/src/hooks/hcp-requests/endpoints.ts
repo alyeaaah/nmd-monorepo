@@ -18,6 +18,7 @@ const ListHcpRequestsApi = makeEndpoint({
   parameters: parametersBuilder()
     .addQuery("q", listQueryShape.q)
     .addQuery("status", listQueryShape.status)
+    .addQuery("createdFrom", listQueryShape.createdFrom)
     .addQuery("page", listQueryShape.page)
     .addQuery("pageSize", listQueryShape.pageSize)
     .build(),

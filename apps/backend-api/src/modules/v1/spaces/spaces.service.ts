@@ -153,10 +153,25 @@ export const spacesService = {
           }
         : {}),
     };
+    const requestedFrom = query.requestedFrom
+      ? new Date(query.requestedFrom)
+      : null;
     const [spaces, total] = await prisma.$transaction([
       prisma.space.findMany({
         where,
-        include: spaceInclude,
+        include: requestedFrom
+          ? {
+              memberships: {
+                where: {
+                  OR: [
+                    { status: "ACTIVE" },
+                    { status: "PENDING", requestedAt: { gte: requestedFrom } },
+                  ],
+                },
+                select: { status: true },
+              },
+            }
+          : spaceInclude,
         orderBy: [{ createdAt: "desc" }, { id: "asc" }],
         skip: (query.page - 1) * query.pageSize,
         take: query.pageSize,

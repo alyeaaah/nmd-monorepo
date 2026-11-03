@@ -21,6 +21,7 @@ const ListNewsApi = makeEndpoint({
     .addQuery("q", newsListQueryShape.q)
     .addQuery("categoryId", newsListQueryShape.categoryId)
     .addQuery("publicationStatus", newsListQueryShape.publicationStatus)
+    .addQuery("createdFrom", newsListQueryShape.createdFrom)
     .addQuery("page", newsListQueryShape.page)
     .addQuery("pageSize", newsListQueryShape.pageSize)
     .build(),

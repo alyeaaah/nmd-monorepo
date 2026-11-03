@@ -142,6 +142,9 @@ function listWhere(
   return {
     type: toPrismaType(query.type),
     ...(query.status ? { status: toPrismaStatus(query.status) } : {}),
+    ...(query.createdFrom
+      ? { createdAt: { gte: new Date(query.createdFrom) } }
+      : {}),
     ...(search
       ? {
           OR: [
@@ -161,6 +164,9 @@ function medicalListWhere(
   const search = query.q?.trim();
   return {
     ...(query.status ? { status: toPrismaMedicalStatus(query.status) } : {}),
+    ...(query.createdFrom
+      ? { createdAt: { gte: new Date(query.createdFrom) } }
+      : {}),
     ...(search
       ? {
           OR: [

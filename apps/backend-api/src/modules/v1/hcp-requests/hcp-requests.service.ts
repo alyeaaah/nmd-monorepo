@@ -83,6 +83,9 @@ export const hcpRequestsService = {
     } else if (query.status) {
       filters.push({ verificationStatus: query.status });
     }
+    if (query.createdFrom) {
+      filters.push({ submittedAt: { gte: new Date(query.createdFrom) } });
+    }
     if (query.q) {
       filters.push({
         OR: [

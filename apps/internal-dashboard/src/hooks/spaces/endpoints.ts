@@ -31,6 +31,7 @@ const ListSpaces = makeEndpoint({
     .addQuery("q", list.q)
     .addQuery("accessType", list.accessType)
     .addQuery("status", list.status)
+    .addQuery("requestedFrom", list.requestedFrom)
     .addQuery("page", list.page)
     .addQuery("pageSize", list.pageSize)
     .build(),

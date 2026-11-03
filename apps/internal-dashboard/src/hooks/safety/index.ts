@@ -46,6 +46,7 @@ export function normalizeSafetyReportListQuery(
     sortOrder: query.sortOrder ?? "desc",
     ...(query.q ? { q: query.q } : {}),
     ...(query.status ? { status: query.status } : {}),
+    ...(query.createdFrom ? { createdFrom: query.createdFrom } : {}),
   };
 }
 
@@ -61,6 +62,7 @@ export function useSafetyReportList(
       query.sortBy,
       query.sortOrder,
       query.status,
+      query.createdFrom,
       query.type,
     ],
   );
@@ -81,6 +83,7 @@ export function normalizeSafetyMedicalListQuery(
     sortOrder: query.sortOrder ?? "desc",
     ...(query.q ? { q: query.q } : {}),
     ...(query.status ? { status: query.status } : {}),
+    ...(query.createdFrom ? { createdFrom: query.createdFrom } : {}),
   };
 }
 
@@ -96,6 +99,7 @@ export function useSafetyMedicalList(
       query.sortBy,
       query.sortOrder,
       query.status,
+      query.createdFrom,
     ],
   );
 

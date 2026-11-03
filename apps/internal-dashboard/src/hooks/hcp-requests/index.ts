@@ -23,8 +23,9 @@ export function useHcpRequestList(query: Partial<HcpRequestListQuery> = {}) {
       pageSize: query.pageSize ?? 20,
       ...(query.q ? { q: query.q } : {}),
       ...(query.status ? { status: query.status } : {}),
+      ...(query.createdFrom ? { createdFrom: query.createdFrom } : {}),
     }),
-    [query.page, query.pageSize, query.q, query.status],
+    [query.page, query.pageSize, query.q, query.status, query.createdFrom],
   );
 
   return HcpRequestsApiHooks.useListHcpRequests(

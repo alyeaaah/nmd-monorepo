@@ -25,6 +25,8 @@ export const productListQuerySchema = z.object({
   q: z.string().trim().min(1).max(128).optional(),
   categoryId: productCategoryIdParamSchema.optional(),
   publicationStatus: publicationStatusSchema.optional(),
+  /** Only items created at or after this time (dashboard date range). */
+  createdFrom: isoDateStringSchema.optional(),
   type: productTypeListQuerySchema,
   isActive: z
     .preprocess((value) => {

@@ -108,6 +108,9 @@ function newsWhere(query: NewsListQuery) {
     ...(query.publicationStatus !== undefined
       ? { publicationStatus: query.publicationStatus }
       : {}),
+    ...(query.createdFrom
+      ? { createdAt: { gte: new Date(query.createdFrom) } }
+      : {}),
   } satisfies Prisma.NewsWhereInput;
 }
 

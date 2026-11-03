@@ -62,7 +62,7 @@ export function HcpRequestDecisionButtons({
         <Button
           variant="danger"
           size={compact ? "sm" : "md"}
-          className={compact ? "w-7 !px-0 !bg-brand-100 border-none text-white" : " !rounded-full  !text-brand-500 !border-brand-500"}
+          className={compact ? "w-7 !px-0 !bg-brand-100 border-none !text-brand-500" : " !rounded-full  !text-brand-500 !border-brand-500"}
           aria-label={`Reject ${applicantName}`}
           onClick={() => setDecision("rejected")}
         >

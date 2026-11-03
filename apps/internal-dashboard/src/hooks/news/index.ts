@@ -30,6 +30,7 @@ export function normalizeNewsListQuery(
     ...(query.publicationStatus
       ? { publicationStatus: query.publicationStatus }
       : {}),
+    ...(query.createdFrom ? { createdFrom: query.createdFrom } : {}),
   };
 }
 
@@ -42,6 +43,7 @@ export function useNewsList(query: Partial<NewsListQuery> = {}) {
       query.q,
       query.categoryId,
       query.publicationStatus,
+      query.createdFrom,
       query.sortBy,
       query.sortOrder,
     ],

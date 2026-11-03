@@ -19,7 +19,6 @@ import {
   WarningOutlined,
 } from "@ant-design/icons";
 import type { PermissionCode } from "@repo/shared-schema/v1/permissions";
-import { BlankDashboardPage } from "../pages/BlankDashboardPage";
 import { RoleCreatePage } from "../pages/roles/RoleCreatePage";
 import { RoleEditPage } from "../pages/roles/RoleEditPage";
 import { RoleListPage } from "../pages/roles/RoleListPage";
@@ -53,6 +52,7 @@ import { PremiumContentListPage } from "../pages/premium-contents/PremiumContent
 import { PremiumContentCreatePage } from "../pages/premium-contents/PremiumContentCreatePage";
 import { PremiumContentEditPage } from "../pages/premium-contents/PremiumContentEditPage";
 import { HcpPremiumContentPage } from "../pages/premium-contents/HcpPremiumContentPage";
+import { DashboardOverviewPage } from "../pages/dashboard/DashboardOverviewPage";
 import { HcpOverviewPage } from "../pages/hcp-overview/HcpOverviewPage";
 import { HcpMedicalInformationListPage } from "../pages/hcp-medical-information/HcpMedicalInformationListPage";
 import { HcpMedicalInformationDetailPage } from "../pages/hcp-medical-information/HcpMedicalInformationDetailPage";
@@ -123,10 +123,6 @@ export type SidebarSection = {
   nodes: SidebarNode[];
 };
 
-function blankPage(title: string, description?: string) {
-  return <BlankDashboardPage title={title} description={description} />;
-}
-
 export const dashboardRoutes = [
   {
     path: "/overview",
@@ -135,10 +131,7 @@ export const dashboardRoutes = [
     permission: "dashboard.view",
     icon: <DashboardOutlined />,
     group: "Admin Management",
-    element: blankPage(
-      "Dashboard",
-      "A snapshot of operational activity will appear here.",
-    ),
+    element: <DashboardOverviewPage />,
   },
   {
     path: "/hcp/overview",

@@ -18,6 +18,8 @@ export const newsListQuerySchema = z.object({
   q: z.string().trim().min(1).max(128).optional(),
   categoryId: newsCategoryIdParamSchema.optional(),
   publicationStatus: publicationStatusSchema.optional(),
+  /** Only items created at or after this time (dashboard date range). */
+  createdFrom: isoDateStringSchema.optional(),
   sortBy: z
     .enum(["title", "publishedAt", "createdAt", "updatedAt"])
     .default("createdAt"),

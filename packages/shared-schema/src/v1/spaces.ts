@@ -39,6 +39,11 @@ export const spaceListQuerySchema = z.object({
   q: z.string().trim().max(160).optional(),
   accessType: spaceAccessTypeSchema.optional(),
   status: spaceStatusSchema.optional(),
+  /**
+   * Only count join requests made at or after this time in
+   * `pendingRequestCount` (dashboard date range).
+   */
+  requestedFrom: isoDateStringSchema.optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });

@@ -22,6 +22,7 @@ const ListProductsApi = makeEndpoint({
     .addQuery("q", productListQueryShape.q)
     .addQuery("categoryId", productListQueryShape.categoryId)
     .addQuery("publicationStatus", productListQueryShape.publicationStatus)
+    .addQuery("createdFrom", productListQueryShape.createdFrom)
     .addQuery("isActive", productListQueryShape.isActive)
     .addQuery("page", productListQueryShape.page)
     .addQuery("pageSize", productListQueryShape.pageSize)

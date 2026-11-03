@@ -283,6 +283,9 @@ function productWhere(query: ProductListQuery) {
       ? { publicationStatus: query.publicationStatus }
       : {}),
     ...(query.isActive !== undefined ? { isActive: query.isActive } : {}),
+    ...(query.createdFrom
+      ? { createdAt: { gte: new Date(query.createdFrom) } }
+      : {}),
   } satisfies Prisma.ProductWhereInput;
 }
 
