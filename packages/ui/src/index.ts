@@ -2,7 +2,6 @@
 
 export {
   TopNavbar,
-  DEFAULT_TOP_NAV_ITEMS,
   buildDefaultTopNavItems,
 } from "./components/TopNavbar";
 export type {

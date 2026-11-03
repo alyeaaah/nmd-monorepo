@@ -3,14 +3,13 @@
 import React, { useEffect, useState } from "react";
 import { Dropdown, type MenuProps } from "antd";
 import { CloseOutlined, DownOutlined, MenuOutlined, UserOutlined } from "@ant-design/icons";
-import { PUBLIC_URL } from "../utils/constants";
 
 /**
  * Build the default top-nav items against a base public-site URL. The base URL
  * is env-driven (each app passes its own origin), so cross-app links resolve
  * correctly in dev and in every deployed environment.
  */
-export function buildDefaultTopNavItems(baseUrl: string = PUBLIC_URL): TopNavbarItem[] {
+export function buildDefaultTopNavItems(baseUrl: string): TopNavbarItem[] {
   const root = baseUrl.replace(/\/$/, "");
   return [
     {
@@ -34,8 +33,6 @@ export function buildDefaultTopNavItems(baseUrl: string = PUBLIC_URL): TopNavbar
   ];
 }
 
-export const DEFAULT_TOP_NAV_ITEMS: TopNavbarItem[] = buildDefaultTopNavItems();
-
 export interface TopNavbarItem {
   key: string;
   label: React.ReactNode;
@@ -57,10 +54,11 @@ export interface TopNavbarProps {
   items?: TopNavbarItem[];
   /**
    * Base URL of the public site, used to build full cross-app nav links when
-   * `items` is omitted. Each app should pass its own env-derived origin
-   * (e.g. `clientEnv` / `env.VITE_PUBLIC_URL`).
+   * `items` is omitted. Required so a deployed app never falls back to a
+   * hard-coded origin: pass the app's env value (e.g. `clientEnv.PUBLIC_URL` /
+   * `env.PUBLIC_URL`).
    */
-  publicUrl?: string;
+  publicUrl: string;
   /** Currently active item key. */
   activeKey?: string;
   /** Framework-specific link wrapper supplied by the consuming app. */
@@ -89,7 +87,7 @@ export function TopNavbar({
   extra,
   renderContentWrapper
 }: TopNavbarProps) {
-  const navItems = items ?? (publicUrl ? buildDefaultTopNavItems(publicUrl) : DEFAULT_TOP_NAV_ITEMS);
+  const navItems = items ?? buildDefaultTopNavItems(publicUrl);
   const [mobileOpen, setMobileOpen] = useState(false);
   // Close the mobile menu after navigating (activeKey follows the route).
   useEffect(() => setMobileOpen(false), [activeKey]);

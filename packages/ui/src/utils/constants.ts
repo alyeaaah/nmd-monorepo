@@ -1,7 +1,8 @@
-const PUBLIC_URL = "http://localhost:5173";
-const DASHBOARD_URL = "http://localhost:5174";
+// Shared UI constants. Keep environment-specific values (URLs, keys) out of
+// here: each app passes those from its own env config.
 
-export {
-  PUBLIC_URL,
-  DASHBOARD_URL
+const DOSSAGE_FORMS = {
+  "DROPS": "https://res.cloudinary.com/k5kkwsbd/image/upload/v1793670386/drops.png",
+  "TABLET": "https://res.cloudinary.com/k5kkwsbd/image/upload/v1793670385/tablet.png",
 }
+export { DOSSAGE_FORMS };
