@@ -51,7 +51,7 @@ export async function generateMetadata({
   };
 }
 
-const labelClass = "m-0 mb-2 text-[15px] font-semibold text-[#c8322b]";
+const labelClass = "m-0 mb-2 text-[15px] font-semibold text-[#c8322b] leading-none";
 const bodyClass = "m-0 text-[14px] leading-normal text-[#333b45]";
 const richTextClass =
   "break-words [&_a]:underline [&_ol]:m-0 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:m-0 [&_ul]:m-0 [&_ul]:list-disc [&_ul]:pl-6";
@@ -114,13 +114,13 @@ export default async function ProductDetailPage({
             <ProductGallery name={product.name} images={product.images} />
 
             <div>
-              <span className="inline-flex rounded-full border border-[#07315f] px-3 py-1 text-[11px] font-semibold text-[#07315f]">
+              <h2 className="inline-flex leading-none rounded-full border border-[#07315f] px-3 py-1 text-[11px] font-semibold text-[#07315f]">
                 {category}
-              </span>
+              </h2>
               <h1 className="m-0 mt-4 font-display text-[clamp(42px,5vw,64px)] font-bold leading-tight text-[#202020]">
                 {product.name}
               </h1>
-              <p className="mt-4 flex items-center gap-2 text-[24px] font-semibold text-[#a52825]">
+              <h2 className="mt-4 flex items-center gap-2 text-[24px] font-semibold text-[#a52825]">
                 {product.dosageForm?.iconUrl ? (
                   <img
                     src={product.dosageForm.iconUrl}
@@ -131,10 +131,10 @@ export default async function ProductDetailPage({
                   <MedicineBoxOutlined aria-hidden="true" />
                 )}
                 {dosageForm}
-              </p>
+              </h2>
 
               <section className="mt-8 rounded-[14px] bg-[#fff5f5] p-6">
-                <h2 className={labelClass}>Indication</h2>
+                <h4 className={labelClass}>Indication</h4>
                 {indicationHtml ? (
                   <div
                     className={`${bodyClass} ${richTextClass}`}
@@ -149,7 +149,7 @@ export default async function ProductDetailPage({
 
               <div className="mt-8 grid gap-7">
                 <section>
-                  <h2 className={labelClass}>Composition</h2>
+                  <h4 className={labelClass}>Composition</h4>
                   {compositionHtml ? (
                     <div
                       className={`${bodyClass} ${richTextClass}`}
@@ -164,11 +164,11 @@ export default async function ProductDetailPage({
                   )}
                 </section>
                 <section>
-                  <h2 className={labelClass}>Package</h2>
+                  <h4 className={labelClass}>Package</h4>
                   <p className={bodyClass}>{product.package ?? "Refer to approved label"}</p>
                 </section>
                 <section>
-                  <h2 className={labelClass}>ATC Classification</h2>
+                  <h4 className={labelClass}>ATC Classification</h4>
                   <p className={bodyClass}>
                     {product.atcClassification ?? "Not specified"}
                   </p>
@@ -178,16 +178,16 @@ export default async function ProductDetailPage({
           </section>
 
           <section className="mt-10">
-            <h2 className={labelClass}>Dosage</h2>
+            <h4 className={labelClass}>Dosage</h4>
             <p className="mb-3 mt-0 text-[12px] font-medium italic text-[#c8322b]">
               * For detailed product information, see package insert.
             </p>
             <div className="grid grid-cols-3 gap-5 max-lg:grid-cols-1">
               {product.dosages.map((dosage) => (
                 <article className="rounded-[12px] bg-[#effbf5] p-6" key={dosage.id}>
-                  <h3 className="m-0 mb-3 text-[14px] font-semibold text-[#00895e]">
+                  <h4 className="m-0 mb-3 leading-none text-[14px] font-semibold text-[#00895e]">
                     {dosage.labelTitle ?? "Dosage"}
-                  </h3>
+                  </h4>
                   <p className={bodyClass}>
                     {dosage.description ?? "Use according to package insert or healthcare professional advice."}
                   </p>
@@ -211,9 +211,9 @@ export default async function ProductDetailPage({
                     </div>
                     <div>
                       <div className="mb-2 flex flex-wrap items-center gap-2">
-                        <h3 className="m-0 text-[15px] font-semibold text-[#243548]">
+                        <h4 className="m-0 leading-none text-[15px] font-semibold text-[#243548]">
                           {warning.labelTitle ?? "Warning"}
-                        </h3>
+                        </h4>
                         <span className={`rounded-full px-2 py-1 text-[9px] font-semibold uppercase ${isDanger ? "bg-[#ffe4e2] text-[#c8322b]" : "bg-[#fff3c9] text-[#8a6200]"}`}>
                           {status}
                         </span>

@@ -53,14 +53,13 @@ export function ProductGallery({
                 onClick={() => setActiveIndex(index)}
                 aria-label={`Show ${name} image ${index + 1}`}
                 aria-pressed={selected}
-                className={`grid h-[54px] w-[54px] cursor-pointer place-items-center rounded-lg border bg-white p-2 transition-colors hover:border-[#c8322b] ${
-                  selected ? "border-[#c8322b]" : "border-[#dfe7ee]"
-                }`}
+                className={`flex h-[54px] w-[54px] cursor-pointer place-items-center p-2 z-[1] rounded-lg border overflow-hidden bg-white relative transition-colors hover:border-[#c8322b] ${selected ? "border-[#c8322b]" : "border-[#dfe7ee]"
+                  }`}
               >
                 <img
                   src={image.imageUrl}
                   alt=""
-                  className="h-full w-full object-contain"
+                  className="h-full w-full object-contain z-0"
                 />
               </button>
             );
