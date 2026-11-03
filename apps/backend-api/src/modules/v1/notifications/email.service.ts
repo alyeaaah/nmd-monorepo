@@ -101,24 +101,105 @@ export async function sendEmailVerification(input: {
   });
 }
 
+/** "an Admin", "a Content Editor". */
+function withArticle(roleLabel: string) {
+  return /^[aeiou]/i.test(roleLabel) ? `an ${roleLabel}` : `a ${roleLabel}`;
+}
+
+/** "Content editor" -> "Content Editor", for the Title Case heading. */
+function titleCase(value: string) {
+  return value.replace(/\b\p{L}/gu, (letter) => letter.toUpperCase());
+}
+
+/**
+ * CMS staff invitation, following the "You Have Been Added" design. Table
+ * layout and inline styles only, so it renders the same in Gmail/Outlook.
+ */
+export function staffInvitationEmailContent(input: {
+  to: string;
+  name: string;
+  roleLabel: string;
+  setupUrl: string;
+  expiresAt: Date;
+}) {
+  const role = input.roleLabel.trim() || "Staff Member";
+  const heading = `You Have Been Added As ${titleCase(withArticle(role))} At Dexa CMS`;
+  const expires = input.expiresAt.toUTCString();
+  const text = [
+    "Dexa in Nigeria",
+    "",
+    heading,
+    "",
+    `Hi ${input.name},`,
+    "",
+    `Congratulations, you have registered as ${withArticle(role)}.`,
+    "Following are the details of your account information:",
+    `Email: ${input.to}`,
+    "",
+    `Set up your password: ${input.setupUrl}`,
+    `This link expires on ${expires}.`,
+    "",
+    "Thank You,",
+    "Dexa",
+  ].join("\n");
+
+  const font = "Raleway,Poppins,Arial,Helvetica,sans-serif";
+  const body = "font-size:16px;line-height:1.6;color:#4b5563;margin:0";
+  const setupUrl = escapeHtml(input.setupUrl);
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${escapeHtml(heading)}</title>
+</head>
+<body style="margin:0;padding:0;background:#ffffff;font-family:${font}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff">
+<tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;background:#f8f9fb;border-radius:24px">
+<tr><td style="padding:56px 40px 48px;font-family:${font}">
+<p style="margin:0 0 28px;font-size:40px;line-height:1.15;font-weight:600;color:#9b2c26">Dexa in Nigeria</p>
+<p style="margin:0 0 20px;font-size:20px;line-height:1.4;font-weight:700;color:#4b5563">${escapeHtml(heading)}</p>
+<p style="${body};margin-bottom:24px">Hi ${escapeHtml(input.name)},</p>
+<p style="${body}">Congratulations, you have registered as ${escapeHtml(withArticle(role))}<br>Following are the details of your account information:<br>Email: ${escapeHtml(input.to)}</p>
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0">
+<tr><td style="border-radius:999px;background:#9b2c26">
+<a href="${setupUrl}" style="display:inline-block;padding:12px 28px;border-radius:999px;background:#9b2c26;color:#ffffff;font-size:16px;font-weight:700;text-decoration:none;font-family:${font}">Set Up Password</a>
+</td></tr>
+</table>
+<p style="${body};margin-bottom:12px">If the button does not work, you can copy link below to your browser.</p>
+<p style="margin:0 0 24px;font-size:16px;line-height:1.5;word-break:break-all"><a href="${setupUrl}" style="color:#1f7ccf;text-decoration:none">${setupUrl}</a></p>
+<p style="${body}">Thank You,<br>Dexa</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>`;
+
+  return {
+    subject: `You have been added as ${withArticle(role)} at Dexa CMS`,
+    text,
+    html,
+  };
+}
+
 export async function sendStaffInvitationEmail(input: {
   to: string;
   name: string;
+  roleLabel: string;
   acceptUrl: string;
   expiresAt: Date;
 }) {
-  const name = escapeHtml(input.name);
-  const expires = input.expiresAt.toUTCString();
   await sendEmail({
     to: input.to,
-    subject: "You're invited to the Dexa Nigeria dashboard",
-    text: `Hello ${input.name}, you have been invited to the Dexa Nigeria dashboard. Accept the invitation using this link: ${input.acceptUrl}. This link expires on ${expires}.`,
-    html: emailLayout(
-      "Accept your invitation",
-      `<p style="line-height:1.7">Hello ${name},</p><p style="line-height:1.7">You have been invited to the Dexa Nigeria dashboard. Accept the invitation to set up your access. This link expires on ${escapeHtml(expires)}.</p>`,
-      "Accept invitation",
-      input.acceptUrl,
-    ),
+    ...staffInvitationEmailContent({
+      to: input.to,
+      name: input.name,
+      roleLabel: input.roleLabel,
+      setupUrl: input.acceptUrl,
+      expiresAt: input.expiresAt,
+    }),
   });
 }
 

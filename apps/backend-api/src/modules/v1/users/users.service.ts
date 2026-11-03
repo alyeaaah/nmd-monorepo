@@ -75,18 +75,29 @@ function hashOpaqueToken(token: string) {
  * contains it, in any environment. Delivery happens after the transaction
  * commits so a rolled-back invite never sends a working link.
  */
+/** Role(s) named in the invitation: "Admin", or "Admin & Content Editor". */
+function invitationRoleLabel(user: UserWithAuth) {
+  return userRoles(user)
+    .map((role) => role.label)
+    .join(" & ");
+}
+
 async function deliverStaffInvitation(input: {
   email: string;
   name: string;
+  roleLabel: string;
   token: string;
   expiresAt: Date;
 }): Promise<StaffInvitationResponseDto> {
   const acceptUrl = new URL("/auth/accept-invitation", env.PUBLIC_SITE_URL);
   acceptUrl.searchParams.set("token", input.token);
+  // Shown read-only on the set-password page (the token alone proves access).
+  acceptUrl.searchParams.set("email", input.email);
   try {
     await sendStaffInvitationEmail({
       to: input.email,
       name: input.name,
+      roleLabel: input.roleLabel,
       acceptUrl: acceptUrl.toString(),
       expiresAt: input.expiresAt,
     });
@@ -556,6 +567,7 @@ export const usersService = {
         await deliverStaffInvitation({
           email: created.email,
           name: created.name,
+          roleLabel: invitationRoleLabel(created),
           token: invite.token,
           expiresAt: invite.expiresAt,
         });
@@ -677,6 +689,7 @@ export const usersService = {
         await deliverStaffInvitation({
           email: updated.email,
           name: updated.name,
+          roleLabel: invitationRoleLabel(updated),
           token: invite.token,
           expiresAt: invite.expiresAt,
         });
@@ -711,7 +724,13 @@ export const usersService = {
           where: { userId },
           data: invitation.data,
         });
-        return { email: user.email, name: user.name, token: invitation.token, expiresAt: invitation.expiresAt };
+        return {
+          email: user.email,
+          name: user.name,
+          roleLabel: invitationRoleLabel(user),
+          token: invitation.token,
+          expiresAt: invitation.expiresAt,
+        };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     ).then((invite) => deliverStaffInvitation(invite));

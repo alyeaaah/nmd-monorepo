@@ -17,6 +17,7 @@ import {
   resendVerificationSchema,
   resetPasswordSchema,
   validateResetTokenSchema,
+  validateStaffInvitationSchema,
   verifyEmailSchema,
 } from "./auth.schema";
 
@@ -136,6 +137,21 @@ export const authController = {
       if (!parsed.success) return validationError(res, parsed.error.issues);
 
       return sendSession(res, await authService.acceptStaffInvitation(parsed.data));
+    } catch (err) {
+      return handleAuthError(err, next, res);
+    }
+  },
+
+  async validateStaffInvitation(req: Request, res: Response, next: NextFunction) {
+    try {
+      const parsed = validateStaffInvitationSchema.safeParse(req.body);
+      // A malformed token can never match; answer like an unknown one.
+      if (!parsed.success) {
+        return res.json({ data: { valid: false, email: null, requiresPassword: false } });
+      }
+
+      const data = await authService.validateStaffInvitation(parsed.data);
+      return res.json({ data });
     } catch (err) {
       return handleAuthError(err, next, res);
     }

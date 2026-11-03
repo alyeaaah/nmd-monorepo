@@ -1,33 +1,17 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
-import { Alert, Form, Input } from "antd";
+import { Alert, Spin } from "antd";
+import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
-import { z } from "zod";
 import { AuthShell } from "../../(auth)/AuthShell";
 import { getAuthErrorMessage } from "../../(auth)/authErrors";
+import { SetPasswordForm } from "../../(auth)/SetPasswordForm";
 import { Button } from "@/components/Button";
 import { clientEnv } from "@/config/env";
+import { AuthApiClient } from "@/hooks/auth";
 import { axiosInstance } from "@/utils/axios";
 import { dashboardUrlForReturnPath } from "../login/returnPath";
-
-const formSchema = z
-  .object({
-    password: z
-      .string()
-      .min(8, "Password must be at least 8 characters.")
-      .max(128, "Password must be 128 characters or fewer.")
-      .regex(/^(?=.*[A-Za-z])(?=.*[0-9]).+$/, "Use both letters and numbers."),
-    confirmPassword: z.string().min(1, "Please repeat your password."),
-  })
-  .refine((value) => value.password === value.confirmPassword, {
-    path: ["confirmPassword"],
-    message: "Passwords don't match.",
-  });
-
-type FormValues = z.infer<typeof formSchema>;
 
 export default function AcceptInvitationPage() {
   return (
@@ -38,76 +22,122 @@ export default function AcceptInvitationPage() {
 }
 
 /**
- * Staff onboarding: the invitation email links here. Accepting sets the
- * password, activates the staff profile and signs the user in (HttpOnly
- * session cookie set by the API), then opens the dashboard.
+ * Staff onboarding: the invitation email links here. Same "Set New Password"
+ * UI as password reset. Accepting sets the password, activates the staff
+ * profile and signs the user in (HttpOnly session cookie set by the API),
+ * then opens the dashboard.
  */
 function AcceptInvitationContent() {
-  const token = useSearchParams().get("token") ?? "";
+  const searchParams = useSearchParams();
+  const token = searchParams.get("token") ?? "";
   const [error, setError] = useState<string | null>(null);
-  const {
-    control,
-    handleSubmit,
-    formState: { errors, isSubmitting },
-  } = useForm<FormValues>({
-    resolver: zodResolver(formSchema),
-    defaultValues: { password: "", confirmPassword: "" },
+  const [pending, setPending] = useState(false);
+  // Check the link before showing the form so an expired/used invitation is
+  // reported up front instead of after the user has chosen a password.
+  const tokenLooksValid = token.length >= 32 && token.length <= 256;
+  const invitation = useQuery({
+    queryKey: ["auth", "staff-invitation", token],
+    queryFn: () => AuthApiClient.validateStaffInvitation({ token }),
+    enabled: tokenLooksValid,
+    retry: false,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    select: (response) => response.data,
   });
+  const email = invitation.data?.email ?? searchParams.get("email") ?? "";
 
-  const onSubmit = async (values: FormValues) => {
+  const accept = async (password?: string) => {
     setError(null);
+    setPending(true);
     try {
       await axiosInstance.post("/api/v1/auth/staff-invitations/accept", {
         token,
-        password: values.password,
+        password,
       });
-      window.location.replace(dashboardUrlForReturnPath(null, clientEnv.DASHBOARD_URL));
+      window.location.replace(
+        dashboardUrlForReturnPath(null, clientEnv.DASHBOARD_URL),
+      );
     } catch (err) {
       setError(getAuthErrorMessage(err));
+      setPending(false);
     }
   };
 
+  if (tokenLooksValid && invitation.isLoading) {
+    return (
+      <AuthShell title="Set New Password" subtitle="Checking your invitation link...">
+        <div className="flex justify-center py-10">
+          <Spin />
+        </div>
+      </AuthShell>
+    );
+  }
+
+  if (!tokenLooksValid || invitation.data?.valid === false) {
+    return (
+      <AuthShell
+        title="Link Expired"
+        subtitle="This invitation link can no longer be used."
+      >
+        <div className="grid gap-4">
+          <Alert
+            type="error"
+            showIcon
+            message="This invitation link is invalid or has expired."
+            description="Invitation links can only be used once. If you already set your password, sign in. Otherwise, ask your administrator to resend the invitation."
+          />
+          <Button className="w-full" href="/auth/login" size="lg">
+            Go to Sign In
+          </Button>
+        </div>
+      </AuthShell>
+    );
+  }
+
+  // Staff who already have a password (e.g. an existing account) keep it.
+  if (invitation.data?.requiresPassword === false) {
+    return (
+      <AuthShell
+        title="Accept Invitation"
+        subtitle="You already have a password. Accept the invitation to open the Dexa CMS application."
+      >
+        <div className="grid gap-4">
+          {error ? <Alert type="error" showIcon message={error} /> : null}
+          <Button
+            className="w-full !h-11 !font-semibold"
+            disabled={pending}
+            onClick={() => accept()}
+            size="lg"
+          >
+            {pending ? "Accepting..." : "Accept Invitation"}
+          </Button>
+        </div>
+      </AuthShell>
+    );
+  }
+
   return (
     <AuthShell
-      title="Accept Invitation"
-      subtitle="Create your password to activate your dashboard access."
+      title="Set New Password"
+      subtitle="Please create a new password to log in to the Dexa CMS application."
     >
-      {!token || token.length < 32 ? (
-        <Alert type="error" showIcon message="This invitation link is invalid." />
-      ) : (
-        <Form layout="vertical" requiredMark={false} onFinish={handleSubmit(onSubmit)}>
-          {error ? <Alert className="!mb-4" type="error" showIcon message={error} /> : null}
-          <Controller
-            name="password"
-            control={control}
-            render={({ field }) => (
-              <Form.Item
-                label="Password"
-                validateStatus={errors.password ? "error" : ""}
-                help={errors.password?.message}
-              >
-                <Input.Password {...field} autoComplete="new-password" size="large" />
-              </Form.Item>
-            )}
-          />
-          <Controller
-            name="confirmPassword"
-            control={control}
-            render={({ field }) => (
-              <Form.Item
-                label="Repeat Password"
-                validateStatus={errors.confirmPassword ? "error" : ""}
-                help={errors.confirmPassword?.message}
-              >
-                <Input.Password {...field} autoComplete="new-password" size="large" />
-              </Form.Item>
-            )}
-          />
-          <Button className="w-full !h-11 !font-semibold" disabled={isSubmitting} size="lg" type="submit">
-            {isSubmitting ? "Activating..." : "Accept Invitation"}
-          </Button>
-        </Form>
-      )}
+      <SetPasswordForm
+        email={email}
+        submitLabel="Set Password"
+        pendingLabel="Setting password..."
+        pending={pending}
+        error={error}
+        notice={
+          invitation.isError ? (
+            <Alert
+              type="warning"
+              showIcon
+              message="We couldn't check this link right now. You can still try to set your password."
+            />
+          ) : null
+        }
+        onSubmit={accept}
+      />
     </AuthShell>
   );
 }

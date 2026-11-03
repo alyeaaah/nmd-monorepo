@@ -14,6 +14,8 @@ import {
   resetPasswordRequestSchema,
   validateResetTokenRequestSchema,
   validateResetTokenResponseDtoSchema,
+  validateStaffInvitationRequestSchema,
+  validateStaffInvitationResponseDtoSchema,
   verifyEmailRequestSchema,
 } from "@repo/shared-schema/v1/auth";
 
@@ -55,6 +57,14 @@ const ValidateResetTokenApi = makeEndpoint({
   path: "/api/v1/auth/reset-password/validate",
   parameters: parametersBuilder().addBody(validateResetTokenRequestSchema).build(),
   response: dataResponseSchema(validateResetTokenResponseDtoSchema),
+});
+
+const ValidateStaffInvitationApi = makeEndpoint({
+  alias: "validateStaffInvitation",
+  method: "post",
+  path: "/api/v1/auth/staff-invitations/validate",
+  parameters: parametersBuilder().addBody(validateStaffInvitationRequestSchema).build(),
+  response: dataResponseSchema(validateStaffInvitationResponseDtoSchema),
 });
 
 const VerifyEmailApi = makeEndpoint({
@@ -101,6 +111,7 @@ export const endpoints = {
   ForgotPasswordApi,
   ResetPasswordApi,
   ValidateResetTokenApi,
+  ValidateStaffInvitationApi,
   VerifyEmailApi,
   ResendVerificationApi,
   GoogleAuthApi,
@@ -114,6 +125,7 @@ export const AuthApiEndpoints = [
   endpoints.ForgotPasswordApi,
   endpoints.ResetPasswordApi,
   endpoints.ValidateResetTokenApi,
+  endpoints.ValidateStaffInvitationApi,
   endpoints.VerifyEmailApi,
   endpoints.ResendVerificationApi,
   endpoints.GoogleAuthApi,
@@ -125,6 +137,7 @@ export const AuthApiEndpoints = [
   typeof endpoints.ForgotPasswordApi,
   typeof endpoints.ResetPasswordApi,
   typeof endpoints.ValidateResetTokenApi,
+  typeof endpoints.ValidateStaffInvitationApi,
   typeof endpoints.VerifyEmailApi,
   typeof endpoints.ResendVerificationApi,
   typeof endpoints.GoogleAuthApi,

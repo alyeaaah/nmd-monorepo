@@ -24,6 +24,11 @@ authRouter.post(
   authRateLimits.tokenRedemption,
   authController.acceptStaffInvitation,
 );
+authRouter.post(
+  "/staff-invitations/validate",
+  authRateLimits.tokenRedemption,
+  authController.validateStaffInvitation,
+);
 authRouter.post("/google-auth", authRateLimits.googleAuth, authController.googleAuth);
 authRouter.post("/logout", authController.logout);
 authRouter.get("/me", authController.me);

@@ -44,16 +44,17 @@ export const forgotPasswordRequestSchema = z.object({
     .transform((value) => value.toLowerCase()),
 });
 
+/**
+ * Rules for a password the user chooses (reset and staff invitation); the
+ * same as registration: 8-128 characters with a letter and a number.
+ */
+export const newPasswordSchema = passwordWithLetterAndNumberSchema
+  .min(8, "Password must be at least 8 characters.")
+  .max(128, "Password must be 128 characters or fewer.");
+
 export const resetPasswordRequestSchema = z.object({
   token: z.string().min(32).max(256),
-  password: z
-    .string()
-    .min(8, "Password must contain at least 8 characters")
-    .max(128)
-    .regex(/[A-Z]/, "Password must contain an uppercase letter")
-    .regex(/[a-z]/, "Password must contain a lowercase letter")
-    .regex(/[0-9]/, "Password must contain a number")
-    .regex(/[^A-Za-z0-9]/, "Password must contain a special character"),
+  password: newPasswordSchema,
 });
 
 export const validateResetTokenRequestSchema = z.object({
@@ -77,7 +78,22 @@ export const resendVerificationRequestSchema = z.object({
 
 export const acceptStaffInvitationRequestSchema = z.object({
   token: z.string().min(32).max(256),
-  password: z.string().min(8).max(128).optional(),
+  // Optional: staff who already have a password keep it.
+  password: newPasswordSchema.optional(),
+});
+
+export const validateStaffInvitationRequestSchema = z.object({
+  token: z.string().min(32).max(256),
+});
+
+/**
+ * Pre-check for the invitation page. `email` and `requiresPassword` are only
+ * set for a usable invitation (`valid: true`).
+ */
+export const validateStaffInvitationResponseDtoSchema = z.object({
+  valid: z.boolean(),
+  email: z.string().email().nullable(),
+  requiresPassword: z.boolean(),
 });
 
 export const googleAuthRequestSchema = z.object({
@@ -205,6 +221,19 @@ export const authApi = makeApi([
   },
   {
     method: "post",
+    path: "/api/v1/auth/staff-invitations/validate",
+    alias: "validateStaffInvitation",
+    parameters: [
+      {
+        name: "body",
+        type: "Body",
+        schema: validateStaffInvitationRequestSchema,
+      },
+    ],
+    response: dataResponseSchema(validateStaffInvitationResponseDtoSchema),
+  },
+  {
+    method: "post",
     path: "/api/v1/auth/google-auth",
     alias: "googleAuth",
     parameters: [
@@ -242,6 +271,12 @@ export type ResendVerificationRequest = z.infer<
 >;
 export type AcceptStaffInvitationRequest = z.infer<
   typeof acceptStaffInvitationRequestSchema
+>;
+export type ValidateStaffInvitationRequest = z.infer<
+  typeof validateStaffInvitationRequestSchema
+>;
+export type ValidateStaffInvitationResponseDto = z.infer<
+  typeof validateStaffInvitationResponseDtoSchema
 >;
 export type GoogleAuthRequest = z.infer<typeof googleAuthRequestSchema>;
 export type AuthUserDto = z.infer<typeof authUserDtoSchema>;

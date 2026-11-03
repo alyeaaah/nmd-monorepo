@@ -13,6 +13,7 @@ import type {
   ResendVerificationInput,
   ResetPasswordInput,
   ValidateResetTokenInput,
+  ValidateStaffInvitationInput,
   VerifyEmailInput,
 } from "./auth.schema";
 import { toAuthUser, type AuthSession } from "./auth.models";
@@ -368,6 +369,34 @@ export const authService = {
       throw new AuthError(503, "Verification email could not be sent. Please try again.");
     }
     return response;
+  },
+
+  /**
+   * Read-only pre-check for the invitation page, using the same conditions
+   * acceptStaffInvitation enforces. The email is only returned to whoever
+   * holds the (256-bit, single-use) token, which is the invitee.
+   */
+  async validateStaffInvitation(input: ValidateStaffInvitationInput) {
+    const profile = await prisma.userProfile.findFirst({
+      where: {
+        invitationTokenHash: hashOpaqueToken(input.token),
+        hasStaffProfile: true,
+        invitationConsumedAt: null,
+        invitationExpiresAt: { gt: new Date() },
+        isEnabled: true,
+        removedAt: null,
+        onboardingState: "waiting",
+      },
+      select: { user: { select: { email: true, passwordHash: true } } },
+    });
+    if (!profile?.user) {
+      return { valid: false, email: null, requiresPassword: false };
+    }
+    return {
+      valid: true,
+      email: profile.user.email,
+      requiresPassword: !profile.user.passwordHash,
+    };
   },
 
   async acceptStaffInvitation(
