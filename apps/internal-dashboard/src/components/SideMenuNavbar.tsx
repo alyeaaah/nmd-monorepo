@@ -1,11 +1,12 @@
 import { Button } from "@repo/ui/button";
-import { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { LogoutOutlined } from "@ant-design/icons";
 import { Menu, type MenuProps } from "antd";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuthSession } from "../hooks/useAuth";
 import { useHcpRequestCounter } from "../hooks/hcp-requests";
 import { useHcpMedicalInquiriesAwaitingReply } from "../hooks/hcp-medical-inquiries";
+import { useNewSafetyReportCount } from "../hooks/safety";
 import {
   dashboardRoutes,
   dashboardSidebarSections,
@@ -15,6 +16,38 @@ import {
 import { publicLoginUrl } from "../lib/authRedirect";
 
 type MenuItem = Required<MenuProps>["items"][number];
+
+/** Count bubble; `soft` is the lighter style used on submenu items. */
+function MenuBadge({
+  count,
+  label,
+  soft = false,
+}: {
+  count: number;
+  label: string;
+  soft?: boolean;
+}) {
+  if (count <= 0) return null;
+  return (
+    <span
+      className={`inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 font-sans text-[11px] font-semibold leading-none ${
+        soft ? "bg-brand-100 text-brand-500" : "bg-[#b92b26] text-white"
+      }`}
+      aria-label={`${count} ${label}`}
+    >
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
+
+function labelWithBadge(text: React.ReactNode, badge: React.ReactNode) {
+  return (
+    <span className="flex min-w-0 items-center justify-between gap-2">
+      <span className="min-w-0">{text}</span>
+      {badge}
+    </span>
+  );
+}
 
 const routeByPath = new Map(
   dashboardRoutes.map((route) => [route.path, route]),
@@ -41,6 +74,14 @@ export function SideMenuNavbar({ onNavigate }: SideMenuNavbarProps = {}) {
     canViewOwnMedicalRequests,
   );
   const medicalRequestsAwaitingReply = awaitingReply.data?.meta.total ?? 0;
+  const newSideEffects = useNewSafetyReportCount(
+    "side-effect",
+    can("safety_side_effects.view"),
+  );
+  const newQualityIssues = useNewSafetyReportCount(
+    "quality-issue",
+    can("safety_quality_issues.view"),
+  );
   // Menu count bubbles: path -> [count, screen-reader label].
   const menuBadges: Record<string, [number, string]> = {
     "/hcp-requests": [pendingHcpRequests, "pending HCP access requests"],
@@ -48,8 +89,9 @@ export function SideMenuNavbar({ onNavigate }: SideMenuNavbarProps = {}) {
       medicalRequestsAwaitingReply,
       "medical information requests waiting for your response",
     ],
+    "/safety/side-effects": [newSideEffects, "new side effect reports"],
+    "/safety/quality-issues": [newQualityIssues, "new quality issue reports"],
   };
-  const [expandedKeys, setExpandedKeys] = useState<string[]>([]);
   const activeSidebarPath = sidebarPathForLocation(location.pathname);
   const activeParentKeys = useMemo(
     () =>
@@ -63,7 +105,12 @@ export function SideMenuNavbar({ onNavigate }: SideMenuNavbarProps = {}) {
       ),
     [activeSidebarPath],
   );
-  const openKeys = [...new Set([...expandedKeys, ...activeParentKeys])];
+  // The group holding the current page opens on navigation, but stays
+  // collapsible: the user's toggles are kept in the same state.
+  const [openKeys, setOpenKeys] = useState<string[]>(activeParentKeys);
+  useEffect(() => {
+    setOpenKeys((keys) => [...new Set([...keys, ...activeParentKeys])]);
+  }, [activeParentKeys]);
 
   const visibleItems: MenuProps["items"] = isLoading
     ? []
@@ -83,22 +130,14 @@ export function SideMenuNavbar({ onNavigate }: SideMenuNavbarProps = {}) {
                 {
                   key: route.path,
                   icon: route.icon,
-                  label: (
-                    <span className="flex min-w-0 items-center justify-between gap-2">
-                      <span className="min-w-0">
-                        {node.label ?? route.label}
-                      </span>
-                      {(menuBadges[route.path]?.[0] ?? 0) > 0 ? (
-                        <span
-                          className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-[#b92b26] px-1.5 font-sans text-[11px] font-semibold leading-none text-white"
-                          aria-label={`${menuBadges[route.path]![0]} ${menuBadges[route.path]![1]}`}
-                        >
-                          {menuBadges[route.path]![0] > 99
-                            ? "99+"
-                            : menuBadges[route.path]![0]}
-                        </span>
-                      ) : null}
-                    </span>
+                  label: labelWithBadge(
+                    node.label ?? route.label,
+                    menuBadges[route.path] ? (
+                      <MenuBadge
+                        count={menuBadges[route.path]![0]}
+                        label={menuBadges[route.path]![1]}
+                      />
+                    ) : null,
                   ),
                 },
               ];
@@ -115,17 +154,54 @@ export function SideMenuNavbar({ onNavigate }: SideMenuNavbarProps = {}) {
                   )
                 )
                   return [];
-                return [{ key: route.path, label: child.label ?? route.label }];
+                const badge = menuBadges[route.path];
+                return [
+                  {
+                    key: route.path,
+                    label: labelWithBadge(
+                      child.label ?? route.label,
+                      badge ? (
+                        <MenuBadge count={badge[0]} label={badge[1]} soft />
+                      ) : null,
+                    ),
+                  },
+                ];
               },
             );
 
             if (visibleChildren.length === 0) return [];
 
+            // A group's bubble is the sum of its visible children's counts.
+            const groupCount = visibleChildren.reduce(
+              (sum, item) => sum + (menuBadges[String(item?.key)]?.[0] ?? 0),
+              0,
+            );
+
             return [
               {
                 key: node.key,
                 icon: node.icon,
-                label: node.label,
+                // Plain text keeps antd's title wrapper. With a bubble the
+                // design puts the chevron left of the bubble: the bubble is
+                // pinned to the row's end (8px, lined up with bubbles on
+                // single items) and the chevron sits 8px before it (8px +
+                // 20px bubble + 8px = 36px), with the text kept clear of both.
+                ...(groupCount > 0
+                  ? {
+                      className: [
+                        "[&&>.ant-menu-submenu-title]:![padding-inline-end:54px]",
+                        "[&&>.ant-menu-submenu-title>.ant-menu-submenu-arrow]:![inset-inline-end:36px]",
+                      ].join(" "),
+                      label: (
+                        <>
+                          {node.label}
+                          <span className="absolute right-2 top-1/2 flex -translate-y-1/2">
+                            <MenuBadge count={groupCount} label="new items" />
+                          </span>
+                        </>
+                      ),
+                    }
+                  : { label: node.label }),
                 children: visibleChildren,
               },
             ];
@@ -154,7 +230,7 @@ export function SideMenuNavbar({ onNavigate }: SideMenuNavbarProps = {}) {
         mode="inline"
         selectedKeys={[activeSidebarPath]}
         openKeys={openKeys}
-        onOpenChange={(keys) => setExpandedKeys(keys)}
+        onOpenChange={setOpenKeys}
         items={visibleItems}
         onClick={({ key }) => {
           navigate(String(key));

@@ -73,6 +73,25 @@ export function useSafetyReportList(
   );
 }
 
+/** New (unhandled) reports of one type, for the side menu badge. */
+export function useNewSafetyReportCount(
+  type: SafetyReportListQuery["type"],
+  enabled = true,
+) {
+  const query = SafetyReportsApiHooks.useListSafetyReports(
+    {
+      queries: normalizeSafetyReportListQuery({ type, status: "new", pageSize: 1 }),
+    },
+    {
+      enabled,
+      refetchOnWindowFocus: true,
+      refetchInterval: 60_000,
+      staleTime: 30_000,
+    },
+  );
+  return enabled ? (query.data?.meta.total ?? 0) : 0;
+}
+
 export function normalizeSafetyMedicalListQuery(
   query: Partial<SafetyMedicalListQuery> = {},
 ): SafetyMedicalListQuery {
