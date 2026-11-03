@@ -7,11 +7,6 @@ datasource db {
   provider = "postgresql"
 }
 
-enum dosage_form_enum {
-  tablet
-  syrup
-}
-
 enum publication_status_enum {
   DRAFT
   PUBLISHED
@@ -300,7 +295,7 @@ model Product {
   categoryId        BigInt?                 @map("category_id")
   name              String                  @db.VarChar(255)
   type              product_type_enum       @default(internal)
-  dosageForm        dosage_form_enum?       @map("dosage_form")
+  dosageFormId      String?                 @map("dosage_form_id") @db.Uuid
   isActive          Boolean                 @default(true) @map("is_active")
   publicationStatus publication_status_enum @default(DRAFT) @map("publication_status")
   publishedAt       DateTime?               @map("published_at") @db.Timestamptz(6)
@@ -314,14 +309,33 @@ model Product {
   updatedAt         DateTime                @default(now()) @map("updated_at") @db.Timestamptz(6)
   deletedAt         DateTime?               @map("deleted_at") @db.Timestamptz(6)
   category          ProductCategory?        @relation(fields: [categoryId], references: [id], onDelete: SetNull, map: "fk_products_category")
+  dosageForm        DosageForm?             @relation(fields: [dosageFormId], references: [id], onDelete: SetNull, map: "fk_products_dosage_form")
   images            ProductImage[]
   warnings          ProductWarning[]
 
   @@index([categoryId], map: "idx_products_category")
+  @@index([dosageFormId], map: "idx_products_dosage_form")
   @@index([deletedAt], map: "idx_products_deleted_at")
   @@index([publicationStatus], map: "idx_products_publication_status")
   @@index([type], map: "idx_products_type")
   @@map("products")
+}
+
+/// Admin-managed product dosage forms (Tablet, Syrup, ...). Names are unique
+/// (case-insensitive) among non-deleted rows: partial index
+/// uq_dosage_forms_name_active, created in the migration.
+model DosageForm {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name         String    @db.VarChar(100)
+  iconUrl      String?   @map("icon_url")
+  iconPublicId String?   @map("icon_public_id") @db.VarChar(255)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
+  products     Product[]
+
+  @@index([deletedAt], map: "idx_dosage_forms_deleted_at")
+  @@map("dosage_forms")
 }
 
 model ProductImage {

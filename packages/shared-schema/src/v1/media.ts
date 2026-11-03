@@ -25,6 +25,7 @@ export const uploadMediaResponseSchema =
  */
 export const directUploadKindSchema = z.enum([
   "product-image",
+  "dosage-form-icon",
   "space-thumbnail",
   "medical-attachment",
 ]);

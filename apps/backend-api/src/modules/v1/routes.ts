@@ -8,6 +8,7 @@ import { newsRouter } from "./news/news.router";
 import { journalsRouter } from "./journals/journals.router";
 import { journalCategoriesRouter } from "./journal-categories/journal-categories.router";
 import { productsRouter } from "./products/products.router";
+import { dosageFormsRouter } from "./dosage-forms/dosage-forms.router";
 import { premiumContentsRouter } from "./premium-contents/premium-contents.router";
 import {
   safetyMedicalRouter,
@@ -54,6 +55,9 @@ v1Router.use(
   revalidatePublicOnWrite(PUBLIC_CACHE_TAGS.products),
   productCategoriesRouter,
 );
+// Deleting a form only succeeds when no live product uses it, so the public
+// catalog never shows a stale one; no revalidation needed.
+v1Router.use("/admin/dosage-forms", dosageFormsRouter);
 v1Router.use(
   "/admin/news/categories",
   revalidatePublicOnWrite(PUBLIC_CACHE_TAGS.news),

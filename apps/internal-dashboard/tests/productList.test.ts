@@ -101,8 +101,8 @@ test("publicationColor maps draft/published to tag colors", () => {
 
 test("formatDosageForm renders honest placeholder for missing dosage", () => {
   assert.equal(formatDosageForm(null), "-");
-  assert.equal(formatDosageForm("tablet"), "Tablet");
-  assert.equal(formatDosageForm("syrup"), "Syrup");
+  assert.equal(formatDosageForm({ name: "Tablet" }), "Tablet");
+  assert.equal(formatDosageForm({ name: "Capsule" }), "Capsule");
 });
 
 test("formatCategoryName renders honest placeholder for missing category", () => {

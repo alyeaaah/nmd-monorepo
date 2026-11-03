@@ -59,9 +59,7 @@ const richTextClass =
 const warningIcons = [ExperimentOutlined, ToolOutlined, HeartOutlined, SafetyCertificateOutlined];
 
 function formatDosageForm(value: ProductDto["dosageForm"]) {
-  if (value === "tablet") return "Tablet";
-  if (value === "syrup") return "Syrup";
-  return "Dosage form not specified";
+  return value?.name ?? "Dosage form not specified";
 }
 
 function formatWarningStatus(value: ProductDto["warnings"][number]["status"]) {
@@ -123,7 +121,16 @@ export default async function ProductDetailPage({
                 {product.name}
               </h1>
               <p className="mt-4 flex items-center gap-2 text-[24px] font-semibold text-[#a52825]">
-                <MedicineBoxOutlined /> {dosageForm}
+                {product.dosageForm?.iconUrl ? (
+                  <img
+                    src={product.dosageForm.iconUrl}
+                    alt=""
+                    className="h-7 w-7 object-contain"
+                  />
+                ) : (
+                  <MedicineBoxOutlined aria-hidden="true" />
+                )}
+                {dosageForm}
               </p>
 
               <section className="mt-8 rounded-[14px] bg-[#fff5f5] p-6">

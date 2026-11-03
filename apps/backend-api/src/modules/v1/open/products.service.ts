@@ -5,6 +5,7 @@ import {
   parseCatalogId,
   toProductCategoryDto,
 } from "../product-categories/product-categories.service";
+import { toDosageFormSummaryDto } from "../dosage-forms/dosage-forms.service";
 
 type StoredDosage = {
   id: string;
@@ -14,6 +15,7 @@ type StoredDosage = {
 
 const openProductInclude = {
   category: true,
+  dosageForm: true,
   images: true,
   warnings: true,
 } satisfies Prisma.ProductInclude;
@@ -42,7 +44,10 @@ export function toOpenProductDto(product: OpenProductModel): ProductDto {
     category: product.category ? toProductCategoryDto(product.category) : null,
     name: product.name,
     type: product.type,
-    dosageForm: product.dosageForm,
+    dosageFormId: product.dosageFormId,
+    dosageForm: product.dosageForm
+      ? toDosageFormSummaryDto(product.dosageForm)
+      : null,
     isActive: product.isActive,
     publicationStatus: product.publicationStatus,
     publishedAt: product.publishedAt?.toISOString() ?? null,

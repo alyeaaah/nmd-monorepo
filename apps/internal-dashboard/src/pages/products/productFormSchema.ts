@@ -4,7 +4,6 @@ import {
   PRODUCT_MAX_DOSAGES,
   decodeStoredRichText,
   createProductRequestSchema,
-  dosageFormSchema,
   productCategoryIdParamSchema,
   productTypeSchema,
   publishProductRequestSchema,
@@ -18,26 +17,6 @@ export const MAX_WARNINGS = 6;
 export const MAX_IMAGES = 5;
 export const INITIAL_DOSAGE_CARDS = 2;
 export const INITIAL_WARNING_CARDS = 4;
-
-/**
- * Friendly display labels for the dosage form contract values.
- * The backend contract uses `tablet` / `syrup`; the form exposes them
- * with human-readable labels without leaking machine values.
- */
-export const dosageFormLabels: Record<
-  z.infer<typeof dosageFormSchema>,
-  string
-> = {
-  tablet: "Tablet",
-  syrup: "Syrup",
-};
-
-export const dosageFormOptions = (
-  Object.keys(dosageFormLabels) as Array<z.infer<typeof dosageFormSchema>>
-).map((value) => ({
-  value,
-  label: dosageFormLabels[value],
-}));
 
 export const productTypeLabels: Record<
   z.infer<typeof productTypeSchema>,
@@ -170,7 +149,7 @@ export const productFormSchema = z.object({
     .nullable()
     .optional()
     .transform((value) => value ?? null),
-  dosageForm: dosageFormSchema.nullable().optional(),
+  dosageFormId: z.string().uuid().nullable().optional(),
   isActive: z.boolean(),
   indication: z
     .preprocess(nullishRichText, z.string().trim().nullable().optional())
@@ -210,10 +189,9 @@ export const productPublishFormSchema = productFormSchema.extend({
   categoryId: productCategoryIdParamSchema
     .refine((value) => Boolean(value), "Category is required to publish.")
     .transform((value) => value ?? null),
-  dosageForm: dosageFormSchema.refine(
-    (value) => Boolean(value),
-    "Dosage Form is required to publish.",
-  ),
+  dosageFormId: z
+    .string({ invalid_type_error: "Dosage Form is required to publish." })
+    .uuid("Dosage Form is required to publish."),
   indication: z.preprocess(
     nullishRichText,
     z
@@ -323,7 +301,7 @@ export const defaultProductFormValues: ProductFormValues = {
   name: "",
   type: "internal",
   categoryId: null,
-  dosageForm: null,
+  dosageFormId: null,
   isActive: true,
   indication: null,
   composition: null,
@@ -374,7 +352,7 @@ export function valuesFromProduct(product?: ProductDto): ProductFormValues {
     name: product.name,
     type: product.type,
     categoryId: product.categoryId ?? null,
-    dosageForm: product.dosageForm ?? null,
+    dosageFormId: product.dosageFormId ?? null,
     isActive: product.isActive,
     indication: richTextFromStored(product.indication, "paragraphs"),
     composition: richTextFromStored(product.composition, "bullets"),
@@ -396,7 +374,7 @@ export function toCreateProductRequest(
     name: normalized.name,
     type: normalized.type,
     categoryId: normalized.categoryId ?? undefined,
-    dosageForm: normalized.dosageForm ?? undefined,
+    dosageFormId: normalized.dosageFormId ?? undefined,
     isActive: normalized.isActive,
     publicationStatus,
     indication: encodeRichText(normalized.indication) ?? undefined,
@@ -432,7 +410,7 @@ export function toUpdateProductRequest(
     name: normalized.name,
     type: normalized.type,
     categoryId: normalized.categoryId ?? undefined,
-    dosageForm: normalized.dosageForm ?? undefined,
+    dosageFormId: normalized.dosageFormId ?? undefined,
     isActive: normalized.isActive,
     indication: encodeRichText(normalized.indication) ?? undefined,
     composition: encodeRichText(normalized.composition) ?? undefined,
@@ -475,7 +453,7 @@ export function toPublishProductRequest(
     name: normalized.name,
     type: normalized.type,
     categoryId: normalized.categoryId ?? undefined,
-    dosageForm: normalized.dosageForm,
+    dosageFormId: normalized.dosageFormId,
     isActive: normalized.isActive,
     indication: encodeRichText(normalized.indication),
     composition: encodeRichText(normalized.composition),

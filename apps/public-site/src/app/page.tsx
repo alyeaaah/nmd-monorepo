@@ -1,6 +1,7 @@
 import { HomeHero } from "./home-hero";
 import type { ProductListItemDto } from "@repo/shared-schema";
 import { getPublicNewsPage, getPublicProductsPage } from "@/lib/publicApi";
+import { dosageFormCardProps } from "@/utils/product";
 import type { NewsCardProps } from "@repo/ui";
 
 function productSlug(product: Pick<ProductListItemDto, "name">) {
@@ -20,7 +21,7 @@ async function getHomepageProducts() {
     return products.data.map((product) => ({
       name: product.name,
       category: product.category?.name ?? "Product",
-      form: product.dosageForm ?? "Product",
+      ...dosageFormCardProps(product.dosageForm),
       href: productHref(product),
       imageUrl: product.primaryImageUrl ?? undefined,
     }));

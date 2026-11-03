@@ -82,9 +82,8 @@ export function productTypeColor(type: ProductType) {
   return type === "external" ? "geekblue" : "default";
 }
 
-export function formatDosageForm(dosageForm: "tablet" | "syrup" | null) {
-  if (!dosageForm) return "-";
-  return dosageForm === "tablet" ? "Tablet" : "Syrup";
+export function formatDosageForm(dosageForm: { name: string } | null) {
+  return dosageForm?.name ?? "-";
 }
 
 export function formatCategoryName(

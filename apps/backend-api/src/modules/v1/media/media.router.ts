@@ -203,6 +203,10 @@ const directUploadPermissions: Record<
   ReturnType<typeof requireAnyPermissions>
 > = {
   "product-image": requirePermissions("products.update"),
+  "dosage-form-icon": requireAnyPermissions(
+    "products.create",
+    "products.update",
+  ),
   "space-thumbnail": requireAnyPermissions(
     "space_management.create",
     "space_management.update",

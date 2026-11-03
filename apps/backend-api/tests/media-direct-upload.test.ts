@@ -99,3 +99,66 @@ test("direct upload signs a fixed public id and re-validates the stored bytes", 
     }
   });
 });
+
+test("dosage form icons must be at most 128x128", async (t) => {
+  t.afterEach(() => mock.restoreAll());
+
+  const finalizeWith = async (width: number | undefined, height: number | undefined) => {
+    const destroy = mock.method(storageAdapter, "destroy", async () => undefined);
+    mock.method(storageAdapter, "findResource", async (publicId: string) => ({
+      publicId,
+      secureUrl: `https://res.cloudinary.com/c/${publicId}`,
+      format: "png",
+      bytes: 8,
+      width,
+      height,
+    }));
+    mock.method(storageAdapter, "readHead", async () => PNG);
+    const upload = mediaService.createDirectUpload({
+      kind: "dosage-form-icon",
+      fileName: "tablet.png",
+      byteSize: 8,
+    });
+    const result = mediaService.finalizeDirectUpload({
+      kind: "dosage-form-icon",
+      publicId: upload.publicId,
+      uploadToken: upload.uploadToken,
+    });
+    return { destroy, result };
+  };
+
+  await t.test("accepts 128x128 and smaller", async () => {
+    const { destroy, result } = await finalizeWith(128, 64);
+    assert.equal((await result).format, "png");
+    assert.equal(destroy.mock.callCount(), 0);
+  });
+
+  await t.test("rejects and deletes a larger or unmeasured icon", async () => {
+    for (const [width, height] of [[129, 64], [64, 512], [undefined, undefined]] as const) {
+      const { destroy, result } = await finalizeWith(width, height);
+      await expectStatus(result, 400);
+      assert.equal(destroy.mock.callCount(), 1);
+      mock.restoreAll();
+    }
+  });
+
+  await t.test("product images keep no dimension limit", async () => {
+    mock.method(storageAdapter, "destroy", async () => undefined);
+    mock.method(storageAdapter, "findResource", async (publicId: string) => ({
+      publicId,
+      secureUrl: `https://res.cloudinary.com/c/${publicId}`,
+      format: "png",
+      bytes: 8,
+      width: 4000,
+      height: 3000,
+    }));
+    mock.method(storageAdapter, "readHead", async () => PNG);
+    const upload = mediaService.createDirectUpload({ kind: "product-image", fileName: "a.png", byteSize: 8 });
+    const asset = await mediaService.finalizeDirectUpload({
+      kind: "product-image",
+      publicId: upload.publicId,
+      uploadToken: upload.uploadToken,
+    });
+    assert.equal(asset.format, "png");
+  });
+});

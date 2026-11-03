@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import path from "node:path";
 import { env } from "../../../config/env";
+import { DOSAGE_FORM_ICON_MAX_DIMENSION } from "@repo/shared-schema";
 import type {
   CreateDirectUploadRequest,
   DirectUploadDto,
@@ -326,9 +327,33 @@ export const mediaService = {
       );
     }
 
+    if (claims.kind === "dosage-form-icon") {
+      await assertIconDimensions(asset, claims.resourceType);
+    }
+
     return { ...asset, format };
   },
 };
+
+/** Dosage form icons are small glyphs: refuse anything above 128x128. */
+async function assertIconDimensions(
+  asset: UploadResult,
+  resourceType: StorageResourceType,
+) {
+  const max = DOSAGE_FORM_ICON_MAX_DIMENSION;
+  if (
+    asset.width === undefined ||
+    asset.height === undefined ||
+    asset.width > max ||
+    asset.height > max
+  ) {
+    await storageAdapter.destroy(asset.publicId, resourceType);
+    throw new MediaServiceError(
+      400,
+      `Icon must be at most ${max}x${max} pixels`,
+    );
+  }
+}
 
 const DIRECT_UPLOAD_TTL_MS = 15 * 60 * 1000;
 const IMAGE_EXTENSIONS: Record<string, string> = { ".png": "png", ".jpg": "jpg", ".jpeg": "jpg" };

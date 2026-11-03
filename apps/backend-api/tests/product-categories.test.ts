@@ -194,7 +194,16 @@ test("Prisma catalog DTO mappers serialize bigint identifiers as strings", () =>
     category,
     name: "Pain Relief",
     type: "internal",
-    dosageForm: "tablet",
+    dosageFormId: "22222222-2222-4222-8222-222222222222",
+    dosageForm: {
+      id: "22222222-2222-4222-8222-222222222222",
+      name: "Tablet",
+      iconUrl: null,
+      iconPublicId: null,
+      createdAt: new Date("2026-11-03T00:00:00.000Z"),
+      updatedAt: new Date("2026-11-03T00:00:00.000Z"),
+      deletedAt: null,
+    },
     isActive: true,
     publicationStatus: "DRAFT",
     publishedAt: null,
@@ -242,4 +251,51 @@ test("Prisma catalog DTO mappers serialize bigint identifiers as strings", () =>
   assert.equal(productDto.warnings[0].id, "9007199254740997");
   assert.doesNotThrow(() => productDtoSchema.parse(productDto));
   assert.doesNotThrow(() => JSON.stringify(productDto));
+});
+
+test("public categories only include categories with a visible product", async (t) => {
+  const { prisma } = await import("../src/config/prisma");
+  const { productCategoriesService } = await import(
+    "../src/modules/v1/product-categories/product-categories.service"
+  );
+  const wheres: unknown[] = [];
+  const originalFindMany = prisma.productCategory.findMany;
+  const originalCount = prisma.productCategory.count;
+  t.after(() => {
+    prisma.productCategory.findMany = originalFindMany;
+    prisma.productCategory.count = originalCount;
+  });
+  prisma.productCategory.findMany = (async (args: { where: unknown }) => {
+    wheres.push(args.where);
+    return [];
+  }) as never;
+  prisma.productCategory.count = (async () => 0) as never;
+
+  const visible = {
+    isActive: true,
+    publicationStatus: "PUBLISHED",
+    deletedAt: null,
+  };
+
+  await productCategoriesService.findPublicPage({ page: 1, pageSize: 100 });
+  assert.deepEqual(wheres.at(-1), {
+    deletedAt: null,
+    status: true,
+    products: { some: visible },
+  });
+
+  await productCategoriesService.findPublicPage({
+    page: 1,
+    pageSize: 100,
+    type: ["external"],
+  });
+  assert.deepEqual(wheres.at(-1), {
+    deletedAt: null,
+    status: true,
+    products: { some: { ...visible, type: { in: ["external"] } } },
+  });
+
+  // The admin list still returns empty categories when no type is given.
+  await productCategoriesService.findPage({ page: 1, pageSize: 20 });
+  assert.equal("products" in (wheres.at(-1) as object), false);
 });

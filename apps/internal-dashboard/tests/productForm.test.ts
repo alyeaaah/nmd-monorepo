@@ -4,7 +4,6 @@ import type { ProductDto } from "@repo/shared-schema/v1";
 import {
   assessPublishReadiness,
   defaultProductFormValues,
-  dosageFormLabels,
   emptyDosageCard,
   emptyImageCard,
   emptyWarningCard,
@@ -37,7 +36,8 @@ const product: ProductDto = {
   },
   name: "Paracetamol 500mg",
   type: "internal",
-  dosageForm: "tablet",
+  dosageFormId: "20000000-0000-4000-8000-000000000001",
+  dosageForm: { id: "20000000-0000-4000-8000-000000000001", name: "Tablet", iconUrl: null },
   isActive: true,
   publicationStatus: "DRAFT",
   publishedAt: null,
@@ -107,7 +107,7 @@ test("product form validation trims name and normalizes empty detail fields to n
     ...defaultProductFormValues,
     name: "  Paracetamol  ",
     categoryId: "42",
-    dosageForm: "tablet",
+    dosageFormId: "20000000-0000-4000-8000-000000000001",
     indication: "",
     composition: " ",
     package: "",
@@ -117,7 +117,7 @@ test("product form validation trims name and normalizes empty detail fields to n
 
   assert.equal(parsed.name, "Paracetamol");
   assert.equal(parsed.categoryId, "42");
-  assert.equal(parsed.dosageForm, "tablet");
+  assert.equal(parsed.dosageFormId, "20000000-0000-4000-8000-000000000001");
   assert.equal(parsed.indication, null);
   assert.equal(parsed.composition, null);
   assert.equal(parsed.package, null);
@@ -125,16 +125,11 @@ test("product form validation trims name and normalizes empty detail fields to n
   assert.equal(parsed.atcClassification, null);
 });
 
-test("dosage form labels expose friendly names for contract values", () => {
-  assert.equal(dosageFormLabels.tablet, "Tablet");
-  assert.equal(dosageFormLabels.syrup, "Syrup");
-});
-
 test("valuesFromProduct hydrates existing data faithfully", () => {
   const values = valuesFromProduct(product);
   assert.equal(values.name, "Paracetamol 500mg");
   assert.equal(values.categoryId, "42");
-  assert.equal(values.dosageForm, "tablet");
+  assert.equal(values.dosageFormId, "20000000-0000-4000-8000-000000000001");
   assert.equal(values.isActive, true);
   // Plain text saved before indication became rich text loads as a paragraph.
   assert.equal(values.indication, "<p>Fever and mild pain relief.</p>");
@@ -147,6 +142,7 @@ test("valuesFromProduct defaults missing category/dosage/detail fields", () => {
     ...product,
     categoryId: null,
     category: null,
+    dosageFormId: null,
     dosageForm: null,
     indication: null,
     composition: null,
@@ -156,7 +152,7 @@ test("valuesFromProduct defaults missing category/dosage/detail fields", () => {
   });
 
   assert.equal(values.categoryId, null);
-  assert.equal(values.dosageForm, null);
+  assert.equal(values.dosageFormId, null);
   assert.equal(values.indication, null);
   assert.equal(values.atcClassification, null);
 });
@@ -184,7 +180,7 @@ test("create payload maps form values to the DTO contract", () => {
 
   assert.equal(payload.name, "Paracetamol 500mg");
   assert.equal(payload.categoryId, "42");
-  assert.equal(payload.dosageForm, "tablet");
+  assert.equal(payload.dosageFormId, "20000000-0000-4000-8000-000000000001");
   assert.equal(payload.indication, undefined);
   assert.equal(payload.flavour, undefined);
 });
@@ -214,7 +210,7 @@ test("publish payload requires a primary image and complete details", () => {
   });
 
   assert.equal(payload.name, "Paracetamol 500mg");
-  assert.equal(payload.dosageForm, "tablet");
+  assert.equal(payload.dosageFormId, "20000000-0000-4000-8000-000000000001");
   // Rich text is sent URL-encoded, like news and premium content.
   assert.equal(
     decodeURIComponent(payload.indication),
@@ -230,9 +226,14 @@ test("publish payload throws when a required publish field is missing", () => {
   const incomplete = {
     ...valuesFromProduct(product),
     categoryId: null,
-    dosageForm: null,
+    dosageFormId: null,
   };
   assert.throws(() => toPublishProductRequest(incomplete));
+  assert.ok(
+    assessPublishReadiness(incomplete).missing.some((issue) =>
+      issue.startsWith("dosageFormId: Dosage Form is required"),
+    ),
+  );
 });
 
 test("assessPublishReadiness reports ready for a complete product", () => {

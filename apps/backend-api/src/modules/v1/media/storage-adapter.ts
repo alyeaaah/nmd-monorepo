@@ -8,6 +8,9 @@ export type UploadResult = {
   secureUrl: string;
   format: string;
   bytes: number;
+  /** Pixel dimensions, when the storage reports them (images). */
+  width?: number;
+  height?: number;
 };
 
 export type StorageResourceType = "image" | "raw";
@@ -119,6 +122,8 @@ export const storageAdapter = {
         secureUrl: resource.secure_url,
         format: resource.format ?? "",
         bytes: resource.bytes,
+        width: typeof resource.width === "number" ? resource.width : undefined,
+        height: typeof resource.height === "number" ? resource.height : undefined,
       };
     } catch (error) {
       const status = (error as { error?: { http_code?: number } })?.error?.http_code;

@@ -1,4 +1,4 @@
-import { ArrowRightOutlined } from "@ant-design/icons";
+import { ArrowRightOutlined, MedicineBoxOutlined } from "@ant-design/icons";
 import { PlaceholderImage } from "./PlaceholderImage";
 import { imageResizerDimension } from "../utils/image";
 
@@ -8,6 +8,8 @@ export type ProductCardProps = {
   name: string;
   category: string;
   form: string;
+  /** Dosage form icon; a generic medicine icon is shown when absent. */
+  formIconUrl?: string | null;
   href?: string;
   imageUrl?: string;
   color?: ProductCardColor;
@@ -26,7 +28,7 @@ const colorClasses: Record<ProductCardColor, { card: string; name: string; butto
   },
 };
 
-export function ProductCard({ name, category, form, href = "#contact", imageUrl, color = "red" }: ProductCardProps) {
+export function ProductCard({ name, category, form, formIconUrl, href = "#contact", imageUrl, color = "red" }: ProductCardProps) {
   const colors = colorClasses[color];
 
   return (
@@ -35,7 +37,12 @@ export function ProductCard({ name, category, form, href = "#contact", imageUrl,
       <div className="p-4 bg-white/70 rounded px-4 py-3">
         <p className={`text-heading-6 font-[raleway] font-[700] ${colors.name} tracking-[0.15px]`}>{name}</p>
         <p className="mt-1 text-body-md text-gray-captionGray">{category}</p>
-        <p className="mt-1 text-body-md text-brand-600 font-semibold">
+        <p className="mt-1 flex items-center gap-2 text-body-md text-brand-600 font-semibold">
+          {formIconUrl ? (
+            <img src={formIconUrl} alt="" className="h-5 w-5 shrink-0 object-contain" />
+          ) : (
+            <MedicineBoxOutlined aria-hidden="true" className="shrink-0" />
+          )}
           {form}
         </p>
         <a

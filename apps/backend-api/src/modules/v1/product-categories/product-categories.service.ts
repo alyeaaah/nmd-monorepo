@@ -84,17 +84,23 @@ export function toProductCategoryOptionDto(
 function categoryWhere(
   query: ProductCategoryListQuery,
   productScope: Prisma.ProductWhereInput = {},
+  options: { requireProducts?: boolean } = {},
 ) {
+  const requireProducts = options.requireProducts || Boolean(query.type);
   return {
     deletedAt: null,
     ...(query.q
       ? { name: { contains: query.q, mode: Prisma.QueryMode.insensitive } }
       : {}),
     ...(query.status !== undefined ? { status: query.status } : {}),
-    ...(query.type
+    ...(requireProducts
       ? {
           products: {
-            some: { ...productScope, deletedAt: null, type: { in: query.type } },
+            some: {
+              ...productScope,
+              deletedAt: null,
+              ...(query.type ? { type: { in: query.type } } : {}),
+            },
           },
         }
       : {}),
@@ -142,11 +148,14 @@ export const productCategoriesService = {
       ...query,
       status: true,
     };
-    // A type filter only counts products the public site can actually show.
-    const where = categoryWhere(normalizedQuery, {
-      isActive: true,
-      publicationStatus: "PUBLISHED",
-    });
+    // Only categories with at least one product the public site can show
+    // (published, active, of the requested type when given), so no filter
+    // chip leads to an empty list.
+    const where = categoryWhere(
+      normalizedQuery,
+      { isActive: true, publicationStatus: "PUBLISHED" },
+      { requireProducts: true },
+    );
     const [categories, total] = await Promise.all([
       prisma.productCategory.findMany({
         where,

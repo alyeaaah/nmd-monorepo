@@ -16,7 +16,7 @@ import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { getPublicProductCategories, getPublicProductsPage } from "@/lib/publicApi";
 import { IMAGES } from "@/utils/constants";
-import { dosageFormLabel, productHref } from "@/utils/product";
+import { dosageFormCardProps, productHref } from "@/utils/product";
 
 export const metadata: Metadata = {
   title: "Products | Dexa Nigeria",
@@ -67,7 +67,8 @@ export default async function ProductsPage({
   const page = normalizedPage(searchParams?.page);
   const [productsResponse, categoriesResponse] = await Promise.all([
     getPublicProductsPage({ page, pageSize: PAGE_SIZE, q, categoryId }),
-    getPublicProductCategories(),
+    // Same type the product list defaults to, so every chip has products.
+    getPublicProductCategories({ type: "internal" }),
   ]);
   const totalPages = Math.max(
     1,
@@ -177,7 +178,7 @@ export default async function ProductsPage({
                 {productsResponse.data.map((product) => (
                   <ProductCard
                     category={product.category?.name ?? "Product"}
-                    form={dosageFormLabel(product.dosageForm)}
+                    {...dosageFormCardProps(product.dosageForm)}
                     href={productHref(product)}
                     imageUrl={product.primaryImageUrl ?? undefined}
                     key={product.id}

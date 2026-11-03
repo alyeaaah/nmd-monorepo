@@ -8,7 +8,7 @@ import type {
   ProductListItemDto,
 } from "@repo/shared-schema/v1";
 import { ProductCard } from "@repo/ui/product-card";
-import { dosageFormLabel, productHref } from "@/utils/product";
+import { dosageFormCardProps, productHref } from "@/utils/product";
 
 export type ExternalProductsProps = {
   products: ProductListItemDto[];
@@ -63,7 +63,7 @@ export function ExternalProducts({ products, categories }: ExternalProductsProps
             <ProductCard
               category={product.category?.name ?? "Product"}
               color="blue"
-              form={dosageFormLabel(product.dosageForm)}
+              {...dosageFormCardProps(product.dosageForm)}
               href={productHref(product)}
               imageUrl={product.primaryImageUrl ?? undefined}
               key={product.id}

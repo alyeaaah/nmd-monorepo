@@ -30,6 +30,7 @@ import type {
 } from "@repo/shared-schema/v1";
 import { PRODUCT_ATC_CLASSIFICATION_MAX_LENGTH } from "@repo/shared-schema";
 import { RichTextEditor } from "../../components/RichTextEditor";
+import { DosageFormSelect } from "./DosageFormSelect";
 import { FileUploadDropzone } from "../../components/upload/FileUploadDropzone";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
 import {
@@ -41,7 +42,6 @@ import {
 import { useProductCategoryOptions } from "../../hooks/products";
 import {
   defaultProductFormValues,
-  dosageFormOptions,
   productTypeOptions,
   emptyDosageCard,
   emptyImageCard,
@@ -565,7 +565,7 @@ export function ProductForm({
             />
             <Controller
               control={control}
-              name="dosageForm"
+              name="dosageFormId"
               render={({ field, fieldState }) => (
                 <Form.Item
                   label="Dosage Form"
@@ -573,12 +573,15 @@ export function ProductForm({
                   validateStatus={fieldState.error ? "error" : undefined}
                   help={fieldState.error?.message}
                 >
-                  <Select
-                    value={field.value ?? undefined}
-                    placeholder="Select dosage form"
+                  <DosageFormSelect
+                    value={field.value ?? null}
                     disabled={formDisabled}
-                    options={dosageFormOptions}
-                    onChange={field.onChange}
+                    onChange={(id) =>
+                      form.setValue("dosageFormId", id, {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      })
+                    }
                   />
                 </Form.Item>
               )}
@@ -1073,7 +1076,7 @@ function applyServerValidationErrors(
       firstPath === "name" ||
       firstPath === "type" ||
       firstPath === "categoryId" ||
-      firstPath === "dosageForm" ||
+      firstPath === "dosageFormId" ||
       firstPath === "isActive" ||
       firstPath === "indication" ||
       firstPath === "composition" ||

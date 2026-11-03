@@ -4,6 +4,7 @@ import type {
   DirectUploadKind,
   MediaAssetDto,
 } from "@repo/shared-schema/v1";
+import { DOSAGE_FORM_ICON_MAX_DIMENSION } from "@repo/shared-schema";
 import { createAuthenticatedZodiosClient } from "../../lib/apiClient";
 import { MediaApiEndpoints } from "./endpoints";
 import {
@@ -71,6 +72,58 @@ export async function uploadProductImage(
   const validationError = validateImageFile(file);
   if (validationError) throw new UploadImageFailure(validationError);
   return directUpload("product-image", file, onProgress);
+}
+
+/** Reads an image's pixel size in the browser before it is uploaded. */
+export function readImageDimensions(
+  file: File,
+): Promise<{ width: number; height: number }> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve({ width: image.naturalWidth, height: image.naturalHeight });
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("The file is not a readable image."));
+    };
+    image.src = url;
+  });
+}
+
+/**
+ * Dosage form icons: PNG/JPEG up to DOSAGE_FORM_ICON_MAX_DIMENSION px on each
+ * side. Checked here for fast feedback; the API re-checks after upload.
+ */
+export async function validateDosageFormIcon(
+  file: File,
+): Promise<UploadImageError | null> {
+  const typeOrSize = validateImageFile(file);
+  if (typeOrSize) return typeOrSize;
+  const max = DOSAGE_FORM_ICON_MAX_DIMENSION;
+  try {
+    const { width, height } = await readImageDimensions(file);
+    if (width > max || height > max) {
+      return {
+        kind: "invalid-type",
+        message: `Icon must be at most ${max}x${max} px (this one is ${width}x${height}).`,
+      };
+    }
+  } catch {
+    return { kind: "invalid-type", message: "The file is not a readable image." };
+  }
+  return null;
+}
+
+export async function uploadDosageFormIcon(
+  file: File,
+  onProgress?: (percent: number) => void,
+): Promise<{ data: MediaAssetDto }> {
+  const validationError = await validateDosageFormIcon(file);
+  if (validationError) throw new UploadImageFailure(validationError);
+  return directUpload("dosage-form-icon", file, onProgress);
 }
 
 export async function uploadSpaceThumbnail(

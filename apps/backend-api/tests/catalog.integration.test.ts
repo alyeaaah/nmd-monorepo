@@ -23,6 +23,7 @@ test(
     const suffix = randomUUID().slice(0, 8);
     const cleanupCategoryIds: bigint[] = [];
     const cleanupProductIds: bigint[] = [];
+    const cleanupDosageFormIds: string[] = [];
 
     try {
       await t.test(
@@ -40,12 +41,17 @@ test(
           assert.equal(typeof category.id, "bigint");
           assert.equal(category.deletedAt, null);
 
+          const dosageForm = await prisma.dosageForm.create({
+            data: { name: `parity_form_${suffix}` },
+          });
+          cleanupDosageFormIds.push(dosageForm.id);
+
           // Create a product with enum columns + JSONB dosages + child relations.
           const product = await prisma.product.create({
             data: {
               categoryId: category.id,
               name: `parity_product_${suffix}`,
-              dosageForm: "tablet",
+              dosageFormId: dosageForm.id,
               publicationStatus: "DRAFT",
               dosages: [
                 { id: randomUUID(), label_title: "Adult", description: null },
@@ -70,7 +76,7 @@ test(
           });
           cleanupProductIds.push(product.id);
           assert.equal(typeof product.id, "bigint");
-          assert.equal(product.dosageForm, "tablet");
+          assert.equal(product.dosageFormId, dosageForm.id);
           assert.equal(product.publicationStatus, "DRAFT");
           assert.equal(Array.isArray(product.dosages), true);
           assert.equal((product.dosages as Array<Record<string, unknown>>)[0].label_title, "Adult");
@@ -121,10 +127,13 @@ test(
       await t.test(
         "database rejects invalid enums, JSONB shape and foreign keys",
         async () => {
-          // Invalid enum value (dosage_form_enum only allows tablet|syrup).
+          // Unknown dosage form (fk_products_dosage_form).
           await assert.rejects(() =>
             prisma.product.create({
-              data: { name: "bad_dosage_form", dosageForm: "capsule" as never },
+              data: {
+                name: "bad_dosage_form",
+                dosageFormId: "00000000-0000-4000-8000-000000000000",
+              },
             }),
           );
 
@@ -252,6 +261,9 @@ test(
       });
       await prisma.productCategory.deleteMany({
         where: { id: { in: cleanupCategoryIds } },
+      });
+      await prisma.dosageForm.deleteMany({
+        where: { id: { in: cleanupDosageFormIds } },
       });
       await prisma.$disconnect();
     }

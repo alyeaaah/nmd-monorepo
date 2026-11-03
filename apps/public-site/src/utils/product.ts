@@ -5,7 +5,13 @@ export function productHref(product: Pick<ProductListItemDto, "id">) {
 }
 
 export function dosageFormLabel(value: ProductListItemDto["dosageForm"]) {
-  if (value === "tablet") return "Tablet";
-  if (value === "syrup") return "Syrup";
-  return "Product";
+  return value?.name ?? "Product";
+}
+
+/** Dosage form text and icon for a ProductCard. */
+export function dosageFormCardProps(value: ProductListItemDto["dosageForm"]) {
+  return {
+    form: dosageFormLabel(value),
+    formIconUrl: value?.iconUrl ?? null,
+  };
 }

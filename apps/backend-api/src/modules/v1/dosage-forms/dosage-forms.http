@@ -1,0 +1,22 @@
+@baseUrl = http://localhost:4000
+@authToken =
+@dosageFormId =
+
+### List dosage forms (all, A-Z, no pagination)
+GET {{baseUrl}}/api/v1/admin/dosage-forms
+Authorization: Bearer {{authToken}}
+
+### Create dosage form (upload the icon first: direct upload kind "dosage-form-icon", max 128x128)
+POST {{baseUrl}}/api/v1/admin/dosage-forms
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "name": "Capsule",
+  "iconUrl": "https://res.cloudinary.com/demo/image/upload/dexa/capsule.png",
+  "iconPublicId": "dexa/capsule"
+}
+
+### Delete dosage form (409 while a live product uses it)
+DELETE {{baseUrl}}/api/v1/admin/dosage-forms/{{dosageFormId}}
+Authorization: Bearer {{authToken}}

@@ -17,7 +17,9 @@ export const productCategoryListQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
   q: z.string().trim().min(1).max(128).optional(),
-  // Only categories that contain products of these types; all when omitted.
+  // Only categories that contain products of these types. The public list
+  // always requires at least one visible product; the admin list returns all
+  // categories when omitted.
   type: productTypeFilterSchema,
   status: z
     .preprocess((value) => {

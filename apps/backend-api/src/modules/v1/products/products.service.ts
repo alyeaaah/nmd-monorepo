@@ -18,6 +18,7 @@ import {
   toProductCategoryDto,
   toProductCategoryOptionDto,
 } from "../product-categories/product-categories.service";
+import { toDosageFormSummaryDto } from "../dosage-forms/dosage-forms.service";
 
 type ProductDosage = {
   id: string;
@@ -27,6 +28,7 @@ type ProductDosage = {
 
 const productInclude = {
   category: true,
+  dosageForm: true,
   images: true,
   warnings: true,
 } satisfies Prisma.ProductInclude;
@@ -42,7 +44,8 @@ const productListSelect = {
   categoryId: true,
   name: true,
   type: true,
-  dosageForm: true,
+  dosageFormId: true,
+  dosageForm: { select: { id: true, name: true, iconUrl: true } },
   publicationStatus: true,
   isActive: true,
   createdAt: true,
@@ -152,6 +155,19 @@ async function assertCategoryAssignable(
   return category;
 }
 
+/** A product may only point at a live (not deleted) dosage form. */
+async function assertDosageFormAssignable(
+  tx: Prisma.TransactionClient,
+  dosageFormIdValue: string | null | undefined,
+) {
+  if (!dosageFormIdValue) return;
+  const dosageForm = await tx.dosageForm.findFirst({
+    where: { id: dosageFormIdValue, deletedAt: null },
+    select: { id: true },
+  });
+  if (!dosageForm) throw new ProductServiceError(400, "Dosage form not found");
+}
+
 function expectedDate(expectedUpdatedAt?: string) {
   if (!expectedUpdatedAt) return null;
   const date = new Date(expectedUpdatedAt);
@@ -178,7 +194,10 @@ export function toProductDto(product: ProductModel): ProductDto {
     category: product.category ? toProductCategoryDto(product.category) : null,
     name: product.name,
     type: product.type,
-    dosageForm: product.dosageForm ?? null,
+    dosageFormId: product.dosageFormId ?? null,
+    dosageForm: product.dosageForm
+      ? toDosageFormSummaryDto(product.dosageForm)
+      : null,
     isActive: product.isActive,
     publicationStatus: product.publicationStatus,
     publishedAt: product.publishedAt?.toISOString() ?? null,
@@ -237,7 +256,10 @@ export function toProductListItemDto(
       : null,
     name: product.name,
     type: product.type,
-    dosageForm: product.dosageForm ?? null,
+    dosageFormId: product.dosageFormId ?? null,
+    dosageForm: product.dosageForm
+      ? toDosageFormSummaryDto(product.dosageForm)
+      : null,
     publicationStatus: product.publicationStatus,
     isActive: product.isActive,
     primaryImageUrl: primaryImageUrl(product),
@@ -279,8 +301,8 @@ function productData(input: UpdateProductRequest | CreateProductRequest) {
       : {}),
     ...(input.name !== undefined ? { name: input.name } : {}),
     ...(input.type !== undefined ? { type: input.type } : {}),
-    ...(input.dosageForm !== undefined
-      ? { dosageForm: input.dosageForm }
+    ...(input.dosageFormId !== undefined
+      ? { dosageFormId: input.dosageFormId }
       : {}),
     ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
     ...(input.publicationStatus !== undefined
@@ -423,6 +445,7 @@ export const productsService = {
     return runInTransaction(
       async (tx) => {
         await assertCategoryAssignable(tx, input.categoryId);
+        await assertDosageFormAssignable(tx, input.dosageFormId);
 
         const publicationStatus = input.publicationStatus ?? "DRAFT";
         const savedProduct = await tx.product.create({
@@ -430,7 +453,7 @@ export const productsService = {
             categoryId: categoryId(input.categoryId),
             name: input.name,
             type: input.type ?? "internal",
-            dosageForm: input.dosageForm ?? null,
+            dosageFormId: input.dosageFormId ?? null,
             isActive: input.isActive ?? true,
             publicationStatus,
             publishedAt: publicationStatus === "PUBLISHED" ? new Date() : null,
@@ -462,6 +485,7 @@ export const productsService = {
     return runInTransaction(
       async (tx) => {
         await assertCategoryAssignable(tx, input.categoryId);
+        await assertDosageFormAssignable(tx, input.dosageFormId);
         await atomicProductUpdate(tx, product, input, productData(input));
         await replaceChildCollections(tx, product.id, input);
         return reloadProduct(product.id, tx);
@@ -477,6 +501,7 @@ export const productsService = {
     return runInTransaction(
       async (tx) => {
         await assertCategoryAssignable(tx, input.categoryId);
+        await assertDosageFormAssignable(tx, input.dosageFormId);
         await atomicProductUpdate(tx, product, input, {
           ...productData(input),
           publicationStatus: "PUBLISHED",

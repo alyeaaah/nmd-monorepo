@@ -2,6 +2,8 @@
 @authToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6ImRlbW9AZXhhbXBsZS5jb20iLCJuYW1lIjoiRGVtbyBVc2VyIiwiaWF0IjoxNzkwMjAyMTIyLCJleHAiOjE3OTA4MDY5MjIsInN1YiI6IjBiMWZmOGU0LTAzMWMtNGI4Ny05ZmIyLWViMWU2MjhhZjAwYyJ9.CQlFyjEB6MXTqdQlTRb08nKVHoCDXkxSCiGvT2pK-A4
 @productId =
 @categoryId =
+# From GET /api/v1/admin/dosage-forms
+@dosageFormId =
 
 ### List products
 GET {{baseUrl}}/api/v1/admin/products?page=1&pageSize=20
@@ -27,7 +29,7 @@ Content-Type: application/json
 {
   "categoryId": "{{categoryId}}",
   "name": "Boska",
-  "dosageForm": "tablet",
+  "dosageFormId": "{{dosageFormId}}",
   "isActive": true,
   "indication": "For effective and fast relief of headache, migraine and other pain.",
   "composition": "Paracetamol 500 mg, Caffeine 30 mg",

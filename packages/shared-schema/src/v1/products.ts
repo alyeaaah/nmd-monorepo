@@ -7,11 +7,11 @@ import {
   productCategoryIdParamSchema,
   productCategoryOptionDtoSchema,
 } from "./product-categories";
+import { dosageFormSummaryDtoSchema } from "./dosage-forms";
 
 export const productIdParamSchema = z
   .string()
   .regex(/^\d+$/, "Expected numeric id");
-export const dosageFormSchema = z.enum(["tablet", "syrup"]);
 export const warningStatusSchema = z.enum([
   "CONSULT_DOCTOR",
   "NOT_RECOMMENDED",
@@ -69,7 +69,7 @@ const productBasePayloadSchema = z.object({
   categoryId: productCategoryIdParamSchema.nullable().optional(),
   name: z.string().trim().min(1).max(255),
   type: productTypeSchema.optional(),
-  dosageForm: dosageFormSchema.nullable().optional(),
+  dosageFormId: z.string().uuid().nullable().optional(),
   isActive: z.boolean().optional(),
   publicationStatus: publicationStatusSchema.optional(),
   /** Rich text: editor HTML, URL-encoded by the dashboard, sanitized on write. */
@@ -106,7 +106,7 @@ export const publishProductRequestSchema = productBasePayloadSchema
     categoryId: true,
     name: true,
     type: true,
-    dosageForm: true,
+    dosageFormId: true,
     indication: true,
     composition: true,
     package: true,
@@ -115,7 +115,7 @@ export const publishProductRequestSchema = productBasePayloadSchema
   .required({
     categoryId: true,
     name: true,
-    dosageForm: true,
+    dosageFormId: true,
     indication: true,
     composition: true,
     package: true,
@@ -123,6 +123,8 @@ export const publishProductRequestSchema = productBasePayloadSchema
   })
   .merge(
     z.object({
+      // `.required()` above still lets null through for nullable fields.
+      dosageFormId: z.string().uuid(),
       images: z
         .array(productImagePayloadSchema.required({ imageUrl: true }))
         .min(1)
@@ -177,7 +179,8 @@ export const productDtoSchema = z.object({
   category: productCategoryDtoSchema.nullable(),
   name: z.string(),
   type: productTypeSchema,
-  dosageForm: dosageFormSchema.nullable(),
+  dosageFormId: z.string().uuid().nullable(),
+  dosageForm: dosageFormSummaryDtoSchema.nullable(),
   isActive: z.boolean(),
   publicationStatus: publicationStatusSchema,
   publishedAt: isoDateStringSchema.nullable(),
@@ -200,7 +203,8 @@ export const productListItemDtoSchema = z.object({
   category: productCategoryOptionDtoSchema.nullable(),
   name: z.string(),
   type: productTypeSchema,
-  dosageForm: dosageFormSchema.nullable(),
+  dosageFormId: z.string().uuid().nullable(),
+  dosageForm: dosageFormSummaryDtoSchema.nullable(),
   publicationStatus: publicationStatusSchema,
   isActive: z.boolean(),
   primaryImageUrl: z.string().nullable(),
