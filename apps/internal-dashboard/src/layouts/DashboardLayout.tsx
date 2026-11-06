@@ -10,7 +10,11 @@ import {
   useNavigate,
 } from "react-router-dom";
 import { SiteFooter, TopNavbar } from "@repo/ui";
-import { ViteChatIconUrl, ViteIconLogo } from "@repo/ui/assets/icons-vite";
+import {
+  ViteChatIconUrl,
+  ViteIconLogo,
+  ViteIconLogoUrl,
+} from "@repo/ui/assets/icons-vite";
 import { SideMenuNavbar } from "../components/SideMenuNavbar";
 import { useAuthSession } from "../hooks/useAuth";
 import { env } from "../config/env";
@@ -107,6 +111,7 @@ export function DashboardLayout() {
       {user?.roles.includes("hcp_access") ? (
         <SiteFooter
           askDexaIconSrc={ViteChatIconUrl}
+          logoSrc={ViteIconLogoUrl}
           baseUrl={new URL(env.PUBLIC_URL).origin}
           // Verified HCPs only: ai_assistant.view is withheld until
           // professional access is approved (TC-DEXAN-01/02).

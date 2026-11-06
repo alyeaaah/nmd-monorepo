@@ -13,6 +13,8 @@ export type SiteFooterProps = {
   privacyNoticeHref?: string;
   showAskDexaButton?: boolean;
   askDexaIconSrc?: string;
+  /** Brand logo above the tagline, shown white on the footer background. */
+  logoSrc?: string;
   faqUrl?: string;
   /** Shown in the Ask Dexa panel; pass it only to users who may open Dexan AI. */
   dexanAiLink?: AskDexaWidgetProps["dexanAiLink"];
@@ -75,6 +77,7 @@ export function SiteFooter({
   privacyNoticeHref = "/privacy-notice",
   showAskDexaButton = true,
   askDexaIconSrc = "/assets/icons/chat.svg",
+  logoSrc,
   faqUrl,
   dexanAiLink,
 }: SiteFooterProps) {
@@ -82,6 +85,11 @@ export function SiteFooter({
     <footer className={`relative bg-[#811814] text-white/70 ${className}`}>
       <div className="mx-auto grid w-full max-w-[1240px] grid-cols-[minmax(260px,0.78fr)_minmax(0,1.22fr)] gap-[90px] px-5 py-[78px] pb-14 sm:px-8 lg:px-10 max-[1080px]:grid-cols-1">
         <div className="min-w-0">
+          {logoSrc ? (
+            <a href={`${baseUrl}/`} aria-label="Dexa Nigeria home" className="inline-flex">
+              <img src={logoSrc} alt="Dexa logo" className="h-16 w-auto brightness-0 invert" />
+            </a>
+          ) : null}
           <p className="mt-5 max-w-[300px] font-[inter]">
             Dexa in Nigeria delivers quality-assured medicines, backed by Dexa
             Group&apos;s expertise.

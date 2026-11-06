@@ -12,6 +12,7 @@ export const IconChatUrl =
 
 const logoAsset = IconLogoAsset as unknown as StaticAsset;
 const iconLogoSrc = typeof logoAsset === "string" ? logoAsset : logoAsset.src;
+export const IconLogoUrl = iconLogoSrc;
 
 export type IconProps = ComponentPropsWithoutRef<"img"> & {
   asImg?: boolean;
