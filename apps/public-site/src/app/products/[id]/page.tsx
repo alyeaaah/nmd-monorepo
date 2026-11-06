@@ -105,7 +105,15 @@ export default async function ProductDetailPage({
           <nav className="mb-9 flex flex-wrap items-center gap-2 text-[12px] font-semibold text-[#8b9bb0]">
             <Link href="/">Home</Link>
             <span><ChevronRight className="h-4" /></span>
-            <Link href="/products">Products</Link>
+            {product.type === "internal" ? (
+              <Link href="/products">Products</Link>
+            ) : (
+              <>
+                <Link href="/science-quality">Science &amp; Quality</Link>
+                <span><ChevronRight className="h-4" /></span>
+                <Link href="/science-quality#external-products">Products</Link>
+              </>
+            )}
             <span><ChevronRight className="h-4" /></span>
             <span className="text-[#c8322b]">{product.name}</span>
           </nav>
