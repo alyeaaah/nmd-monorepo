@@ -106,6 +106,22 @@ export function normalizeSafetyMedicalListQuery(
   };
 }
 
+/** New (unhandled) medical information requests, for the side menu badge. */
+export function useNewSafetyMedicalCount(enabled = true) {
+  const query = SafetyReportsApiHooks.useListSafetyMedical(
+    {
+      queries: normalizeSafetyMedicalListQuery({ status: "new", pageSize: 1 }),
+    },
+    {
+      enabled,
+      refetchOnWindowFocus: true,
+      refetchInterval: 60_000,
+      staleTime: 30_000,
+    },
+  );
+  return enabled ? (query.data?.meta.total ?? 0) : 0;
+}
+
 export function useSafetyMedicalList(
   query: Partial<SafetyMedicalListQuery> = {},
 ) {
