@@ -10,12 +10,6 @@ import { getPublicNewsCategories, getPublicNewsPage } from "@/lib/publicApi";
 import { plainTextFromRichText } from "@/lib/richText";
 import { NewsSearchBox } from "./NewsSearchBox";
 
-export const metadata: Metadata = {
-  title: "News & Insights | Dexa Nigeria",
-  description:
-    "Verified corporate announcements, product information, and health updates from Dexa in Nigeria."
-};
-
 const PAGE_SIZE = 9;
 
 type NewsPageProps = {
@@ -25,6 +19,19 @@ type NewsPageProps = {
     page?: string;
   };
 };
+
+export function generateMetadata({ searchParams }: NewsPageProps): Metadata {
+  const page = normalizedPage(searchParams?.page);
+  return {
+    title: "News & Insights | Dexa Nigeria",
+    description:
+      "Verified corporate announcements, product information, and health updates from Dexa in Nigeria.",
+    // Each page of the list is its own canonical URL; filters fold into it.
+    alternates: { canonical: page > 1 ? `/news?page=${page}` : "/news" },
+    // Search results are thin, endless variations: keep them out of the index.
+    ...(searchParams?.q ? { robots: { index: false, follow: true } } : {}),
+  };
+}
 
 function normalizedPage(value?: string) {
   const page = Number(value);

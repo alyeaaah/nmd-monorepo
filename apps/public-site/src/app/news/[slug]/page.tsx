@@ -15,6 +15,8 @@ import { Suspense } from "react";
 import { getPublicNewsArticle, getPublicNewsPage } from "@/lib/publicApi";
 import { imageResizerDimension } from "@repo/ui/utils/image";
 import { plainTextFromRichText, renderableRichText } from "@/lib/richText";
+import { IconLogoUrl } from "@repo/ui/assets/icons";
+import { SITE_NAME, absoluteUrl, jsonLd, socialImageUrl } from "@/lib/seo";
 
 type NewsDetailPageProps = {
   params: { slug: string };
@@ -94,24 +96,78 @@ export async function generateMetadata({
     return { title: "Article Not Found | Dexa Nigeria" };
   }
 
+  const title = `${article.title} | Dexa Nigeria`;
+  const description = articleDescription(article);
+  const url = articlePath(article);
+  const image = socialImageUrl(article.thumbnailUrl);
+  const author = article.author ?? "Dexa Nigeria";
+
   return {
-    title: `${article.title} | Dexa Nigeria`,
-    description: plainTextFromRichText(article.content).slice(0, 155),
-    authors: [{ name: article.author ?? "Dexa Nigeria" }],
+    title,
+    description,
+    authors: [{ name: author }],
     applicationName: "Dexa Nigeria",
     assets: [
       article.thumbnailUrl ? imageResizerDimension(article.thumbnailUrl, 300, "w") : ""
     ],
+    alternates: { canonical: url },
     openGraph: {
-      title: `${article.title} | Dexa Nigeria`,
-      description: plainTextFromRichText(article.content).slice(0, 155),
       type: "article",
-      images: [
-        {
-          url: article.thumbnailUrl ? imageResizerDimension(article.thumbnailUrl, 300, "w") : "",
-          alt: article.title,
-        }
-      ],
+      siteName: SITE_NAME,
+      locale: "en_NG",
+      url,
+      title,
+      description,
+      publishedTime: article.publishedAt ?? article.createdAt,
+      modifiedTime: article.updatedAt,
+      section: article.category?.name,
+      authors: [author],
+      images: image ? [{ url: image, alt: article.title }] : undefined,
+    },
+    twitter: {
+      card: image ? "summary_large_image" : "summary",
+      title,
+      description,
+      images: image ? [image] : undefined,
+    },
+  };
+}
+
+type NewsArticle = NonNullable<Awaited<ReturnType<typeof getPublicNewsArticle>>>;
+
+function articlePath(article: Pick<NewsArticle, "slug" | "id">) {
+  return `/news/${article.slug ?? article.id}`;
+}
+
+/** The editor's meta description (dashboard news form), else the opening of the body. */
+function articleDescription(article: NewsArticle) {
+  return (
+    plainTextFromRichText(article.metaDescription) ||
+    plainTextFromRichText(article.content).slice(0, 155)
+  );
+}
+
+/** schema.org NewsArticle, for Google's article and Top Stories results. */
+function newsArticleJsonLd(article: NewsArticle) {
+  const image = socialImageUrl(article.thumbnailUrl);
+  return {
+    "@context": "https://schema.org",
+    "@type": "NewsArticle",
+    headline: article.title.slice(0, 110),
+    description: articleDescription(article),
+    mainEntityOfPage: absoluteUrl(articlePath(article)),
+    ...(image ? { image: [image] } : {}),
+    datePublished: article.publishedAt ?? article.createdAt,
+    dateModified: article.updatedAt,
+    ...(article.category ? { articleSection: article.category.name } : {}),
+    author: article.author
+      ? { "@type": "Person", name: article.author }
+      : { "@type": "Organization", name: SITE_NAME, url: absoluteUrl("/") },
+    publisher: {
+      "@type": "Organization",
+      name: SITE_NAME,
+      url: absoluteUrl("/"),
+      logo: { "@type": "ImageObject", url: absoluteUrl(IconLogoUrl) },
     },
   };
 }
@@ -129,6 +185,7 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
 
   return (
     <div className="overflow-hidden bg-white">
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(newsArticleJsonLd(article))} />
       <main>
         <LayoutWrapper className="py-9 pb-[80px]">
           <nav className="mb-7 flex flex-wrap items-center gap-2 font-sans text-[13px] font-medium leading-none tracking-normal text-[#8b9bb0]">

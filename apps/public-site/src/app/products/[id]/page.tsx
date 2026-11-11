@@ -45,6 +45,7 @@ export async function generateMetadata({
 
   return {
     title: `${product.name} | Dexa Nigeria`,
+    alternates: { canonical: `/products/${product.id}` },
     description:
       plainTextFromRichText(product.indication) ||
       "Product information for medicines and health products supplied by Dexa Nigeria.",

@@ -6,6 +6,7 @@ import { Providers } from "./providers";
 import { SiteNavbar } from "@/components/SiteNavbar";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { NavigationProgress } from "@/components/NavigationProgress";
+import { SITE_NAME, SITE_URL } from "@/lib/seo";
 
 // Poppins is the body font: the only family preloaded. Inter, Manrope and
 // Raleway are variable fonts, so one file each covers every weight instead of
@@ -39,10 +40,17 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
+  // Resolves relative canonical and Open Graph URLs to the public origin.
+  metadataBase: SITE_URL,
   // Home's title; every other page sets "<Page name> | Dexa Nigeria" (TC-WEB-PUB-15).
   title: "Trusted Medicines | Dexa Nigeria",
   description:
-    "Quality-assured medicines, health products, safety information, and healthcare resources for Nigeria."
+    "Quality-assured medicines, health products, safety information, and healthcare resources for Nigeria.",
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    locale: "en_NG",
+  },
 };
 
 export default function RootLayout({
