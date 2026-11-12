@@ -1,6 +1,5 @@
 import { Button } from "@repo/ui/button";
 import {
-  ArrowRightOutlined,
   CheckCircleOutlined,
   ClockCircleOutlined,
   EditOutlined,
@@ -21,24 +20,17 @@ import {
 } from "antd";
 import type React from "react";
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import { env } from "../../config/env";
 import type {
   HcpProfessionalTitle,
   HcpProfileDto,
   SubmitHcpProfileRequest,
 } from "@repo/shared-schema";
-import { useBookmarkList } from "../../hooks/bookmarks";
 import {
   useHcpProfile,
   useSubmitHcpProfile,
   useUpdateHcpProfile,
 } from "../../hooks/hcp-profile";
-import { useRecentJournalReads } from "../../hooks/hcp-journals";
-import {
-  BookmarkItem,
-  RecentReadItem,
-} from "../hcp-overview/HcpOverviewPage";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
 
 const { Paragraph, Text, Title } = Typography;
@@ -402,80 +394,6 @@ function VerifiedProfileSummary({ profile }: { profile: HcpProfileDto }) {
   );
 }
 
-function SideCard({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <Card className={cardClass} styles={{ body: { padding: 20 } }}>
-      <Text className="mb-2 block !text-[15px] !font-semibold !text-[#123966]">
-        {title}
-      </Text>
-      {children}
-    </Card>
-  );
-}
-
-function VerifiedSidePanel() {
-  const bookmarks = useBookmarkList({ page: 1, pageSize: 4 });
-  const rows = bookmarks.data?.data ?? [];
-  // Same source and items as the overview's "Recently Read" panel.
-  const recentReads = useRecentJournalReads(4);
-  const recentRows = recentReads.data?.data ?? [];
-  return (
-    <aside className="grid content-start gap-4">
-      {recentReads.isLoading ? (
-        <Card className={cardClass}>
-          <Skeleton active paragraph={{ rows: 2 }} title={false} />
-        </Card>
-      ) : recentRows.length > 0 ? (
-        <SideCard title="Recently Read">
-          <div className="grid gap-3">
-            {recentRows.map((read) => (
-              <RecentReadItem key={read.journalId} read={read} />
-            ))}
-          </div>
-        </SideCard>
-      ) : (
-        <SideCard title="No Reading History Yet">
-          <Paragraph className="!mb-3 !text-[13px] leading-5 text-slate-500">
-            Start exploring our library to find articles and educational
-            materials.
-          </Paragraph>
-          <Link
-            to="/hcp/journals"
-            className="inline-flex items-center gap-2 text-[13px] !font-semibold text-[#b72b27]"
-          >
-            Browse The Library <ArrowRightOutlined />
-          </Link>
-        </SideCard>
-      )}
-      {bookmarks.isLoading ? (
-        <Card className={cardClass}>
-          <Skeleton active paragraph={{ rows: 2 }} title={false} />
-        </Card>
-      ) : rows.length > 0 ? (
-        <SideCard title="Saved for Later">
-          <div className="grid gap-3">
-            {rows.map((bookmark) => (
-              <BookmarkItem key={bookmark.id} bookmark={bookmark} />
-            ))}
-          </div>
-        </SideCard>
-      ) : (
-        <SideCard title="No Bookmarks Yet">
-          <Paragraph className="!mb-0 !text-[13px] text-slate-500">
-            Save content to find it here later.
-          </Paragraph>
-        </SideCard>
-      )}
-    </aside>
-  );
-}
-
 /**
  * Professional fields shared by the access request and the verified edit
  * form. Must render inside an antd `Form`.
@@ -597,7 +515,7 @@ function RequestForm({ profile }: { profile: HcpProfileDto }) {
         type="info"
         showIcon
         icon={<InfoCircleOutlined />}
-        message="Please complete your profile and request professional access to unlock HCP Access: Journal library, premium content."
+        message="Please complete your profile and request professional access to unlock HCP Access content such as Spaces."
       />
       {profile.verificationStatus === "pending" ? (
         <Alert
@@ -744,12 +662,9 @@ export function HcpProfilePage() {
 
   if (data?.verificationStatus === "verified") {
     return (
-      <div className="mx-auto grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="grid min-w-0 gap-6">
-          <ProfileHeader profile={data} />
-          <VerifiedProfile profile={data} />
-        </div>
-        <VerifiedSidePanel />
+      <div className="mx-auto grid max-w-[1180px] gap-6">
+        <ProfileHeader profile={data} />
+        <VerifiedProfile profile={data} />
       </div>
     );
   }

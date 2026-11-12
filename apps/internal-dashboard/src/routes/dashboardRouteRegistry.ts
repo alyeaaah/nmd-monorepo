@@ -4,13 +4,10 @@ export type DashboardRouteGroup =
   | "Admin Management"
   | "HCP Access"
   | "HCP Access Request"
-  | "Safety Report"
   | "Spaces"
   | "AI Assistant"
   | "Product Management"
-  | "News & Insight Management"
-  | "Journal Management"
-  | "Premium Content Management";
+  | "News & Insight Management";
 
 export type DashboardRouteItem = {
   path: `/${string}`;
@@ -63,27 +60,6 @@ export const dashboardRouteItems = [
     group: "HCP Access",
   },
   {
-    path: "/hcp/medical-information",
-    label: "Request Medical Information",
-    title: "Request Medical Information",
-    permission: "hcp_medical_information.view",
-    group: "HCP Access",
-  },
-  {
-    path: "/hcp/journals",
-    label: "Journal library",
-    title: "HCP Journal Library",
-    permission: "hcp_journals.view",
-    group: "HCP Access",
-  },
-  {
-    path: "/hcp/premium-content",
-    label: "Premium content",
-    title: "HCP Premium Content",
-    permission: "hcp_premium_content.view",
-    group: "HCP Access",
-  },
-  {
     path: "/hcp/spaces",
     label: "Spaces",
     title: "HCP Spaces",
@@ -124,27 +100,6 @@ export const dashboardRouteItems = [
     title: "HCP Access Request",
     permission: "hcp_requests.view",
     group: "HCP Access Request",
-  },
-  {
-    path: "/safety/side-effects",
-    label: "Side Effect",
-    title: "Side Effect Reports",
-    permission: "safety_side_effects.view",
-    group: "Safety Report",
-  },
-  {
-    path: "/safety/quality-issues",
-    label: "Quality Issue",
-    title: "Quality Issue Reports",
-    permission: "safety_quality_issues.view",
-    group: "Safety Report",
-  },
-  {
-    path: "/safety/medical-information",
-    label: "Request Medical Information",
-    title: "Medical Information Requests",
-    permission: "safety_medical_information.view",
-    group: "Safety Report",
   },
   {
     path: "/spaces",
@@ -196,27 +151,6 @@ export const dashboardRouteItems = [
     title: "News & Insight Categories",
     permission: "news_categories.view",
     group: "News & Insight Management",
-  },
-  {
-    path: "/journals",
-    label: "Journal",
-    title: "Journals",
-    permission: "journals.view",
-    group: "Journal Management",
-  },
-  {
-    path: "/journal-categories",
-    label: "Category",
-    title: "Journal Categories",
-    permission: "journal_categories.view",
-    group: "Journal Management",
-  },
-  {
-    path: "/premium-content",
-    label: "Premium Content",
-    title: "Premium Content Management",
-    permission: "premium_content.view",
-    group: "Premium Content Management",
   },
 ] as const satisfies readonly DashboardRouteItem[];
 
@@ -329,90 +263,6 @@ export const dashboardChildRouteItems = [
     title: "Edit News Category",
     permissions: ["news_categories.view", "news_categories.update"],
   },
-  {
-    path: "/journals/create",
-    parentPath: "/journals",
-    title: "Add Journal Library",
-    permissions: ["journals.view", "journals.create"],
-  },
-  {
-    path: "/journals/:id/edit",
-    parentPath: "/journals",
-    title: "Edit Journal Library",
-    permissions: ["journals.view", "journals.update"],
-  },
-  {
-    path: "/hcp/premium-content/:id",
-    parentPath: "/hcp/premium-content",
-    title: "Premium Content Detail",
-    permissions: ["hcp_premium_content.view"],
-  },
-  {
-    path: "/hcp/medical-information/:id",
-    parentPath: "/hcp/medical-information",
-    title: "Medical Information Detail",
-    permissions: ["hcp_medical_information.view"],
-  },
-  {
-    path: "/hcp/journals/:id",
-    parentPath: "/hcp/journals",
-    title: "Journal Detail",
-    permissions: ["hcp_journals.view"],
-  },
-  {
-    path: "/journal-categories/create",
-    parentPath: "/journal-categories",
-    title: "Add Journal Category",
-    permissions: ["journal_categories.view", "journal_categories.create"],
-  },
-  {
-    path: "/journal-categories/:id/edit",
-    parentPath: "/journal-categories",
-    title: "Edit Journal Category",
-    permissions: ["journal_categories.view", "journal_categories.update"],
-  },
-  {
-    path: "/premium-content/create",
-    parentPath: "/premium-content",
-    title: "Add Premium Content",
-    permissions: ["premium_content.view", "premium_content.create"],
-  },
-  {
-    path: "/premium-content/:id/edit",
-    parentPath: "/premium-content",
-    title: "Edit Premium Content",
-    permissions: ["premium_content.view", "premium_content.update"],
-  },
-  {
-    path: "/safety/side-effects/:id",
-    parentPath: "/safety/side-effects",
-    title: "Side Effect Report Detail",
-    permissions: ["safety_side_effects.view"],
-  },
-  {
-    path: "/safety/side-effects/:id/edit",
-    parentPath: "/safety/side-effects",
-    title: "Edit Side Effect Report",
-    permissions: ["safety_side_effects.view", "safety_side_effects.update"],
-  },
-  {
-    path: "/safety/quality-issues/:id",
-    parentPath: "/safety/quality-issues",
-    title: "Quality Issue Report Detail",
-    permissions: ["safety_quality_issues.view"],
-  },
-  {
-    path: "/safety/quality-issues/:id/edit",
-    parentPath: "/safety/quality-issues",
-    title: "Edit Quality Issue Report",
-    permissions: ["safety_quality_issues.view", "safety_quality_issues.update"],
-  },
-  {
-    path: "/safety/medical-information/:id",
-    parentPath: "/safety/medical-information",
-    title: "Medical Information Detail",
-    permissions: ["safety_medical_information.view"],
-  },
 ] as const satisfies readonly DashboardChildRouteItem[];
 
 export const defaultDashboardPath = "/overview";
@@ -447,16 +297,6 @@ export const dashboardSidebarSections: SidebarSection[] = [
     nodes: [
       { type: "leaf", path: "/overview" },
       { type: "leaf", path: "/hcp-requests" },
-      {
-        type: "parent",
-        key: "safety-report",
-        label: "Safety Report",
-        children: [
-          { type: "leaf", path: "/safety/side-effects" },
-          { type: "leaf", path: "/safety/quality-issues" },
-          { type: "leaf", path: "/safety/medical-information" },
-        ],
-      },
       {
         type: "parent",
         key: "spaces-management",
@@ -499,25 +339,12 @@ export const dashboardSidebarSections: SidebarSection[] = [
           { type: "leaf", path: "/news-categories" },
         ],
       },
-      {
-        type: "parent",
-        key: "journals-management",
-        label: "Journal Management",
-        children: [
-          { type: "leaf", path: "/journals" },
-          { type: "leaf", path: "/journal-categories" },
-        ],
-      },
-      { type: "leaf", path: "/premium-content" },
     ],
   },
   {
     title: "HCP Access",
     nodes: [
       { type: "leaf", path: "/hcp/overview" },
-      { type: "leaf", path: "/hcp/medical-information" },
-      { type: "leaf", path: "/hcp/journals" },
-      { type: "leaf", path: "/hcp/premium-content" },
       { type: "leaf", path: "/hcp/spaces" },
       { type: "leaf", path: "/hcp/dexan-ai" },
       { type: "leaf", path: "/hcp/profile" },
@@ -610,11 +437,8 @@ export const dashboardRouteGroups = [
   "Admin Management",
   "HCP Access",
   "HCP Access Request",
-  "Safety Report",
   "Spaces",
   "AI Assistant",
   "Product Management",
   "News & Insight Management",
-  "Journal Management",
-  "Premium Content Management",
 ] as const satisfies readonly DashboardRouteGroup[];

@@ -211,7 +211,7 @@ test("publish payload requires a primary image and complete details", () => {
 
   assert.equal(payload.name, "Paracetamol 500mg");
   assert.equal(payload.dosageFormId, "20000000-0000-4000-8000-000000000001");
-  // Rich text is sent URL-encoded, like news and premium content.
+  // Rich text is sent URL-encoded, like news content.
   assert.equal(
     decodeURIComponent(payload.indication),
     "<p>Fever and mild pain relief.</p>",

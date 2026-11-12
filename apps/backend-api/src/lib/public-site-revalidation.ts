@@ -10,9 +10,6 @@ import { env } from "../config/env";
 export const PUBLIC_CACHE_TAGS = {
   news: "news",
   products: "products",
-  /** Share-link previews of premium content (title, description, thumbnail). */
-  premiumContents: "premium-contents",
-  journals: "journals",
   /** Share-link previews of space posts (post title, space name, cover). */
   spaces: "spaces",
 } as const;

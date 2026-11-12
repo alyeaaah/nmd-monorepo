@@ -44,15 +44,6 @@ const footerColumns: { title: string; links: FooterLink[] }[] = [
     ],
   },
   {
-    title: "Safety",
-    links: [
-      { label: "Safety overview", href: "/#safety" },
-      { label: "Report a side effect", href: "/safety/side-effect" },
-      { label: "Product quality issue", href: "/safety/quality-issue" },
-      { label: "Medical information", href: "/safety/medical-information" },
-    ],
-  },
-  {
     title: "Legal",
     links: [
       { label: "Privacy Notice", href: "/privacy-notice" },
@@ -117,7 +108,7 @@ export function SiteFooter({
           </div>
         </div>
 
-        <div className="grid grid-cols-4 gap-9 max-[1080px]:mt-11 max-[1080px]:grid-cols-2 max-[720px]:grid-cols-1 max-[720px]:gap-6">
+        <div className="grid grid-cols-3 gap-9 max-[1080px]:mt-11 max-[1080px]:grid-cols-2 max-[720px]:grid-cols-1 max-[720px]:gap-6">
           {footerColumns.map((column) => (
             <div key={column.title}>
               <h3 className="text-[13px] font-[manrope] font-semibold uppercase tracking-[1.56px] text-white/45">

@@ -1,7 +1,6 @@
 /**
  * One-off backfill: re-sanitize rich text stored before write-time
- * sanitization existed (news.content, premium_contents.content,
- * journals.abstract / journals.evidence_summary).
+ * sanitization existed (news.content).
  *
  * Dry run by default — prints what would change. Apply with:
  *   pnpm --filter backend-api migration:sanitize-rich-text -- --apply
@@ -20,9 +19,6 @@ type Target = { table: string; column: string };
 
 const targets: Target[] = [
   { table: "news", column: "content" },
-  { table: "premium_contents", column: "content" },
-  { table: "journals", column: "abstract" },
-  { table: "journals", column: "evidence_summary" },
 ];
 
 async function backfill({ table, column }: Target) {

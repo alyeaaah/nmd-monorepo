@@ -1,22 +1,15 @@
-import { HcpPremiumContentDetailPage } from "../pages/premium-contents/HcpPremiumContentDetailPage";
 import React, { type ReactNode } from "react";
 import {
   AppstoreOutlined,
-  BookOutlined,
   DashboardOutlined,
-  FileProtectOutlined,
-  FileTextOutlined,
   FolderOpenOutlined,
-  MedicineBoxOutlined,
   ProfileOutlined,
   ProductOutlined,
   ReadOutlined,
   RobotOutlined,
-  SafetyCertificateOutlined,
   SolutionOutlined,
   TeamOutlined,
   UserSwitchOutlined,
-  WarningOutlined,
 } from "@ant-design/icons";
 import type { PermissionCode } from "@repo/shared-schema/v1/permissions";
 import { RoleCreatePage } from "../pages/roles/RoleCreatePage";
@@ -37,30 +30,11 @@ import { ProductCategoryEditPage } from "../pages/product-categories/ProductCate
 import { NewsCategoryListPage } from "../pages/news-categories/NewsCategoryListPage";
 import { NewsCategoryCreatePage } from "../pages/news-categories/NewsCategoryCreatePage";
 import { NewsCategoryEditPage } from "../pages/news-categories/NewsCategoryEditPage";
-import { JournalListPage } from "../pages/journals/JournalListPage";
-import { JournalCreatePage } from "../pages/journals/JournalCreatePage";
-import { JournalEditPage } from "../pages/journals/JournalEditPage";
-import { JournalCategoryListPage } from "../pages/journal-categories/JournalCategoryListPage";
-import { JournalCategoryCreatePage } from "../pages/journal-categories/JournalCategoryCreatePage";
-import { JournalCategoryEditPage } from "../pages/journal-categories/JournalCategoryEditPage";
-import { SafetyReportDetailPage } from "../pages/safety/SafetyReportDetailPage";
-import { SafetyReportEditPage } from "../pages/safety/SafetyReportEditPage";
-import { SafetyReportListPage } from "../pages/safety/SafetyReportListPage";
-import { SafetyMedicalInformationListPage } from "../pages/safety/SafetyMedicalInformationListPage";
-import { SafetyMedicalInformationDetailPage } from "../pages/safety/SafetyMedicalInformationDetailPage";
-import { PremiumContentListPage } from "../pages/premium-contents/PremiumContentListPage";
-import { PremiumContentCreatePage } from "../pages/premium-contents/PremiumContentCreatePage";
-import { PremiumContentEditPage } from "../pages/premium-contents/PremiumContentEditPage";
-import { HcpPremiumContentPage } from "../pages/premium-contents/HcpPremiumContentPage";
 import { DashboardOverviewPage } from "../pages/dashboard/DashboardOverviewPage";
 import { HcpOverviewPage } from "../pages/hcp-overview/HcpOverviewPage";
-import { HcpMedicalInformationListPage } from "../pages/hcp-medical-information/HcpMedicalInformationListPage";
-import { HcpMedicalInformationDetailPage } from "../pages/hcp-medical-information/HcpMedicalInformationDetailPage";
 import { HcpDexanAiPage } from "../pages/hcp-dexan-ai/HcpDexanAiPage";
 import { AiAssistantPage } from "../pages/ai-assistant/AiAssistantPage";
 import { HcpProfilePage } from "../pages/hcp-profile/HcpProfilePage";
-import { HcpJournalLibraryPage } from "../pages/hcp-journals/HcpJournalLibraryPage";
-import { HcpJournalDetailPage } from "../pages/hcp-journals/HcpJournalDetailPage";
 import { HcpRequestListPage } from "../pages/hcp-requests/HcpRequestListPage";
 import { HcpRequestDetailPage } from "../pages/hcp-requests/HcpRequestDetailPage";
 import { HcpSpaceDetailPage } from "../pages/hcp-spaces/HcpSpaceDetailPage";
@@ -76,13 +50,10 @@ export type DashboardRouteGroup =
   | "Admin Management"
   | "HCP Access"
   | "HCP Access Request"
-  | "Safety Report"
   | "Spaces"
   | "AI Assistant"
   | "Product Management"
-  | "News & Insight Management"
-  | "Journal Management"
-  | "Premium Content Management";
+  | "News & Insight Management";
 
 export type DashboardRouteDefinition = {
   path: `/${string}`;
@@ -143,33 +114,6 @@ export const dashboardRoutes = [
     element: <HcpOverviewPage />,
   },
   {
-    path: "/hcp/medical-information",
-    label: "Request Medical Information",
-    title: "Request Medical Information",
-    permission: "hcp_medical_information.view",
-    icon: <FileTextOutlined />,
-    group: "HCP Access",
-    element: <HcpMedicalInformationListPage />,
-  },
-  {
-    path: "/hcp/journals",
-    label: "Journal library",
-    title: "HCP Journal Library",
-    permission: "hcp_journals.view",
-    icon: <BookOutlined />,
-    group: "HCP Access",
-    element: <HcpJournalLibraryPage />,
-  },
-  {
-    path: "/hcp/premium-content",
-    label: "Premium content",
-    title: "HCP Premium Content",
-    permission: "hcp_premium_content.view",
-    icon: <FileProtectOutlined />,
-    group: "HCP Access",
-    element: <HcpPremiumContentPage />,
-  },
-  {
     path: "/hcp/spaces",
     label: "Spaces",
     title: "HCP Spaces",
@@ -222,33 +166,6 @@ export const dashboardRoutes = [
     icon: <SolutionOutlined />,
     group: "HCP Access Request",
     element: <HcpRequestListPage />,
-  },
-  {
-    path: "/safety/side-effects",
-    label: "Side Effect",
-    title: "Side Effect Reports",
-    permission: "safety_side_effects.view",
-    icon: <WarningOutlined />,
-    group: "Safety Report",
-    element: <SafetyReportListPage type="side-effect" />,
-  },
-  {
-    path: "/safety/quality-issues",
-    label: "Quality Issue",
-    title: "Quality Issue Reports",
-    permission: "safety_quality_issues.view",
-    icon: <SafetyCertificateOutlined />,
-    group: "Safety Report",
-    element: <SafetyReportListPage type="quality-issue" />,
-  },
-  {
-    path: "/safety/medical-information",
-    label: "Request Medical Information",
-    title: "Medical Information Requests",
-    permission: "safety_medical_information.view",
-    icon: <MedicineBoxOutlined />,
-    group: "Safety Report",
-    element: <SafetyMedicalInformationListPage />,
   },
   {
     path: "/spaces",
@@ -313,33 +230,6 @@ export const dashboardRoutes = [
     group: "News & Insight Management",
     element: <NewsCategoryListPage />,
   },
-  {
-    path: "/journals",
-    label: "Journal",
-    title: "Journals",
-    permission: "journals.view",
-    icon: <BookOutlined />,
-    group: "Journal Management",
-    element: <JournalListPage />,
-  },
-  {
-    path: "/journal-categories",
-    label: "Category",
-    title: "Journal Categories",
-    permission: "journal_categories.view",
-    icon: <FolderOpenOutlined />,
-    group: "Journal Management",
-    element: <JournalCategoryListPage />,
-  },
-  {
-    path: "/premium-content",
-    label: "Premium Content",
-    title: "Premium Content Management",
-    permission: "premium_content.view",
-    icon: <FileProtectOutlined />,
-    group: "Premium Content Management",
-    element: <PremiumContentListPage />,
-  },
 ] as const satisfies readonly DashboardRouteDefinition[];
 
 const childRouteElements: Record<
@@ -363,21 +253,7 @@ const childRouteElements: Record<
   "/news/:id/edit": <NewsEditPage />,
   "/news-categories/create": <NewsCategoryCreatePage />,
   "/news-categories/:id/edit": <NewsCategoryEditPage />,
-  "/journals/create": <JournalCreatePage />,
-  "/journals/:id/edit": <JournalEditPage />,
-  "/hcp/premium-content/:id": <HcpPremiumContentDetailPage />,
-  "/hcp/medical-information/:id": <HcpMedicalInformationDetailPage />,
-  "/hcp/journals/:id": <HcpJournalDetailPage />,
   "/hcp/spaces/:id": <HcpSpaceDetailPage />,
-  "/journal-categories/create": <JournalCategoryCreatePage />,
-  "/journal-categories/:id/edit": <JournalCategoryEditPage />,
-  "/premium-content/create": <PremiumContentCreatePage />,
-  "/premium-content/:id/edit": <PremiumContentEditPage />,
-  "/safety/side-effects/:id": <SafetyReportDetailPage />,
-  "/safety/side-effects/:id/edit": <SafetyReportEditPage />,
-  "/safety/quality-issues/:id": <SafetyReportDetailPage />,
-  "/safety/quality-issues/:id/edit": <SafetyReportEditPage />,
-  "/safety/medical-information/:id": <SafetyMedicalInformationDetailPage />,
 };
 
 export const dashboardChildRoutes = dashboardChildRouteItems.map((route) => ({
@@ -417,17 +293,6 @@ export const dashboardSidebarSections: SidebarSection[] = [
     nodes: [
       { type: "leaf", path: "/overview" },
       { type: "leaf", path: "/hcp-requests" },
-      {
-        type: "parent",
-        key: "safety-report",
-        label: "Safety Report",
-        icon: routeByPath.get("/safety/side-effects")?.icon,
-        children: [
-          { type: "leaf", path: "/safety/side-effects" },
-          { type: "leaf", path: "/safety/quality-issues" },
-          { type: "leaf", path: "/safety/medical-information" },
-        ],
-      },
       {
         type: "parent",
         key: "spaces-management",
@@ -474,26 +339,12 @@ export const dashboardSidebarSections: SidebarSection[] = [
           { type: "leaf", path: "/news-categories" },
         ],
       },
-      {
-        type: "parent",
-        key: "journals-management",
-        label: "Journal Management",
-        icon: routeByPath.get("/journals")?.icon,
-        children: [
-          { type: "leaf", path: "/journals" },
-          { type: "leaf", path: "/journal-categories" },
-        ],
-      },
-      { type: "leaf", path: "/premium-content" },
     ],
   },
   {
     title: "HCP Access",
     nodes: [
       { type: "leaf", path: "/hcp/overview" },
-      { type: "leaf", path: "/hcp/medical-information" },
-      { type: "leaf", path: "/hcp/journals" },
-      { type: "leaf", path: "/hcp/premium-content" },
       { type: "leaf", path: "/hcp/spaces" },
       { type: "leaf", path: "/hcp/dexan-ai" },
       { type: "leaf", path: "/hcp/profile" },
@@ -586,11 +437,8 @@ export const dashboardRouteGroups = [
   "Admin Management",
   "HCP Access",
   "HCP Access Request",
-  "Safety Report",
   "Spaces",
   "AI Assistant",
   "Product Management",
   "News & Insight Management",
-  "Journal Management",
-  "Premium Content Management",
 ] as const satisfies readonly DashboardRouteGroup[];

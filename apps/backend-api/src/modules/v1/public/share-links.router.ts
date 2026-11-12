@@ -1,7 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
 import {
-  isPremiumContentShareSlug,
   parseSpacePostShareSlug,
   type ShareLinkDto,
 } from "@repo/shared-schema";
@@ -23,19 +22,6 @@ function send(res: Response, link: ShareLinkDto | null) {
   res.setHeader("Cache-Control", "public, max-age=60, s-maxage=300, stale-while-revalidate=3600");
   return res.json({ data: link });
 }
-
-publicShareLinksRouter.get(
-  "/premium-contents/:slug",
-  async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const slug = req.params.slug ?? "";
-      if (!isPremiumContentShareSlug(slug)) return notFound(res);
-      return send(res, await shareLinksService.premiumContent(slug));
-    } catch (err) {
-      return next(err);
-    }
-  },
-);
 
 publicShareLinksRouter.get(
   "/space-posts/:shareSlug",

@@ -3,10 +3,8 @@ import {
   DeleteOutlined,
   EditOutlined,
   EyeOutlined,
-  ProfileOutlined,
   SolutionOutlined,
   TeamOutlined,
-  WarningOutlined,
 } from "@ant-design/icons";
 import { Avatar, Card, Empty, Select, Skeleton, Tag, message } from "antd";
 import type { ColumnsType } from "antd/es/table";
@@ -17,7 +15,6 @@ import type {
   HcpRequestDto,
   NewsListItemDto,
   ProductListItemDto,
-  SafetyReportListItemDto,
 } from "@repo/shared-schema/v1";
 import { Button } from "@repo/ui";
 import { imageResizerDimension } from "@repo/ui/utils/image";
@@ -37,11 +34,6 @@ import {
   useDeleteProduct,
 } from "../../hooks/products";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
-import {
-  SafetyReportsApiHooks,
-  normalizeSafetyMedicalListQuery,
-  normalizeSafetyReportListQuery,
-} from "../../hooks/safety";
 import { SpacesApiHooks } from "../../hooks/spaces";
 import { useAuthSession } from "../../hooks/useAuth";
 import { HcpRequestDecisionButtons } from "../hcp-requests/HcpRequestDecisionButtons";
@@ -51,17 +43,10 @@ import {
   hcpRequestStatusLabel,
 } from "../hcp-requests/hcpRequestHelpers";
 import {
-  formatDate,
-  reportCode,
-  statusColor,
-  statusLabel,
-} from "../safety/safetyReportHelpers";
-import {
   DEFAULT_DASHBOARD_RANGE,
   dashboardRangeOptions,
   dashboardRangeStart,
   isDashboardRange,
-  newestFirst,
 } from "./dashboardOverviewHelpers";
 
 /** Rows shown in each dashboard list; "View All" opens the full list. */
@@ -284,176 +269,6 @@ function PendingHcpRequests({ createdFrom }: { createdFrom?: string }) {
           dataSource={rows}
           pagination={false}
           rowKey="id"
-        />
-      ) : (
-        <NoDataYet />
-      )}
-    </SectionCard>
-  );
-}
-
-type DashboardSafetyRow = SafetyReportListItemDto;
-
-function sectionPathForType(type: DashboardSafetyRow["type"]) {
-  return type === "side-effect" ? "/safety/side-effects" : "/safety/quality-issues";
-}
-
-function SafetyReports({
-  createdFrom,
-  canViewSideEffects,
-  canViewQualityIssues,
-}: {
-  createdFrom?: string;
-  canViewSideEffects: boolean;
-  canViewQualityIssues: boolean;
-}) {
-  const { can } = useAuthSession();
-  const location = useLocation();
-  const returnTo = returnToDashboard(location.pathname, location.search);
-  const listQuery = (type: DashboardSafetyRow["type"]) =>
-    normalizeSafetyReportListQuery({
-      type,
-      status: "new",
-      page: 1,
-      pageSize: PREVIEW_SIZE,
-      createdFrom,
-    });
-  const sideEffects = SafetyReportsApiHooks.useListSafetyReports(
-    { queries: listQuery("side-effect") },
-    { enabled: canViewSideEffects },
-  );
-  const qualityIssues = SafetyReportsApiHooks.useListSafetyReports(
-    { queries: listQuery("quality-issue") },
-    { enabled: canViewQualityIssues },
-  );
-  const rows = newestFirst(
-    [sideEffects.data?.data ?? [], qualityIssues.data?.data ?? []],
-    PREVIEW_SIZE,
-  );
-  const total =
-    (sideEffects.data?.meta.total ?? 0) + (qualityIssues.data?.meta.total ?? 0);
-  const isLoading =
-    (canViewSideEffects && sideEffects.isLoading) ||
-    (canViewQualityIssues && qualityIssues.isLoading);
-
-  const columns: ColumnsType<DashboardSafetyRow> = [
-    {
-      title: "Type",
-      dataIndex: "type",
-      render: (type: DashboardSafetyRow["type"]) => (
-        <span className="font-semibold">
-          {type === "side-effect" ? "Side Effect" : "Quality Issue"}
-        </span>
-      ),
-    },
-    {
-      title: "Ticket ID",
-      dataIndex: "id",
-      render: (id: string) => <span className="font-semibold">{reportCode(id)}</span>,
-    },
-    {
-      title: "Reporter",
-      key: "reporter",
-      render: (_value, report) => (
-        <div className="grid">
-          <span className="font-semibold">{report.fullName}</span>
-          <span className="text-body-xs text-gray-secondaryText">{report.email}</span>
-        </div>
-      ),
-    },
-    {
-      title: "Product",
-      dataIndex: "productName",
-    },
-    {
-      title: "Date Submitted",
-      dataIndex: "createdAt",
-      render: formatDate,
-    },
-    {
-      title: "Last Updated",
-      dataIndex: "updatedAt",
-      responsive: ["xl"],
-      render: (value: string, report) =>
-        value === report.createdAt ? "-" : formatDate(value),
-    },
-    {
-      title: "Status",
-      dataIndex: "status",
-      render: (status: DashboardSafetyRow["status"]) => (
-        <Tag color={statusColor(status)} className="rounded-full border-none px-3">
-          {statusLabel(status)}
-        </Tag>
-      ),
-    },
-    {
-      title: "Actions",
-      key: "actions",
-      render: (_value, report) => {
-        const path = `${sectionPathForType(report.type)}/${report.id}`;
-        const canUpdate = can(
-          report.type === "side-effect"
-            ? "safety_side_effects.update"
-            : "safety_quality_issues.update",
-        );
-        return (
-          <div className="flex items-center gap-2">
-            <Link to={`${path}?returnTo=${returnTo}`}>
-              <Button
-                size="sm"
-                variant="outline"
-                className={actionButtonClass}
-                aria-label={`View ${reportCode(report.id)}`}
-                icon={<EyeOutlined />}
-              />
-            </Link>
-            {canUpdate && report.status !== "closed" ? (
-              <Link to={`${path}/edit?returnTo=${returnTo}`}>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className={actionButtonClass}
-                  aria-label={`Edit ${reportCode(report.id)}`}
-                  icon={<EditOutlined />}
-                />
-              </Link>
-            ) : null}
-          </div>
-        );
-      },
-    },
-  ];
-
-  return (
-    <SectionCard
-      title="Safety Report"
-      actions={
-        rows.length ? (
-          <>
-            {canViewSideEffects ? (
-              <ViewAllLink to="/safety/side-effects?status=new">
-                View All Side Effect
-              </ViewAllLink>
-            ) : null}
-            {canViewQualityIssues ? (
-              <ViewAllLink to="/safety/quality-issues?status=new">
-                View All Quality Issue
-              </ViewAllLink>
-            ) : null}
-          </>
-        ) : null
-      }
-      footer={openItemsFooter(rows.length, total)}
-    >
-      {isLoading ? (
-        <Skeleton active className="px-6 pb-6" />
-      ) : rows.length ? (
-        <ResponsiveTable
-          className={tableClassName}
-          columns={columns}
-          dataSource={rows}
-          pagination={false}
-          rowKey={(report) => `${report.type}-${report.id}`}
         />
       ) : (
         <NoDataYet />
@@ -725,10 +540,6 @@ export function DashboardOverviewPage() {
   const createdFrom = useMemo(() => dashboardRangeStart(range), [range]);
 
   const canViewHcpRequests = can("hcp_requests.view");
-  const canViewSideEffects = can("safety_side_effects.view");
-  const canViewQualityIssues = can("safety_quality_issues.view");
-  const canViewSafety = canViewSideEffects || canViewQualityIssues;
-  const canViewMedical = can("safety_medical_information.view");
   const canViewSpaces = can("space_management.view");
   const canViewNews = can("news.view");
   const canViewProducts = can("products.view");
@@ -738,50 +549,6 @@ export function DashboardOverviewPage() {
   const hcpCount = HcpRequestsApiHooks.useListHcpRequests(
     { queries: { page: 1, pageSize: 1, status: "pending", ...dateFilter } },
     { enabled: canViewHcpRequests },
-  );
-  const sideEffectCount = SafetyReportsApiHooks.useListSafetyReports(
-    {
-      queries: normalizeSafetyReportListQuery({
-        type: "side-effect",
-        status: "new",
-        pageSize: 1,
-        createdFrom,
-      }),
-    },
-    { enabled: canViewSideEffects },
-  );
-  const qualityIssueCount = SafetyReportsApiHooks.useListSafetyReports(
-    {
-      queries: normalizeSafetyReportListQuery({
-        type: "quality-issue",
-        status: "new",
-        pageSize: 1,
-        createdFrom,
-      }),
-    },
-    { enabled: canViewQualityIssues },
-  );
-  // "Waiting response" = waiting on Dexa: new requests, and ones where the
-  // HCP has replied to our answer.
-  const medicalNewCount = SafetyReportsApiHooks.useListSafetyMedical(
-    {
-      queries: normalizeSafetyMedicalListQuery({
-        status: "new",
-        pageSize: 1,
-        createdFrom,
-      }),
-    },
-    { enabled: canViewMedical },
-  );
-  const medicalAwaitingCount = SafetyReportsApiHooks.useListSafetyMedical(
-    {
-      queries: normalizeSafetyMedicalListQuery({
-        status: "awaiting-response",
-        pageSize: 1,
-        createdFrom,
-      }),
-    },
-    { enabled: canViewMedical },
   );
   const spaces = SpacesApiHooks.useListSpaces(
     {
@@ -803,30 +570,6 @@ export function DashboardOverviewPage() {
       icon: <SolutionOutlined />,
       iconClassName: "bg-orange-50 text-orange-500",
       valueClassName: "text-orange-500",
-    },
-    canViewSafety && {
-      key: "safety",
-      label: "Safety Reports Waiting Response",
-      value:
-        (sideEffectCount.data?.meta.total ?? 0) +
-        (qualityIssueCount.data?.meta.total ?? 0),
-      loading:
-        (canViewSideEffects && sideEffectCount.isLoading) ||
-        (canViewQualityIssues && qualityIssueCount.isLoading),
-      icon: <WarningOutlined />,
-      iconClassName: "bg-brand-100 text-brand-500",
-      valueClassName: "text-brand-500",
-    },
-    canViewMedical && {
-      key: "medical",
-      label: "Medical Information Waiting Response",
-      value:
-        (medicalNewCount.data?.meta.total ?? 0) +
-        (medicalAwaitingCount.data?.meta.total ?? 0),
-      loading: medicalNewCount.isLoading || medicalAwaitingCount.isLoading,
-      icon: <ProfileOutlined />,
-      iconClassName: "bg-navy-100 text-navy-500",
-      valueClassName: "text-navy-500",
     },
     canViewSpaces && {
       key: "spaces",
@@ -850,8 +593,8 @@ export function DashboardOverviewPage() {
             Dashboard
           </h1>
           <p className="m-0 text-body-lg text-gray-secondaryText">
-            Monitor operational workload, safety cases, medical enquiries, and
-            publishing activity across GDML Nigeria.
+            Monitor operational workload and publishing activity across GDML
+            Nigeria.
           </p>
         </div>
         <Select
@@ -879,14 +622,6 @@ export function DashboardOverviewPage() {
       ) : null}
 
       {canViewHcpRequests ? <PendingHcpRequests createdFrom={createdFrom} /> : null}
-
-      {canViewSafety ? (
-        <SafetyReports
-          createdFrom={createdFrom}
-          canViewSideEffects={canViewSideEffects}
-          canViewQualityIssues={canViewQualityIssues}
-        />
-      ) : null}
 
       {canViewNews || canViewProducts ? (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">

@@ -2,9 +2,7 @@ import type { Metadata } from "next";
 import {
   ArrowRightOutlined,
   BankOutlined,
-  ExperimentOutlined,
-  SafetyCertificateOutlined,
-  WarningOutlined
+  SafetyCertificateOutlined
 } from "@ant-design/icons";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
@@ -12,7 +10,7 @@ import { ContactForm } from "./_components/ContactForm";
 
 export const metadata: Metadata = {
   title: "Contact | Dexa Nigeria",
-  description: "Contact Dexa in Nigeria for business enquiries, safety reports, medical information, and HCP access."
+  description: "Contact Dexa in Nigeria for business enquiries and HCP access."
 };
 
 const contactChannels = [
@@ -21,21 +19,6 @@ const contactChannels = [
     body: "Partnerships, distribution, or other business and commercial questions.",
     icon: <BankOutlined />,
     links: [{ label: "Send us a message", href: "#contact-form" }]
-  },
-  {
-    title: "Report A Side Effect Or Product Complaint",
-    body: "Suspected adverse reactions and product quality concerns are handled on dedicated safety forms.",
-    icon: <WarningOutlined />,
-    links: [
-      { label: "Report a side effect", href: "/safety/side-effect" },
-      { label: "Report a product quality issue", href: "/safety/quality-issue" }
-    ]
-  },
-  {
-    title: "Medical Information",
-    body: "Referenced product information for patients, caregivers, and healthcare professionals.",
-    icon: <ExperimentOutlined />,
-    links: [{ label: "Request medical information", href: "/safety/medical-information" }]
   },
   {
     title: "Healthcare Professional Access",
@@ -61,12 +44,11 @@ export default function ContactPage() {
             Get in touch with Dexa in Nigeria.
           </h1>
           <p className={`${paragraph} text-white/75 mt-4`}>
-            Choose the channel that fits your enquiry. Safety reports, medical
-            information requests, and HCP access are handled on their own dedicated
-            channels; everything else can be sent through the form below.
+            Choose the channel that fits your enquiry. HCP access is handled on its
+            own dedicated page; everything else can be sent through the form below.
           </p>
 
-          <div className="mt-12 grid grid-cols-4 gap-[38px] border-y border-white/10 py-[26px] pb-[34px] max-lg:grid-cols-2 max-md:grid-cols-1">
+          <div className="mt-12 grid grid-cols-2 gap-[38px] border-y border-white/10 py-[26px] pb-[34px] max-md:grid-cols-1">
             {contactChannels.map((channel) => (
               <article className="grid grid-cols-[28px_minmax(0,1fr)] gap-[18px]" key={channel.title}>
                 <div className="pt-0.5 text-xl text-white/90">{channel.icon}</div>
@@ -99,8 +81,8 @@ export default function ContactPage() {
             <div>
               <h2 className={h2}>Send us a message</h2>
               <p className={`${paragraph} mt-[22px]`}>
-                For general and business enquiries only. For safety reports or medical
-                information, please use the dedicated channels above.
+                For general and business enquiries. For professional access, please
+                use the HCP Access page.
               </p>
             </div>
             <ContactForm />

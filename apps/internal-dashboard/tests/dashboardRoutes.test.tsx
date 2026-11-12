@@ -15,14 +15,14 @@ const can =
     grants.includes(permission);
 
 test("all matrix destinations are distinct and dashboard paths are basename-relative", () => {
-  assert.equal(dashboardRouteItems.length, 24);
+  assert.equal(dashboardRouteItems.length, 15);
   assert.equal(
     new Set(dashboardRouteItems.map((route) => route.path)).size,
-    24,
+    15,
   );
   assert.equal(
     new Set(dashboardRouteItems.map((route) => route.title)).size,
-    24,
+    15,
   );
   assert.ok(
     dashboardRouteItems.every((route) => !route.path.startsWith("/dashboard")),
@@ -47,8 +47,8 @@ test("all matrix destinations are distinct and dashboard paths are basename-rela
   assert.ok(
     dashboardRouteItems.some(
       (route) =>
-        route.path === "/hcp/premium-content" &&
-        route.permission === "hcp_premium_content.view",
+        route.path === "/hcp/spaces" &&
+        route.permission === "spaces.view",
     ),
   );
 });
@@ -135,9 +135,6 @@ test("HCP Access menu exposes view-only portal items separately from management"
   const hcpSections = visibleDashboardSidebarSections(
     can(
       "hcp_dashboard.view",
-      "hcp_medical_information.view",
-      "hcp_journals.view",
-      "hcp_premium_content.view",
       "hcp_profile.view",
       "spaces.view",
       "ai_assistant.view",
@@ -153,9 +150,6 @@ test("HCP Access menu exposes view-only portal items separately from management"
     }),
     [
       ["/hcp/overview", undefined],
-      ["/hcp/medical-information", undefined],
-      ["/hcp/journals", undefined],
-      ["/hcp/premium-content", undefined],
       ["/hcp/spaces", undefined],
       ["/hcp/dexan-ai", undefined],
       ["/hcp/profile", undefined],
@@ -179,11 +173,7 @@ test("default navigation follows visible sidebar order and no grants return no a
   );
   assert.equal(
     firstAccessibleDashboardPath(
-      can(
-        "hcp_dashboard.view",
-        "hcp_journals.view",
-        "hcp_premium_content.view",
-      ),
+      can("hcp_dashboard.view", "spaces.view"),
     ),
     "/hcp/overview",
   );
@@ -195,16 +185,4 @@ test("HCP space detail keeps Spaces selected and only requires HCP view access",
   const route = dashboardChildRouteItems.find((item) => item.path === "/hcp/spaces/:id");
   assert.deepEqual(route?.permissions, ["spaces.view"]);
   assert.equal(sidebarPathForLocation("/hcp/spaces/13061e87-5fe0-48b8-84e4-3bf8a53d51a7"), "/hcp/spaces");
-});
-
-test("HCP premium detail uses portal permission and keeps the premium menu selected", () => {
-  const route = dashboardChildRouteItems.find(item => item.path === "/hcp/premium-content/:id");
-  assert.deepEqual(route?.permissions, ["hcp_premium_content.view"]);
-  assert.equal(sidebarPathForLocation("/hcp/premium-content/42"), "/hcp/premium-content");
-});
-
-test("HCP journal detail uses the portal grant rather than administrator journal access", () => {
-  const route = dashboardChildRouteItems.find(item => item.path === "/hcp/journals/:id");
-  assert.deepEqual(route?.permissions, ["hcp_journals.view"]);
-  assert.equal(sidebarPathForLocation("/hcp/journals/42"), "/hcp/journals");
 });

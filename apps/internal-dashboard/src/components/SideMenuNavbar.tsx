@@ -5,11 +5,6 @@ import { Menu, type MenuProps } from "antd";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuthSession } from "../hooks/useAuth";
 import { useHcpRequestCounter } from "../hooks/hcp-requests";
-import { useHcpMedicalInquiriesAwaitingReply } from "../hooks/hcp-medical-inquiries";
-import {
-  useNewSafetyMedicalCount,
-  useNewSafetyReportCount,
-} from "../hooks/safety";
 import {
   dashboardRoutes,
   dashboardSidebarSections,
@@ -72,35 +67,9 @@ export function SideMenuNavbar({ onNavigate }: SideMenuNavbarProps = {}) {
   const canViewHcpRequests = can("hcp_requests.view");
   const hcpRequestCounter = useHcpRequestCounter(canViewHcpRequests);
   const pendingHcpRequests = hcpRequestCounter.data?.data.pending ?? 0;
-  const canViewOwnMedicalRequests = can("hcp_medical_information.view");
-  const awaitingReply = useHcpMedicalInquiriesAwaitingReply(
-    canViewOwnMedicalRequests,
-  );
-  const medicalRequestsAwaitingReply = awaitingReply.data?.meta.total ?? 0;
-  const newSideEffects = useNewSafetyReportCount(
-    "side-effect",
-    can("safety_side_effects.view"),
-  );
-  const newQualityIssues = useNewSafetyReportCount(
-    "quality-issue",
-    can("safety_quality_issues.view"),
-  );
-  const newMedicalInformation = useNewSafetyMedicalCount(
-    can("safety_medical_information.view"),
-  );
   // Menu count bubbles: path -> [count, screen-reader label].
   const menuBadges: Record<string, [number, string]> = {
     "/hcp-requests": [pendingHcpRequests, "pending HCP access requests"],
-    "/hcp/medical-information": [
-      medicalRequestsAwaitingReply,
-      "medical information requests waiting for your response",
-    ],
-    "/safety/side-effects": [newSideEffects, "new side effect reports"],
-    "/safety/quality-issues": [newQualityIssues, "new quality issue reports"],
-    "/safety/medical-information": [
-      newMedicalInformation,
-      "new medical information requests",
-    ],
   };
   const activeSidebarPath = sidebarPathForLocation(location.pathname);
   const activeParentKeys = useMemo(

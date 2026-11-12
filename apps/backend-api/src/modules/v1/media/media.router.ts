@@ -173,7 +173,7 @@ mediaRouter.post(
 
 mediaRouter.post(
   "/medical-attachments",
-  requireAnyPermissions("safety_medical_information.update", "post_management.create"),
+  requirePermissions("post_management.create"),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { filename, buffer } = await parseSingleFile(
@@ -211,10 +211,7 @@ const directUploadPermissions: Record<
     "space_management.create",
     "space_management.update",
   ),
-  "medical-attachment": requireAnyPermissions(
-    "safety_medical_information.update",
-    "post_management.create",
-  ),
+  "medical-attachment": requirePermissions("post_management.create"),
 };
 
 function authorizeDirectUploadKind(req: Request, res: Response, next: NextFunction) {

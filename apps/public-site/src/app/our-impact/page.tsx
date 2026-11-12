@@ -27,7 +27,7 @@ const principles = [
   },
   {
     title: "Proactive Safety Culture",
-    body: "We don't wait for problems to find us. Dedicated channels exist for reporting adverse events, quality concerns, and medical enquiries."
+    body: "We don't wait for problems to find us. Quality and safety are built into every step, from sourcing to delivery."
   },
   {
     title: "Transparent Communication",
@@ -47,8 +47,8 @@ const actions = [
     icon: <BookOutlined />
   },
   {
-    title: "Open Safety Reporting",
-    body: "Anyone can report a suspected side effect or product quality issue through our dedicated safety channels.",
+    title: "Open Communication",
+    body: "Anyone can reach our team with questions or concerns through our contact channels.",
     icon: <FileDoneOutlined />
   },
   {
@@ -150,8 +150,8 @@ export default function OurImpactPage() {
       </section>
       <div className="bg-[#fff0f0]">
         <PageCta
-          title="Have a question or a concern to report?"
-          body="Use our safety channels, explore the products we distribute in Nigeria, or reach out to our team directly."
+          title="Have a question or a concern?"
+          body="Explore the products we distribute in Nigeria, or reach out to our team directly."
         />
       </div>
       <SiteFooter />

@@ -31,27 +31,6 @@ const permissionResources = {
     displayOrder: 40,
     actions: ["view", "update"] as const,
   },
-  safety_side_effects: {
-    parentGroup: "administrator-dashboard",
-    label: "Side Effect",
-    grouping: "Safety Report",
-    displayOrder: 50,
-    actions: ["view", "update"] as const,
-  },
-  safety_quality_issues: {
-    parentGroup: "administrator-dashboard",
-    label: "Quality Issue",
-    grouping: "Safety Report",
-    displayOrder: 60,
-    actions: ["view", "update"] as const,
-  },
-  safety_medical_information: {
-    parentGroup: "administrator-dashboard",
-    label: "Request Medical Information",
-    grouping: "Safety Report",
-    displayOrder: 70,
-    actions: ["view", "update"] as const,
-  },
   spaces: {
     parentGroup: "hcp-dashboard",
     label: "Spaces",
@@ -115,60 +94,11 @@ const permissionResources = {
     displayOrder: 130,
     actions: ["view", "create", "update", "delete"] as const,
   },
-  journals: {
-    parentGroup: "administrator-dashboard",
-    label: "Journal",
-    grouping: "Journal Library",
-    displayOrder: 140,
-    actions: ["view", "create", "update", "delete"] as const,
-  },
-  journal_categories: {
-    parentGroup: "administrator-dashboard",
-    label: "Category",
-    grouping: "Journal Library",
-    displayOrder: 150,
-    actions: ["view", "create", "update", "delete"] as const,
-  },
-  premium_content: {
-    parentGroup: "administrator-dashboard",
-    label: "Premium content",
-    grouping: "Premium content",
-    displayOrder: 160,
-    actions: ["view", "create", "update", "delete"] as const,
-  },
-  premium_content_categories: {
-    parentGroup: "administrator-dashboard",
-    label: "Category",
-    grouping: "Premium content",
-    displayOrder: 170,
-    actions: ["view", "create", "update", "delete"] as const,
-  },
   hcp_dashboard: {
     parentGroup: "hcp-dashboard",
     label: "Overview",
     grouping: "HCP Access",
     displayOrder: 180,
-    actions: ["view"] as const,
-  },
-  hcp_medical_information: {
-    parentGroup: "hcp-dashboard",
-    label: "Request medical information",
-    grouping: "HCP Access",
-    displayOrder: 185,
-    actions: ["view"] as const,
-  },
-  hcp_journals: {
-    parentGroup: "hcp-dashboard",
-    label: "Journal library",
-    grouping: "HCP Access",
-    displayOrder: 190,
-    actions: ["view"] as const,
-  },
-  hcp_premium_content: {
-    parentGroup: "hcp-dashboard",
-    label: "Premium content",
-    grouping: "HCP Access",
-    displayOrder: 200,
     actions: ["view"] as const,
   },
   hcp_profile: {
@@ -228,24 +158,6 @@ export const permissionCatalogue: PermissionCatalogue = {
     ...permissionResources.hcp_requests,
     resource: "hcp_requests",
     codes: ["hcp_requests.view", "hcp_requests.update"],
-  },
-  safety_side_effects: {
-    ...permissionResources.safety_side_effects,
-    resource: "safety_side_effects",
-    codes: ["safety_side_effects.view", "safety_side_effects.update"],
-  },
-  safety_quality_issues: {
-    ...permissionResources.safety_quality_issues,
-    resource: "safety_quality_issues",
-    codes: ["safety_quality_issues.view", "safety_quality_issues.update"],
-  },
-  safety_medical_information: {
-    ...permissionResources.safety_medical_information,
-    resource: "safety_medical_information",
-    codes: [
-      "safety_medical_information.view",
-      "safety_medical_information.update",
-    ],
   },
   spaces: {
     ...permissionResources.spaces,
@@ -317,65 +229,10 @@ export const permissionCatalogue: PermissionCatalogue = {
       "news_categories.delete",
     ],
   },
-  journals: {
-    ...permissionResources.journals,
-    resource: "journals",
-    codes: [
-      "journals.view",
-      "journals.create",
-      "journals.update",
-      "journals.delete",
-    ],
-  },
-  journal_categories: {
-    ...permissionResources.journal_categories,
-    resource: "journal_categories",
-    codes: [
-      "journal_categories.view",
-      "journal_categories.create",
-      "journal_categories.update",
-      "journal_categories.delete",
-    ],
-  },
-  premium_content: {
-    ...permissionResources.premium_content,
-    resource: "premium_content",
-    codes: [
-      "premium_content.view",
-      "premium_content.create",
-      "premium_content.update",
-      "premium_content.delete",
-    ],
-  },
-  premium_content_categories: {
-    ...permissionResources.premium_content_categories,
-    resource: "premium_content_categories",
-    codes: [
-      "premium_content_categories.view",
-      "premium_content_categories.create",
-      "premium_content_categories.update",
-      "premium_content_categories.delete",
-    ],
-  },
   hcp_dashboard: {
     ...permissionResources.hcp_dashboard,
     resource: "hcp_dashboard",
     codes: ["hcp_dashboard.view"],
-  },
-  hcp_medical_information: {
-    ...permissionResources.hcp_medical_information,
-    resource: "hcp_medical_information",
-    codes: ["hcp_medical_information.view"],
-  },
-  hcp_journals: {
-    ...permissionResources.hcp_journals,
-    resource: "hcp_journals",
-    codes: ["hcp_journals.view"],
-  },
-  hcp_premium_content: {
-    ...permissionResources.hcp_premium_content,
-    resource: "hcp_premium_content",
-    codes: ["hcp_premium_content.view"],
   },
   hcp_profile: {
     ...permissionResources.hcp_profile,
@@ -449,8 +306,6 @@ export type PermissionCatalogueItem = z.infer<
  * Eligible staff are unaffected.
  */
 export const hcpVerificationGatedPermissions = [
-  "hcp_journals.view",
-  "hcp_premium_content.view",
   "spaces.view",
   "spaces.update",
   // Dexan AI (QA TC-DEXAN-02); the admin AI Assistant page uses ai_assistant.update.

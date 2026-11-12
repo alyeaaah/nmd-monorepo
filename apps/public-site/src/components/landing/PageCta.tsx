@@ -20,17 +20,12 @@ export function PageCta({ title, body }: PageCtaProps) {
           </p>
         </div>
         <div className="flex flex-wrap justify-end gap-4 max-lg:justify-start max-md:grid">
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-wrap gap-4 ">
-              <a className={`${primaryPill} md:px-12`} href="/products">
-                View Products <ArrowRightOutlined />
-              </a>
-              <a className={outlinePill} href="/contact">
-                Get In Touch
-              </a>
-            </div>
-            <a className="inline-flex justify-start text-body-md font-[raleway] font-bold text-brand-500" href="/#safety">
-              Report A Safety Concern &nbsp;<ArrowRightOutlined />
+          <div className="flex flex-wrap gap-4 ">
+            <a className={`${primaryPill} md:px-12`} href="/products">
+              View Products <ArrowRightOutlined />
+            </a>
+            <a className={outlinePill} href="/contact">
+              Get In Touch
             </a>
           </div>
         </div>

@@ -5,15 +5,6 @@ import { test } from "node:test";
 import { spacePostShareSlug } from "@repo/shared-schema";
 import { createApp } from "../src/app";
 import { prisma } from "../src/config/prisma";
-import {
-  premiumContentService,
-  slugifyTitle,
-} from "../src/modules/v1/premium-contents/premium-contents.service";
-
-test("slugifyTitle", () => {
-  assert.equal(slugifyTitle("Héllo World: Part 2!"), "hello-world-part-2");
-  assert.equal(slugifyTitle("???"), "");
-});
 
 test(
   "public share links on disposable PostgreSQL",
@@ -30,31 +21,6 @@ test(
     t.after(async () => {
       server.close();
       await prisma.$disconnect();
-    });
-
-    await t.test("premium content gets an immutable title-timestamp slug", async () => {
-      const created = await premiumContentService.create({
-        type: "ARTICLE",
-        title: "Share Me: Cardiology 101",
-        publicationStatus: "DRAFT",
-      } as never);
-      assert.match(created.slug, /^share-me-cardiology-101-\d{10}$/);
-
-      const draft = await fetch(`${base}/premium-contents/${created.slug}`);
-      assert.equal(draft.status, 404, "unpublished content must not resolve");
-
-      await prisma.premiumContent.update({
-        where: { id: created.id },
-        data: { publicationStatus: "PUBLISHED", publishedAt: new Date(), title: "Renamed" },
-      });
-      const res = await fetch(`${base}/premium-contents/${created.slug}`);
-      assert.equal(res.status, 200);
-      const { data } = (await res.json()) as { data: { targetPath: string; preview: { title: string } } };
-      assert.equal(data.targetPath, `/dashboard/hcp/premium-content/${created.id}`);
-      assert.equal(data.preview.title, "Renamed");
-
-      const byId = await fetch(`${base}/premium-contents/${created.id}`);
-      assert.equal(byId.status, 404, "bare ids never resolve");
     });
 
     await t.test("space posts resolve by <space-slug>-_-<uuid>", async () => {

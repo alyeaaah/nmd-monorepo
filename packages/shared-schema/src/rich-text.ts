@@ -1,6 +1,5 @@
 /**
- * Single allowlist for editor-authored rich text (news content, premium
- * content, journal abstract/evidence summary).
+ * Single allowlist for editor-authored rich text (e.g. news content).
  *
  * The backend enforces it on write and the public site re-applies it on
  * render, so both must import it from here rather than keeping their own copy.

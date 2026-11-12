@@ -22,62 +22,6 @@ enum warning_status_enum {
   NOT_RECOMMENDED
 }
 
-enum journal_access_type_enum {
-  OPEN_ACCESS
-  HCP_ONLY
-  SUBSCRIPTION
-  METADATA_SUMMARY
-}
-
-enum journal_copyright_status_enum {
-  COPYRIGHTED
-  LICENSED
-  PUBLIC_DOMAIN
-  PERMISSION_GRANTED
-}
-
-enum premium_content_type_enum {
-  ARTICLE
-  VIDEO
-}
-
-enum premium_content_access_type_enum {
-  HCP_ONLY
-  SUBSCRIPTION
-  INVITED_HCP
-}
-
-enum premium_content_copyright_status_enum {
-  CLEARED_FOR_PUBLICATION
-  LICENSED
-  PERMISSION_GRANTED
-  INTERNAL_USE_ONLY
-}
-
-enum bookmark_content_type_enum {
-  NEWS
-  PREMIUM_CONTENT
-  JOURNAL
-}
-
-enum safety_report_type_enum {
-  side_effect   @map("side-effect")
-  quality_issue @map("quality-issue")
-}
-
-enum safety_report_status_enum {
-  new
-  in_progress @map("in-progress")
-  closed
-}
-
-enum safety_medical_status_enum {
-  new
-  responded
-  awaiting_response @map("awaiting-response")
-  closed
-}
-
 enum space_access_type_enum {
   OPEN
   REQUEST_TO_JOIN
@@ -104,42 +48,36 @@ enum space_membership_status_enum {
 }
 
 model User {
-  id                                 String                            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  email                              String                            @unique(map: "IDX_users_email") @db.VarChar(255)
-  name                               String                            @db.VarChar(255)
-  avatarUrl                          String?                           @map("avatarUrl") @db.VarChar(512)
-  passwordHash                       String?                           @map("passwordHash") @db.VarChar(255)
-  authProvider                       String                            @default("credentials") @map("authProvider") @db.VarChar(32)
-  googleId                           String?                           @map("googleId") @db.VarChar(255)
-  passwordResetTokenHash             String?                           @map("passwordResetTokenHash") @db.VarChar(255)
-  passwordResetExpiresAt             DateTime?                         @map("passwordResetExpiresAt") @db.Timestamp(6)
-  emailVerificationTokenHash         String?                           @map("emailVerificationTokenHash") @db.VarChar(255)
-  emailVerificationExpiresAt         DateTime?                         @map("emailVerificationExpiresAt") @db.Timestamp(6)
-  emailVerificationResendCount       Int                               @default(0) @map("emailVerificationResendCount")
-  emailVerificationResendAvailableAt DateTime?                         @map("emailVerificationResendAvailableAt") @db.Timestamp(6)
-  emailVerifiedAt                    DateTime?                         @map("emailVerifiedAt") @db.Timestamp(6)
+  id                                 String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email                              String             @unique(map: "IDX_users_email") @db.VarChar(255)
+  name                               String             @db.VarChar(255)
+  avatarUrl                          String?            @map("avatarUrl") @db.VarChar(512)
+  passwordHash                       String?            @map("passwordHash") @db.VarChar(255)
+  authProvider                       String             @default("credentials") @map("authProvider") @db.VarChar(32)
+  googleId                           String?            @map("googleId") @db.VarChar(255)
+  passwordResetTokenHash             String?            @map("passwordResetTokenHash") @db.VarChar(255)
+  passwordResetExpiresAt             DateTime?          @map("passwordResetExpiresAt") @db.Timestamp(6)
+  emailVerificationTokenHash         String?            @map("emailVerificationTokenHash") @db.VarChar(255)
+  emailVerificationExpiresAt         DateTime?          @map("emailVerificationExpiresAt") @db.Timestamp(6)
+  emailVerificationResendCount       Int                @default(0) @map("emailVerificationResendCount")
+  emailVerificationResendAvailableAt DateTime?          @map("emailVerificationResendAvailableAt") @db.Timestamp(6)
+  emailVerifiedAt                    DateTime?          @map("emailVerifiedAt") @db.Timestamp(6)
   /// Embedded in every session JWT as `ver`; bumping it revokes all sessions.
-  tokenVersion                       Int                               @default(0) @map("token_version")
-  createdAt                          DateTime                          @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt                          DateTime                          @default(now()) @map("updated_at") @db.Timestamp(6)
+  tokenVersion                       Int                @default(0) @map("token_version")
+  createdAt                          DateTime           @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt                          DateTime           @default(now()) @map("updated_at") @db.Timestamp(6)
   roles                              UserRole[]
   profile                            UserProfile?
-  bookmarks                          Bookmark[]
-  journalReads                       JournalRead[]
-  safetyReportLogs                   SafetyReportLog[]
-  safetyReportLogComments            SafetyReportLogComment[]
-  safetyMedicalClosed                SafetyReportMedical[]             @relation("SafetyMedicalClosedBy")
-  safetyMedicalMessages              SafetyReportMedicalConversation[]
-  postsCreated                       SpacePost[]                       @relation("PostAuthor")
+  postsCreated                       SpacePost[]        @relation("PostAuthor")
   postLikes                          SpacePostLike[]
-  postComments                       SpacePostComment[]                @relation("CommentAuthor")
-  postCommentsDeleted                SpacePostComment[]                @relation("CommentDeletedBy")
-  spacesCreated                      Space[]                           @relation("SpaceCreatedBy")
-  spacesUpdated                      Space[]                           @relation("SpaceUpdatedBy")
+  postComments                       SpacePostComment[] @relation("CommentAuthor")
+  postCommentsDeleted                SpacePostComment[] @relation("CommentDeletedBy")
+  spacesCreated                      Space[]            @relation("SpaceCreatedBy")
+  spacesUpdated                      Space[]            @relation("SpaceUpdatedBy")
   spaceMemberships                   SpaceMembership[]
-  spaceInvitationsSent               SpaceMembership[]                 @relation("SpaceMembershipInvitedBy")
-  spaceMembershipsReviewed           SpaceMembership[]                 @relation("SpaceMembershipReviewedBy")
-  spaceMembershipsRemoved            SpaceMembership[]                 @relation("SpaceMembershipRemovedBy")
+  spaceInvitationsSent               SpaceMembership[]  @relation("SpaceMembershipInvitedBy")
+  spaceMembershipsReviewed           SpaceMembership[]  @relation("SpaceMembershipReviewedBy")
+  spaceMembershipsRemoved            SpaceMembership[]  @relation("SpaceMembershipRemovedBy")
 
   @@index([googleId], map: "IDX_users_google_id")
   @@index([emailVerificationTokenHash], map: "IDX_users_email_verification_token_hash")
@@ -367,96 +305,6 @@ model ProductWarning {
   @@map("product_warnings")
 }
 
-model JournalCategory {
-  id          BigInt    @id @default(autoincrement())
-  name        String    @db.VarChar(48)
-  description String?
-  status      Boolean   @default(true)
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
-  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
-  journals    Journal[]
-
-  @@index([deletedAt], map: "idx_journal_categories_deleted_at")
-  @@map("journal_categories")
-}
-
-model Journal {
-  id                BigInt                        @id @default(autoincrement())
-  categoryId        BigInt?                       @map("category_id")
-  title             String                        @db.VarChar(255)
-  sourceUrl         String                        @map("source_url") @db.VarChar(500)
-  attachments       Json                          @default("[]") @db.JsonB
-  evidenceSummary   String                        @map("evidence_summary")
-  abstract          String
-  keyPoints         Json                          @default("[]") @map("key_points") @db.JsonB
-  accessType        journal_access_type_enum      @map("access_type")
-  authorName        String                        @map("author_name") @db.VarChar(160)
-  publisher         String                        @db.VarChar(160)
-  copyrightStatus   journal_copyright_status_enum @map("copyright_status")
-  lastReviewed      DateTime                      @map("last_reviewed") @db.Timestamptz(6)
-  publicationStatus publication_status_enum       @default(DRAFT) @map("publication_status")
-  publishedAt       DateTime?                     @map("published_at") @db.Timestamptz(6)
-  createdAt         DateTime                      @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime                      @default(now()) @map("updated_at") @db.Timestamptz(6)
-  deletedAt         DateTime?                     @map("deleted_at") @db.Timestamptz(6)
-  reads             JournalRead[]
-  category          JournalCategory?              @relation(fields: [categoryId], references: [id], onDelete: SetNull, map: "fk_journals_category")
-
-  @@index([categoryId], map: "idx_journals_category")
-  @@index([deletedAt], map: "idx_journals_deleted_at")
-  @@index([publicationStatus], map: "idx_journals_publication_status")
-  @@map("journals")
-}
-
-model PremiumContent {
-  id                 BigInt                                 @id @default(autoincrement())
-  type               premium_content_type_enum
-  title              String                                 @db.VarChar(255)
-  slug               String                                 @unique(map: "uq_premium_contents_slug") @db.VarChar(255)
-  author             String?                                @db.VarChar(160)
-  thumbnailUrl       String?                                @map("thumbnail_url")
-  thumbnailPublicId  String?                                @map("thumbnail_public_id") @db.VarChar(255)
-  content            String?
-  information        String?
-  videoUrl           String?                                @map("video_url")
-  videoPublicId      String?                                @map("video_public_id") @db.VarChar(255)
-  shortDescription   String?                                @map("short_description")
-  durationMinutes    Int?                                   @map("duration_minutes")
-  readingTimeMinutes Int?                                   @map("reading_time_minutes")
-  accessType         premium_content_access_type_enum?      @map("access_type")
-  contentOwner       String?                                @map("content_owner") @db.VarChar(160)
-  copyrightStatus    premium_content_copyright_status_enum? @map("copyright_status")
-  lastReviewed       DateTime?                              @map("last_reviewed") @db.Timestamptz(6)
-  source             String?                                @db.VarChar(255)
-  publicationStatus  publication_status_enum                @default(DRAFT) @map("publication_status")
-  publishedAt        DateTime?                              @map("published_at") @db.Timestamptz(6)
-  createdAt          DateTime                               @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt          DateTime                               @default(now()) @map("updated_at") @db.Timestamptz(6)
-  deletedAt          DateTime?                              @map("deleted_at") @db.Timestamptz(6)
-
-  @@index([deletedAt], map: "idx_premium_contents_deleted_at")
-  @@index([publicationStatus], map: "idx_premium_contents_publication_status")
-  @@index([type], map: "idx_premium_contents_type")
-  @@map("premium_contents")
-}
-
-model Bookmark {
-  id          BigInt                     @id @default(autoincrement())
-  userId      String                     @map("user_id") @db.Uuid
-  contentType bookmark_content_type_enum @map("content_type")
-  contentId   BigInt                     @map("content_id")
-  createdAt   DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
-  deletedAt   DateTime?                  @map("deleted_at") @db.Timestamptz(6)
-  user        User                       @relation(fields: [userId], references: [id], onDelete: Cascade, map: "fk_bookmarks_user")
-
-  @@index([userId], map: "idx_bookmarks_user")
-  @@index([contentType, contentId], map: "idx_bookmarks_content")
-  @@index([createdAt], map: "idx_bookmarks_created_at")
-  @@index([deletedAt], map: "idx_bookmarks_deleted_at")
-  @@map("bookmarks")
-}
-
 model Space {
   id                String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name              String                 @db.VarChar(160)
@@ -514,147 +362,6 @@ model SpaceMembership {
   @@index([reviewedById], map: "idx_space_memberships_reviewed_by")
   @@index([removedById], map: "idx_space_memberships_removed_by")
   @@map("space_memberships")
-}
-
-model SafetyReport {
-  id              BigInt                    @id @default(autoincrement())
-  type            safety_report_type_enum
-  status          safety_report_status_enum @default(new)
-  reporterType    String?                   @map("reporter_type") @db.VarChar(80)
-  fullName        String                    @map("full_name") @db.VarChar(160)
-  email           String                    @db.VarChar(255)
-  phone           String?                   @db.VarChar(64)
-  productName     String                    @map("product_name") @db.VarChar(255)
-  batchNumber     String?                   @map("batch_number") @db.VarChar(120)
-  /// Side-effect reports only; the reporter may not know these, so all optional.
-  patientInitials String?                   @map("patient_initials") @db.VarChar(10)
-  patientAge      Int?                      @map("patient_age") @db.SmallInt
-  patientGender   String?                   @map("patient_gender") @db.VarChar(20)
-  description     String
-  consent         Boolean                   @default(true)
-  createdAt       DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime                  @default(now()) @map("updated_at") @db.Timestamptz(6)
-  logs            SafetyReportLog[]
-  attachments     SafetyReportAttachment[]
-
-  @@index([type], map: "idx_safety_reports_type")
-  @@index([status], map: "idx_safety_reports_status")
-  @@index([createdAt], map: "idx_safety_reports_created_at")
-  @@map("safety-reports")
-}
-
-model SafetyReportLog {
-  id             BigInt                     @id @default(autoincrement())
-  safetyReportId BigInt                     @map("safety_report_id")
-  fromStatus     safety_report_status_enum? @map("from_status")
-  toStatus       safety_report_status_enum  @map("to_status")
-  note           String?
-  actorId        String?                    @map("actor_id") @db.Uuid
-  actorName      String?                    @map("actor_name") @db.VarChar(255)
-  createdAt      DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
-  report         SafetyReport               @relation(fields: [safetyReportId], references: [id], onDelete: Cascade, map: "fk_safety_reports_logs_report")
-  actor          User?                      @relation(fields: [actorId], references: [id], onDelete: SetNull, map: "fk_safety_reports_logs_actor")
-  comments       SafetyReportLogComment[]
-
-  @@index([safetyReportId], map: "idx_safety_reports_logs_report")
-  @@index([actorId], map: "idx_safety_reports_logs_actor")
-  @@index([createdAt], map: "idx_safety_reports_logs_created_at")
-  @@map("safety-reports-logs")
-}
-
-/// Admin discussion under a status change in a safety report's history.
-/// Only users who can update that report type can read or add them.
-model SafetyReportLogComment {
-  id         BigInt          @id @default(autoincrement())
-  logId      BigInt          @map("log_id")
-  authorId   String?         @map("author_id") @db.Uuid
-  authorName String?         @map("author_name") @db.VarChar(255)
-  body       String
-  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
-  log        SafetyReportLog @relation(fields: [logId], references: [id], onDelete: Cascade, map: "fk_safety_reports_log_comments_log")
-  author     User?           @relation(fields: [authorId], references: [id], onDelete: SetNull, map: "fk_safety_reports_log_comments_author")
-
-  @@index([logId, createdAt], map: "idx_safety_reports_log_comments_log")
-  @@index([authorId], map: "idx_safety_reports_log_comments_author")
-  @@map("safety-reports-log-comments")
-}
-
-/// Supporting files uploaded with a public safety report. Stored privately in
-/// Cloudinary (delivery type "authenticated"); admins get short-lived links.
-model SafetyReportAttachment {
-  id              BigInt       @id @default(autoincrement())
-  safetyReportId  BigInt       @map("safety_report_id")
-  storagePublicId String       @unique(map: "uq_safety_report_attachments_public_id") @map("storage_public_id") @db.VarChar(255)
-  resourceType    String       @map("resource_type") @db.VarChar(10)
-  format          String       @db.VarChar(10)
-  fileName        String       @map("file_name") @db.VarChar(255)
-  bytes           Int
-  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
-  report          SafetyReport @relation(fields: [safetyReportId], references: [id], onDelete: Cascade, map: "fk_safety_report_attachments_report")
-
-  @@index([safetyReportId], map: "idx_safety_report_attachments_report")
-  @@map("safety-report-attachments")
-}
-
-model SafetyReportMedical {
-  id            BigInt                            @id @default(autoincrement())
-  status        safety_medical_status_enum        @default(new)
-  reporterType  String?                           @map("reporter_type") @db.VarChar(80)
-  fullName      String                            @map("full_name") @db.VarChar(160)
-  email         String                            @db.VarChar(255)
-  phone         String?                           @db.VarChar(64)
-  productName   String?                           @map("product_name") @db.VarChar(255)
-  question      String
-  consent       Boolean                           @default(true)
-  createdAt     DateTime                          @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt     DateTime                          @default(now()) @map("updated_at") @db.Timestamptz(6)
-  closeNote     String?                           @map("close_note")
-  closedAt      DateTime?                         @map("closed_at") @db.Timestamptz(6)
-  closedById    String?                           @map("closed_by") @db.Uuid
-  closedByName  String?                           @map("closed_by_name") @db.VarChar(255)
-  closedBy      User?                             @relation("SafetyMedicalClosedBy", fields: [closedById], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "fk_safety_reports_medical_closed_by")
-  conversations SafetyReportMedicalConversation[]
-
-  @@index([status], map: "idx_safety_reports_medical_status")
-  @@index([createdAt], map: "idx_safety_reports_medical_created_at")
-  @@map("safety-reports-medical")
-}
-
-model SafetyReportMedicalConversation {
-  id              BigInt                                      @id @default(autoincrement())
-  medicalReportId BigInt                                      @map("medical_report_id")
-  senderType      String                                      @map("sender_type") @db.VarChar(32)
-  senderName      String                                      @map("sender_name") @db.VarChar(255)
-  senderEmail     String?                                     @map("sender_email") @db.VarChar(255)
-  message         String
-  attachmentUrls  Json                                        @default("[]") @map("attachment_urls") @db.JsonB
-  actorId         String?                                     @map("actor_id") @db.Uuid
-  createdAt       DateTime                                    @default(now()) @map("created_at") @db.Timestamptz(6)
-  medicalReport   SafetyReportMedical                         @relation(fields: [medicalReportId], references: [id], onDelete: Cascade, map: "fk_safety_reports_medical_conversation_report")
-  actor           User?                                       @relation(fields: [actorId], references: [id], onDelete: SetNull, map: "fk_safety_reports_medical_conversation_actor")
-  attachments     SafetyReportMedicalConversationAttachment[]
-
-  @@index([medicalReportId], map: "idx_safety_reports_medical_conversation_report")
-  @@index([actorId], map: "idx_safety_reports_medical_conversation_actor")
-  @@index([createdAt], map: "idx_safety_reports_medical_conversation_created_at")
-  @@map("safety-reports-medical-conversation")
-}
-
-/// Private files an HCP attaches to a reply. Stored like safety report
-/// attachments (Cloudinary "authenticated"); readers get short-lived links.
-model SafetyReportMedicalConversationAttachment {
-  id              BigInt                          @id @default(autoincrement())
-  conversationId  BigInt                          @map("conversation_id")
-  storagePublicId String                          @unique(map: "uq_safety_medical_conversation_attachments_public_id") @map("storage_public_id") @db.VarChar(255)
-  resourceType    String                          @map("resource_type") @db.VarChar(10)
-  format          String                          @db.VarChar(10)
-  fileName        String                          @map("file_name") @db.VarChar(255)
-  bytes           Int
-  createdAt       DateTime                        @default(now()) @map("created_at") @db.Timestamptz(6)
-  conversation    SafetyReportMedicalConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade, map: "fk_safety_medical_conversation_attachments_conversation")
-
-  @@index([conversationId], map: "idx_safety_medical_conversation_attachments_conversation")
-  @@map("safety-reports-medical-conversation-attachments")
 }
 
 enum contact_submission_topic_enum {
@@ -760,18 +467,6 @@ model SpacePostComment {
   @@index([userId], map: "idx_space_post_comments_author")
   @@index([deletedById], map: "idx_space_post_comments_deleted_by")
   @@map("space_post_comments")
-}
-
-model JournalRead {
-  userId    String   @map("user_id") @db.Uuid
-  journalId BigInt   @map("journal_id")
-  readAt    DateTime @default(now()) @map("read_at") @db.Timestamptz(6)
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  journal   Journal  @relation(fields: [journalId], references: [id], onDelete: Cascade)
-
-  @@id([userId, journalId])
-  @@index([journalId])
-  @@map("journal_reads")
 }
 
 /// Single-row counter bumped by statement-level triggers on every table that

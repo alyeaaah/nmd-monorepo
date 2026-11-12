@@ -250,7 +250,7 @@ export function HcpSpacesPage() {
         />
       ) : null}
       {spaces.isFetching && (!spaces.data || spaces.isPreviousData) ? (
-        <CardGridSkeleton count={query.pageSize} variant="space" />
+        <CardGridSkeleton count={query.pageSize} />
       ) : rows.length ? (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {rows.map((space) => (

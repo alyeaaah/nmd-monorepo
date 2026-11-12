@@ -116,8 +116,8 @@ export default async function ScienceQualityPage() {
               <a className={primaryPill} href="#process">
                 See How It Works <ArrowRightOutlined />
               </a>
-              <a className={secondaryPill} href="/#safety">
-                Safety Reporting
+              <a className={secondaryPill} href="/contact">
+                Contact Us
               </a>
             </div>
           </div>

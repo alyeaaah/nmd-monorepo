@@ -9,12 +9,9 @@ import {
   productCategoryListResponseSchema,
   productDtoSchema,
   productListResponseSchema,
-  isPremiumContentShareSlug,
   parseSpacePostShareSlug,
   shareLinkApiPaths,
   shareLinkResponseSchema,
-  publicJournalListResponseSchema,
-  publicPremiumContentListResponseSchema,
   type ShareLinkDto,
 } from "@repo/shared-schema";
 import { clientEnv } from "@/config/env";
@@ -31,8 +28,6 @@ import { clientEnv } from "@/config/env";
 export const PUBLIC_CACHE_TAGS = {
   news: "news",
   products: "products",
-  premiumContents: "premium-contents",
-  journals: "journals",
   spaces: "spaces",
 } as const;
 
@@ -98,33 +93,6 @@ export type ListQuery = {
 
 /** Comma-separated product types, e.g. "external" or "internal,external". */
 export type ProductTypeQuery = { type?: string };
-
-/** HCP landing-page previews are fetched fresh on every request. */
-export function getPublicJournals(query = { page: 1, pageSize: 3 }) {
-  return required(
-    publicGet("/api/v1/public/journals", publicJournalListResponseSchema, {
-      tags: [],
-      query,
-      fresh: true,
-    }),
-    "journal previews",
-  );
-}
-
-export function getPublicPremiumContents(query = { page: 1, pageSize: 3 }) {
-  return required(
-    publicGet(
-      "/api/v1/public/premium-contents",
-      publicPremiumContentListResponseSchema,
-      {
-        tags: [],
-        query,
-        fresh: true,
-      },
-    ),
-    "premium content previews",
-  );
-}
 
 export function getPublicNewsPage(
   query: ListQuery & { sortBy?: "publishedAt" | "createdAt" },
@@ -266,15 +234,6 @@ async function shareLink(
     return null;
   }
 }
-
-export const getPremiumContentShareLink = cache(async (slug: string) =>
-  isPremiumContentShareSlug(slug)
-    ? shareLink(
-        shareLinkApiPaths.premiumContent(slug),
-        PUBLIC_CACHE_TAGS.premiumContents,
-      )
-    : null,
-);
 
 export const getSpacePostShareLink = cache(async (shareSlug: string) =>
   parseSpacePostShareSlug(shareSlug)

@@ -2,19 +2,17 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import {
   dashboardSharePaths,
-  isPremiumContentShareSlug,
   parseSpacePostShareSlug,
   type ShareLinkDto,
 } from "@repo/shared-schema";
 import { clientEnv } from "@/config/env";
 import { dashboardUrlForReturnPath } from "@/app/auth/login/returnPath";
-import { getPremiumContentShareLink, getSpacePostShareLink } from "@/lib/publicApi";
+import { getSpacePostShareLink } from "@/lib/publicApi";
 import { ShareRedirect } from "../../ShareRedirect";
 
 /*
  * Public share links: /share/:type/:slug
  *
- *   /share/premium-contents/<title-slug>-<unix-seconds>
  *   /share/space-posts/<space-slug>-_-<post-uuid>
  *
  * Renders Open Graph tags for chat-app previews, then forwards the visitor to
@@ -39,11 +37,6 @@ type ShareType = {
 };
 
 const SHARE_TYPES: Record<string, ShareType> = {
-  "premium-contents": {
-    isValidSlug: isPremiumContentShareSlug,
-    resolve: getPremiumContentShareLink,
-    fallbackPath: dashboardSharePaths.premiumContentList(),
-  },
   "space-posts": {
     isValidSlug: (slug) => parseSpacePostShareSlug(slug) !== null,
     resolve: getSpacePostShareLink,

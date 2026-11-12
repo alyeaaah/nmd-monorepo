@@ -31,8 +31,7 @@
     "prisma:migrate:resolve:baseline": "prisma migrate resolve --applied 20261001000000_baseline_existing_schema",
     "prisma:preflight": "tsx prisma/preflight.ts",
     "prisma:seed": "tsx prisma/seed.ts",
-    "prisma:studio": "prisma studio",
-    "seed:premium-content-slugs": "tsx scripts/backfill-premium-content-slugs.ts"
+    "prisma:studio": "prisma studio"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.0",

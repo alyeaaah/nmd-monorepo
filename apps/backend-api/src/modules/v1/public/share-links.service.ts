@@ -33,22 +33,6 @@ function httpsUrl(value: string | null | undefined): string | null {
 
 /** Resolves public share slugs. null -> 404 (missing, deleted, unpublished). */
 export const shareLinksService = {
-  async premiumContent(slug: string): Promise<ShareLinkDto | null> {
-    const content = await prisma.premiumContent.findFirst({
-      where: { slug, deletedAt: null, publicationStatus: "PUBLISHED" },
-      select: { id: true, title: true, shortDescription: true, thumbnailUrl: true },
-    });
-    if (!content) return null;
-    return {
-      targetPath: dashboardSharePaths.premiumContent(content.id.toString()),
-      preview: {
-        title: content.title,
-        description: plainText(content.shortDescription),
-        imageUrl: httpsUrl(content.thumbnailUrl),
-      },
-    };
-  },
-
   /**
    * Posts in an ACTIVE, OPEN space get a preview. Posts in request-to-join /
    * invitation-only spaces still resolve (members can open them) but without

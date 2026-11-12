@@ -18,11 +18,5 @@
   ],
   "regions": [
     "sin1"
-  ],
-  "crons": [
-    {
-      "path": "/api/v1/internal/cron/safety-attachments-cleanup",
-      "schedule": "0 3 * * *"
-    }
   ]
 }

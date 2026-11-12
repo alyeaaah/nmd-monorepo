@@ -100,7 +100,7 @@ const sections: LegalSection[] = [
       <p>
         Professional content in the HCP portal is intended for verified healthcare professionals.
         Keep your sign-in details confidential and do not share professional content with the
-        public. Do not submit false reports through the safety and contact forms.
+        public. Do not submit false information through the contact form.
       </p>
     ),
   },

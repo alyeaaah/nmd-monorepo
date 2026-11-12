@@ -22,13 +22,6 @@ export function buildDefaultTopNavItems(baseUrl: string): TopNavbarItem[] {
     { key: "/science-quality", label: "Science & Quality", url: `${root}/science-quality` },
     { key: "/our-impact", label: "Our Impact", url: `${root}/our-impact` },
     { key: "/news", href: "/news", label: "News & Insights", url: `${root}/news` },
-    {
-      key: "#safety", href: "#safety", label: "Safety", url: `${root}/#`, children: [
-        { key: "/side-effect", label: "Report a Side Effect", url: `${root}/safety/side-effect`, separator: true },
-        { key: "/quality-issue", label: "Report Quality Issue", url: `${root}/safety/quality-issue`, separator: true },
-        { key: "/medical-information", label: "Request Medical Information", url: `${root}/safety/medical-information` },
-      ]
-    },
     { key: "/contact", label: "Contact", url: `${root}/contact` }
   ];
 }

@@ -7,12 +7,12 @@ type Status = AuthUserDto["hcpVerificationStatus"];
 const copy: Record<NonNullable<Status> | "none", { title: string; body: string; cta: string }> = {
   none: {
     title: "Professional Verification Required",
-    body: "Request professional access from your profile to unlock journals, premium content and spaces.",
+    body: "Request professional access from your profile to unlock Spaces and other HCP content.",
     cta: "Request professional access",
   },
   not_submitted: {
     title: "Professional Verification Required",
-    body: "Request professional access from your profile to unlock journals, premium content and spaces.",
+    body: "Request professional access from your profile to unlock Spaces and other HCP content.",
     cta: "Request professional access",
   },
   pending: {

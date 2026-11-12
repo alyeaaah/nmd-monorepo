@@ -27,8 +27,8 @@ const workAreas = [
     body: "We share accurate, evidence-based product and medical information with healthcare professionals upon request."
   },
   {
-    title: "Operating safety channels",
-    body: "We provide dedicated channels for reporting side effects, product quality concerns, and medical enquiries."
+    title: "Staying reachable",
+    body: "We provide direct contact channels for product questions and business enquiries."
   }
 ];
 

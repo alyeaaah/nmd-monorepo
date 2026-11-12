@@ -221,7 +221,7 @@ export default function DexaInternationalPage() {
       <div className="bg-[#fff0f0]">
         <PageCta
           title="See what Dexa offers in Nigeria."
-          body="From our product range to safety channels and direct contacts, everything you need is one click away."
+          body="From our product range to direct contacts, everything you need is one click away."
         />
       </div>
       <SiteFooter />

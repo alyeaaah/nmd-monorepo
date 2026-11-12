@@ -5,7 +5,6 @@ import { dataResponseSchema } from "../common";
  * Public share links for HCP content. Links always carry a slug, never a bare
  * database id:
  *
- *   premium content  /share/premium-contents/<title-slug>-<unix-seconds>
  *   space post       /share/space-posts/<space-slug>-_-<post-uuid>
  *
  * The public site's /share/* pages resolve the slug, emit Open Graph tags for
@@ -17,10 +16,6 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Separator between the space slug and the post id. Cannot occur in a kebab slug. */
 export const SPACE_POST_SHARE_SEPARATOR = "-_-";
-
-export function isPremiumContentShareSlug(value: string): boolean {
-  return value.length <= 255 && kebabSlug.test(value);
-}
 
 export function spacePostShareSlug(spaceSlug: string, postId: string): string {
   return `${spaceSlug}${SPACE_POST_SHARE_SEPARATOR}${postId}`;
@@ -63,23 +58,18 @@ export const shareLinkResponseSchema = dataResponseSchema(shareLinkDtoSchema);
 
 /** Backend endpoints (public). */
 export const shareLinkApiPaths = {
-  premiumContent: (slug: string) =>
-    `/api/v1/public/share-links/premium-contents/${encodeURIComponent(slug)}`,
   spacePost: (shareSlug: string) =>
     `/api/v1/public/share-links/space-posts/${encodeURIComponent(shareSlug)}`,
 } as const;
 
 /** Public-site share pages (relative to PUBLIC_URL). */
 export const publicSharePaths = {
-  premiumContent: (slug: string) => `/share/premium-contents/${encodeURIComponent(slug)}`,
   spacePost: (spaceSlug: string, postId: string) =>
     `/share/space-posts/${encodeURIComponent(spacePostShareSlug(spaceSlug, postId))}`,
 } as const;
 
 /** Dashboard destinations (relative to the dashboard origin, incl. the /dashboard base). */
 export const dashboardSharePaths = {
-  premiumContent: (id: string) => `/dashboard/hcp/premium-content/${encodeURIComponent(id)}`,
-  premiumContentList: () => "/dashboard/hcp/premium-content",
   spacePost: (spaceId: string, postId: string) =>
     `/dashboard/hcp/spaces/${encodeURIComponent(spaceId)}?postId=${encodeURIComponent(postId)}`,
   spaceList: () => "/dashboard/hcp/spaces",

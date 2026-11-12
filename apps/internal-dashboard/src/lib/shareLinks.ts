@@ -8,9 +8,6 @@ import { env } from "../config/env";
  * unfurled.
  */
 export const hcpShareUrls = {
-  /** `slug` is the premium content's immutable share slug (never its id). */
-  premiumContent: (slug: string) =>
-    new URL(publicSharePaths.premiumContent(slug), env.PUBLIC_URL).toString(),
   /** `<space-slug>-_-<post-uuid>` */
   spacePost: (spaceSlug: string, postId: string) =>
     new URL(publicSharePaths.spacePost(spaceSlug, postId), env.PUBLIC_URL).toString(),

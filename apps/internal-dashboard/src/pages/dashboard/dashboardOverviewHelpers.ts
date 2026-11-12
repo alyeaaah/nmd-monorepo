@@ -26,14 +26,3 @@ export function dashboardRangeStart(range: DashboardRange, now = new Date()) {
   start.setDate(start.getDate() - (days - 1));
   return start.toISOString();
 }
-
-/** Newest first across several lists, e.g. side effects + quality issues. */
-export function newestFirst<T extends { createdAt: string }>(
-  lists: T[][],
-  limit: number,
-) {
-  return lists
-    .flat()
-    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
-    .slice(0, limit);
-}

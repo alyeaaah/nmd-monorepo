@@ -596,12 +596,6 @@ function LoginForm() {
             </Link>{" "}
             for how we handle your data.
           </p>
-          <a
-            className="mt-8 inline-flex text-body-md font-bold font-[raleway] text-[#b92b26]"
-            href="/safety/side-effect"
-          >
-            Reporting a side effect does not require an account -&gt;
-          </a>
         </aside>
       </section>
       <SiteFooter />

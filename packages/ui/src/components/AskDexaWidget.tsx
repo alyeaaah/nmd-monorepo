@@ -26,9 +26,7 @@ export type AskDexaWidgetProps = {
 };
 
 const suggestions = [
-  { label: "How do I report a side effect?", href: "/safety/side-effect" },
-  { label: "How do I report a product quality issue?", href: "/safety/quality-issue" },
-  { label: "I have a question about a product", href: "/safety/medical-information" },
+  { label: "I have a question about a product", href: "/contact" },
   { label: "Which products does Dexa offer in Nigeria?", href: "/products" },
   { label: "How can I contact Dexa?", href: "/contact" },
 ];

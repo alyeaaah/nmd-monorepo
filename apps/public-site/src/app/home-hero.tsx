@@ -3,7 +3,6 @@ import {
   BankOutlined,
   ExperimentOutlined,
   FileSearchOutlined,
-  MedicineBoxOutlined,
   SafetyCertificateOutlined
 } from "@ant-design/icons";
 import Image from "next/image";
@@ -54,27 +53,6 @@ const fallbackProducts: ProductCardProps[] = [
   { name: "Herbacough 100 ml", category: "Integrative Modern Natural Medicine", form: "Syrup", href: "/products/2?name=herbacough-100-ml" },
   { name: "Konos (1x4 Tablet)", category: "Branded Generic", form: "Tablet", href: "/products/4?name=konos-1x4-tablet" },
   { name: "Stimuno 100 ml", category: "Integrative Modern Natural Medicine", form: "Syrup", href: "/products/6?name=stimuno-100-ml" }
-];
-
-const safetyActions = [
-  {
-    title: "Side Effect Reporting",
-    body: "Report a suspected adverse reaction to any Dexa product.",
-    href: "/safety/side-effect",
-    cta: "Report Now"
-  },
-  {
-    title: "Product Quality Issue",
-    body: "Flag suspected damage, defects, or counterfeit products.",
-    href: "/safety/quality-issue",
-    cta: "Report Now"
-  },
-  {
-    title: "Medical Information Request",
-    body: "For healthcare professionals who need detailed product data.",
-    href: "/safety/medical-information",
-    cta: "Request Info"
-  }
 ];
 
 const newsItems: NewsCardProps[] = newsArticles.map((article) => ({
@@ -204,32 +182,6 @@ export function HomeHero({
             <a className={`${outlinePill} mt-6`} href="/our-impact">
               See Our Commitments
             </a>
-          </div>
-        </LayoutWrapper>
-      </section>
-
-      <section className="mt-2.5 bg-[linear-gradient(110deg,rgba(200,50,43,0.92),rgba(44,19,36,0.98))] text-white relative" id="safety">
-        <img src={IMAGES.sirine} alt="" aria-hidden="true" className="absolute top-0 right-0 w-fit h-full object-cover " />
-        <LayoutWrapper className="py-[70px]" data-motion="left">
-          <p className={`${kicker} !text-white/80`}>Safety</p>
-          <h2 className={`${h2} !text-white`}>
-            Report a concern or request information
-          </h2>
-          <p className={`${bodyText} !text-white/80 max-w-[50%] max-md:max-w-full`}>
-            Experiencing a side effect, spotted a product issue, or need medical data?
-            Use the channels below.
-          </p>
-          <div className="mt-9 grid grid-cols-3 gap-[18px] max-md:grid-cols-1">
-            {safetyActions.map((item) => (
-              <article className="min-h-[150px] rounded-xl bg-white p-[25px] text-[#15314e] flex flex-col relative" key={item.title}>
-                <MedicineBoxOutlined className="text-xl text-[#c8322b]" />
-                <h3 className="text-heading-7 mt-2">{item.title}</h3>
-                <p className="my-2 text-body-sm text-gray-captionGray h-full">{item.body}</p>
-                <a className="inline-flex items-center gap-2 text-heading-7 text-brand-500 !text-[16px] font-[raleway]" href={item.href}>
-                  {item.cta} <ArrowRightOutlined />
-                </a>
-              </article>
-            ))}
           </div>
         </LayoutWrapper>
       </section>

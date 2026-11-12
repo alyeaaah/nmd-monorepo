@@ -93,7 +93,8 @@ test(
     });
 
     await t.test("cookie-authenticated writes require a trusted Origin", async () => {
-      const path = `${base}/api/v1/bookmarks`;
+      // The Origin guard is app-wide and runs before routing, so any path works.
+      const path = `${base}/api/v1/origin-check`;
       const untrusted = await fetch(path, {
         method: "POST",
         headers: {
