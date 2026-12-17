@@ -9,9 +9,6 @@ import {
   productCategoryListResponseSchema,
   productDtoSchema,
   productListResponseSchema,
-  parseSpacePostShareSlug,
-  shareLinkApiPaths,
-  shareLinkResponseSchema,
   type ShareLinkDto,
 } from "@repo/shared-schema";
 import { clientEnv } from "@/config/env";
@@ -28,7 +25,6 @@ import { clientEnv } from "@/config/env";
 export const PUBLIC_CACHE_TAGS = {
   news: "news",
   products: "products",
-  spaces: "spaces",
 } as const;
 
 const FALLBACK_REVALIDATE_SECONDS = 3600;
@@ -208,38 +204,3 @@ export const getPublicProduct = cache(async (id: string) => {
   );
   return body?.data ?? null;
 });
-
-/**
- * Resolves a /share/* slug. Never throws: the share page must still forward
- * the visitor when the API is down (it then falls back to the list page).
- */
-async function shareLink(
-  path: string,
-  tag: string,
-): Promise<ShareLinkDto | null> {
-  try {
-    const body = await publicGet(path, shareLinkResponseSchema, {
-      tags: [tag],
-    });
-    return body?.data ?? null;
-  } catch (error) {
-    console.error(
-      JSON.stringify({
-        level: "error",
-        message: "share link unavailable",
-        path,
-        error: error instanceof Error ? error.message : String(error),
-      }),
-    );
-    return null;
-  }
-}
-
-export const getSpacePostShareLink = cache(async (shareSlug: string) =>
-  parseSpacePostShareSlug(shareSlug)
-    ? shareLink(
-        shareLinkApiPaths.spacePost(shareSlug),
-        PUBLIC_CACHE_TAGS.spaces,
-      )
-    : null,
-);

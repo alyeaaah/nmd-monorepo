@@ -371,19 +371,6 @@ export function StaffForm({
                 </Form.Item>
               )}
             />
-            <Controller
-              control={control}
-              name="scopeType"
-              render={({ field }) => (
-                <Form.Item label="Approved Scope">
-                  <Select
-                    {...field}
-                    disabled
-                    options={[{ value: "all", label: "All Space" }]}
-                  />
-                </Form.Item>
-              )}
-            />
           </div>
         </Form>
 

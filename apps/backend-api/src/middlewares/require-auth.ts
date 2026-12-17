@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { readSessionToken, verifySession } from "../modules/v1/auth/session";
 import {
-  hcpVerificationGatedPermissions,
+  nmdVerificationGatedPermissions,
   permissionCatalogue,
   permissionCodeSchema,
   type PermissionCode,
@@ -20,14 +20,14 @@ export type AuthContext = {
   permissions: PermissionCode[];
   /** True only for an enabled, active, non-removed staff profile. */
   staffEligible: boolean;
-  /** Role grants withheld until the HCP professional access is approved. */
+  /** Role grants withheld until the NMD professional access is approved. */
   pendingVerificationPermissions: PermissionCode[];
-  hcpVerificationStatus: HcpVerificationStatus | null;
+  HcpVerificationStatus: HcpVerificationStatus | null;
 };
 
 export type HcpVerificationStatus = "not_submitted" | "pending" | "verified" | "rejected";
 
-function hcpVerificationStatus(profile?: UserProfileModel | null): HcpVerificationStatus | null {
+function HcpVerificationStatus(profile?: UserProfileModel | null): HcpVerificationStatus | null {
   if (!profile?.hasHcpProfile) return null;
   const value = profile.verificationStatus;
   return value === "pending" || value === "verified" || value === "rejected"
@@ -35,7 +35,7 @@ function hcpVerificationStatus(profile?: UserProfileModel | null): HcpVerificati
     : "not_submitted";
 }
 
-const GATED = new Set<string>(hcpVerificationGatedPermissions);
+const GATED = new Set<string>(nmdVerificationGatedPermissions);
 
 declare global {
   namespace Express {
@@ -103,7 +103,7 @@ export async function resolveAuthContextForUserId(
   const staffEligible = hasEligibleStaffProfile(user.profile);
   const activeRoles = userRoles(user).filter((role) => role.isActive);
   // A user whose staff profile is missing, waiting, disabled or removed keeps
-  // only HCP-scope grants. Roles that carry any staff-scope permission are
+  // only NMD-scope grants. Roles that carry any staff-scope permission are
   // dropped entirely so role-name checks (admin/superadmin) fail closed too.
   const effectiveRoles = staffEligible
     ? activeRoles
@@ -118,13 +118,13 @@ export async function resolveAuthContextForUserId(
         role.rolePermissions?.map((grant) => grant.permissionCode) ?? [],
     ),
   );
-  // TODO: If we ever need to support staff-eligible users with HCP-scope grants, we can re-enable this filter. For now, it is simpler to just drop all HCP-scope grants for staff-ineligible users, so they cannot access any staff-only endpoints even if they have a role that carries an HCP-scope grant.
+  // TODO: If we ever need to support staff-eligible users with NMD-scope grants, we can re-enable this filter. For now, it is simpler to just drop all NMD-scope grants for staff-ineligible users, so they cannot access any staff-only endpoints even if they have a role that carries an NMD-scope grant.
   //.filter((permission) => staffEligible || isHcpScopePermission(permission));
 
 
-  // HCP content is unlocked by an APPROVED professional-access request, not by
+  // NMD content is unlocked by an APPROVED professional-access request, not by
   // the role alone. Eligible staff keep full access (content review).
-  const verification = hcpVerificationStatus(user.profile);
+  const verification = HcpVerificationStatus(user.profile);
   const gateApplies = !staffEligible && verification !== "verified";
   const permissions = gateApplies
     ? granted.filter((permission) => !GATED.has(permission))
@@ -138,7 +138,7 @@ export async function resolveAuthContextForUserId(
     pendingVerificationPermissions: gateApplies
       ? granted.filter((permission) => GATED.has(permission))
       : [],
-    hcpVerificationStatus: verification,
+    HcpVerificationStatus: verification,
   };
 }
 
@@ -147,7 +147,7 @@ function isHcpScopePermission(permission: string) {
   const entry = (
     permissionCatalogue as Record<string, { parentGroup: string } | undefined>
   )[resource];
-  return entry?.parentGroup === "hcp-dashboard";
+  return entry?.parentGroup === "nmd-dashboard";
 }
 
 export async function resolveAuthContext(

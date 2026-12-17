@@ -56,7 +56,7 @@ const audiences = [
   {
     title: "Healthcare Professionals",
     body: "Medical practitioners who need detailed, science-backed product data to support clinical decisions.",
-    link: "Access HCP Portal"
+    link: "Access NMD Portal"
   },
   {
     title: "Pharmacies And Distributors",
@@ -192,7 +192,7 @@ export default function DexaNigeriaPage() {
               <article key={audience.title}>
                 <h3 className="m-0 mb-2 text-heading-7 font-semibold font-manrope text-[#17304d]">{audience.title}</h3>
                 <p className={paragraph}>{audience.body}</p>
-                <a className="mt-4 inline-flex items-center gap-2 text-body-md text-brand-500 font-bold font-[raleway]" href={audience.link === "Access HCP Portal" ? "/hcp-access" : audience.link === "Contact Us" ? "/contact" : "/#products"}>
+                <a className="mt-4 inline-flex items-center gap-2 text-body-md text-brand-500 font-bold font-[raleway]" href={audience.link === "Access NMD Portal" ? "/nmd-access" : audience.link === "Contact Us" ? "/contact" : "/#products"}>
                   {audience.link} <ArrowRightOutlined />
                 </a>
               </article>

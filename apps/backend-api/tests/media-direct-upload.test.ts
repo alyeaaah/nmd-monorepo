@@ -5,7 +5,6 @@ import { MediaServiceError, mediaService } from "../src/modules/v1/media/media.s
 import { storageAdapter } from "../src/modules/v1/media/storage-adapter";
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-const PDF = Buffer.from("%PDF-1.7\n");
 
 async function expectStatus(promise: Promise<unknown> | (() => unknown), status: number) {
   await assert.rejects(
@@ -52,7 +51,6 @@ test("direct upload signs a fixed public id and re-validates the stored bytes", 
       () => mediaService.createDirectUpload({ kind: "product-image", fileName: "a.pdf", byteSize: 10 }),
       415,
     );
-    const doc = mediaService.createDirectUpload({ kind: "medical-attachment", fileName: "lab.pdf", byteSize: 10 });
     assert.match(doc.uploadUrl, /\/raw\/upload$/);
   });
 
@@ -70,7 +68,7 @@ test("direct upload signs a fixed public id and re-validates the stored bytes", 
 
   await t.test("finalize deletes spoofed content and oversize assets", async () => {
     const upload = mediaService.createDirectUpload({ kind: "product-image", fileName: "a.png", byteSize: 8 });
-    let destroy = stubStoredAsset(2048, PDF);
+    let destroy = stubStoredAsset(2048, Buffer.from("not an image"));
     await expectStatus(
       mediaService.finalizeDirectUpload({ kind: "product-image", publicId: upload.publicId, uploadToken: upload.uploadToken }),
       415,
@@ -92,7 +90,6 @@ test("direct upload signs a fixed public id and re-validates the stored bytes", 
     const [payload] = upload.uploadToken.split(".");
     for (const attempt of [
       { kind: "product-image" as const, publicId: "GUE/other", uploadToken: upload.uploadToken },
-      { kind: "space-thumbnail" as const, publicId: upload.publicId, uploadToken: upload.uploadToken },
       { kind: "product-image" as const, publicId: upload.publicId, uploadToken: `${payload}.forged` },
     ]) {
       await expectStatus(mediaService.finalizeDirectUpload(attempt), 400);

@@ -68,7 +68,7 @@ function PermissionRoute({
 }: {
   permissions: readonly PermissionCode[];
 }) {
-  const { can, awaitsVerification, hcpVerificationStatus, isLoading, status } =
+  const { can, awaitsVerification, nmdVerificationStatus, isLoading, status } =
     useAuthSession();
 
   if (isLoading || status === "loading") {
@@ -83,7 +83,7 @@ function PermissionRoute({
   if (missing.length > 0) {
     // Granted by the role, withheld until professional access is approved.
     if (missing.every((permission) => awaitsVerification(permission))) {
-      return <VerificationRequired status={hcpVerificationStatus} />;
+      return <VerificationRequired status={nmdVerificationStatus} />;
     }
     return <ForbiddenPage />;
   }

@@ -48,7 +48,7 @@ export function toAuthUser(
   permissions?: PermissionCode[],
   access?: {
     pendingVerificationPermissions: PermissionCode[];
-    hcpVerificationStatus: AuthUserDto["hcpVerificationStatus"];
+    nmdVerificationStatus: AuthUserDto["nmdVerificationStatus"];
   },
 ): AuthUser {
   return {
@@ -60,7 +60,7 @@ export function toAuthUser(
     roles: userRoles(user).map((role) => role.name).sort(),
     permissions: permissions ?? collectPermissions(user),
     pendingVerificationPermissions: access?.pendingVerificationPermissions ?? [],
-    hcpVerificationStatus: access?.hcpVerificationStatus ?? null,
+    nmdVerificationStatus: access?.nmdVerificationStatus ?? null,
     emailVerifiedAt: user.emailVerifiedAt?.toISOString() ?? null,
   };
 }

@@ -4,7 +4,7 @@ import { LogoutOutlined } from "@ant-design/icons";
 import { Menu, type MenuProps } from "antd";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuthSession } from "../hooks/useAuth";
-import { useHcpRequestCounter } from "../hooks/hcp-requests";
+import { useHcpRequestCounter } from "../hooks/nmd-requests";
 import {
   dashboardRoutes,
   dashboardSidebarSections,
@@ -64,12 +64,12 @@ export function SideMenuNavbar({ onNavigate }: SideMenuNavbarProps = {}) {
   const location = useLocation();
   const navigate = useNavigate();
   const { can, awaitsVerification, isLoading, signOut } = useAuthSession();
-  const canViewHcpRequests = can("hcp_requests.view");
-  const hcpRequestCounter = useHcpRequestCounter(canViewHcpRequests);
-  const pendingHcpRequests = hcpRequestCounter.data?.data.pending ?? 0;
+  const canViewHcpRequests = can("nmd_requests.view");
+  const nmdRequestCounter = useHcpRequestCounter(canViewHcpRequests);
+  const pendingHcpRequests = nmdRequestCounter.data?.data.pending ?? 0;
   // Menu count bubbles: path -> [count, screen-reader label].
   const menuBadges: Record<string, [number, string]> = {
-    "/hcp-requests": [pendingHcpRequests, "pending HCP access requests"],
+    "/nmd-requests": [pendingHcpRequests, "pending NMD access requests"],
   };
   const activeSidebarPath = sidebarPathForLocation(location.pathname);
   const activeParentKeys = useMemo(

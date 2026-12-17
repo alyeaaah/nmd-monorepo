@@ -1,4 +1,4 @@
--- Private files attached by HCPs to replies on medical information requests.
+-- Private files attached by NMDs to replies on medical information requests.
 CREATE TABLE "safety-reports-medical-conversation-attachments" (
     "id" BIGSERIAL NOT NULL,
     "conversation_id" BIGINT NOT NULL,

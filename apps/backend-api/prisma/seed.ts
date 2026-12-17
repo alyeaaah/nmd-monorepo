@@ -11,25 +11,11 @@ const permissions = [
   ["roles.create", "roles", "create"],
   ["roles.update", "roles", "update"],
   ["roles.delete", "roles", "delete"],
-  ["hcp_requests.view", "hcp_requests", "view"],
-  ["hcp_requests.update", "hcp_requests", "update"],
-  ["spaces.view", "spaces", "view"],
-  ["spaces.update", "spaces", "update"],
-  ["space_management.view", "space_management", "view"],
-  ["space_management.create", "space_management", "create"],
-  ["space_management.update", "space_management", "update"],
-  ["space_management.delete", "space_management", "delete"],
-  ["post_management.view", "post_management", "view"],
-  ["post_management.create", "post_management", "create"],
-  ["post_management.update", "post_management", "update"],
-  ["post_management.delete", "post_management", "delete"],
-  ["space_members.view", "space_members", "view"],
-  ["space_members.update", "space_members", "update"],
-  ["ai_assistant.view", "ai_assistant", "view"],
-  ["ai_assistant.update", "ai_assistant", "update"],
-  ["hcp_dashboard.view", "hcp_dashboard", "view"],
-  ["hcp_profile.view", "hcp_profile", "view"],
-  ["hcp_profile.update", "hcp_profile", "update"],
+  ["nmd_requests.view", "nmd_requests", "view"],
+  ["nmd_requests.update", "nmd_requests", "update"],
+  ["nmd_dashboard.view", "nmd_dashboard", "view"],
+  ["nmd_profile.view", "nmd_profile", "view"],
+  ["nmd_profile.update", "nmd_profile", "update"],
   ["products.view", "products", "view"],
   ["products.create", "products", "create"],
   ["products.update", "products", "update"],
@@ -62,7 +48,7 @@ async function main() {
     await client.query("BEGIN");
     await client.query(`
       INSERT INTO "roles" ("name", "label", "is_active", "is_system")
-      VALUES ('admin', 'Admin', TRUE, TRUE), ('hcp_access', 'HCP Access', TRUE, TRUE)
+      VALUES ('admin', 'Admin', TRUE, TRUE), ('nmd_access', 'NMD Access', TRUE, TRUE)
       ON CONFLICT ("name") DO UPDATE SET "is_system" = TRUE
     `);
 
@@ -102,14 +88,11 @@ async function main() {
       SELECT "roles"."id", "permissions"."code"
       FROM "roles"
       CROSS JOIN "permissions"
-      WHERE "roles"."name" = 'hcp_access'
+      WHERE "roles"."name" = 'nmd_access'
         AND "permissions"."code" IN (
-          'hcp_dashboard.view',
-          'hcp_profile.view',
-          'hcp_profile.update',
-          'spaces.view',
-          'spaces.update',
-          'ai_assistant.view'
+          'nmd_dashboard.view',
+          'nmd_profile.view',
+          'nmd_profile.update'
         )
       ON CONFLICT ("role_id", "permission_code") DO NOTHING
     `);

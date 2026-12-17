@@ -58,11 +58,11 @@ export interface TopNavbarProps {
   renderLink?: (item: TopNavbarItem, children: React.ReactNode) => React.ReactNode;
   /** Logged-in user info. */
   user?: TopNavbarUser;
-  /** Called when the user clicks "HCP Access". */
+  /** Called when the user clicks "NMD Access". */
   onSignIn?: () => void;
   /** Called when a logged-in user clicks "Profile" (navigates to the dashboard). */
   onPortalClick?: () => void;
-  /** Extra content rendered at the far right instead of the default HCP button. */
+  /** Extra content rendered at the far right instead of the default NMD button. */
   extra?: React.ReactNode;
   /** Optional app-specific content wrapper, for apps that own their page gutters. */
   renderContentWrapper?: (children: React.ReactNode) => React.ReactNode;
@@ -188,7 +188,7 @@ export function TopNavbar({
                 type="button"
                 onClick={onPortalClick}
               >
-                HCP Portal
+                NMD Portal
               </button>
               <button
                 className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border border-white bg-white px-4 font-sans text-[12px] font-bold tracking-normal text-[#b92b26] shadow-[0_8px_18px_rgba(15,23,42,0.04)] transition-colors hover:bg-[#fff7f7]"
@@ -205,7 +205,7 @@ export function TopNavbar({
               type="button"
               onClick={onSignIn}
             >
-              HCP Access
+              NMD Access
             </button>
           )
         )}

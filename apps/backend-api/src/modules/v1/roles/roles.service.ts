@@ -17,21 +17,18 @@ import {
   type RoleWithPermissions,
 } from "../rbac/prisma-rbac";
 
-export const DEFAULT_ROLE_NAME = "hcp_access";
+export const DEFAULT_ROLE_NAME = "nmd_access";
 export const DEFAULT_ROLE_ID = "a30ef455-dda7-41fc-a440-7474e1ea755c";
 export const ADMIN_ROLE_NAME = "admin";
 export const SUPER_ADMIN_ROLE_NAME = "superadmin";
-export const DEFAULT_HCP_PERMISSIONS = [
-  "hcp_dashboard.view",
-  "hcp_profile.view",
-  "hcp_profile.update",
-  "spaces.view",
-  "spaces.update",
-  "ai_assistant.view",
+export const DEFAULT_NMD_PERMISSIONS = [
+  "nmd_dashboard.view",
+  "nmd_profile.view",
+  "nmd_profile.update",
 ] as const satisfies readonly PermissionCode[];
 export const DEFAULT_ROLES = [
   { name: ADMIN_ROLE_NAME, label: "Admin" },
-  { name: DEFAULT_ROLE_NAME, label: "HCP Access" },
+  { name: DEFAULT_ROLE_NAME, label: "NMD Access" },
 ] as const;
 
 const RESERVED_ROLE_NAMES = new Set([
@@ -287,26 +284,26 @@ export const rolesService = {
           data: {
             ...(defaultIdIsAvailable ? { id: DEFAULT_ROLE_ID } : {}),
             name: DEFAULT_ROLE_NAME,
-            label: "HCP Access",
+            label: "NMD Access",
             isActive: true,
             isSystem: true,
           },
         });
-      } else if (!role.isActive || !role.isSystem || role.label !== "HCP Access") {
+      } else if (!role.isActive || !role.isSystem || role.label !== "NMD Access") {
         role = await tx.role.update({
           where: { id: role.id },
-          data: { label: "HCP Access", isActive: true, isSystem: true },
+          data: { label: "NMD Access", isActive: true, isSystem: true },
         });
       }
 
       await tx.rolePermission.deleteMany({
         where: {
           roleId: role.id,
-          permissionCode: { notIn: [...DEFAULT_HCP_PERMISSIONS] },
+          permissionCode: { notIn: [...DEFAULT_NMD_PERMISSIONS] },
         },
       });
       await tx.rolePermission.createMany({
-        data: DEFAULT_HCP_PERMISSIONS.map((permissionCode) => ({
+        data: DEFAULT_NMD_PERMISSIONS.map((permissionCode) => ({
           roleId: role.id,
           permissionCode,
         })),

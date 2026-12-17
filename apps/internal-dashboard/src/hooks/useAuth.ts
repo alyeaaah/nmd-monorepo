@@ -71,7 +71,7 @@ export function useAuthSession() {
     () => currentUser.data?.pendingVerificationPermissions ?? [],
     [currentUser.data?.pendingVerificationPermissions]
   );
-  /** True when the role grants it but HCP professional access is not yet approved. */
+  /** True when the role grants it but NMD professional access is not yet approved. */
   const awaitsVerification = useCallback(
     (permission: PermissionCode) => pendingVerificationPermissions.includes(permission),
     [pendingVerificationPermissions]
@@ -102,7 +102,7 @@ export function useAuthSession() {
     can,
     canAny,
     awaitsVerification,
-    hcpVerificationStatus: currentUser.data?.hcpVerificationStatus ?? null,
+    nmdVerificationStatus: currentUser.data?.nmdVerificationStatus ?? null,
     status: tokenExists
       ? currentUser.isError
         ? "error"

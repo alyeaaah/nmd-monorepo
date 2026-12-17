@@ -10,7 +10,7 @@ import { ContactForm } from "./_components/ContactForm";
 
 export const metadata: Metadata = {
   title: "Contact | Dexa Nigeria",
-  description: "Contact Dexa in Nigeria for business enquiries and HCP access."
+  description: "Contact Dexa in Nigeria for business enquiries and NMD access."
 };
 
 const contactChannels = [
@@ -24,7 +24,7 @@ const contactChannels = [
     title: "Healthcare Professional Access",
     body: "Prescribing and product information restricted to healthcare professionals.",
     icon: <SafetyCertificateOutlined />,
-    links: [{ label: "Go to HCP Access", href: "/hcp-access" }]
+    links: [{ label: "Go to NMD Access", href: "/nmd-access" }]
   }
 ];
 
@@ -44,7 +44,7 @@ export default function ContactPage() {
             Get in touch with Dexa in Nigeria.
           </h1>
           <p className={`${paragraph} text-white/75 mt-4`}>
-            Choose the channel that fits your enquiry. HCP access is handled on its
+            Choose the channel that fits your enquiry. NMD access is handled on its
             own dedicated page; everything else can be sent through the form below.
           </p>
 
@@ -82,7 +82,7 @@ export default function ContactPage() {
               <h2 className={h2}>Send us a message</h2>
               <p className={`${paragraph} mt-[22px]`}>
                 For general and business enquiries. For professional access, please
-                use the HCP Access page.
+                use the NMD Access page.
               </p>
             </div>
             <ContactForm />

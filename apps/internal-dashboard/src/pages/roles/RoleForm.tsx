@@ -462,7 +462,7 @@ function PermissionMatrix({
   items: Array<{
     resource: string;
     label: string;
-    parentGroup: "administrator-dashboard" | "hcp-dashboard";
+    parentGroup: "administrator-dashboard" | "nmd-dashboard";
     grouping: string;
     displayOrder: number;
     actions: Array<"view" | "create" | "update" | "delete">;

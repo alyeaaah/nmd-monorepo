@@ -22,31 +22,6 @@ enum warning_status_enum {
   NOT_RECOMMENDED
 }
 
-enum space_access_type_enum {
-  OPEN
-  REQUEST_TO_JOIN
-  INVITATION_ONLY
-}
-
-enum space_status_enum {
-  ACTIVE
-  INACTIVE
-}
-
-enum space_membership_source_enum {
-  OPEN_JOIN
-  JOIN_REQUEST
-  INVITATION
-}
-
-enum space_membership_status_enum {
-  PENDING
-  INVITED
-  ACTIVE
-  REJECTED
-  REMOVED
-}
-
 model User {
   id                                 String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   email                              String             @unique(map: "IDX_users_email") @db.VarChar(255)
@@ -68,16 +43,6 @@ model User {
   updatedAt                          DateTime           @default(now()) @map("updated_at") @db.Timestamp(6)
   roles                              UserRole[]
   profile                            UserProfile?
-  postsCreated                       SpacePost[]        @relation("PostAuthor")
-  postLikes                          SpacePostLike[]
-  postComments                       SpacePostComment[] @relation("CommentAuthor")
-  postCommentsDeleted                SpacePostComment[] @relation("CommentDeletedBy")
-  spacesCreated                      Space[]            @relation("SpaceCreatedBy")
-  spacesUpdated                      Space[]            @relation("SpaceUpdatedBy")
-  spaceMemberships                   SpaceMembership[]
-  spaceInvitationsSent               SpaceMembership[]  @relation("SpaceMembershipInvitedBy")
-  spaceMembershipsReviewed           SpaceMembership[]  @relation("SpaceMembershipReviewedBy")
-  spaceMembershipsRemoved            SpaceMembership[]  @relation("SpaceMembershipRemovedBy")
 
   @@index([googleId], map: "IDX_users_google_id")
   @@index([emailVerificationTokenHash], map: "IDX_users_email_verification_token_hash")
@@ -101,7 +66,7 @@ model UserProfile {
   removalReason         String?   @map("removal_reason")
   createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
   updatedAt             DateTime  @default(now()) @map("updated_at") @db.Timestamp(6)
-  hasHcpProfile         Boolean   @default(false) @map("has_hcp_profile")
+  hasHcpProfile         Boolean   @default(false) @map("has_nmd_profile")
   professionalTitle     String?   @map("professional_title") @db.VarChar(64)
   specialists           String[]  @default([]) @db.Text
   licenseNumber         String?   @map("license_number") @db.VarChar(120)
@@ -115,8 +80,8 @@ model UserProfile {
   rejectionReason       String?   @map("rejection_reason")
   consentedToVerify     Boolean?  @map("consented_to_verify")
   acceptedPrivacyNotice Boolean?  @map("accepted_privacy_notice")
-  hcpCreatedAt          DateTime? @map("hcp_created_at") @db.Timestamp(6)
-  hcpUpdatedAt          DateTime? @map("hcp_updated_at") @db.Timestamp(6)
+  nmdCreatedAt          DateTime? @map("nmd_created_at") @db.Timestamp(6)
+  nmdUpdatedAt          DateTime? @map("nmd_updated_at") @db.Timestamp(6)
   user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade, map: "FK_user_profiles_user_id")
 
   @@index([userId], map: "IDX_user_profiles_user_id")
@@ -305,65 +270,6 @@ model ProductWarning {
   @@map("product_warnings")
 }
 
-model Space {
-  id                String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  name              String                 @db.VarChar(160)
-  slug              String                 @unique(map: "uq_spaces_slug") @db.VarChar(180)
-  description       String
-  thumbnailUrl      String                 @map("thumbnail_url")
-  thumbnailPublicId String?                @map("thumbnail_public_id") @db.VarChar(255)
-  accessType        space_access_type_enum @map("access_type")
-  status            space_status_enum      @default(ACTIVE)
-  createdById       String?                @map("created_by") @db.Uuid
-  updatedById       String?                @map("updated_by") @db.Uuid
-  createdAt         DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime               @default(now()) @map("updated_at") @db.Timestamptz(6)
-  deletedAt         DateTime?              @map("deleted_at") @db.Timestamptz(6)
-  createdBy         User?                  @relation("SpaceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  updatedBy         User?                  @relation("SpaceUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
-  posts             SpacePostSpace[]
-  memberships       SpaceMembership[]
-
-  @@index([status], map: "idx_spaces_status")
-  @@index([accessType], map: "idx_spaces_access_type")
-  @@index([deletedAt], map: "idx_spaces_deleted_at")
-  @@index([createdAt], map: "idx_spaces_created_at")
-  @@map("spaces")
-}
-
-model SpaceMembership {
-  id              String                       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  spaceId         String                       @map("space_id") @db.Uuid
-  userId          String                       @map("user_id") @db.Uuid
-  source          space_membership_source_enum
-  status          space_membership_status_enum
-  requestedAt     DateTime?                    @map("requested_at") @db.Timestamptz(6)
-  invitedAt       DateTime?                    @map("invited_at") @db.Timestamptz(6)
-  invitedById     String?                      @map("invited_by") @db.Uuid
-  joinedAt        DateTime?                    @map("joined_at") @db.Timestamptz(6)
-  reviewedAt      DateTime?                    @map("reviewed_at") @db.Timestamptz(6)
-  reviewedById    String?                      @map("reviewed_by") @db.Uuid
-  rejectionReason String?                      @map("rejection_reason")
-  removedAt       DateTime?                    @map("removed_at") @db.Timestamptz(6)
-  removedById     String?                      @map("removed_by") @db.Uuid
-  removalReason   String?                      @map("removal_reason")
-  createdAt       DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime                     @default(now()) @map("updated_at") @db.Timestamptz(6)
-  space           Space                        @relation(fields: [spaceId], references: [id], onDelete: Cascade)
-  user            User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  invitedBy       User?                        @relation("SpaceMembershipInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
-  reviewedBy      User?                        @relation("SpaceMembershipReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
-  removedBy       User?                        @relation("SpaceMembershipRemovedBy", fields: [removedById], references: [id], onDelete: SetNull)
-
-  @@unique([spaceId, userId], map: "uq_space_memberships_space_user")
-  @@index([spaceId, status], map: "idx_space_memberships_space_status")
-  @@index([userId, status], map: "idx_space_memberships_user_status")
-  @@index([invitedById], map: "idx_space_memberships_invited_by")
-  @@index([reviewedById], map: "idx_space_memberships_reviewed_by")
-  @@index([removedById], map: "idx_space_memberships_removed_by")
-  @@map("space_memberships")
-}
-
 enum contact_submission_topic_enum {
   business
   distribution
@@ -384,89 +290,6 @@ model ContactSubmission {
   @@index([topic], map: "idx_contact_submissions_topic")
   @@index([createdAt], map: "idx_contact_submissions_created_at")
   @@map("contact-submissions")
-}
-
-enum space_post_attachment_type_enum {
-  IMAGE
-  PDF
-}
-
-model SpacePost {
-  id          String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  title       String                @db.VarChar(255)
-  caption     String
-  createdById String?               @map("created_by") @db.Uuid
-  createdAt   DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  deletedAt   DateTime?             @map("deleted_at") @db.Timestamptz(6)
-  createdBy   User?                 @relation("PostAuthor", fields: [createdById], references: [id], onDelete: SetNull)
-  spaces      SpacePostSpace[]
-  attachments SpacePostAttachment[]
-  likes       SpacePostLike[]
-  comments    SpacePostComment[]
-
-  @@index([deletedAt, createdAt, id], map: "idx_space_posts_feed")
-  @@index([createdById], map: "idx_space_posts_author")
-  @@map("space_posts")
-}
-
-model SpacePostSpace {
-  postId  String    @map("post_id") @db.Uuid
-  spaceId String    @map("space_id") @db.Uuid
-  post    SpacePost @relation(fields: [postId], references: [id], onDelete: Cascade)
-  space   Space     @relation(fields: [spaceId], references: [id], onDelete: Cascade)
-
-  @@id([postId, spaceId])
-  @@index([spaceId, postId], map: "idx_space_post_spaces_space")
-  @@map("space_post_spaces")
-}
-
-model SpacePostAttachment {
-  id        String                          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  postId    String                          @map("post_id") @db.Uuid
-  type      space_post_attachment_type_enum
-  url       String
-  publicId  String?                         @map("public_id") @db.VarChar(255)
-  fileName  String                          @map("file_name")
-  mimeType  String                          @map("mime_type") @db.VarChar(100)
-  sizeBytes Int                             @map("size_bytes")
-  sortOrder Int                             @map("sort_order")
-  createdAt DateTime                        @default(now()) @map("created_at") @db.Timestamptz(6)
-  post      SpacePost                       @relation(fields: [postId], references: [id], onDelete: Cascade)
-
-  @@index([postId, sortOrder], map: "idx_space_post_attachments_post")
-  @@map("space_post_attachments")
-}
-
-model SpacePostLike {
-  postId    String    @map("post_id") @db.Uuid
-  userId    String    @map("user_id") @db.Uuid
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  post      SpacePost @relation(fields: [postId], references: [id], onDelete: Cascade)
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@id([postId, userId])
-  @@index([userId], map: "idx_space_post_likes_user")
-  @@map("space_post_likes")
-}
-
-model SpacePostComment {
-  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  postId      String    @map("post_id") @db.Uuid
-  userId      String?   @map("user_id") @db.Uuid
-  body        String
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
-  deletedById String?   @map("deleted_by") @db.Uuid
-  post        SpacePost @relation(fields: [postId], references: [id], onDelete: Cascade)
-  user        User?     @relation("CommentAuthor", fields: [userId], references: [id], onDelete: SetNull)
-  deletedBy   User?     @relation("CommentDeletedBy", fields: [deletedById], references: [id], onDelete: SetNull)
-
-  @@index([postId, deletedAt, createdAt, id], map: "idx_space_post_comments_post")
-  @@index([userId], map: "idx_space_post_comments_author")
-  @@index([deletedById], map: "idx_space_post_comments_deleted_by")
-  @@map("space_post_comments")
 }
 
 /// Single-row counter bumped by statement-level triggers on every table that

@@ -24,46 +24,11 @@ const permissionResources = {
     displayOrder: 30,
     actions: ["view", "create", "update", "delete"] as const,
   },
-  hcp_requests: {
+  nmd_requests: {
     parentGroup: "administrator-dashboard",
-    label: "HCP Access Request",
-    grouping: "HCP Access Request",
+    label: "NMD Access Request",
+    grouping: "NMD Access Request",
     displayOrder: 40,
-    actions: ["view", "update"] as const,
-  },
-  spaces: {
-    parentGroup: "hcp-dashboard",
-    label: "Spaces",
-    grouping: "Spaces",
-    displayOrder: 80,
-    actions: ["view", "update"] as const,
-  },
-  space_management: {
-    parentGroup: "administrator-dashboard",
-    label: "Space Management",
-    grouping: "Spaces",
-    displayOrder: 81,
-    actions: ["view", "create", "update", "delete"] as const,
-  },
-  post_management: {
-    parentGroup: "administrator-dashboard",
-    label: "Post Management",
-    grouping: "Spaces",
-    displayOrder: 83,
-    actions: ["view", "create", "update", "delete"] as const,
-  },
-  space_members: {
-    parentGroup: "administrator-dashboard",
-    label: "Space Members",
-    grouping: "Spaces",
-    displayOrder: 82,
-    actions: ["view", "update"] as const,
-  },
-  ai_assistant: {
-    parentGroup: "hcp-dashboard",
-    label: "AI Assistant",
-    grouping: "AI Assistant",
-    displayOrder: 90,
     actions: ["view", "update"] as const,
   },
   products: {
@@ -94,17 +59,17 @@ const permissionResources = {
     displayOrder: 130,
     actions: ["view", "create", "update", "delete"] as const,
   },
-  hcp_dashboard: {
-    parentGroup: "hcp-dashboard",
+  nmd_dashboard: {
+    parentGroup: "nmd-dashboard",
     label: "Overview",
-    grouping: "HCP Access",
+    grouping: "NMD Access",
     displayOrder: 180,
     actions: ["view"] as const,
   },
-  hcp_profile: {
-    parentGroup: "hcp-dashboard",
+  nmd_profile: {
+    parentGroup: "nmd-dashboard",
     label: "Profile",
-    grouping: "HCP Access",
+    grouping: "NMD Access",
     displayOrder: 210,
     actions: ["view", "update"] as const,
   },
@@ -154,45 +119,10 @@ export const permissionCatalogue: PermissionCatalogue = {
     resource: "roles",
     codes: ["roles.view", "roles.create", "roles.update", "roles.delete"],
   },
-  hcp_requests: {
-    ...permissionResources.hcp_requests,
-    resource: "hcp_requests",
-    codes: ["hcp_requests.view", "hcp_requests.update"],
-  },
-  spaces: {
-    ...permissionResources.spaces,
-    resource: "spaces",
-    codes: ["spaces.view", "spaces.update"],
-  },
-  space_management: {
-    ...permissionResources.space_management,
-    resource: "space_management",
-    codes: [
-      "space_management.view",
-      "space_management.create",
-      "space_management.update",
-      "space_management.delete",
-    ],
-  },
-  post_management: {
-    ...permissionResources.post_management,
-    resource: "post_management",
-    codes: [
-      "post_management.view",
-      "post_management.create",
-      "post_management.update",
-      "post_management.delete",
-    ],
-  },
-  space_members: {
-    ...permissionResources.space_members,
-    resource: "space_members",
-    codes: ["space_members.view", "space_members.update"],
-  },
-  ai_assistant: {
-    ...permissionResources.ai_assistant,
-    resource: "ai_assistant",
-    codes: ["ai_assistant.view", "ai_assistant.update"],
+  nmd_requests: {
+    ...permissionResources.nmd_requests,
+    resource: "nmd_requests",
+    codes: ["nmd_requests.view", "nmd_requests.update"],
   },
   products: {
     ...permissionResources.products,
@@ -229,15 +159,15 @@ export const permissionCatalogue: PermissionCatalogue = {
       "news_categories.delete",
     ],
   },
-  hcp_dashboard: {
-    ...permissionResources.hcp_dashboard,
-    resource: "hcp_dashboard",
-    codes: ["hcp_dashboard.view"],
+  nmd_dashboard: {
+    ...permissionResources.nmd_dashboard,
+    resource: "nmd_dashboard",
+    codes: ["nmd_dashboard.view"],
   },
-  hcp_profile: {
-    ...permissionResources.hcp_profile,
-    resource: "hcp_profile",
-    codes: ["hcp_profile.view", "hcp_profile.update"],
+  nmd_profile: {
+    ...permissionResources.nmd_profile,
+    resource: "nmd_profile",
+    codes: ["nmd_profile.view", "nmd_profile.update"],
   },
 };
 
@@ -251,7 +181,7 @@ export const permissionCodeSchema = z.enum(
 
 export const permissionCatalogueItemSchema = z.object({
   resource: z.string(),
-  parentGroup: z.enum(["administrator-dashboard", "hcp-dashboard"]),
+  parentGroup: z.enum(["administrator-dashboard", "nmd-dashboard"]),
   label: z.string(),
   grouping: z.string(),
   displayOrder: z.number().int(),
@@ -299,15 +229,10 @@ export type PermissionCatalogueItem = z.infer<
 >;
 
 /**
- * HCP content that requires an APPROVED professional-access request. An HCP
+ * NMD content that requires an APPROVED professional-access request. An NMD
  * account whose profile is not verified (not submitted, pending, rejected)
  * keeps its role but these grants are withheld by the API, and the dashboard
  * shows "Professional verification required" instead of the page.
  * Eligible staff are unaffected.
  */
-export const hcpVerificationGatedPermissions = [
-  "spaces.view",
-  "spaces.update",
-  // Dexan AI (QA TC-DEXAN-02); the admin AI Assistant page uses ai_assistant.update.
-  "ai_assistant.view",
-] as const satisfies readonly PermissionCode[];
+export const nmdVerificationGatedPermissions = [] as const satisfies readonly PermissionCode[];

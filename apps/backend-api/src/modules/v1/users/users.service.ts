@@ -388,7 +388,6 @@ export function toUserDto(user: UserWithAuth): StaffUserDto {
     phone: staffProfile.phone,
     staffStatus: staffProfile.staffStatus,
     staffProfile,
-    scopeSummary: { type: "all", spaceScopeIds: [] },
     mfa: { required: false, enrolled: false, verifiedAt: null },
     emailVerifiedAt: user.emailVerifiedAt?.toISOString() ?? null,
     createdAt: user.createdAt.toISOString(),

@@ -114,10 +114,6 @@ export const staffUserDtoSchema = userDtoSchema.extend({
   phone: z.string().nullable(),
   staffStatus: staffStatusSchema,
   staffProfile: staffProfileDtoSchema,
-  scopeSummary: z.object({
-    type: z.literal("all"),
-    spaceScopeIds: z.array(z.string()),
-  }),
   mfa: z.object({
     required: z.boolean(),
     enrolled: z.boolean(),

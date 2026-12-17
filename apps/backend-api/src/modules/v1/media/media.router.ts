@@ -1,10 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
 import Busboy from "busboy";
-import {
-  requireAnyPermissions,
-  requirePermissions,
-} from "../../../middlewares/require-auth";
+import { requireAnyPermissions, requirePermissions } from "../../../middlewares/require-auth";
 import { env } from "../../../config/env";
 import {
   createDirectUploadRequestSchema,
@@ -151,48 +148,6 @@ mediaRouter.post(
   },
 );
 
-mediaRouter.post(
-  "/space-thumbnails",
-  requireAnyPermissions("space_management.create", "space_management.update"),
-  async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const { filename, buffer } = await parseSingleFile(
-        req,
-        env.MEDIA_MAX_BYTES,
-      );
-      const asset = await mediaService.uploadImage(
-        filename || undefined,
-        buffer,
-      );
-      return res.status(201).json({ data: toMediaAssetDto(asset) });
-    } catch (err) {
-      return handleMediaError(err, res, next);
-    }
-  },
-);
-
-mediaRouter.post(
-  "/medical-attachments",
-  requirePermissions("post_management.create"),
-  async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const { filename, buffer } = await parseSingleFile(
-        req,
-        env.MEDIA_MAX_BYTES,
-      );
-
-      const asset = await mediaService.uploadMedicalAttachment(
-        filename || undefined,
-        buffer,
-      );
-
-      return res.status(201).json({ data: toMediaAssetDto(asset) });
-    } catch (err) {
-      return handleMediaError(err, res, next);
-    }
-  },
-);
-
 /**
  * Same permission model as the multipart endpoints above, selected by `kind`.
  * Prefer these: bytes go browser -> Cloudinary directly, so files above the
@@ -207,11 +162,6 @@ const directUploadPermissions: Record<
     "products.create",
     "products.update",
   ),
-  "space-thumbnail": requireAnyPermissions(
-    "space_management.create",
-    "space_management.update",
-  ),
-  "medical-attachment": requirePermissions("post_management.create"),
 };
 
 function authorizeDirectUploadKind(req: Request, res: Response, next: NextFunction) {

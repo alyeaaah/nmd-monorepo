@@ -109,12 +109,12 @@ export const authUserDtoSchema = z.object({
   roles: z.array(z.string()),
   permissions: z.array(permissionCodeSchema).default([]),
   /**
-   * Grants the user's roles give but the API withholds until their HCP
-   * professional access is approved (see hcpVerificationGatedPermissions).
+   * Grants the user's roles give but the API withholds until their NMD
+   * professional access is approved (see nmdVerificationGatedPermissions).
    */
   pendingVerificationPermissions: z.array(permissionCodeSchema).default([]),
-  /** HCP professional-access state; null for accounts without an HCP profile. */
-  hcpVerificationStatus: z
+  /** NMD professional-access state; null for accounts without an NMD profile. */
+  nmdVerificationStatus: z
     .enum(["not_submitted", "pending", "verified", "rejected"])
     .nullable()
     .default(null),

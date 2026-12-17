@@ -1,9 +1,9 @@
 CREATE TYPE "premium_content_type_enum" AS ENUM ('ARTICLE', 'VIDEO');
 
 CREATE TYPE "premium_content_access_type_enum" AS ENUM (
-  'HCP_ONLY',
+  'NMD_ONLY',
   'SUBSCRIPTION',
-  'INVITED_HCP'
+  'INVITED_NMD'
 );
 
 CREATE TYPE "premium_content_copyright_status_enum" AS ENUM (

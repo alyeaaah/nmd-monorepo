@@ -14,7 +14,7 @@ const STATIC_PATHS = [
   "/our-impact",
   "/news",
   "/contact",
-  "/hcp-access",
+  "/nmd-access",
   "/privacy-notice",
   "/cookie-notice",
   "/terms-of-use",

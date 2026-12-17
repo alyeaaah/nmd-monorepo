@@ -2,10 +2,8 @@ import type { PermissionCode } from "@repo/shared-schema/v1/permissions";
 
 export type DashboardRouteGroup =
   | "Admin Management"
-  | "HCP Access"
-  | "HCP Access Request"
-  | "Spaces"
-  | "AI Assistant"
+  | "NMD Access"
+  | "NMD Access Request"
   | "Product Management"
   | "News & Insight Management";
 
@@ -40,7 +38,7 @@ export type SidebarParent = {
 export type SidebarNode = SidebarLeaf | SidebarParent;
 
 export type SidebarSection = {
-  title: "Admin Management" | "Content Management" | "HCP Access";
+  title: "Admin Management" | "Content Management" | "NMD Access";
   nodes: SidebarNode[];
 };
 
@@ -53,32 +51,18 @@ export const dashboardRouteItems = [
     group: "Admin Management",
   },
   {
-    path: "/hcp/overview",
+    path: "/nmd/overview",
     label: "Overview",
-    title: "HCP Overview",
-    permission: "hcp_dashboard.view",
-    group: "HCP Access",
+    title: "NMD Overview",
+    permission: "nmd_dashboard.view",
+    group: "NMD Access",
   },
   {
-    path: "/hcp/spaces",
-    label: "Spaces",
-    title: "HCP Spaces",
-    permission: "spaces.view",
-    group: "HCP Access",
-  },
-  {
-    path: "/hcp/dexan-ai",
-    label: "Dexan AI",
-    title: "Dexan AI",
-    permission: "ai_assistant.view",
-    group: "HCP Access",
-  },
-  {
-    path: "/hcp/profile",
+    path: "/nmd/profile",
     label: "Profile",
-    title: "HCP Profile",
-    permission: "hcp_profile.view",
-    group: "HCP Access",
+    title: "NMD Profile",
+    permission: "nmd_profile.view",
+    group: "NMD Access",
   },
   {
     path: "/users",
@@ -95,34 +79,11 @@ export const dashboardRouteItems = [
     group: "Admin Management",
   },
   {
-    path: "/hcp-requests",
-    label: "HCP Access Request",
-    title: "HCP Access Request",
-    permission: "hcp_requests.view",
-    group: "HCP Access Request",
-  },
-  {
-    path: "/spaces",
-    label: "Space Management",
-    title: "Space Management",
-    permission: "space_management.view",
-    group: "Spaces",
-  },
-  {
-    path: "/posts",
-    label: "Post Management",
-    title: "Post Management",
-    permission: "post_management.view",
-    group: "Spaces",
-  },
-  {
-    path: "/ai-assistant",
-    label: "AI Assistant",
-    title: "AI Assistant",
-    // HCP roles hold ai_assistant.view for Dexan AI; the admin settings page
-    // needs the management grant so HCPs can't open it (QA #47).
-    permission: "ai_assistant.update",
-    group: "AI Assistant",
+    path: "/nmd-requests",
+    label: "NMD Access Request",
+    title: "NMD Access Request",
+    permission: "nmd_requests.view",
+    group: "NMD Access Request",
   },
   {
     path: "/products",
@@ -156,40 +117,10 @@ export const dashboardRouteItems = [
 
 export const dashboardChildRouteItems = [
   {
-    path: "/hcp/spaces/:id",
-    parentPath: "/hcp/spaces",
-    title: "Space posts",
-    permissions: ["spaces.view"],
-  },
-  {
-    path: "/spaces/create",
-    parentPath: "/spaces",
-    title: "Add Space",
-    permissions: ["space_management.view", "space_management.create"],
-  },
-  {
-    path: "/spaces/:id/edit",
-    parentPath: "/spaces",
-    title: "Edit Space",
-    permissions: ["space_management.view", "space_management.update"],
-  },
-  {
-    path: "/spaces/:id/requests/:membershipId",
-    parentPath: "/spaces",
-    title: "Join Request Detail",
-    permissions: ["space_management.view", "space_members.view"],
-  },
-  {
-    path: "/spaces/:id",
-    parentPath: "/spaces",
-    title: "Space Detail",
-    permissions: ["space_management.view"],
-  },
-  {
-    path: "/hcp-requests/:id",
-    parentPath: "/hcp-requests",
-    title: "HCP Access Request Detail",
-    permissions: ["hcp_requests.view"],
+    path: "/nmd-requests/:id",
+    parentPath: "/nmd-requests",
+    title: "NMD Access Request Detail",
+    permissions: ["nmd_requests.view"],
   },
   {
     path: "/users/create",
@@ -293,23 +224,6 @@ export function sidebarPathForLocation(pathname: string) {
 
 export const dashboardSidebarSections: SidebarSection[] = [
   {
-    title: "Admin Management",
-    nodes: [
-      { type: "leaf", path: "/overview" },
-      { type: "leaf", path: "/hcp-requests" },
-      {
-        type: "parent",
-        key: "spaces-management",
-        label: "Spaces",
-        children: [
-          { type: "leaf", path: "/spaces" },
-          { type: "leaf", path: "/posts" },
-        ],
-      },
-      { type: "leaf", path: "/ai-assistant" },
-    ],
-  },
-  {
     title: "Content Management",
     nodes: [
       {
@@ -339,15 +253,6 @@ export const dashboardSidebarSections: SidebarSection[] = [
           { type: "leaf", path: "/news-categories" },
         ],
       },
-    ],
-  },
-  {
-    title: "HCP Access",
-    nodes: [
-      { type: "leaf", path: "/hcp/overview" },
-      { type: "leaf", path: "/hcp/spaces" },
-      { type: "leaf", path: "/hcp/dexan-ai" },
-      { type: "leaf", path: "/hcp/profile" },
     ],
   },
 ];
@@ -435,10 +340,8 @@ export function firstAccessibleDashboardPath(
 
 export const dashboardRouteGroups = [
   "Admin Management",
-  "HCP Access",
-  "HCP Access Request",
-  "Spaces",
-  "AI Assistant",
+  "NMD Access",
+  "NMD Access Request",
   "Product Management",
   "News & Insight Management",
 ] as const satisfies readonly DashboardRouteGroup[];

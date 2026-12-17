@@ -22,7 +22,6 @@ the later issues named in the table below.
 | Staff disable/remove          | Disable immediately prevents auth context from granting internal permissions. Removal from CMS Staff UI maps to disable unless a later data-retention policy explicitly allows deletion.                                                   | #5, #9, #10.                                         |
 | MFA                           | MFA provider and verification flow are not implemented by placeholders. The contract records `mfaRequired` and `mfaVerifiedAt`; provider integration must be selected before enforcing MFA in production.                                  | #7; owner: lead + auth owner.                        |
 | Role multiplicity             | Staff users can have multiple active roles. Effective permissions are the union of active roles. Inactive roles and disabled users contribute no permissions.                                                                              | Already covered by RBAC work; reused by #4, #8, #10. |
-| Staff scope                   | Add staff space scope as an explicit relation/field owned by the Spaces module. Until the Spaces owner defines entities, staff APIs expose `spaceScopeIds: string[]` and do not invent fake production values.                             | #3, #8; owner: Spaces owner.                         |
 | Limited option endpoints      | Dependency dropdowns use limited option endpoints with their own view permissions, not full management permissions.                                                                                                                        | #4, #11, #15.                                        |
 | Public auth DTO compatibility | Keep existing `roles: string[]`. Additive fields such as `permissions` default to `[]`, denying access when missing. Login/register token shape remains unchanged.                                                                         | Existing RBAC contract; verify in #22.               |
 | Permissions                   | Staff uses `cms_staff.*`, categories use `product_categories.*`, products use `products.*`. Writes require the matching `view` grant plus action grant. Option endpoints require the module's `view` grant.                                | Existing permission catalogue; verify in #22.        |
@@ -38,7 +37,6 @@ implemented by STAFF-02 through STAFF-08.
 | Endpoint                                             | Permission                            | Contract                                                                                                                                   |
 | ---------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `GET /api/v1/users?q=&status=&role=&page=&pageSize=` | `cms_staff.view`                      | Paginated staff list. Backwards compatibility: existing unpaginated `GET /api/v1/users` consumers continue until #4 updates known callers. |
-| `GET /api/v1/users/:id`                              | `cms_staff.view`                      | Staff detail with roles, status, MFA summary, and space scopes.                                                                            |
 | `POST /api/v1/users`                                 | `cms_staff.view` + `cms_staff.create` | Creates a dashboard staff account or invitation. Not a public registration path.                                                           |
 | `PATCH /api/v1/users/:id`                            | `cms_staff.view` + `cms_staff.update` | Updates profile metadata, status, MFA requirement, and scopes where allowed.                                                               |
 | `PUT /api/v1/users/:id/roles`                        | `cms_staff.view` + `cms_staff.update` | Replaces role memberships with delegation and last-admin protection.                                                                       |
@@ -59,7 +57,6 @@ Example list response:
       "staffStatus": "active",
       "mfaRequired": false,
       "mfaVerifiedAt": null,
-      "spaceScopeIds": [],
       "emailVerifiedAt": "2026-09-30T06:00:00.000Z",
       "createdAt": "2026-09-30T06:00:00.000Z",
       "updatedAt": "2026-09-30T06:00:00.000Z"
@@ -78,7 +75,6 @@ Example create request:
   "roles": ["product_editor"],
   "staffStatus": "waiting",
   "mfaRequired": true,
-  "spaceScopeIds": []
 }
 ```
 
@@ -257,6 +253,4 @@ Example conflict:
   dashboard consumers in the same PR.
 - Existing product/category/RBAC migrations stay intact. New columns required
   by this document belong to STAFF-01 (#3) and PROD-01 (#14).
-- No fake MFA provider IDs, fake space IDs, or placeholder production values
-  are acceptable. If the provider or Spaces entity is unresolved, the relevant
   issue must keep that item blocked with owner named above.

@@ -16,7 +16,7 @@ const sections: LegalSection[] = [
   {
     id: "cookies-we-use",
     title: "Cookies this website uses",
-    body: "Strictly necessary cookies keep you signed in to the HCP portal (a secure session cookie that scripts cannot read, and a companion cookie that only records that a session exists). Security services set their own cookies: Google reCAPTCHA protects the contact and safety forms from abuse, and Google Sign-In is used when you choose to continue with Google.",
+    body: "Strictly necessary cookies keep you signed in to the NMD portal (a secure session cookie that scripts cannot read, and a companion cookie that only records that a session exists). Security services set their own cookies: Google reCAPTCHA protects the contact and safety forms from abuse, and Google Sign-In is used when you choose to continue with Google.",
   },
   {
     id: "analytics-and-advertising",
@@ -26,7 +26,7 @@ const sections: LegalSection[] = [
   {
     id: "managing-cookies",
     title: "Managing cookies",
-    body: "You can block or delete cookies in your browser settings. Blocking strictly necessary cookies will prevent signing in to the HCP portal, and blocking reCAPTCHA will prevent the forms from being submitted.",
+    body: "You can block or delete cookies in your browser settings. Blocking strictly necessary cookies will prevent signing in to the NMD portal, and blocking reCAPTCHA will prevent the forms from being submitted.",
   },
   {
     id: "more-information",

@@ -9,21 +9,16 @@ import { createAuthenticatedZodiosClient } from "../../lib/apiClient";
 import { MediaApiEndpoints } from "./endpoints";
 import {
   validateImageFile,
-  validateMedicalAttachmentFile,
   type UploadImageError,
-  type UploadMedicalAttachmentError,
 } from "./validation";
 
 export {
-  ACCEPTED_MEDICAL_ATTACHMENT_TYPES,
   MAX_IMAGE_BYTES,
   ACCEPTED_IMAGE_TYPES,
   validateImageFile,
-  validateMedicalAttachmentFile,
 } from "./validation";
 export type {
   UploadImageError,
-  UploadMedicalAttachmentError,
 } from "./validation";
 
 export const MediaApiClient =
@@ -126,37 +121,10 @@ export async function uploadDosageFormIcon(
   return directUpload("dosage-form-icon", file, onProgress);
 }
 
-export async function uploadSpaceThumbnail(
-  file: File,
-  onProgress?: (percent: number) => void,
-): Promise<{ data: MediaAssetDto }> {
-  const validationError = validateImageFile(file);
-  if (validationError) throw new UploadImageFailure(validationError);
-  return directUpload("space-thumbnail", file, onProgress);
-}
-
-export async function uploadMedicalAttachment(
-  file: File,
-  onProgress?: (percent: number) => void,
-): Promise<{ data: MediaAssetDto }> {
-  const validationError = validateMedicalAttachmentFile(file);
-  if (validationError) {
-    throw new UploadMedicalAttachmentFailure(validationError);
-  }
-  return directUpload("medical-attachment", file, onProgress);
-}
-
 export class UploadImageFailure extends Error {
   constructor(public readonly details: UploadImageError) {
     super(details.message);
     this.name = "UploadImageFailure";
-  }
-}
-
-export class UploadMedicalAttachmentFailure extends Error {
-  constructor(public readonly details: UploadMedicalAttachmentError) {
-    super(details.message);
-    this.name = "UploadMedicalAttachmentFailure";
   }
 }
 
@@ -166,16 +134,5 @@ export function toUploadImageError(error: unknown): UploadImageError {
   return {
     kind: "upload-failed",
     message: "Image upload failed. Please try again.",
-  };
-}
-
-export function toUploadMedicalAttachmentError(
-  error: unknown,
-): UploadMedicalAttachmentError {
-  if (error instanceof UploadMedicalAttachmentFailure) return error.details;
-
-  return {
-    kind: "upload-failed",
-    message: "Attachment upload failed. Please try again.",
   };
 }

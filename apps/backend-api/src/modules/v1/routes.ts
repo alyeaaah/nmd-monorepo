@@ -12,17 +12,12 @@ import { publicProductsRouter } from "./public/products.router";
 import { publicNewsCategoriesRouter } from "./public/news-categories.router";
 import { publicNewsRouter } from "./public/news.router";
 import { publicContactRouter } from "./public/contact.router";
-import { publicShareLinksRouter } from "./public/share-links.router";
 import { openProductsRouter } from "./open/products.router";
 import { rolesRouter } from "./roles/roles.router";
 import { hardDeleteUsersRouter, usersRouter } from "./users/users.router";
-import { hcpProfileRouter } from "./hcp/profile.router";
-import { hcpSpacePostsRouter } from "./hcp/space-posts.router";
-import { hcpSpacesRouter } from "./hcp/spaces.router";
-import { hcpRequestsRouter } from "./hcp-requests/hcp-requests.router";
-import { spacesRouter } from "./spaces/spaces.router";
+import { nmdProfileRouter } from "./nmd/profile.router";
+import { nmdRequestsRouter } from "./nmd-requests/nmd-requests.router";
 
-import { postsRouter } from "./posts/posts.router";
 import {
   PUBLIC_CACHE_TAGS,
   revalidatePublicOnWrite,
@@ -58,24 +53,12 @@ v1Router.use(
   revalidatePublicOnWrite(PUBLIC_CACHE_TAGS.products),
   productsRouter,
 );
-v1Router.use("/admin/hcp-requests", hcpRequestsRouter);
-v1Router.use(
-  "/admin/spaces",
-  revalidatePublicOnWrite(PUBLIC_CACHE_TAGS.spaces),
-  spacesRouter,
-);
-v1Router.use(
-  "/admin/posts",
-  revalidatePublicOnWrite(PUBLIC_CACHE_TAGS.spaces),
-  postsRouter,
-);
+v1Router.use("/admin/nmd-requests", nmdRequestsRouter);
 v1Router.use("/admin/media", mediaRouter);
-v1Router.use("/hcp/profile", hcpProfileRouter);
-v1Router.use("/hcp/spaces", hcpSpacesRouter, hcpSpacePostsRouter);
+v1Router.use("/nmd/profile", nmdProfileRouter);
 v1Router.use("/public/product-categories", publicProductCategoriesRouter);
 v1Router.use("/public/products", publicProductsRouter);
 v1Router.use("/public/news-categories", publicNewsCategoriesRouter);
 v1Router.use("/public/news", publicNewsRouter);
 v1Router.use("/public/contact", publicContactRouter);
-v1Router.use("/public/share-links", publicShareLinksRouter);
 v1Router.use("/open/products", openProductsRouter);

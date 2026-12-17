@@ -39,7 +39,6 @@ const { Paragraph, Text, Title } = Typography;
 
 import {
   formatMfa,
-  formatScope,
   staffListQueryFromSearch,
   statusColor,
   type StaffStatusFilter,
@@ -252,11 +251,6 @@ export function StaffListPage() {
       dataIndex: "phone",
       key: "phone",
       render: (phone: string | null) => phone ?? "-",
-    },
-    {
-      title: "Scope",
-      key: "scope",
-      render: (_value, staff) => formatScope(staff),
     },
     {
       title: "MFA",

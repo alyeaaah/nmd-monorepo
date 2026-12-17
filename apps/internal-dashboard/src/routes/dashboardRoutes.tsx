@@ -1,12 +1,10 @@
 import React, { type ReactNode } from "react";
 import {
-  AppstoreOutlined,
   DashboardOutlined,
   FolderOpenOutlined,
   ProfileOutlined,
   ProductOutlined,
   ReadOutlined,
-  RobotOutlined,
   SolutionOutlined,
   TeamOutlined,
   UserSwitchOutlined,
@@ -31,27 +29,16 @@ import { NewsCategoryListPage } from "../pages/news-categories/NewsCategoryListP
 import { NewsCategoryCreatePage } from "../pages/news-categories/NewsCategoryCreatePage";
 import { NewsCategoryEditPage } from "../pages/news-categories/NewsCategoryEditPage";
 import { DashboardOverviewPage } from "../pages/dashboard/DashboardOverviewPage";
-import { HcpOverviewPage } from "../pages/hcp-overview/HcpOverviewPage";
-import { HcpDexanAiPage } from "../pages/hcp-dexan-ai/HcpDexanAiPage";
-import { AiAssistantPage } from "../pages/ai-assistant/AiAssistantPage";
-import { HcpProfilePage } from "../pages/hcp-profile/HcpProfilePage";
-import { HcpRequestListPage } from "../pages/hcp-requests/HcpRequestListPage";
-import { HcpRequestDetailPage } from "../pages/hcp-requests/HcpRequestDetailPage";
-import { HcpSpaceDetailPage } from "../pages/hcp-spaces/HcpSpaceDetailPage";
-import { HcpSpacesPage } from "../pages/hcp-spaces/HcpSpacesPage";
-import { PostManagementPage } from "../pages/posts/PostManagementPage";
-import { SpaceListPage } from "../pages/spaces/SpaceListPage";
-import { SpaceFormPage } from "../pages/spaces/SpaceFormPage";
-import { SpaceDetailPage } from "../pages/spaces/SpaceDetailPage";
-import { SpaceRequestDetailPage } from "../pages/spaces/SpaceRequestDetailPage";
+import { HcpOverviewPage } from "../pages/nmd-overview/HcpOverviewPage";
+import { HcpProfilePage } from "../pages/nmd-profile/HcpProfilePage";
+import { HcpRequestListPage } from "../pages/nmd-requests/HcpRequestListPage";
+import { HcpRequestDetailPage } from "../pages/nmd-requests/HcpRequestDetailPage";
 import { dashboardChildRouteItems } from "./dashboardRouteRegistry";
 
 export type DashboardRouteGroup =
   | "Admin Management"
-  | "HCP Access"
-  | "HCP Access Request"
-  | "Spaces"
-  | "AI Assistant"
+  | "NMD Access"
+  | "NMD Access Request"
   | "Product Management"
   | "News & Insight Management";
 
@@ -90,7 +77,7 @@ export type SidebarParent = {
 export type SidebarNode = SidebarLeaf | SidebarParent;
 
 export type SidebarSection = {
-  title: "Admin Management" | "Content Management" | "HCP Access";
+  title: "Admin Management" | "Content Management" | "NMD Access";
   nodes: SidebarNode[];
 };
 
@@ -105,39 +92,21 @@ export const dashboardRoutes = [
     element: <DashboardOverviewPage />,
   },
   {
-    path: "/hcp/overview",
+    path: "/nmd/overview",
     label: "Overview",
-    title: "HCP Overview",
-    permission: "hcp_dashboard.view",
+    title: "NMD Overview",
+    permission: "nmd_dashboard.view",
     icon: <SolutionOutlined />,
-    group: "HCP Access",
+    group: "NMD Access",
     element: <HcpOverviewPage />,
   },
   {
-    path: "/hcp/spaces",
-    label: "Spaces",
-    title: "HCP Spaces",
-    permission: "spaces.view",
-    icon: <AppstoreOutlined />,
-    group: "HCP Access",
-    element: <HcpSpacesPage />,
-  },
-  {
-    path: "/hcp/dexan-ai",
-    label: "Dexan AI",
-    title: "Dexan AI",
-    permission: "ai_assistant.view",
-    icon: <RobotOutlined />,
-    group: "HCP Access",
-    element: <HcpDexanAiPage />,
-  },
-  {
-    path: "/hcp/profile",
+    path: "/nmd/profile",
     label: "Profile",
-    title: "HCP Profile",
-    permission: "hcp_profile.view",
+    title: "NMD Profile",
+    permission: "nmd_profile.view",
     icon: <ProfileOutlined />,
-    group: "HCP Access",
+    group: "NMD Access",
     element: <HcpProfilePage />,
   },
   {
@@ -159,40 +128,13 @@ export const dashboardRoutes = [
     element: <RoleListPage />,
   },
   {
-    path: "/hcp-requests",
-    label: "HCP Access Request",
-    title: "HCP Access Request",
-    permission: "hcp_requests.view",
+    path: "/nmd-requests",
+    label: "NMD Access Request",
+    title: "NMD Access Request",
+    permission: "nmd_requests.view",
     icon: <SolutionOutlined />,
-    group: "HCP Access Request",
+    group: "NMD Access Request",
     element: <HcpRequestListPage />,
-  },
-  {
-    path: "/spaces",
-    label: "Space Management",
-    title: "Space Management",
-    permission: "space_management.view",
-    icon: <AppstoreOutlined />,
-    group: "Spaces",
-    element: <SpaceListPage />,
-  },
-  {
-    path: "/posts",
-    label: "Post Management",
-    title: "Post Management",
-    permission: "post_management.view",
-    icon: <ReadOutlined />,
-    group: "Spaces",
-    element: <PostManagementPage />,
-  },
-  {
-    path: "/ai-assistant",
-    label: "AI Assistant",
-    title: "AI Assistant",
-    permission: "ai_assistant.update", // admin settings page; HCP Dexan AI uses ai_assistant.view (QA #47)
-    icon: <RobotOutlined />,
-    group: "AI Assistant",
-    element: <AiAssistantPage />,
   },
   {
     path: "/products",
@@ -236,11 +178,7 @@ const childRouteElements: Record<
   (typeof dashboardChildRouteItems)[number]["path"],
   ReactNode
 > = {
-  "/spaces/create": <SpaceFormPage mode="create" />,
-  "/spaces/:id/edit": <SpaceFormPage mode="edit" />,
-  "/spaces/:id/requests/:membershipId": <SpaceRequestDetailPage />,
-  "/spaces/:id": <SpaceDetailPage />,
-  "/hcp-requests/:id": <HcpRequestDetailPage />,
+  "/nmd-requests/:id": <HcpRequestDetailPage />,
   "/users/create": <StaffCreatePage />,
   "/users/:id/edit": <StaffEditPage />,
   "/roles/create": <RoleCreatePage />,
@@ -253,7 +191,6 @@ const childRouteElements: Record<
   "/news/:id/edit": <NewsEditPage />,
   "/news-categories/create": <NewsCategoryCreatePage />,
   "/news-categories/:id/edit": <NewsCategoryEditPage />,
-  "/hcp/spaces/:id": <HcpSpaceDetailPage />,
 };
 
 export const dashboardChildRoutes = dashboardChildRouteItems.map((route) => ({
@@ -289,24 +226,6 @@ export function sidebarPathForLocation(pathname: string) {
 
 export const dashboardSidebarSections: SidebarSection[] = [
   {
-    title: "Admin Management",
-    nodes: [
-      { type: "leaf", path: "/overview" },
-      { type: "leaf", path: "/hcp-requests" },
-      {
-        type: "parent",
-        key: "spaces-management",
-        label: "Spaces",
-        icon: routeByPath.get("/spaces")?.icon,
-        children: [
-          { type: "leaf", path: "/spaces" },
-          { type: "leaf", path: "/posts" },
-        ],
-      },
-      { type: "leaf", path: "/ai-assistant" },
-    ],
-  },
-  {
     title: "Content Management",
     nodes: [
       {
@@ -339,15 +258,6 @@ export const dashboardSidebarSections: SidebarSection[] = [
           { type: "leaf", path: "/news-categories" },
         ],
       },
-    ],
-  },
-  {
-    title: "HCP Access",
-    nodes: [
-      { type: "leaf", path: "/hcp/overview" },
-      { type: "leaf", path: "/hcp/spaces" },
-      { type: "leaf", path: "/hcp/dexan-ai" },
-      { type: "leaf", path: "/hcp/profile" },
     ],
   },
 ];
@@ -435,10 +345,8 @@ export function firstAccessibleDashboardPath(
 
 export const dashboardRouteGroups = [
   "Admin Management",
-  "HCP Access",
-  "HCP Access Request",
-  "Spaces",
-  "AI Assistant",
+  "NMD Access",
+  "NMD Access Request",
   "Product Management",
   "News & Insight Management",
 ] as const satisfies readonly DashboardRouteGroup[];

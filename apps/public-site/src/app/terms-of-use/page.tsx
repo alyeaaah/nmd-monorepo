@@ -94,11 +94,11 @@ const sections: LegalSection[] = [
     ),
   },
   {
-    id: "hcp-portal",
-    title: "HCP Portal",
+    id: "nmd-portal",
+    title: "NMD Portal",
     body: (
       <p>
-        Professional content in the HCP portal is intended for verified healthcare professionals.
+        Professional content in the NMD portal is intended for verified healthcare professionals.
         Keep your sign-in details confidential and do not share professional content with the
         public. Do not submit false information through the contact form.
       </p>

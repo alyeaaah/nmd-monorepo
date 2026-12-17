@@ -2,10 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   ACCEPTED_IMAGE_TYPES,
-  ACCEPTED_MEDICAL_ATTACHMENT_TYPES,
   MAX_IMAGE_BYTES,
   validateImageFile,
-  validateMedicalAttachmentFile,
 } from "../src/hooks/media/validation";
 
 function fakeFile(overrides: Partial<File>): File {
@@ -58,54 +56,4 @@ test("validateImageFile accepts a file exactly at 5MB", () => {
 
 test("ACCEPTED_IMAGE_TYPES is PNG and JPEG only", () => {
   assert.deepEqual([...ACCEPTED_IMAGE_TYPES], ["image/png", "image/jpeg"]);
-});
-
-test("validateMedicalAttachmentFile accepts supported document and text files", () => {
-  const acceptedTypes = [
-    "application/pdf",
-    "text/plain",
-    "text/csv",
-    "application/msword",
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  ];
-
-  for (const type of acceptedTypes) {
-    assert.equal(validateMedicalAttachmentFile(fakeFile({ type })), null);
-  }
-});
-
-test("validateMedicalAttachmentFile keeps image attachment support", () => {
-  assert.equal(
-    validateMedicalAttachmentFile(fakeFile({ type: "image/png" })),
-    null,
-  );
-  assert.equal(
-    validateMedicalAttachmentFile(fakeFile({ type: "image/jpeg" })),
-    null,
-  );
-});
-
-test("validateMedicalAttachmentFile rejects unsupported files and oversized attachments", () => {
-  assert.equal(
-    validateMedicalAttachmentFile(fakeFile({ type: "application/zip" }))?.kind,
-    "invalid-type",
-  );
-  assert.equal(
-    validateMedicalAttachmentFile(
-      fakeFile({ type: "application/pdf", size: MAX_IMAGE_BYTES + 1 }),
-    )?.kind,
-    "too-large",
-  );
-});
-
-test("ACCEPTED_MEDICAL_ATTACHMENT_TYPES includes images, documents, and text", () => {
-  assert.deepEqual([...ACCEPTED_MEDICAL_ATTACHMENT_TYPES], [
-    "image/png",
-    "image/jpeg",
-    "application/pdf",
-    "text/plain",
-    "text/csv",
-    "application/msword",
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  ]);
 });

@@ -4,20 +4,14 @@ import {
   LinkedinOutlined,
   YoutubeOutlined,
 } from "@ant-design/icons";
-import { AskDexaWidget, type AskDexaWidgetProps } from "./AskDexaWidget";
 
 export type SiteFooterProps = {
   className?: string;
   /** Public-site origin for footer links when rendered outside the public site. */
   baseUrl?: string;
   privacyNoticeHref?: string;
-  showAskDexaButton?: boolean;
-  askDexaIconSrc?: string;
   /** Brand logo above the tagline, shown white on the footer background. */
   logoSrc?: string;
-  faqUrl?: string;
-  /** Shown in the Ask Dexa panel; pass it only to users who may open Dexan AI. */
-  dexanAiLink?: AskDexaWidgetProps["dexanAiLink"];
 };
 
 type FooterLink = { label: string; href: string | null };
@@ -39,7 +33,7 @@ const footerColumns: { title: string; links: FooterLink[] }[] = [
     links: [
       { label: "Our Impact", href: "/our-impact" },
       { label: "News & Insights", href: "/news" },
-      { label: "HCP Access", href: "/hcp-access" },
+      { label: "NMD Access", href: "/nmd-access" },
       { label: "Contact", href: "/contact" },
     ],
   },
@@ -66,11 +60,7 @@ export function SiteFooter({
   className = "",
   baseUrl = "",
   privacyNoticeHref = "/privacy-notice",
-  showAskDexaButton = true,
-  askDexaIconSrc = "/assets/icons/chat.svg",
   logoSrc,
-  faqUrl,
-  dexanAiLink,
 }: SiteFooterProps) {
   return (
     <footer className={`relative bg-[#811814] text-white/70 ${className}`}>
@@ -200,14 +190,6 @@ export function SiteFooter({
           </span>
         </div>
       </div>
-      {showAskDexaButton ? (
-        <AskDexaWidget
-          iconSrc={askDexaIconSrc}
-          faqUrl={faqUrl}
-          baseUrl={baseUrl}
-          dexanAiLink={dexanAiLink}
-        />
-      ) : null}
     </footer>
   );
 }

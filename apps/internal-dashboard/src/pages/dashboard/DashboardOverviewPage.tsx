@@ -4,7 +4,6 @@ import {
   EditOutlined,
   EyeOutlined,
   SolutionOutlined,
-  TeamOutlined,
 } from "@ant-design/icons";
 import { Avatar, Card, Empty, Select, Skeleton, Tag, message } from "antd";
 import type { ColumnsType } from "antd/es/table";
@@ -20,7 +19,7 @@ import { Button } from "@repo/ui";
 import { imageResizerDimension } from "@repo/ui/utils/image";
 import { ResponsiveTable } from "../../components/ResponsiveTable";
 import { useConfirm } from "../../components/confirm";
-import { HcpRequestsApiHooks } from "../../hooks/hcp-requests";
+import { HcpRequestsApiHooks } from "../../hooks/nmd-requests";
 import {
   NewsApiHooks,
   normalizeNewsListQuery,
@@ -34,14 +33,13 @@ import {
   useDeleteProduct,
 } from "../../hooks/products";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
-import { SpacesApiHooks } from "../../hooks/spaces";
 import { useAuthSession } from "../../hooks/useAuth";
-import { HcpRequestDecisionButtons } from "../hcp-requests/HcpRequestDecisionButtons";
+import { HcpRequestDecisionButtons } from "../nmd-requests/HcpRequestDecisionButtons";
 import {
   formatHcpRequestDate,
-  hcpRequestStatusColor,
-  hcpRequestStatusLabel,
-} from "../hcp-requests/hcpRequestHelpers";
+  nmdRequestStatusColor,
+  nmdRequestStatusLabel,
+} from "../nmd-requests/nmdRequestHelpers";
 import {
   DEFAULT_DASHBOARD_RANGE,
   dashboardRangeOptions,
@@ -168,7 +166,7 @@ function PendingHcpRequests({ createdFrom }: { createdFrom?: string }) {
   const { can } = useAuthSession();
   const location = useLocation();
   const returnTo = returnToDashboard(location.pathname, location.search);
-  const canUpdate = can("hcp_requests.update");
+  const canUpdate = can("nmd_requests.update");
   const list = HcpRequestsApiHooks.useListHcpRequests({
     queries: {
       page: 1,
@@ -222,8 +220,8 @@ function PendingHcpRequests({ createdFrom }: { createdFrom?: string }) {
       title: "Status",
       dataIndex: "status",
       render: (status: HcpRequestDto["status"]) => (
-        <Tag color={hcpRequestStatusColor(status)} className="rounded-full px-3">
-          {hcpRequestStatusLabel(status)}
+        <Tag color={nmdRequestStatusColor(status)} className="rounded-full px-3">
+          {nmdRequestStatusLabel(status)}
         </Tag>
       ),
     },
@@ -232,7 +230,7 @@ function PendingHcpRequests({ createdFrom }: { createdFrom?: string }) {
       key: "actions",
       render: (_value, request) => (
         <div className="flex items-center gap-1">
-          <Link to={`/hcp-requests/${request.id}?returnTo=${returnTo}`}>
+          <Link to={`/nmd-requests/${request.id}?returnTo=${returnTo}`}>
             <Button
               size="sm"
               variant="outline"
@@ -256,8 +254,8 @@ function PendingHcpRequests({ createdFrom }: { createdFrom?: string }) {
 
   return (
     <SectionCard
-      title="Pending HCP Access review"
-      actions={rows.length ? <ViewAllLink to="/hcp-requests?status=pending" /> : null}
+      title="Pending NMD Access review"
+      actions={rows.length ? <ViewAllLink to="/nmd-requests?status=pending" /> : null}
       footer={openItemsFooter(rows.length, total)}
     >
       {list.isLoading ? (
@@ -539,49 +537,26 @@ export function DashboardOverviewPage() {
   const range = isDashboardRange(rangeParam) ? rangeParam : DEFAULT_DASHBOARD_RANGE;
   const createdFrom = useMemo(() => dashboardRangeStart(range), [range]);
 
-  const canViewHcpRequests = can("hcp_requests.view");
-  const canViewSpaces = can("space_management.view");
+  const canViewHcpRequests = can("nmd_requests.view");
   const canViewNews = can("news.view");
   const canViewProducts = can("products.view");
 
   const dateFilter = createdFrom ? { createdFrom } : {};
   // Counts only: pageSize 1 and read meta.total.
-  const hcpCount = HcpRequestsApiHooks.useListHcpRequests(
+  const nmdCount = HcpRequestsApiHooks.useListHcpRequests(
     { queries: { page: 1, pageSize: 1, status: "pending", ...dateFilter } },
     { enabled: canViewHcpRequests },
-  );
-  const spaces = SpacesApiHooks.useListSpaces(
-    {
-      queries: {
-        page: 1,
-        pageSize: 100,
-        ...(createdFrom ? { requestedFrom: createdFrom } : {}),
-      },
-    },
-    { enabled: canViewSpaces },
   );
 
   const stats = [
     canViewHcpRequests && {
-      key: "hcp",
-      label: "HCP Access Review",
-      value: hcpCount.data?.meta.total,
-      loading: hcpCount.isLoading,
+      key: "nmd",
+      label: "NMD Access Review",
+      value: nmdCount.data?.meta.total,
+      loading: nmdCount.isLoading,
       icon: <SolutionOutlined />,
       iconClassName: "bg-orange-50 text-orange-500",
       valueClassName: "text-orange-500",
-    },
-    canViewSpaces && {
-      key: "spaces",
-      label: "Spaces Request to Join",
-      value: spaces.data?.data.reduce(
-        (sum, space) => sum + space.pendingRequestCount,
-        0,
-      ),
-      loading: spaces.isLoading,
-      icon: <TeamOutlined />,
-      iconClassName: "bg-emerald-50 text-emerald-600",
-      valueClassName: "text-emerald-600",
     },
   ].filter(Boolean) as Array<Parameters<typeof StatCard>[0] & { key: string }>;
 

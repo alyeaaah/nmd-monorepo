@@ -26,8 +26,6 @@ export const uploadMediaResponseSchema =
 export const directUploadKindSchema = z.enum([
   "product-image",
   "dosage-form-icon",
-  "space-thumbnail",
-  "medical-attachment",
 ]);
 
 export const createDirectUploadRequestSchema = z.object({
@@ -77,16 +75,6 @@ export const mediaApi = makeApi([
     parameters: [
       { name: "body", type: "Body", schema: finalizeDirectUploadRequestSchema },
     ],
-    response: uploadMediaResponseSchema,
-  },
-  {
-    method: "post",
-    path: "/api/v1/admin/media/medical-attachments",
-    alias: "uploadMedicalAttachment",
-    description:
-      "Upload a medical information attachment (PNG, JPEG, PDF, DOC, DOCX, TXT, or CSV, <=5MB). Multipart form-data with a single `file` field.",
-    requestFormat: "form-data",
-    parameters: [],
     response: uploadMediaResponseSchema,
   },
 ]);

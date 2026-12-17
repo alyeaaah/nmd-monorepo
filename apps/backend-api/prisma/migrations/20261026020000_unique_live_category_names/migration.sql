@@ -7,7 +7,7 @@ DECLARE
   t text;
   dup integer;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['product_categories', 'news_categories', 'journal_categories'] LOOP
+  FOREACH t IN ARRAY ARRAY['product_categories', 'news_categories'] LOOP
     IF EXISTS (
       SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = t
     ) THEN

@@ -2,17 +2,17 @@ import { LockOutlined } from "@ant-design/icons";
 import { Link } from "react-router-dom";
 import type { AuthUserDto } from "@repo/shared-schema";
 
-type Status = AuthUserDto["hcpVerificationStatus"];
+type Status = AuthUserDto["nmdVerificationStatus"];
 
 const copy: Record<NonNullable<Status> | "none", { title: string; body: string; cta: string }> = {
   none: {
     title: "Professional Verification Required",
-    body: "Request professional access from your profile to unlock Spaces and other HCP content.",
+    body: "Request professional access from your profile to access your professional profile.",
     cta: "Request professional access",
   },
   not_submitted: {
     title: "Professional Verification Required",
-    body: "Request professional access from your profile to unlock Spaces and other HCP content.",
+    body: "Request professional access from your profile to access your professional profile.",
     cta: "Request professional access",
   },
   pending: {
@@ -32,7 +32,7 @@ const copy: Record<NonNullable<Status> | "none", { title: string; body: string; 
   },
 };
 
-/** Shown in place of HCP content withheld until professional access is approved. */
+/** Shown in place of NMD content withheld until professional access is approved. */
 export function VerificationRequired({ status, compact = false }: { status: Status; compact?: boolean }) {
   const text = copy[status ?? "none"];
   return (
@@ -46,7 +46,7 @@ export function VerificationRequired({ status, compact = false }: { status: Stat
       <h2 className="m-0 font-display text-[18px] font-semibold text-[#123966]">{text.title}</h2>
       <p className="m-0 max-w-md text-[13px] text-gray-captionGray">{text.body}</p>
       <Link
-        to="/hcp/profile"
+        to="/nmd/profile"
         className="inline-flex h-10 items-center rounded-full bg-[#b72b27] px-5 text-[13px] font-bold text-white hover:bg-[#9f221e]"
       >
         {text.cta}

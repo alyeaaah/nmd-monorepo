@@ -22,7 +22,6 @@ export const staffFormSchema = z.object({
   roles: z.array(z.string()).min(1, "User Role is required."),
   staffStatus: staffStatusSchema,
   mfaPolicy: z.literal("role-based"),
-  scopeType: z.literal("all")
 });
 
 export type StaffFormValues = z.infer<typeof staffFormSchema>;
@@ -33,8 +32,7 @@ export const defaultStaffFormValues: StaffFormValues = {
   phone: null,
   roles: [],
   staffStatus: "Waiting",
-  mfaPolicy: "role-based",
-  scopeType: "all"
+  mfaPolicy: "role-based"
 };
 
 export function valuesFromStaff(staff?: StaffUserDto): StaffFormValues {
@@ -46,8 +44,7 @@ export function valuesFromStaff(staff?: StaffUserDto): StaffFormValues {
     phone: staff.phone ?? null,
     roles: [...staff.roles],
     staffStatus: staff.staffStatus,
-    mfaPolicy: "role-based",
-    scopeType: "all"
+    mfaPolicy: "role-based"
   };
 }
 

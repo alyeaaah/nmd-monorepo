@@ -1,6 +1,6 @@
 -- Boilerplate cleanup: remove premium content, journals and safety reporting
--- (side effects, quality issues, medical information requests and the HCP
--- "medical inquiries" built on them), plus HCP bookmarks, which only pointed
+-- (side effects, quality issues, medical information requests and the NMD
+-- "medical inquiries" built on them), plus NMD bookmarks, which only pointed
 -- at that content. Data in these tables is discarded.
 
 -- Permissions that no longer exist in the catalogue.
@@ -13,14 +13,14 @@ WHERE "permission_code" IN (
   'journal_categories.view', 'journal_categories.create', 'journal_categories.update', 'journal_categories.delete',
   'premium_content.view', 'premium_content.create', 'premium_content.update', 'premium_content.delete',
   'premium_content_categories.view', 'premium_content_categories.create', 'premium_content_categories.update', 'premium_content_categories.delete',
-  'hcp_medical_information.view', 'hcp_journals.view', 'hcp_premium_content.view'
+  'nmd_medical_information.view', 'nmd_journals.view', 'nmd_premium_content.view'
 );
 
 DELETE FROM "permissions"
 WHERE "resource" IN (
   'safety_side_effects', 'safety_quality_issues', 'safety_medical_information',
   'journals', 'journal_categories', 'premium_content', 'premium_content_categories',
-  'hcp_medical_information', 'hcp_journals', 'hcp_premium_content'
+  'nmd_medical_information', 'nmd_journals', 'nmd_premium_content'
 );
 
 -- Bookmarks only existed for journals and premium content.

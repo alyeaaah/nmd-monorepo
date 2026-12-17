@@ -25,14 +25,6 @@ export class MediaServiceError extends Error {
 }
 
 const ALLOWED_MIME = new Set(["image/png", "image/jpeg"]);
-const ALLOWED_DOCUMENT_EXTENSIONS = new Set([
-  ".pdf",
-  ".txt",
-  ".csv",
-  ".doc",
-  ".docx",
-]);
-
 /**
  * Detect the real image type from the file's magic bytes, independent of the
  * client-supplied MIME type or extension. This prevents content-type spoofing.
@@ -92,73 +84,6 @@ function cloudinaryFilename(originalName: string | undefined, extension: string)
   )}.${extension}`;
 }
 
-function documentFormat(extension: string) {
-  return extension.replace(".", "");
-}
-
-function isPdf(buffer: Buffer) {
-  return (
-    buffer.length >= 4 &&
-    buffer[0] === 0x25 &&
-    buffer[1] === 0x50 &&
-    buffer[2] === 0x44 &&
-    buffer[3] === 0x46
-  );
-}
-
-function isZipBasedOfficeDocument(buffer: Buffer) {
-  return (
-    buffer.length >= 4 &&
-    buffer[0] === 0x50 &&
-    buffer[1] === 0x4b &&
-    buffer[2] === 0x03 &&
-    buffer[3] === 0x04
-  );
-}
-
-function isLegacyOfficeDocument(buffer: Buffer) {
-  return (
-    buffer.length >= 8 &&
-    buffer[0] === 0xd0 &&
-    buffer[1] === 0xcf &&
-    buffer[2] === 0x11 &&
-    buffer[3] === 0xe0 &&
-    buffer[4] === 0xa1 &&
-    buffer[5] === 0xb1 &&
-    buffer[6] === 0x1a &&
-    buffer[7] === 0xe1
-  );
-}
-
-function isTextLike(buffer: Buffer) {
-  if (buffer.includes(0)) return false;
-  return buffer.every((byte) => {
-    if (byte === 0x09 || byte === 0x0a || byte === 0x0d) return true;
-    return byte >= 0x20 && byte <= 0x7e;
-  });
-}
-
-function sniffDocumentFormat(
-  originalName: string | undefined,
-  buffer: Buffer,
-): string | null {
-  const extension = extensionFromName(originalName);
-  if (!ALLOWED_DOCUMENT_EXTENSIONS.has(extension)) return null;
-
-  if (extension === ".pdf") return isPdf(buffer) ? "pdf" : null;
-  if (extension === ".docx") {
-    return isZipBasedOfficeDocument(buffer) ? "docx" : null;
-  }
-  if (extension === ".doc") {
-    return isLegacyOfficeDocument(buffer) ? "doc" : null;
-  }
-  if (extension === ".txt" || extension === ".csv") {
-    return isTextLike(buffer) ? documentFormat(extension) : null;
-  }
-
-  return null;
-}
-
 export function toMediaAssetDto(result: UploadResult): MediaAssetDto {
   return {
     publicId: result.publicId,
@@ -214,51 +139,6 @@ export const mediaService = {
     });
   },
 
-  async uploadMedicalAttachment(
-    originalName: string | undefined,
-    buffer: Buffer,
-  ): Promise<UploadResult> {
-    if (buffer.length === 0) {
-      throw new MediaServiceError(400, "Uploaded file is empty");
-    }
-    if (buffer.length > env.MEDIA_MAX_BYTES) {
-      throw new MediaServiceError(
-        413,
-        `File exceeds ${Math.floor(env.MEDIA_MAX_BYTES / 1024 / 1024)}MB limit`,
-      );
-    }
-
-    const imageMimeType = sniffImageType(buffer);
-    if (imageMimeType) {
-      const extension = imageMimeType === "image/png" ? "png" : "jpg";
-      const publicId = cloudinaryFilename(originalName, extension);
-
-      return storageAdapter.upload({
-        buffer,
-        publicId,
-        resourceType: "image",
-      });
-    }
-
-    const format = sniffDocumentFormat(originalName, buffer);
-    if (!format) {
-      throw new MediaServiceError(
-        415,
-        "Only PNG, JPEG, PDF, DOC, DOCX, TXT, and CSV files are allowed",
-      );
-    }
-
-    const publicId = cloudinaryFilename(originalName, format);
-    const resourceType: StorageResourceType = "raw";
-
-    const asset = await storageAdapter.upload({
-      buffer,
-      publicId,
-      resourceType,
-    });
-    // Cloudinary raw uploads may omit format; retain the byte-validated document format.
-    return { ...asset, format };
-  },
 
   async destroy(publicId: string): Promise<void> {
     await storageAdapter.destroy(publicId);
@@ -266,7 +146,7 @@ export const mediaService = {
 
   createDirectUpload(input: CreateDirectUploadRequest): DirectUploadDto {
     assertWithinSizeLimit(input.byteSize);
-    const target = directUploadTarget(input.kind, input.fileName);
+    const target = directUploadTarget(input.fileName);
     const publicId = `${env.CLOUDINARY_UPLOAD_FOLDER}/${cloudinaryFilename(
       input.fileName,
       target.extension,
@@ -316,15 +196,10 @@ export const mediaService = {
     }
 
     const head = await storageAdapter.readHead(asset.secureUrl, 512);
-    const format = sniffDirectUploadFormat(claims.kind, claims.extension, head);
+    const format = sniffDirectUploadFormat(claims.extension, head);
     if (!format) {
       await storageAdapter.destroy(asset.publicId, claims.resourceType);
-      throw new MediaServiceError(
-        415,
-        claims.kind === "medical-attachment"
-          ? "Only PNG, JPEG, PDF, DOC, DOCX, TXT, and CSV files are allowed"
-          : "Only PNG and JPEG images are allowed",
-      );
+      throw new MediaServiceError(415, "Only PNG and JPEG images are allowed");
     }
 
     if (claims.kind === "dosage-form-icon") {
@@ -368,25 +243,18 @@ function assertWithinSizeLimit(bytes: number) {
 }
 
 function directUploadTarget(
-  kind: DirectUploadKind,
   fileName: string,
 ): { resourceType: StorageResourceType; extension: string } {
   const extension = extensionFromName(fileName);
   const imageExtension = IMAGE_EXTENSIONS[extension];
   if (imageExtension) return { resourceType: "image", extension: imageExtension };
-  if (kind === "medical-attachment" && ALLOWED_DOCUMENT_EXTENSIONS.has(extension)) {
-    return { resourceType: "raw", extension: documentFormat(extension) };
-  }
   throw new MediaServiceError(
     415,
-    kind === "medical-attachment"
-      ? "Only PNG, JPEG, PDF, DOC, DOCX, TXT, and CSV files are allowed"
-      : "Only PNG and JPEG images are allowed",
+    "Only PNG and JPEG images are allowed",
   );
 }
 
 function sniffDirectUploadFormat(
-  kind: DirectUploadKind,
   extension: string,
   head: Buffer,
 ): string | null {
@@ -395,9 +263,7 @@ function sniffDirectUploadFormat(
     const format = image === "image/png" ? "png" : "jpg";
     return format === extension ? format : null;
   }
-  if (kind !== "medical-attachment") return null;
-  // The head is a prefix: text checks only see the first 512 bytes.
-  return sniffDocumentFormat(`file.${extension}`, head);
+  return null;
 }
 
 type UploadTokenClaims = {

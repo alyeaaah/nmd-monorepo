@@ -1,4 +1,4 @@
-import { hcpVerificationGatedPermissions } from "@repo/shared-schema";
+import { nmdVerificationGatedPermissions } from "@repo/shared-schema";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
@@ -13,7 +13,7 @@ import {
 } from "@repo/shared-schema";
 import type { Role } from "../src/generated/prisma/client";
 import { resolveAuthContextForUserId } from "../src/middlewares/require-auth";
-import { DEFAULT_HCP_PERMISSIONS } from "../src/modules/v1/roles/roles.service";
+import { DEFAULT_NMD_PERMISSIONS } from "../src/modules/v1/roles/roles.service";
 
 const roleWithPermissions = {
   rolePermissions: true,
@@ -70,7 +70,7 @@ test(
       const suffix = randomUUID().slice(0, 8);
       const adminRole = await loadRole("admin");
       const superAdminRole = await loadRoleWithPermissions("superadmin");
-      const defaultRole = await loadRole("hcp_access");
+      const defaultRole = await loadRole("nmd_access");
       const viewerRole = await fixtureRole(`viewer_${suffix}`, [
         "products.view",
       ]);
@@ -126,8 +126,8 @@ test(
               acceptedPrivacyNotice: true,
               verificationStatus: "pending",
               submittedAt: new Date(),
-              hcpCreatedAt: new Date(),
-              hcpUpdatedAt: new Date(),
+              nmdCreatedAt: new Date(),
+              nmdUpdatedAt: new Date(),
             },
           });
 
@@ -191,7 +191,7 @@ test(
             false,
           );
           assert.equal(
-            permissionAssignmentSchema.safeParse(["hcp_requests.create"])
+            permissionAssignmentSchema.safeParse(["nmd_requests.create"])
               .success,
             false,
           );
@@ -234,7 +234,7 @@ test(
       );
 
       await t.test(
-        "missing identities fail closed and new public users receive only HCP access",
+        "missing identities fail closed and new public users receive only NMD access",
         async () => {
           assert.equal((await request("/api/v1/users")).status, 401);
           assert.equal(
@@ -254,16 +254,16 @@ test(
             },
           });
           const context = await resolveAuthContextForUserId(publicUser.id);
-          assert.deepEqual(context?.roleNames, ["hcp_access"]);
+          assert.deepEqual(context?.roleNames, ["nmd_access"]);
           // Content grants wait for an approved professional-access request.
-          const gated = new Set<string>(hcpVerificationGatedPermissions);
+          const gated = new Set<string>(nmdVerificationGatedPermissions);
           assert.deepEqual(
             context?.permissions,
-            [...DEFAULT_HCP_PERMISSIONS].filter((code) => !gated.has(code)).sort(),
+            [...DEFAULT_NMD_PERMISSIONS].filter((code) => !gated.has(code)).sort(),
           );
           assert.deepEqual(
             context?.pendingVerificationPermissions,
-            [...DEFAULT_HCP_PERMISSIONS].filter((code) => gated.has(code)).sort(),
+            [...DEFAULT_NMD_PERMISSIONS].filter((code) => gated.has(code)).sort(),
           );
           assert.equal(context?.user.profile, null);
           assert.equal(context?.permissions.includes("products.view"), false);
@@ -323,7 +323,7 @@ test(
       });
 
       await t.test(
-        "removed or disabled staff keep only HCP-scope grants with an existing token",
+        "removed or disabled staff keep only NMD-scope grants with an existing token",
         async () => {
           const { user: removed, token: removedToken } = await fixtureUser([
             superAdminRole,
@@ -358,7 +358,7 @@ test(
               (code) =>
                 permissionCatalogue[
                   code.split(".")[0] as keyof typeof permissionCatalogue
-                ].parentGroup === "hcp-dashboard",
+                ].parentGroup === "nmd-dashboard",
             ),
           );
           assert.equal(
@@ -635,7 +635,7 @@ test(
                 adminTokenA,
                 "PUT",
                 {
-                  roles: ["hcp_access", "superadmin"],
+                  roles: ["nmd_access", "superadmin"],
                 },
               )
             ).status,
@@ -690,7 +690,7 @@ test(
                 superAdminToken,
                 "PUT",
                 {
-                  roles: ["hcp_access", "superadmin"],
+                  roles: ["nmd_access", "superadmin"],
                 },
               )
             ).status,
@@ -703,7 +703,7 @@ test(
                 superAdminToken,
                 "PUT",
                 {
-                  roles: ["hcp_access"],
+                  roles: ["nmd_access"],
                 },
               )
             ).status,
@@ -727,7 +727,7 @@ test(
                 superAdminToken,
                 "PUT",
                 {
-                  roles: ["hcp_access"],
+                  roles: ["nmd_access"],
                 },
               )
             ).status,
@@ -740,7 +740,7 @@ test(
                 superAdminToken,
                 "PUT",
                 {
-                  roles: ["hcp_access"],
+                  roles: ["nmd_access"],
                 },
               )
             ).status,
@@ -764,7 +764,7 @@ test(
                 adminTokenA,
                 "PUT",
                 {
-                  roles: ["hcp_access"],
+                  roles: ["nmd_access"],
                 },
               )
             ).status,
@@ -780,13 +780,13 @@ test(
               `/api/v1/users/${adminA.id}/roles`,
               superAdminActorToken,
               "PUT",
-              { roles: ["hcp_access"] },
+              { roles: ["nmd_access"] },
             ),
             request(
               `/api/v1/users/${adminB.id}/roles`,
               superAdminActorToken,
               "PUT",
-              { roles: ["hcp_access"] },
+              { roles: ["nmd_access"] },
             ),
           ]);
           assert.deepEqual(

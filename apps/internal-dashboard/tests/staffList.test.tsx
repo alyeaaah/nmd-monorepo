@@ -54,36 +54,6 @@ test("statusColor maps staff status to tag colors correctly", () => {
   assert.equal(statusColor("Inactive"), "default");
 });
 
-test("formatScope handles all spaces, empty spaces, and selected spaces", () => {
-  const dummyStaff: StaffUserDto = {
-    id: "123e4567-e89b-12d3-a456-426614174000",
-    name: "John Doe",
-    email: "john@example.com",
-    phone: null,
-    staffStatus: "Active",
-    roleNames: ["admin"],
-    roleLabels: ["Admin"],
-    scopeSummary: { type: "all", spaceScopeIds: [] },
-    mfa: { required: false, enrolled: false },
-    createdAt: "2026-01-01T00:00:00Z",
-    updatedAt: "2026-01-01T00:00:00Z"
-  };
-
-  assert.equal(formatScope(dummyStaff), "All Space");
-
-  const selectedStaff: StaffUserDto = {
-    ...dummyStaff,
-    scopeSummary: { type: "selected", spaceScopeIds: ["s1", "s2"] }
-  };
-  assert.equal(formatScope(selectedStaff), "2 selected");
-
-  const emptySelectedStaff: StaffUserDto = {
-    ...dummyStaff,
-    scopeSummary: { type: "selected", spaceScopeIds: [] }
-  };
-  assert.equal(formatScope(emptySelectedStaff), "No spaces assigned");
-});
-
 test("formatMfa handles not required, required, and enabled MFA states", () => {
   const dummyStaff: StaffUserDto = {
     id: "123e4567-e89b-12d3-a456-426614174000",
@@ -93,7 +63,6 @@ test("formatMfa handles not required, required, and enabled MFA states", () => {
     staffStatus: "Waiting",
     roleNames: [],
     roleLabels: [],
-    scopeSummary: { type: "all", spaceScopeIds: [] },
     mfa: { required: false, enrolled: false },
     createdAt: "2026-01-01T00:00:00Z",
     updatedAt: "2026-01-01T00:00:00Z"

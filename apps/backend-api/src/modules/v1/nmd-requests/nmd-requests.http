@@ -1,0 +1,38 @@
+@baseUrl = http://localhost:4000
+@authToken =
+@requestId =
+
+### List NMD access requests
+GET {{baseUrl}}/api/v1/admin/nmd-requests?page=1&pageSize=20&status=pending
+Authorization: Bearer {{authToken}}
+
+### Search NMD access requests
+GET {{baseUrl}}/api/v1/admin/nmd-requests?page=1&pageSize=20&q=hospital
+Authorization: Bearer {{authToken}}
+
+### Get pending NMD access request counter for the admin side menu
+GET {{baseUrl}}/api/v1/admin/nmd-requests/counter
+Authorization: Bearer {{authToken}}
+
+### Get NMD access request detail
+GET {{baseUrl}}/api/v1/admin/nmd-requests/{{requestId}}
+Authorization: Bearer {{authToken}}
+
+### Approve NMD access request
+PATCH {{baseUrl}}/api/v1/admin/nmd-requests/{{requestId}}/decision
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "status": "verified"
+}
+
+### Reject NMD access request
+PATCH {{baseUrl}}/api/v1/admin/nmd-requests/{{requestId}}/decision
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "status": "rejected",
+  "reason": "Professional registration could not be verified."
+}

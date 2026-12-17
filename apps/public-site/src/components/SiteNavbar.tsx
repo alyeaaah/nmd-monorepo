@@ -27,7 +27,7 @@ export function SiteNavbar() {
       renderLink={(item, children) => <Link href={item.url ?? item.href ?? item.key}>{children}</Link>}
       onSignIn={() => {
         startNavigationProgress();
-        router.push("/hcp-access");
+        router.push("/nmd-access");
       }}
       onPortalClick={() => {
         // Always the /dashboard/ root, whether DASHBOARD_URL is an origin

@@ -41,13 +41,6 @@ export function statusColor(status: StaffUserDto["staffStatus"]) {
   return "default";
 }
 
-export function formatScope(staff: StaffUserDto) {
-  if (staff.scopeSummary.type === "all") return "All Space";
-  return staff.scopeSummary.spaceScopeIds.length
-    ? `${staff.scopeSummary.spaceScopeIds.length} selected`
-    : "No spaces assigned";
-}
-
 export function formatMfa(staff: StaffUserDto) {
   if (!staff.mfa.required) return "Not required";
   return staff.mfa.enrolled ? "Enabled" : "Required";

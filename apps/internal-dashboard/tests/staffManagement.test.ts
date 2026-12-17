@@ -38,7 +38,6 @@ const staff: StaffUserDto = {
     createdAt: "2026-09-30T00:00:00.000Z",
     updatedAt: "2026-09-30T01:00:00.000Z"
   },
-  scopeSummary: { type: "all", spaceScopeIds: [] },
   mfa: { required: true, enrolled: false, verifiedAt: null }
 };
 

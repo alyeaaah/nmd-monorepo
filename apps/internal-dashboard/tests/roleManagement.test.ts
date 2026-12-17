@@ -38,7 +38,7 @@ test("role form validation rejects empty names and allows zero permissions", () 
 });
 
 test("create payload derives a stable hidden machine name and update omits name", () => {
-  assert.equal(roleNameFromLabel("123 HCP Access!!"), "role_123_hcp_access");
+  assert.equal(roleNameFromLabel("123 NMD Access!!"), "role_123_nmd_access");
 
   const createPayload = toCreateRoleRequest({
     label: "Product Editor",
