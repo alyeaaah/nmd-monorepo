@@ -12,17 +12,13 @@ import { CloseOutlined, DownOutlined, MenuOutlined, UserOutlined } from "@ant-de
 export function buildDefaultTopNavItems(baseUrl: string): TopNavbarItem[] {
   const root = baseUrl.replace(/\/$/, "");
   return [
-    {
-      key: "#about", href: "#about", label: "About Us", url: `${root}/#`, children: [
-        { key: "/about/dexa-nigeria", label: "Dexa in Nigeria", url: `${root}/about/dexa-nigeria`, separator: true },
-        { key: "/about/dexa-international", label: "Dexa International", url: `${root}/about/dexa-international` },
-      ]
-    },
-    { key: "/products", href: "/products", label: "Products", url: `${root}/products` },
-    { key: "/science-quality", label: "Science & Quality", url: `${root}/science-quality` },
-    { key: "/our-impact", label: "Our Impact", url: `${root}/our-impact` },
     { key: "/news", href: "/news", label: "News & Insights", url: `${root}/news` },
-    { key: "/contact", label: "Contact", url: `${root}/contact` }
+    { key: "/products", href: "/products", label: "Products", url: `${root}/products` },
+    { key: "about-menu", href: "/about", label: "About", url: `${root}/about`, children: [
+      { key: "/about", label: "About NMDC Feed", url: `${root}/about` },
+      { key: "/about/editorial", label: "Editorial approach", url: `${root}/about/editorial` },
+    ] },
+    { key: "/contact", href: "/contact", label: "Contact", url: `${root}/contact` },
   ];
 }
 

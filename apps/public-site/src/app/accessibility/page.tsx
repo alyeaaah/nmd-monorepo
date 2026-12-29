@@ -3,7 +3,7 @@ import Link from "next/link";
 import { LegalPage, legalLinkClass, type LegalSection } from "@/components/legal/LegalPage";
 
 export const metadata: Metadata = {
-  title: "Accessibility | Dexa Nigeria",
+  title: "Accessibility | NMDC Feed",
   description: "Our commitment to making this website usable for everyone.",
 };
 

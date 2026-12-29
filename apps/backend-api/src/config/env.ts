@@ -28,7 +28,7 @@ const envSchema = z
     JWT_SECRET: z.string().min(16),
     JWT_EXPIRES_IN: z.string().min(1).default("7d"),
     // Parent domain shared by the public site, dashboard and API in production
-    // (e.g. ".dexa.ng"). Leave unset locally: host-only cookies on localhost
+    // (e.g. ".example.com"). Leave unset locally: host-only cookies on localhost
     // are already shared across ports.
     SESSION_COOKIE_DOMAIN: z.string().min(1).optional(),
     GOOGLE_CLIENT_ID: z.string().optional(),
@@ -46,7 +46,7 @@ const envSchema = z
     SMTP_PASSWORD: z.string().min(1).optional(),
     SMTP_FROM: z.string().min(1).optional(),
     CLOUDINARY_URL: z.string().min(1),
-    CLOUDINARY_UPLOAD_FOLDER: z.string().min(1).default("GUE/DEXA/UPLOADS"),
+    CLOUDINARY_UPLOAD_FOLDER: z.string().min(1).default("NMDC/FEED/UPLOADS"),
     CAPTCHA_ENABLED: z
       .enum(["true", "false"])
       .default("true")

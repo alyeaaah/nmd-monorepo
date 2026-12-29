@@ -1,6 +1,6 @@
-# Dexa Nigeria CMS and news portal
+# NMDC Feed news portal and NMDC CMS
 
-The public portal is where readers find Dexa Nigeria’s news, health updates, and product information. The content management system (CMS) is where staff prepare and publish the articles and catalog entries that readers see. Editors can change a headline, replace a thumbnail, or publish a new article through the dashboard without deploying the website.
+The public portal is where readers find NMDC Feed’s news, health updates, and product information. The content management system (CMS) is where staff prepare and publish the articles and catalog entries that readers see. Editors can change a headline, replace a thumbnail, or publish a new article through the dashboard without deploying the website.
 
 ## How an article reaches a reader
 
@@ -8,13 +8,13 @@ The public portal is where readers find Dexa Nigeria’s news, health updates, a
 2. When the article is ready, an authorized editor publishes it with a title, category, author, thumbnail, and body.
 3. The API saves the publication state and requests a refresh of cached news on the public site. Readers can discover the article at `/news`, filter by category, or open the article’s own URL.
 
-The product catalog follows a similar publishing workflow. It has its own categories, product images, and dosage forms. Corporate and policy pages, such as Science & Quality and the Privacy Notice, live in the public site’s source code.
+The product catalog follows a similar publishing workflow. It has its own categories, product images, and dosage forms. Editorial and policy pages, such as Editorial Standards and the Privacy Notice, live in the public site’s source code.
 
 ## Who uses it
 
 | Audience | Main task |
 | --- | --- |
-| Public reader | Find an article or product, learn about Dexa, or send a contact enquiry. |
+| Public reader | Find an article or product, learn about the portal, or send a contact enquiry. |
 | Content editor | Prepare, categorize, publish, and maintain news or products within their assigned permissions. |
 | CMS administrator | Invite staff and manage roles and permissions. |
 | Healthcare professional | Register, sign in, submit an NMD professional profile for verification, and check its status. |

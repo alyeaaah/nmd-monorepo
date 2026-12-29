@@ -39,16 +39,16 @@ export async function generateMetadata({
 
   if (!product) {
     return {
-      title: "Product Not Found | Dexa Nigeria"
+      title: "Product Not Found | NMDC Feed"
     };
   }
 
   return {
-    title: `${product.name} | Dexa Nigeria`,
+    title: `${product.name} | NMDC Feed`,
     alternates: { canonical: `/products/${product.id}` },
     description:
       plainTextFromRichText(product.indication) ||
-      "Product information for medicines and health products supplied by Dexa Nigeria.",
+      "Published information about medicines and health products on NMDC Feed.",
   };
 }
 

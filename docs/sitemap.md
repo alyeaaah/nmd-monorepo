@@ -11,9 +11,9 @@ Paths below are relative to the origin serving each application. The dashboard u
 | ↳ Article | `/news/:slug` | Published story. Links use the article ID when a slug is unavailable. |
 | Products | `/products` | Product catalog |
 | ↳ Product | `/products/:id` | Published product details |
-| About | `/about/dexa-nigeria`, `/about/dexa-international` | Nigeria and international company pages |
-| Science & Quality | `/science-quality` | Science and quality information |
-| Our Impact | `/our-impact` | Company impact |
+| About | `/about`, `/about/editorial` | About the portal and editorial approach |
+| Editorial Standards | `/science-quality` | Science and quality information |
+| Our Purpose | `/our-impact` | Company impact |
 | Contact | `/contact` | Contact information and enquiry form |
 | NMD Access | `/nmd-access` | Professional access information and sign-in entry |
 | Policies | `/privacy-notice`, `/cookie-notice`, `/terms-of-use`, `/accessibility` | Privacy, cookies, terms, and accessibility |

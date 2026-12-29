@@ -19,7 +19,7 @@ export function SiteNavbar() {
     <TopNavbar
       publicUrl={clientEnv.PUBLIC_URL}
       logo={
-        <Link href="/" style={{ display: "inline-flex", alignItems: "center" }} className="flex w-auto" aria-label="Dexa Nigeria home">
+        <Link href="/" style={{ display: "inline-flex", alignItems: "center" }} className="flex w-auto" aria-label="NMDC Feed home">
           <IconLogo className="!max-h-12 w-auto object-contain" height={"100%"} />
         </Link>
       }

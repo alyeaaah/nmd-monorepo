@@ -568,8 +568,7 @@ export function DashboardOverviewPage() {
             Dashboard
           </h1>
           <p className="m-0 text-body-lg text-gray-secondaryText">
-            Monitor operational workload and publishing activity across GDML
-            Nigeria.
+            Monitor operational workload and publishing activity across NMDC Feed.
           </p>
         </div>
         <Select

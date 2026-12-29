@@ -20,7 +20,7 @@ const pill = "!h-10 !rounded-full !font-sans !text-body-sm !font-medium";
 const activePill = "!border-navy-500 !bg-navy-500 !text-white";
 const idlePill = "!border-navy-100 !bg-white !text-navy-500/70 hover:!border-navy-200";
 
-// Products that Dexa Group markets outside Nigeria. Every product is fetched
+// Additional product listings. Every product is fetched
 // once on the server; the category pills only filter what is already loaded.
 export function ExternalProducts({ products, categories }: ExternalProductsProps) {
   const [categoryId, setCategoryId] = useState<string | null>(null);
@@ -54,7 +54,7 @@ export function ExternalProducts({ products, categories }: ExternalProductsProps
 
       <p className="mt-6 inline-flex items-center gap-2 border-l-2 border-emerald-500 bg-gradient-to-r from-emerald-50 to-transparent py-3 pl-3 pr-16 text-body-sm text-emerald-800">
         <InfoCircleOutlined />
-        Product not yet available on Dexa in Nigeria
+        Additional product information; check local availability independently.
       </p>
 
       {visibleProducts.length > 0 ? (

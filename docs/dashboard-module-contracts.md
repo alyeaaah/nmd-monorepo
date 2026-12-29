@@ -187,7 +187,7 @@ Example list response:
         "name": "Prescription Medicine",
         "status": true
       },
-      "name": "Dexa Sample",
+      "name": "NMDC Feed Sample",
       "dosageForm": "tablet",
       "publicationStatus": "draft",
       "isActive": true,
@@ -206,7 +206,7 @@ Example create request:
 ```json
 {
   "categoryId": "12",
-  "name": "Dexa Sample",
+  "name": "NMDC Feed Sample",
   "dosageForm": "tablet",
   "publicationStatus": "draft",
   "isActive": true,

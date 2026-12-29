@@ -1,6 +1,6 @@
-# my-monorepo
+# NMDC Feed
 
-Monorepo frontend terintegrasi yang memisahkan **Public Site** (Next.js —
+NMDC Feed adalah portal berita dan CMS dengan monorepo yang memisahkan **Public Site** (Next.js —
 SSR/SEO) dan **Internal Dashboard** (Vite — CSR/SPA), tanpa Micro Frontend /
 Module Federation. Kedua app berbagi frontend UI/session helpers lewat
 `packages/ui` dan kontrak API lewat `packages/shared-schema`.
@@ -16,6 +16,10 @@ packages/
   ui/                  Frontend shared UI, Ant Design theme, session helpers
   shared-schema/       Shared Zod/Zodios API schemas and DTO types
 ```
+
+## Branding
+
+See [NMDC Feed branding and publication checklist](docs/branding.md) for launch checks.
 
 ## Product/API planning contracts
 

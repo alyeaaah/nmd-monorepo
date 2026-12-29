@@ -23,7 +23,7 @@ export type IconProps = ComponentPropsWithoutRef<"img"> & {
 export function IconLogo({
   asImg = false,
   src = iconLogoSrc,
-  alt = "Dexa logo",
+  alt = "NMDC Feed logo",
   size,
   ...props
 }: IconProps) {

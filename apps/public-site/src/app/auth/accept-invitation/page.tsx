@@ -99,7 +99,7 @@ function AcceptInvitationContent() {
     return (
       <AuthShell
         title="Accept Invitation"
-        subtitle="You already have a password. Accept the invitation to open the Dexa CMS application."
+        subtitle="You already have a password. Accept the invitation to open the NMDC CMS application."
       >
         <div className="grid gap-4">
           {error ? <Alert type="error" showIcon message={error} /> : null}
@@ -119,7 +119,7 @@ function AcceptInvitationContent() {
   return (
     <AuthShell
       title="Set New Password"
-      subtitle="Please create a new password to log in to the Dexa CMS application."
+      subtitle="Please create a new password to log in to the NMDC CMS application."
     >
       <SetPasswordForm
         email={email}

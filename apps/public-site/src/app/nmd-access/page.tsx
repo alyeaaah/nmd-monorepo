@@ -6,8 +6,8 @@ import { SiteFooter } from "@/components/landing/SiteFooter";
 import { IMAGES } from "@/utils/constants";
 
 export const metadata: Metadata = {
-  title: "NMD Access | Dexa Nigeria",
-  description: "Professional access for verified healthcare professionals in Nigeria.",
+  title: "NMD Access | NMDC Feed",
+  description: "Professional access for verified healthcare professionals.",
 };
 
 export default function HcpAccessPage() {
@@ -15,14 +15,14 @@ export default function HcpAccessPage() {
     <div className="overflow-hidden bg-white">
       <section className="relative min-h-[515px] overflow-hidden bg-navy-900 text-white">
         <div className="absolute inset-y-0 right-0 w-[56%] max-lg:w-full">
-          <img src={IMAGES.researchers} alt="Researchers reviewing clinical evidence" className="h-full w-full object-cover" />
+          <img src={IMAGES.researchers} alt="Abstract NMDC Feed illustration" className="h-full w-full object-cover" />
         </div>
         <div className="absolute inset-0 bg-gradient-to-r from-navy-900/95 via-navy-800/80 to-transparent" />
         <LayoutWrapper className="relative z-[1] py-[82px] max-md:py-16">
           <div className="w-[50%] max-lg:w-[60%] max-md:w-full">
             <p className="mb-5 text-caption font-semibold uppercase text-white/70">Healthcare professionals</p>
-            <h1 className="text-heading-2 font-bold text-white">Professional access in Nigeria.</h1>
-            <p className="mt-6 text-body-md text-white/75">Create a verified professional profile to access information intended for healthcare professionals. Access is granted after Dexa verifies your professional registration.</p>
+            <h1 className="text-heading-2 font-bold text-white">Professional access on NMDC Feed.</h1>
+            <p className="mt-6 text-body-md text-white/75">Create a verified professional profile to access information intended for healthcare professionals. Access is granted after NMDC Feed verifies your professional registration.</p>
             <Link className="ds-btn ds-btn-lg ds-btn-primary mt-10 max-md:w-full" href="/auth/login?next=/">Sign In Or Create Account <ArrowRightOutlined /></Link>
           </div>
         </LayoutWrapper>

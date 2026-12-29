@@ -19,8 +19,8 @@ import { IMAGES } from "@/utils/constants";
 import { dosageFormCardProps, productHref } from "@/utils/product";
 
 export const metadata: Metadata = {
-  title: "Products | Dexa Nigeria",
-  description: "Explore medicines and health products supplied to the Nigerian market by Dexa."
+  title: "Products | NMDC Feed",
+  description: "Explore published product information on NMDC Feed."
 };
 
 const primaryPill = "ds-btn ds-btn-md ds-btn-primary max-md:w-full";
@@ -80,20 +80,19 @@ export default async function ProductsPage({
     <div className="overflow-hidden bg-white">
       <section data-motion="right" className="relative min-h-[515px] overflow-hidden bg-[#8f8a83] text-white">
         <div className="absolute top-0 left-0 w-full">
-          <img src={IMAGES.productHero} alt="Dexa medicines and health products" className="w-full h-full object-cover" />
+          <img src={IMAGES.productHero} alt="Abstract NMDC Feed illustration" className="w-full h-full object-cover" />
         </div>
         <LayoutWrapper>
           <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(74,74,74,0.78)_0%,rgba(74,74,74,0.56)_42%,rgba(74,74,74,0.12)_100%)]" />
           <div className="relative z-[1] py-[82px] max-md:py-16 w-[60%] max-md:w-full">
             <p className=" m-0 mb-7 inline-flex items-center text-caption font-medium uppercase tracking-[0.4px] before:block before:h-px before:w-8 before:bg-white/80 before:mr-2">
-              Products in Nigeria
+              Product catalog
             </p>
             <h1 className="m-0 text-[40px] leading-[48px] font-bold text-white sm:text-[48px] sm:leading-[58px] lg:text-heading-1">
-              Medicines and health products available in Nigeria
+              Medicines and health product information
             </h1>
             <p className="mt-7 text-body-md">
-              Explore products supplied to the Nigerian market, with information presented
-              responsibly and in accordance with approved local documentation.
+              Browse published product information, including pack details and relevant guidance.
             </p>
             <div className="mt-6 w-[80%] max-md:w-full bg-[linear-gradient(90deg,rgba(255,121,3,0.36)_0%,rgba(255,121,3,0)_103.49%)] inline-flex items-start gap-3 px-5 py-4 text-body-sm text-white">
               <InfoCircleOutlined className="mt-0.5 shrink-0" />
@@ -122,7 +121,7 @@ export default async function ProductsPage({
               Our Product Category
             </h2>
             <p className="mt-7 text-body-lg text-gray-bodyText">
-              Only products released for the Nigerian market appear below. Each entry is a
+              Only published products appear below. Each entry is a
               specific pack presentation, kept separate so the exact pack you hold remains
               identifiable.
             </p>

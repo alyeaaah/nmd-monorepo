@@ -44,7 +44,7 @@ function QuickLink({
 export function HcpOverviewPage() {
   const { user, can, nmdVerificationStatus } = useAuthSession();
   // NMD content unlocks with an approved professional-access request.
-  const contentUnlocked = nmdVerificationStatus === "approved";
+  const contentUnlocked = nmdVerificationStatus === "verified";
 
   const links = [
     can("nmd_profile.view") && {

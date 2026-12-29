@@ -23,9 +23,9 @@ type NewsPageProps = {
 export function generateMetadata({ searchParams }: NewsPageProps): Metadata {
   const page = normalizedPage(searchParams?.page);
   return {
-    title: "News & Insights | Dexa Nigeria",
+    title: "News & Insights | NMDC Feed",
     description:
-      "Verified corporate announcements, product information, and health updates from Dexa in Nigeria.",
+      "Discover published news, health information, and insights on NMDC Feed.",
     // Each page of the list is its own canonical URL; filters fold into it.
     alternates: { canonical: page > 1 ? `/news?page=${page}` : "/news" },
     // Search results are thin, endless variations: keep them out of the index.
@@ -56,7 +56,7 @@ function excerptFromArticle(article: NewsListItemDto) {
   // is only a fallback for articles saved without one.
   return (
     plainTextFromRichText(article.metaDescription) || plainTextFromRichText(article.content) ||
-    `Read the latest update from ${article.category?.name ?? "Dexa Nigeria"}.`
+    `Read the latest update from ${article.category?.name ?? "NMDC Feed"}.`
   );
 }
 
@@ -102,11 +102,10 @@ export default async function NewsPage({ searchParams }: NewsPageProps) {
               News & Insight
             </p>
             <h1 className="font-manrope font-semibold text-[46.4px] leading-tight text-white">
-              News, health information, and corporate updates.
+              News, health information, and insights.
             </h1>
             <p className="text-body-md font-manrope text-white/75">
-              A record of verified corporate announcements, product and health information
-              from Dexa in Nigeria, published as it is reviewed and approved.
+              Discover articles and updates published by the NMDC Feed editorial team.
             </p>
           </div>
         </LayoutWrapper>

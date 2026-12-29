@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { NotFoundPage } from "@repo/ui/not-found";
 
 export const metadata: Metadata = {
-  title: "Page Not Found | Dexa Nigeria",
+  title: "Page Not Found | NMDC Feed",
   robots: { index: false },
 };
 

@@ -7,8 +7,8 @@ export const revalidate = 3600;
 
 const STATIC_PATHS = [
   "/",
-  "/about/dexa-nigeria",
-  "/about/dexa-international",
+  "/about",
+  "/about/editorial",
   "/products",
   "/science-quality",
   "/our-impact",

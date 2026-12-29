@@ -43,7 +43,7 @@ export function DashboardLayout() {
             to={env.PUBLIC_URL}
             style={{ display: "inline-flex", alignItems: "center" }}
             className="flex w-auto"
-            aria-label="Dexa Nigeria home"
+            aria-label="NMDC Feed home"
           >
             <ViteIconLogo
               className="!max-h-12 w-auto object-contain"

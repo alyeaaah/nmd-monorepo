@@ -9,14 +9,14 @@ import { SiteFooter } from "@/components/landing/SiteFooter";
 import { ContactForm } from "./_components/ContactForm";
 
 export const metadata: Metadata = {
-  title: "Contact | Dexa Nigeria",
-  description: "Contact Dexa in Nigeria for business enquiries and NMD access."
+  title: "Contact | NMDC Feed",
+  description: "Contact NMDC Feed for editorial, general, and professional access enquiries."
 };
 
 const contactChannels = [
   {
     title: "General Or Business Enquiry",
-    body: "Partnerships, distribution, or other business and commercial questions.",
+    body: "Editorial feedback, corrections, partnerships, or general questions.",
     icon: <BankOutlined />,
     links: [{ label: "Send us a message", href: "#contact-form" }]
   },
@@ -41,7 +41,7 @@ export default function ContactPage() {
         <LayoutWrapper className="py-[92px] pb-[82px] max-md:py-16">
           <p className={`${kicker} text-white/80`}>Contact</p>
           <h1 className={h1}>
-            Get in touch with Dexa in Nigeria.
+            Get in touch with NMDC Feed.
           </h1>
           <p className={`${paragraph} text-white/75 mt-4`}>
             Choose the channel that fits your enquiry. NMD access is handled on its

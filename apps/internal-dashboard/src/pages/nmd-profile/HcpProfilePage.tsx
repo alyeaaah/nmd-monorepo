@@ -580,7 +580,7 @@ function RequestForm({ profile }: { profile: HcpProfileDto }) {
           ]}
         >
           <Checkbox>
-            I Confirm I am a healthcare professional and consent to Dexa
+            I Confirm I am a healthcare professional and consent to NMDC Feed
             verifying my professional registration
           </Checkbox>
         </Form.Item>

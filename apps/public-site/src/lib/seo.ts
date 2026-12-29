@@ -1,7 +1,7 @@
 import { imageResizerDimension } from "@repo/ui/utils/image";
 import { clientEnv } from "@/config/env";
 
-export const SITE_NAME = "Dexa Nigeria";
+export const SITE_NAME = "NMDC Feed";
 export const SITE_URL = new URL(clientEnv.PUBLIC_URL);
 
 export function absoluteUrl(path: string) {

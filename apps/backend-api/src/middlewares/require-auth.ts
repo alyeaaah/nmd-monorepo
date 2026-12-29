@@ -22,7 +22,7 @@ export type AuthContext = {
   staffEligible: boolean;
   /** Role grants withheld until the NMD professional access is approved. */
   pendingVerificationPermissions: PermissionCode[];
-  HcpVerificationStatus: HcpVerificationStatus | null;
+  nmdVerificationStatus: HcpVerificationStatus | null;
 };
 
 export type HcpVerificationStatus = "not_submitted" | "pending" | "verified" | "rejected";
@@ -138,7 +138,7 @@ export async function resolveAuthContextForUserId(
     pendingVerificationPermissions: gateApplies
       ? granted.filter((permission) => GATED.has(permission))
       : [],
-    HcpVerificationStatus: verification,
+    nmdVerificationStatus: verification,
   };
 }
 
