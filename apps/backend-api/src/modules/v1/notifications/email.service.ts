@@ -49,12 +49,12 @@ function emailLayout(title: string, body: string, actionLabel?: string, actionUr
     ? `<p style="margin:28px 0"><a href="${escapeHtml(actionUrl)}" style="display:inline-block;padding:12px 22px;border-radius:8px;background:#a52823;color:#fff;text-decoration:none;font-weight:700">${escapeHtml(actionLabel)}</a></p>`
     : "";
 
-  return `<!doctype html><html><body style="margin:0;background:#f4f6f8;font-family:Arial,sans-serif;color:#222"><div style="max-width:600px;margin:0 auto;padding:32px 20px"><div style="background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:32px"><p style="margin:0 0 8px;color:#a52823;font-size:12px;font-weight:700;text-transform:uppercase">Dexa Nigeria</p><h1 style="margin:0 0 18px;font-size:26px;color:#002855">${escapeHtml(title)}</h1>${body}${action}<p style="margin:28px 0 0;color:#667085;font-size:13px;line-height:1.6">If you did not request this email, you can safely ignore it.</p></div></div></body></html>`;
+  return `<!doctype html><html><body style="margin:0;background:#f4f6f8;font-family:Arial,sans-serif;color:#222"><div style="max-width:600px;margin:0 auto;padding:32px 20px"><div style="background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:32px"><p style="margin:0 0 8px;color:#a52823;font-size:12px;font-weight:700;text-transform:uppercase">NMDC Feed</p><h1 style="margin:0 0 18px;font-size:26px;color:#002855">${escapeHtml(title)}</h1>${body}${action}<p style="margin:28px 0 0;color:#667085;font-size:13px;line-height:1.6">If you did not request this email, you can safely ignore it.</p></div></div></body></html>`;
 }
 
 export async function sendEmail(content: EmailContent) {
   await mailTransporter().sendMail({
-    from: env.SMTP_FROM ?? `Dexa Nigeria <${env.SMTP_USERNAME}>`,
+    from: env.SMTP_FROM ?? `NMDC Feed <${env.SMTP_USERNAME}>`,
     ...content,
   });
 }
@@ -71,7 +71,7 @@ export async function sendPasswordResetEmail(input: {
   const name = escapeHtml(input.name);
   await sendEmail({
     to: input.to,
-    subject: "Reset your Dexa Nigeria password",
+    subject: "Reset your NMDC Feed password",
     text: `Hello ${input.name}, reset your password using this link: ${input.resetUrl}. This link expires in 30 minutes.`,
     html: emailLayout(
       "Reset your password",
@@ -90,7 +90,7 @@ export async function sendEmailVerification(input: {
   const name = escapeHtml(input.name);
   await sendEmail({
     to: input.to,
-    subject: "Verify your Dexa Nigeria email",
+    subject: "Verify your NMDC Feed email",
     text: `Hello ${input.name}, verify your email using this link: ${input.verificationUrl}. This link expires in 24 hours.`,
     html: emailLayout(
       "Verify your email",
@@ -123,10 +123,10 @@ export function staffInvitationEmailContent(input: {
   expiresAt: Date;
 }) {
   const role = input.roleLabel.trim() || "Staff Member";
-  const heading = `You Have Been Added As ${titleCase(withArticle(role))} At Dexa CMS`;
+  const heading = `You Have Been Added As ${titleCase(withArticle(role))} At NMDC Feed CMS`;
   const expires = input.expiresAt.toUTCString();
   const text = [
-    "Dexa in Nigeria",
+    "NMDC Feed",
     "",
     heading,
     "",
@@ -140,7 +140,7 @@ export function staffInvitationEmailContent(input: {
     `This link expires on ${expires}.`,
     "",
     "Thank You,",
-    "Dexa",
+    "NMDC Feed",
   ].join("\n");
 
   const font = "Raleway,Poppins,Arial,Helvetica,sans-serif";
@@ -158,7 +158,7 @@ export function staffInvitationEmailContent(input: {
 <tr><td align="center" style="padding:32px 16px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;background:#f8f9fb;border-radius:24px">
 <tr><td style="padding:56px 40px 48px;font-family:${font}">
-<p style="margin:0 0 28px;font-size:40px;line-height:1.15;font-weight:600;color:#9b2c26">Dexa in Nigeria</p>
+<p style="margin:0 0 28px;font-size:40px;line-height:1.15;font-weight:600;color:#9b2c26">NMDC Feed</p>
 <p style="margin:0 0 20px;font-size:20px;line-height:1.4;font-weight:700;color:#4b5563">${escapeHtml(heading)}</p>
 <p style="${body};margin-bottom:24px">Hi ${escapeHtml(input.name)},</p>
 <p style="${body}">Congratulations, you have registered as ${escapeHtml(withArticle(role))}<br>Following are the details of your account information:<br>Email: ${escapeHtml(input.to)}</p>
@@ -169,7 +169,7 @@ export function staffInvitationEmailContent(input: {
 </table>
 <p style="${body};margin-bottom:12px">If the button does not work, you can copy link below to your browser.</p>
 <p style="margin:0 0 24px;font-size:16px;line-height:1.5;word-break:break-all"><a href="${setupUrl}" style="color:#1f7ccf;text-decoration:none">${setupUrl}</a></p>
-<p style="${body}">Thank You,<br>Dexa</p>
+<p style="${body}">Thank You,<br>NMDC Feed</p>
 </td></tr>
 </table>
 </td></tr>
@@ -178,7 +178,7 @@ export function staffInvitationEmailContent(input: {
 </html>`;
 
   return {
-    subject: `You have been added as ${withArticle(role)} at Dexa CMS`,
+    subject: `You have been added as ${withArticle(role)} at NMDC Feed CMS`,
     text,
     html,
   };

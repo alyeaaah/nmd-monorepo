@@ -97,7 +97,7 @@ export function toMediaAssetDto(result: UploadResult): MediaAssetDto {
 export const mediaService = {
   /**
    * Upload a validated image buffer to Cloudinary under the configured folder
-   * (`GUE/DEXA/UPLOADS`) and return its public id + secure delivery URL. No
+   * (`NMDC/FEED/UPLOADS`) and return its public id + secure delivery URL. No
    * DB row is persisted; the Cloudinary public id is the opaque reference.
    */
   async upload(

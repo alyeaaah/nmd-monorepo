@@ -13,8 +13,8 @@ Content-Type: application/json
 
 {
   "name": "Capsule",
-  "iconUrl": "https://res.cloudinary.com/demo/image/upload/dexa/capsule.png",
-  "iconPublicId": "dexa/capsule"
+  "iconUrl": "https://res.cloudinary.com/demo/image/upload/nmdc-feed/capsule.png",
+  "iconPublicId": "nmdc-feed/capsule"
 }
 
 ### Delete dosage form (409 while a live product uses it)

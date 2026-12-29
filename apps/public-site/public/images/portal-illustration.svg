@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="Abstract NMDC Feed illustration">
+  <defs><linearGradient id="g"><stop stop-color="#061f35"/><stop offset="1" stop-color="#165b76"/></linearGradient></defs>
+  <path fill="url(#g)" d="M0 0h1600v900H0z"/>
+  <g transform="translate(920 140)" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="10">
+    <rect width="490" height="620" rx="32"/>
+    <path d="M60 95h175M60 165h355M60 220h280M60 275h320M60 525h330"/>
+    <rect x="60" y="345" width="355" height="125" rx="12" fill="#19a9c7" fill-opacity=".45"/>
+  </g>
+</svg>

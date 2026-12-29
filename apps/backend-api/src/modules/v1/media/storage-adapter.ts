@@ -25,7 +25,7 @@ export type UploadInput = {
 
 /**
  * Cloudinary-backed storage. All product images are uploaded under the
- * configured folder (default `GUE/DEXA/UPLOADS`) so they are grouped in the
+ * configured folder (default `NMDC/FEED/UPLOADS`) so they are grouped in the
  * account. The `publicId` returned by Cloudinary is the opaque reference the
  * API exposes; the secure delivery URL is used directly as the product image
  * URL.

@@ -134,7 +134,7 @@ function LoginForm() {
   // The sign-in and create-account tabs share this route; keep the tab title
   // specific to what is on screen (TC-WEB-PUB-15).
   useEffect(() => {
-    document.title = `${activeTab === "register" ? "Create Account" : "Sign In"} | Dexa Nigeria`;
+    document.title = `${activeTab === "register" ? "Create Account" : "Sign In"} | NMDC Feed`;
   }, [activeTab]);
   const [registerSuccess, setRegisterSuccess] = useState(false);
   const [registeredEmail, setRegisteredEmail] = useState("");
@@ -282,11 +282,11 @@ function LoginForm() {
               Healthcare Professional Area
             </p>
             <h1 className="m-0 max-w-[720px] text-heading-2 font-bold text-[#0d1b2f]">
-              Sign in to your Dexa Nigeria account.
+              Sign in to your NMDC Feed account.
             </h1>
           </div>
           <p className="max-w-[570px] self-center text-[16px] font-normal leading-6 tracking-[0.15px] text-[#333333]">
-            Accounts are for verified healthcare professionals in Nigeria.
+            Professional access is available to verified healthcare professionals.
             Creating an account does not grant access to professional product
             information - access is granted only after our team verifies your
             registration.

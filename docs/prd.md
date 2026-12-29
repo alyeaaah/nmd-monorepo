@@ -1,4 +1,4 @@
-# Product requirements — Dexa Nigeria CMS and news portal
+# Product requirements — NMDC Feed CMS and news portal
 
 **Scope:** Current product baseline. The acceptance criteria below describe expected behavior. The measures at the end are proposals for evaluating it.
 
@@ -19,7 +19,7 @@ The same portal also needs to let visitors browse published products, send enqui
 | Product catalog | A catalog editor can manage product details, images, and categories independently of news. | A published product appears in the public catalog and has a detail page. Draft products stay private. |
 | Staff access | An administrator can invite staff and assign editorial responsibilities by role. | Staff can access the modules their permissions allow. The API rejects a write when the caller lacks the required permission, including when called directly. |
 | NMD verification | A professional can submit details and follow the review outcome. | A submitted request enters the review queue. An authorized reviewer can verify it or reject it with a reason. The professional can see the resulting status. |
-| Enquiries | A visitor can contact Dexa without CMS access. | A valid submission receives confirmation. Invalid input identifies what the visitor needs to correct. |
+| Enquiries | A visitor can contact NMDC Feed without CMS access. | A valid submission receives confirmation. Invalid input identifies what the visitor needs to correct. |
 
 ## Publication and discovery constraints
 

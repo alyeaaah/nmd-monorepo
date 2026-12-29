@@ -42,14 +42,13 @@ const inter = Inter({
 export const metadata: Metadata = {
   // Resolves relative canonical and Open Graph URLs to the public origin.
   metadataBase: SITE_URL,
-  // Home's title; every other page sets "<Page name> | Dexa Nigeria" (TC-WEB-PUB-15).
-  title: "Trusted Medicines | Dexa Nigeria",
+  // Home's title; every other page sets "<Page name> | NMDC Feed" (TC-WEB-PUB-15).
+  title: "News & Insights | NMDC Feed",
   description:
-    "Quality-assured medicines, health products, safety information, and healthcare resources for Nigeria.",
+    "Read the latest news, insights, and published information on NMDC Feed.",
   openGraph: {
     type: "website",
     siteName: SITE_NAME,
-    locale: "en_NG",
   },
 };
 
@@ -67,7 +66,7 @@ export default function RootLayout({
         <link rel="icon" type="image/png" href="/favicon-96x96.png" sizes="96x96" />
         <link rel="shortcut icon" href="/favicon.ico" />
         <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-        <meta name="apple-mobile-web-app-title" content="Dexa" />
+        <meta name="apple-mobile-web-app-title" content="NMDC Feed" />
         <link rel="manifest" href="/site.webmanifest" />
       </head>
       <body style={{ fontFamily: "var(--font-poppins), sans-serif" }}>

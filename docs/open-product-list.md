@@ -10,7 +10,7 @@ Authorization: Bearer <access-token>
 
 The `open` path requires authentication. The token must belong to a user with the effective `products.view` permission. Permissions follow the existing staff eligibility and active-role rules. Use the access token issued by the existing authentication flow; this endpoint does not define a separate API-key mechanism.
 
-The default local backend origin is `https://monorepo-boilerplate-sigma.vercel.app/`. Replace it with the deployed API origin when integrating.
+The example backend origin is `https://api.example.com/`. Replace it with the deployed API origin when integrating.
 
 ## Getting an access token
 
@@ -18,7 +18,7 @@ The login endpoint issues the session token as an HttpOnly `dx_session` cookie c
 
 ```sh
 TOKEN=$(curl --silent \
-  --url 'https://monorepo-boilerplate-sigma.vercel.app/api/v1/auth/login' \
+  --url 'https://api.example.com/api/v1/auth/login' \
   --header 'content-type: application/json' \
   --data-raw '{"email":"{{email}}","password":"{{password}}"}' \
   --dump-header - \
@@ -31,7 +31,7 @@ printf '%s\n' "$TOKEN"
 The `set-cookie` header includes two cookies: `dx_session` (the JWT token) and `dx_signed_in` (a non-secret hint). Use the `dx_session` value as the bearer token:
 
 ```sh
-curl 'https://monorepo-boilerplate-sigma.vercel.app/api/v1/open/products' \
+curl 'https://api.example.com/api/v1/open/products' \
   --header 'Accept: application/json' \
   --header "Authorization: Bearer $TOKEN"
 ```
@@ -40,12 +40,12 @@ Alternatively, keep the cookies in a jar so curl sends them automatically on sub
 
 ```sh
 curl --silent \
-  --url 'https://monorepo-boilerplate-sigma.vercel.app/api/v1/auth/login' \
+  --url 'https://api.example.com/api/v1/auth/login' \
   --header 'content-type: application/json' \
   --data-raw '{"email":"{{email}}","password":"{{password}}"}' \
   --cookie-jar cookies.txt
 
-curl 'https://monorepo-boilerplate-sigma.vercel.app/api/v1/open/products' \
+curl 'https://api.example.com/api/v1/open/products' \
   --header 'Accept: application/json' \
   --cookie cookies.txt
 ```
@@ -84,7 +84,7 @@ Results are ordered by `publishedAt` descending, then `createdAt` descending, th
 Default listing:
 
 ```sh
-curl 'https://monorepo-boilerplate-sigma.vercel.app/api/v1/open/products' \
+curl 'https://api.example.com/api/v1/open/products' \
   --header 'Accept: application/json' \
   --header "Authorization: Bearer ${ACCESS_TOKEN}"
 ```
@@ -92,7 +92,7 @@ curl 'https://monorepo-boilerplate-sigma.vercel.app/api/v1/open/products' \
 Search within a category and request the second page:
 
 ```sh
-curl --get 'https://monorepo-boilerplate-sigma.vercel.app/api/v1/open/products' \
+curl --get 'https://api.example.com/api/v1/open/products' \
   --header 'Accept: application/json' \
   --header "Authorization: Bearer ${ACCESS_TOKEN}" \
   --data-urlencode 'q=example tablet' \

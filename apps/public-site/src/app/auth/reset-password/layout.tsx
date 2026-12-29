@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 // The page itself is a client component, so its title lives in this layout.
 export const metadata: Metadata = {
-  title: "Reset Password | Dexa Nigeria",
+  title: "Reset Password | NMDC Feed",
   robots: { index: false, follow: true },
 };
 

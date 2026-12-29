@@ -10,7 +10,7 @@ export type IconProps = ComponentPropsWithoutRef<"img"> & {
   size?: "small" | "regular";
 };
 
-export function ViteIconLogo({ alt = "Dexa logo", size, ...props }: IconProps) {
+export function ViteIconLogo({ alt = "NMDC Feed logo", size, ...props }: IconProps) {
   const width = props.width ?? (size === "small" ? 24 : undefined);
   const height = props.height ?? (size === "small" ? 24 : undefined);
 

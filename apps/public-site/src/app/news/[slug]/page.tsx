@@ -79,7 +79,7 @@ function excerptFromArticle(article: NewsListItemDto) {
   // is only a fallback for articles saved without one.
   return (
     article.metaDescription?.trim() ||
-    `Read the latest update from ${article.category?.name ?? "Dexa Nigeria"}.`
+    `Read the latest update from ${article.category?.name ?? "NMDC Feed"}.`
   );
 }
 
@@ -93,20 +93,20 @@ export async function generateMetadata({
   const article = await getPublicNewsArticle(params.slug);
 
   if (!article) {
-    return { title: "Article Not Found | Dexa Nigeria" };
+    return { title: "Article Not Found | NMDC Feed" };
   }
 
-  const title = `${article.title} | Dexa Nigeria`;
+  const title = `${article.title} | NMDC Feed`;
   const description = articleDescription(article);
   const url = articlePath(article);
   const image = socialImageUrl(article.thumbnailUrl);
-  const author = article.author ?? "Dexa Nigeria";
+  const author = article.author ?? "NMDC Feed";
 
   return {
     title,
     description,
     authors: [{ name: author }],
-    applicationName: "Dexa Nigeria",
+    applicationName: "NMDC Feed",
     assets: [
       article.thumbnailUrl ? imageResizerDimension(article.thumbnailUrl, 300, "w") : ""
     ],
@@ -203,7 +203,7 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
               </h1>
               <div className="mt-6 flex flex-wrap items-center gap-5 text-[18px] font-normal leading-[29.25px] tracking-normal align-middle text-[#617186]">
                 <span className="inline-flex items-center gap-2">
-                  <UserOutlined /> {article.author ?? "Dexa Nigeria"}
+                  <UserOutlined /> {article.author ?? "NMDC Feed"}
                 </span>
                 <span>-</span>
                 <time>{publishedDate}</time>

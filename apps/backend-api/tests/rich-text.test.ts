@@ -30,13 +30,13 @@ test("strips executable markup and unsafe URLs", () => {
 test("keeps editor formatting, safe links and https images", () => {
   const html =
     '<h2 class="text-heading-2">T</h2><p class="ql-align-center">a <strong>b</strong></p>' +
-    '<a href="https://dexa.example/x">l</a><img src="https://res.cloudinary.com/a.png" alt="a">';
+    '<a href="https://nmdc.example/x">l</a><img src="https://res.cloudinary.com/a.png" alt="a">';
   const clean = sanitizeRichText(html);
   assert.ok(clean.includes('<h2 class="text-heading-2">T</h2>'));
   assert.ok(clean.includes('class="ql-align-center"'));
   assert.ok(
     clean.includes(
-      '<a href="https://dexa.example/x" target="_blank" rel="noopener noreferrer">l</a>',
+      '<a href="https://nmdc.example/x" target="_blank" rel="noopener noreferrer">l</a>',
     ),
   );
   assert.ok(clean.includes('<img src="https://res.cloudinary.com/a.png" alt="a" />'));
