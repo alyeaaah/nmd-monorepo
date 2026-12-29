@@ -1,7 +1,6 @@
 # NMDC Feed branding and publication checklist
 
-The public news portal, internal CMS, and application email templates use the
-**NMDC Feed** name. The repository's shared UI contains a simple editable
+Use **NMDC Feed** for the public brand, headings, titles, and logo. Use **NMDC CMS** for the content management application and **NMDC email**, **NMDC account**, or **NMDC password** in functional authentication copy. The repository's shared UI contains a simple editable
 wordmark and app icon; replace them with approved brand assets when available.
 
 The public homepage is driven by published API results. It deliberately does

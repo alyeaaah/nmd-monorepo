@@ -71,7 +71,7 @@ export async function sendPasswordResetEmail(input: {
   const name = escapeHtml(input.name);
   await sendEmail({
     to: input.to,
-    subject: "Reset your NMDC Feed password",
+    subject: "Reset your NMDC password",
     text: `Hello ${input.name}, reset your password using this link: ${input.resetUrl}. This link expires in 30 minutes.`,
     html: emailLayout(
       "Reset your password",
@@ -90,7 +90,7 @@ export async function sendEmailVerification(input: {
   const name = escapeHtml(input.name);
   await sendEmail({
     to: input.to,
-    subject: "Verify your NMDC Feed email",
+    subject: "Verify your NMDC email",
     text: `Hello ${input.name}, verify your email using this link: ${input.verificationUrl}. This link expires in 24 hours.`,
     html: emailLayout(
       "Verify your email",
@@ -123,7 +123,7 @@ export function staffInvitationEmailContent(input: {
   expiresAt: Date;
 }) {
   const role = input.roleLabel.trim() || "Staff Member";
-  const heading = `You Have Been Added As ${titleCase(withArticle(role))} At NMDC Feed CMS`;
+  const heading = `You Have Been Added As ${titleCase(withArticle(role))} At NMDC CMS`;
   const expires = input.expiresAt.toUTCString();
   const text = [
     "NMDC Feed",
@@ -178,7 +178,7 @@ export function staffInvitationEmailContent(input: {
 </html>`;
 
   return {
-    subject: `You have been added as ${withArticle(role)} at NMDC Feed CMS`,
+    subject: `You have been added as ${withArticle(role)} at NMDC CMS`,
     text,
     html,
   };

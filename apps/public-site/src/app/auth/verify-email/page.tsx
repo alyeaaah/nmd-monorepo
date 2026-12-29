@@ -28,7 +28,7 @@ function VerifyEmailContent() {
   }, [token, verifyEmail]);
 
   return (
-    <AuthShell title="Verify email" subtitle="Confirming your NMDC Feed account.">
+    <AuthShell title="Verify email" subtitle="Confirming your NMDC account.">
       {!token ? <Alert type="error" showIcon message="This verification link is invalid." /> : null}
       {token && verifyEmail.isPending ? <Spin size="large" /> : null}
       {verifyEmail.isError ? (

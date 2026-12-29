@@ -282,7 +282,7 @@ function LoginForm() {
               Healthcare Professional Area
             </p>
             <h1 className="m-0 max-w-[720px] text-heading-2 font-bold text-[#0d1b2f]">
-              Sign in to your NMDC Feed account.
+              Sign in to your NMDC account.
             </h1>
           </div>
           <p className="max-w-[570px] self-center text-[16px] font-normal leading-6 tracking-[0.15px] text-[#333333]">

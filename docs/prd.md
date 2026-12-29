@@ -1,4 +1,4 @@
-# Product requirements — NMDC Feed CMS and news portal
+# Product requirements — NMDC Feed news portal and NMDC CMS
 
 **Scope:** Current product baseline. The acceptance criteria below describe expected behavior. The measures at the end are proposals for evaluating it.
 

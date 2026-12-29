@@ -1,4 +1,4 @@
-# NMDC Feed CMS and news portal
+# NMDC Feed news portal and NMDC CMS
 
 The public portal is where readers find NMDC Feed’s news, health updates, and product information. The content management system (CMS) is where staff prepare and publish the articles and catalog entries that readers see. Editors can change a headline, replace a thumbnail, or publish a new article through the dashboard without deploying the website.
 
