@@ -1,3 +1,4 @@
+import { newsReviewStateSchema } from "@repo/shared-schema/v1";
 import { useConfirm } from "../../components/confirm/ConfirmProvider";
 import { Button } from "@repo/ui/button";
 import { DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
@@ -76,10 +77,11 @@ function NewsActions({
 }) {
   const confirm = useConfirm();
   const { can } = useAuthSession();
-  const deleteNews = useDeleteNews(news.id);
+  const deleteNews = useDeleteNews(news.id, news.revisionVersion);
   const isDeletingRef = useRef(false);
   const canEdit = can("news.update");
-  const canDelete = can("news.delete");
+  const canDelete = can("news.delete") &&
+    (news.publicationStatus !== "PUBLISHED" || can("news.publish"));
 
   const handleDelete = () => {
     if (!canDelete || isDeletingRef.current) return;
@@ -161,7 +163,7 @@ export function NewsListPage() {
   const isInitialLoading = newsList.isLoading && !newsList.data;
   const statusFilterValue: NewsStatusFilter = query.publicationStatus ?? "all";
   const hasFilters = Boolean(
-    query.q || query.categoryId || query.publicationStatus,
+    query.q || query.categoryId || query.publicationStatus || query.reviewState,
   );
 
   useEffect(() => {
@@ -376,6 +378,22 @@ export function NewsListPage() {
                 { value: "all", label: "All Status" },
                 { value: "PUBLISHED", label: "Published" },
                 { value: "DRAFT", label: "Draft" },
+              ]}
+            />
+            <Select
+              aria-label="Review state"
+              className="min-w-[160px]"
+              value={query.reviewState ?? "all"}
+              onChange={(value) => setSearchParams(updateSearchParams(searchParams, {
+                reviewState: value === "all" ? undefined : value,
+                page: "1",
+              }))}
+              options={[
+                { value: "all", label: "All review states" },
+                ...newsReviewStateSchema.options.map((state) => ({
+                  value: state,
+                  label: `${state.toLowerCase()} (${newsList.data?.meta.reviewCounts?.[state] ?? 0})`,
+                })),
               ]}
             />
           </div>

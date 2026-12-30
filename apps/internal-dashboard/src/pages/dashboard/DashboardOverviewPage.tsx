@@ -337,7 +337,7 @@ function NewsDraftRow({ news, returnTo }: { news: NewsListItemDto; returnTo: str
   const { can } = useAuthSession();
   const confirm = useConfirm();
   const queryClient = useQueryClient();
-  const deleteNews = useDeleteNews(news.id);
+  const deleteNews = useDeleteNews(news.id, news.revisionVersion);
   const isDeletingRef = useRef(false);
 
   const handleDelete = () => {

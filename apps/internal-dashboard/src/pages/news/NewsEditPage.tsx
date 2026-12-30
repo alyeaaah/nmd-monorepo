@@ -1,5 +1,5 @@
 import { Button } from "@repo/ui/button";
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Alert, Spin, Typography, message } from "antd";
 import { useRef } from "react";
 import {
@@ -8,18 +8,18 @@ import {
   useParams,
   useSearchParams,
 } from "react-router-dom";
+import { useAuthSession } from "../../hooks/useAuth";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
 import {
   newsKeys,
+  NewsApiClient,
   refreshAfterNewsMutation,
   useNewsDetail,
-  usePublishNews,
   useUpdateNews,
 } from "../../hooks/news";
-import { NewsForm, type NewsSubmitIntent } from "./NewsForm";
+import { NewsForm, type NewsReviewAction, type NewsSubmitIntent } from "./NewsForm";
 import { newsListReturnPath } from "./newsNavigation";
 import {
-  toPublishNewsRequest,
   toUpdateNewsRequest,
   type NewsFormValues,
 } from "./newsFormSchema";
@@ -28,13 +28,21 @@ const { Paragraph, Title } = Typography;
 
 export function NewsEditPage() {
   const { id } = useParams();
+  const { can } = useAuthSession();
   const [searchParams] = useSearchParams();
   const returnPath = newsListReturnPath(searchParams);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const news = useNewsDetail(id);
   const updateNews = useUpdateNews(id ?? "0");
-  const publishNews = usePublishNews(id ?? "0");
+  const review = useMutation(async (input: { action: NewsReviewAction; version: number; reason?: string }) => {
+    if (!id) throw new Error("Missing news ID");
+    const target = { newsId: id, version: input.version };
+    const config = { params: { id } };
+    if (input.action === "submit") return NewsApiClient.submitNewsRevision(target, config);
+    if (input.action === "return") return NewsApiClient.returnNewsRevision({ ...target, reason: input.reason ?? "" }, config);
+    return NewsApiClient.approveNewsRevision(target, config);
+  });
   const isSubmittingRef = useRef(false);
   const apiError = news.error ? toDashboardApiError(news.error) : null;
   const goBack = () => navigate(returnPath);
@@ -85,33 +93,22 @@ export function NewsEditPage() {
   }
 
   const newsData = news.data.data;
-  newsData.content && (newsData.content = decodeURIComponent(newsData.content));
   const handleSubmit = async (
     values: NewsFormValues,
     intent: NewsSubmitIntent,
+    expectedRevisionVersion?: number,
   ) => {
     if (!id || isSubmittingRef.current) return;
     isSubmittingRef.current = true;
 
     try {
-      const response =
-        intent === "publish"
-          ? await publishNews.mutateAsync(
-              toPublishNewsRequest(values, {
-                expectedUpdatedAt: newsData.updatedAt ?? undefined,
-              }),
-            )
-          : await updateNews.mutateAsync(
-              toUpdateNewsRequest(values, {
-                expectedUpdatedAt: newsData.updatedAt ?? undefined,
-              }),
-            );
-      queryClient.setQueryData(newsKeys.detail(id), response);
-      message.success(
-        intent === "publish"
-          ? `${response.data.title} published.`
-          : `${response.data.title} updated.`,
+      const response = await updateNews.mutateAsync(
+        intent === "withdraw"
+          ? { publicationStatus: "DRAFT", expectedRevisionVersion }
+          : toUpdateNewsRequest(values, { expectedRevisionVersion }),
       );
+      queryClient.setQueryData(newsKeys.detail(id), response);
+      message.success(intent === "withdraw" ? "Public copy withdrawn." : "Draft saved.");
       void refreshAfterNewsMutation(queryClient, { newsId: id }).catch(() => {
         message.warning(
           "News saved. Refresh if the changes are not visible yet.",
@@ -140,9 +137,23 @@ export function NewsEditPage() {
         mode="edit"
         title="Edit News & Insight"
         initialNews={newsData}
-        isSubmitting={updateNews.isLoading}
-        isPublishing={publishNews.isLoading}
-        submitError={updateNews.error ?? publishNews.error}
+        isSubmitting={updateNews.isLoading || review.isLoading}
+        canReview={can("news.publish")}
+        onReview={async (action, version, reason) => {
+          if (isSubmittingRef.current) return;
+          isSubmittingRef.current = true;
+          try {
+            const response = await review.mutateAsync({ action, version, reason });
+            queryClient.setQueryData(newsKeys.detail(id), response);
+            void refreshAfterNewsMutation(queryClient, { newsId: id });
+          } catch {
+            // The form displays the mutation error.
+          } finally {
+            isSubmittingRef.current = false;
+          }
+        }}
+        canWithdraw={can("news.publish")}
+        submitError={review.error ?? updateNews.error}
         onBack={goBack}
         onCancel={goBack}
         onSubmit={handleSubmit}

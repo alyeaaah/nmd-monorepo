@@ -24,6 +24,9 @@ export const newsFormSchema = z.object({
   thumbnailUrl: z
     .preprocess(nullishText, z.string().trim().nullable().optional())
     .transform((value) => value ?? null),
+  thumbnailAltText: z
+    .preprocess(nullishText, z.string().trim().max(300).nullable().optional())
+    .transform((value) => value ?? null),
   thumbnailPublicId: z
     .preprocess(nullishText, z.string().trim().nullable().optional())
     .transform((value) => value ?? null),
@@ -54,11 +57,21 @@ export const defaultNewsFormValues: NewsFormValues = {
   title: "",
   author: null,
   thumbnailUrl: null,
+  thumbnailAltText: null,
   thumbnailPublicId: null,
   content: null,
   metaDescription: null,
   slug: null,
 };
+
+function decodeStoredContent(content: string | null): string | null {
+  if (content === null || !/^%[\da-f]{2}/i.test(content)) return content;
+  try {
+    return decodeURIComponent(content);
+  } catch {
+    return content;
+  }
+}
 
 export function valuesFromNews(news?: NewsDto): NewsFormValues {
   if (!news) return defaultNewsFormValues;
@@ -67,8 +80,9 @@ export function valuesFromNews(news?: NewsDto): NewsFormValues {
     title: news.title,
     author: news.author,
     thumbnailUrl: news.thumbnailUrl,
+    thumbnailAltText: news.thumbnailAltText ?? null,
     thumbnailPublicId: news.thumbnailPublicId,
-    content: news.content,
+    content: decodeStoredContent(news.content),
     metaDescription: news.metaDescription,
     slug: news.slug,
   };
@@ -108,12 +122,11 @@ export function toCreateNewsRequest(
 
 export function toUpdateNewsRequest(
   values: NewsFormValues,
-  options: { expectedUpdatedAt?: string } = {},
+  options: { expectedRevisionVersion?: number } = {},
 ): z.infer<typeof updateNewsRequestSchema> {
   return updateNewsRequestSchema.parse({
     ...encodeNewsPayload(values),
-    publicationStatus: "DRAFT",
-    expectedUpdatedAt: options.expectedUpdatedAt,
+    expectedRevisionVersion: options.expectedRevisionVersion,
   });
 }
 

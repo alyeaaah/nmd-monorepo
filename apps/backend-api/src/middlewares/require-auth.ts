@@ -93,8 +93,9 @@ function knownPermissionCodes(permissions: string[]) {
 
 export async function resolveAuthContextForUserId(
   userId: string,
+  db: Pick<typeof prisma, "user"> = prisma,
 ): Promise<AuthContext | null> {
-  const user = await prisma.user.findUnique({
+  const user = await db.user.findUnique({
     where: { id: userId },
     include: userAuthInclude,
   });

@@ -32,6 +32,7 @@ const permissions = [
   ["news.create", "news", "create"],
   ["news.update", "news", "update"],
   ["news.delete", "news", "delete"],
+  ["news.publish", "news", "publish"],
 ] as const;
 
 const superadminId = "7b6a2483-fb7a-4e2a-b3c9-78e4a5d99e57";
@@ -80,6 +81,7 @@ async function main() {
       FROM "roles"
       CROSS JOIN "permissions"
       WHERE "roles"."name" IN ('admin', 'superadmin')
+        AND "permissions"."code" <> 'news.publish'
       ON CONFLICT ("role_id", "permission_code") DO NOTHING
     `);
 

@@ -4,6 +4,7 @@ import {
   createNewsRequestSchema,
   dataResponseSchema,
   newsDtoSchema,
+  newsApi,
   newsListQuerySchema,
   newsListResponseSchema,
   publishNewsRequestSchema,
@@ -20,6 +21,7 @@ const ListNewsApi = makeEndpoint({
   parameters: parametersBuilder()
     .addQuery("q", newsListQueryShape.q)
     .addQuery("categoryId", newsListQueryShape.categoryId)
+    .addQuery("reviewState", newsListQueryShape.reviewState)
     .addQuery("publicationStatus", newsListQueryShape.publicationStatus)
     .addQuery("createdFrom", newsListQueryShape.createdFrom)
     .addQuery("page", newsListQueryShape.page)
@@ -81,11 +83,15 @@ const DeleteNewsApi = makeEndpoint({
   method: "delete",
   path: "/api/v1/admin/news/:id",
   alias: "deleteNews",
-  parameters: parametersBuilder().addPath("id", newsIdSchema).build(),
+  parameters: parametersBuilder()
+    .addPath("id", newsIdSchema)
+    .addQuery("expectedRevisionVersion", z.number().int().positive().optional())
+    .build(),
   response: dataResponseSchema(newsDtoSchema),
 });
 
 export const NewsApiEndpoints = [
+  newsApi[0], newsApi[1], newsApi[2],
   ListNewsApi,
   GetNewsApi,
   CreateNewsApi,
@@ -94,6 +100,7 @@ export const NewsApiEndpoints = [
   PublishNewsApi,
   DeleteNewsApi,
 ] satisfies [
+  typeof newsApi[0], typeof newsApi[1], typeof newsApi[2],
   typeof ListNewsApi,
   typeof GetNewsApi,
   typeof CreateNewsApi,

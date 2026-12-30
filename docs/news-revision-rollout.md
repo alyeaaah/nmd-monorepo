@@ -1,0 +1,9 @@
+# News revision storage rollout
+
+The migration is additive. Existing readers continue to use the news row, including its ID, slug, publication date and deletion state. Revision pointers do not drive any API response until #48. Deploy the stacked publication safeguards with this migration and pause newsroom writes while initializing a populated database. Run the normal checksum and inventory preflight after migration. A populated target with a prior ledger still requires a reviewed upgrade procedure under #4/#24.
+
+Version 1 copies the original content, category, byline, cover references, SEO description and timestamps. Only undeleted stories already marked published receive an approved baseline and a live pointer. The baseline import marker records provenance, and author account remains null because the old record has no author account to copy. This does not record a human review decision. Draft and soft deleted stories do not receive a live pointer. Slugs and first publication dates stay on the story. The gallery starts as an empty ordered JSON array because the old story has no gallery. Later authoring work owns attachment validation and gallery item contracts.
+
+The highest version can serve as the working revision. The live pointer is constrained to a version of the same story. #48 owns public reads from the live pointer and private draft writes. #49 owns approval, including checking the approved state and moving the pointer in the review transaction.
+
+To roll back the application, keep the additive database schema and existing migration ledger. Existing readers still work with the original columns. Preserve revision tables and pointers for later recovery. Once #48 writes revisions, reverting public or staff behavior requires a reviewed compatibility plan that preserves both versions. Do not drop the revision table, rewrite the migration ledger, or copy private edits into public rows during rollback.

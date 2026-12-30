@@ -1,5 +1,6 @@
 @baseUrl = http://localhost:4000
-@authToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6ImRlbW9AZXhhbXBsZS5jb20iLCJuYW1lIjoiRGVtbyBVc2VyIiwiaWF0IjoxNzkwMjAyMTIyLCJleHAiOjE3OTA4MDY5MjIsInN1YiI6IjBiMWZmOGU0LTAzMWMtNGI4Ny05ZmIyLWViMWU2MjhhZjAwYyJ9.CQlFyjEB6MXTqdQlTRb08nKVHoCDXkxSCiGvT2pK-A4
+@authToken = replace-with-local-test-session
+@sessionCookie = replace-with-local-login-cookie-value
 @newsId = 1
 @newsCategoryId = 1
 
@@ -30,7 +31,7 @@ Content-Type: application/json
   "publicationStatus": "DRAFT"
 }
 
-### Create and publish news
+### Direct creation as published (rejected)
 POST {{baseUrl}}/api/v1/admin/news
 Authorization: Bearer {{authToken}}
 Content-Type: application/json
@@ -45,7 +46,7 @@ Content-Type: application/json
   "publicationStatus": "PUBLISHED"
 }
 
-### Update news as draft
+### Update an existing private draft
 PUT {{baseUrl}}/api/v1/admin/news/{{newsId}}
 Authorization: Bearer {{authToken}}
 Content-Type: application/json
@@ -57,8 +58,7 @@ Content-Type: application/json
   "thumbnailUrl": "https://example.com/news/patient-support.jpg",
   "thumbnailPublicId": "news/patient-support",
   "content": "Updated draft content.",
-  "publicationStatus": "DRAFT",
-  "expectedUpdatedAt": "2026-10-01T06:00:00.000Z"
+  "expectedRevisionVersion": 1
 }
 
 ### Patch news title
@@ -67,10 +67,11 @@ Authorization: Bearer {{authToken}}
 Content-Type: application/json
 
 {
-  "title": "Updated news title"
+  "title": "Updated news title",
+  "expectedRevisionVersion": 2
 }
 
-### Publish news
+### Legacy publish action (rejected pending revision review)
 POST {{baseUrl}}/api/v1/admin/news/{{newsId}}/publish
 Authorization: Bearer {{authToken}}
 Content-Type: application/json
@@ -86,5 +87,40 @@ Content-Type: application/json
 }
 
 ### Delete news
-DELETE {{baseUrl}}/api/v1/admin/news/{{newsId}}
+DELETE {{baseUrl}}/api/v1/admin/news/{{newsId}}?expectedRevisionVersion=3
+Authorization: Bearer {{authToken}}
+
+### Withdraw live news (requires news.update and news.publish)
+PATCH {{baseUrl}}/api/v1/admin/news/{{newsId}}
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{ "publicationStatus": "DRAFT", "expectedRevisionVersion": 3 }
+
+### Submit saved working revision (interactive staff session)
+POST {{baseUrl}}/api/v1/admin/news/{{newsId}}/submit
+Cookie: dx_session={{sessionCookie}}
+Origin: http://localhost:5173
+Content-Type: application/json
+
+{ "newsId": "{{newsId}}", "version": 2 }
+
+### Return the submitted revision to the reporter
+POST {{baseUrl}}/api/v1/admin/news/{{newsId}}/return
+Cookie: dx_session={{sessionCookie}}
+Origin: http://localhost:5173
+Content-Type: application/json
+
+{ "newsId": "{{newsId}}", "version": 2, "reason": "Add the source's publication date." }
+
+### Approve the exact submitted revision after the reporter edits and resubmits
+POST {{baseUrl}}/api/v1/admin/news/{{newsId}}/approve
+Cookie: dx_session={{sessionCookie}}
+Origin: http://localhost:5173
+Content-Type: application/json
+
+{ "newsId": "{{newsId}}", "version": 3 }
+
+### List submitted revisions and review counts
+GET {{baseUrl}}/api/v1/admin/news?reviewState=SUBMITTED
 Authorization: Bearer {{authToken}}
