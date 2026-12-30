@@ -1,9 +1,4 @@
--- Boilerplate cleanup: remove premium content, journals and safety reporting
--- (side effects, quality issues, medical information requests and the NMD
--- "medical inquiries" built on them), plus NMD bookmarks, which only pointed
--- at that content. Data in these tables is discarded.
-
--- Permissions that no longer exist in the catalogue.
+-- Remove retired permissions introduced by the retained RBAC migrations.
 DELETE FROM "role_permissions"
 WHERE "permission_code" IN (
   'safety_side_effects.view', 'safety_side_effects.update',
@@ -22,29 +17,3 @@ WHERE "resource" IN (
   'journals', 'journal_categories', 'premium_content', 'premium_content_categories',
   'nmd_medical_information', 'nmd_journals', 'nmd_premium_content'
 );
-
--- Bookmarks only existed for journals and premium content.
-DROP TABLE IF EXISTS "bookmarks" CASCADE;
-DROP TYPE IF EXISTS "bookmark_content_type_enum";
-
--- Tables (children first; CASCADE also drops their FKs and indexes).
-DROP TABLE IF EXISTS "journal_reads" CASCADE;
-DROP TABLE IF EXISTS "journals" CASCADE;
-DROP TABLE IF EXISTS "journal_categories" CASCADE;
-DROP TABLE IF EXISTS "premium_contents" CASCADE;
-DROP TABLE IF EXISTS "safety-reports-medical-conversation-attachments" CASCADE;
-DROP TABLE IF EXISTS "safety-reports-medical-conversation" CASCADE;
-DROP TABLE IF EXISTS "safety-reports-medical" CASCADE;
-DROP TABLE IF EXISTS "safety-report-attachments" CASCADE;
-DROP TABLE IF EXISTS "safety-reports-log-comments" CASCADE;
-DROP TABLE IF EXISTS "safety-reports-logs" CASCADE;
-DROP TABLE IF EXISTS "safety-reports" CASCADE;
-
-DROP TYPE IF EXISTS "journal_access_type_enum";
-DROP TYPE IF EXISTS "journal_copyright_status_enum";
-DROP TYPE IF EXISTS "premium_content_type_enum";
-DROP TYPE IF EXISTS "premium_content_access_type_enum";
-DROP TYPE IF EXISTS "premium_content_copyright_status_enum";
-DROP TYPE IF EXISTS "safety_report_type_enum";
-DROP TYPE IF EXISTS "safety_report_status_enum";
-DROP TYPE IF EXISTS "safety_medical_status_enum";
