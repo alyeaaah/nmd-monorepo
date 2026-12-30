@@ -2,5 +2,5 @@ import { SiteFooter as SharedSiteFooter, type SiteFooterProps } from "@repo/ui/s
 import { IconLogoUrl } from "@repo/ui/assets/icons";
 
 export function SiteFooter(props: SiteFooterProps) {
-  return <SharedSiteFooter privacyNoticeHref="/privacy-notice" logoSrc={IconLogoUrl} {...props} />;
+  return <SharedSiteFooter privacyNoticeHref="/privacy-notice" logoSrc={IconLogoUrl} {...props} showProducts={props.showProducts ?? false} />;
 }
