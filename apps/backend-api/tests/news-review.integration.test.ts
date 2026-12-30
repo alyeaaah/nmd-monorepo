@@ -24,6 +24,8 @@ test("human review promotes only the exact submitted revision", {
   let liveAtRefresh: number | null | undefined;
   let refreshedId: bigint | undefined;
   let notifyRefresh: (() => void) | undefined;
+  let leadAtRefresh: bigint | null | undefined;
+  let notifyLeadRefresh: (() => void) | undefined;
   const cache = createServer(async (req, res) => {
     try {
       assert.equal(req.url, "/api/revalidate");
@@ -34,6 +36,11 @@ test("human review promotes only the exact submitted revision", {
       if (refreshedId) {
         const row = await prisma.news.findUniqueOrThrow({ where: { id: refreshedId } });
         liveAtRefresh = row.liveRevisionVersion;
+      }
+      if (notifyLeadRefresh) {
+        leadAtRefresh = (await prisma.homepageLead.findUnique({ where: { id: 1 } }))?.newsId ?? null;
+        notifyLeadRefresh();
+        notifyLeadRefresh = undefined;
       }
       res.writeHead(200).end();
       notifyRefresh?.();
@@ -70,6 +77,7 @@ test("human review promotes only the exact submitted revision", {
   };
 
   const suffix = randomUUID().slice(0, 8);
+  await prisma.homepageLead.deleteMany({});
   const reporterRole = await fixtureRole(`review_reporter_${suffix}`, ["news.view", "news.create", "news.update"]);
   const publishingRole = await prisma.role.findUniqueOrThrow({ where: { name: "publishing_editor" } });
   const adminRole = await prisma.role.findUniqueOrThrow({ where: { name: "admin" } });
@@ -203,4 +211,51 @@ test("human review promotes only the exact submitted revision", {
   assert.equal((await request(photoPath + "/submit", "POST", { newsId: photoId, version: 1 }, reporterCookie)).status, 200);
   assert.equal((await request(photoPath + "/approve", "POST", { newsId: photoId, version: 1 }, editorCookie)).status, 200);
   assert.deepEqual((await request(`/api/v1/public/news/${photoId}`)).body.data.gallery, gallery);
+
+  const leadPath = "/api/v1/public/news/lead";
+  const adminLeadPath = "/api/v1/admin/news/lead";
+  assert.equal((await request(leadPath)).body.data, null);
+  const leadRefresh = new Promise<void>(resolve => { notifyLeadRefresh = resolve; });
+  const selectedPhoto = await request(adminLeadPath, "POST", { newsId: photoId }, editorCookie);
+  assert.equal(selectedPhoto.status, 200, JSON.stringify(selectedPhoto.body));
+  await Promise.race([leadRefresh, new Promise((_, reject) => {
+    const timer = setTimeout(() => reject(new Error("Missing homepage lead cache refresh")), 2500);
+    timer.unref();
+  })]);
+  assert.equal(leadAtRefresh, BigInt(photoId), "cache refresh observes the committed lead");
+  assert.equal(selectedPhoto.body.data.id, photoId);
+  assert.equal(selectedPhoto.body.data.reviewState, undefined);
+  assert.equal(selectedPhoto.body.data.revisionVersion, undefined);
+  assert.equal((await request(leadPath)).body.data.id, photoId);
+  assert.equal((await request(adminLeadPath, "POST", { newsId: photoId }, reporterCookie)).status, 403);
+  assert.equal((await request(adminLeadPath, "DELETE", undefined, reporterCookie)).status, 403);
+  assert.equal((await request(adminLeadPath, "POST", { newsId: photoId }, adminCookie)).status, 403);
+  assert.equal((await request(adminLeadPath, "POST", { newsId: photoId }, undefined, editor.token)).status, 403);
+  assert.ok([401, 403].includes((await request(adminLeadPath, "POST", { newsId: photoId }, disabledCookie)).status));
+  const privateDraft = await request(stories, "POST", { title: `Private lead ${suffix}` }, reporterCookie);
+  assert.equal(privateDraft.status, 201);
+  const privateDraftId = privateDraft.body.data.id as string;
+  assert.equal((await request(adminLeadPath, "POST", { newsId: privateDraftId }, editorCookie)).status, 409);
+  assert.equal((await request(adminLeadPath, "POST", { newsId: "999999999999999999" }, editorCookie)).status, 409);
+  assert.equal((await request(adminLeadPath, "POST", { newsId: "999999999999999999999999" }, editorCookie)).status, 400);
+  const withdrawnLead = await prisma.news.update({
+    where: { id: BigInt(photoId) }, data: { publicationStatus: "DRAFT", liveRevisionVersion: null },
+  });
+  assert.equal(withdrawnLead.publicationStatus, "DRAFT");
+  assert.equal((await request(leadPath)).body.data, null);
+  assert.equal((await request(adminLeadPath, "POST", { newsId: photoId }, editorCookie)).status, 409);
+  const replacement = await request(adminLeadPath, "POST", { newsId: id }, editorCookie);
+  assert.equal(replacement.status, 200);
+  assert.equal(replacement.body.data.id, id);
+  await prisma.news.update({ where: { id: BigInt(id) }, data: { deletedAt: new Date() } });
+  assert.equal((await request(leadPath)).body.data, null);
+  assert.equal((await request(adminLeadPath, "POST", { newsId: id }, editorCookie)).status, 409);
+  const clearRefresh = new Promise<void>(resolve => { notifyLeadRefresh = resolve; });
+  assert.equal((await request(adminLeadPath, "DELETE", undefined, editorCookie)).status, 200);
+  await Promise.race([clearRefresh, new Promise((_, reject) => {
+    const timer = setTimeout(() => reject(new Error("Missing homepage lead clear cache refresh")), 2500);
+    timer.unref();
+  })]);
+  assert.equal(leadAtRefresh, null, "clear refresh observes the committed empty selection");
+  assert.equal((await request(leadPath)).body.data, null);
 });
