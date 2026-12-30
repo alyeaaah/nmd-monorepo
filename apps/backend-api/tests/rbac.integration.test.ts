@@ -125,15 +125,32 @@ test(
         const category = await prisma.newsCategory.create({ data: { name: `News ${suffix}`, status: true } });
         const title = `Synthetic publication ${suffix}`;
         const payload = { title, categoryId: String(category.id), content: "<p>Fixture text</p>",
-          author: "Synthetic writer", thumbnailUrl: "https://example.test/cover.png" };
+          author: "Synthetic writer", metaDescription: `ApprovedSummary${suffix}`, thumbnailUrl: "https://example.test/cover.png" };
         const live = await prisma.news.create({ data: {
+          slug: `fixture-live-${suffix}`,
           ...payload, categoryId: category.id, publicationStatus: "PUBLISHED", publishedAt: new Date(),
         } });
+        await prisma.newsRevision.create({ data: {
+          ...payload, categoryId: category.id, newsId: live.id, version: 1, status: "APPROVED", baselineImport: true,
+        } });
+        await prisma.news.update({ where: { id: live.id }, data: { liveRevisionVersion: 1 } });
+        const publicPath = "/api/v1/public/news";
+        const readPublic = async () => Promise.all([
+          request(publicPath), request(`${publicPath}/${live.id}`),
+          request(`${publicPath}/slug/${live.slug}`),
+          request(`${publicPath}?categoryId=${category.id}`),
+          request(`${publicPath}?q=ApprovedSummary${suffix}`),
+        ]);
+        const publicBefore = await readPublic();
+        assert.ok(publicBefore.every(row => row.status === 200));
+        assert.equal(publicBefore[1].body.data.title, title);
+        assert.equal(publicBefore[4].body.meta.total, 1);
+        assert.equal(publicBefore[1].body.data.revisionVersion, undefined);
         const livePath = `${path}/${live.id}`;
         const created = await request(path, reporterToken, "POST", { ...payload, title: `${title} draft` });
         assert.equal(created.status, 201, JSON.stringify(created.body));
         const draftPath = `${path}/${created.body.data.id}`;
-        const updated = await request(draftPath, reporterToken, "PATCH", { content: "<p>Draft edit</p>" });
+        const updated = await request(draftPath, reporterToken, "PATCH", { content: "<p>Draft edit</p>", expectedRevisionVersion: 1 });
         assert.equal(updated.status, 200);
         assert.equal(updated.body.data.publicationStatus, "DRAFT");
 
@@ -146,8 +163,6 @@ test(
             ["POST", path, { ...payload, publicationStatus: "PUBLISHED" }],
             ["PUT", draftPath, { publicationStatus: "PUBLISHED" }],
             ["PATCH", draftPath, { publicationStatus: "PUBLISHED" }],
-            ["PUT", livePath, { title: "Forbidden replacement" }],
-            ["PATCH", livePath, { content: "<p>&nbsp;</p>" }],
             ["POST", `${draftPath}/publish`, payload],
           ] as const;
           for (const [method, url, body] of cases) {
@@ -161,20 +176,57 @@ test(
         for (const token of [adminTokenA, publisherOnly]) {
           assert.equal((await request(livePath, token, "DELETE")).status, 403);
         }
-        assert.deepEqual(await prisma.news.findUnique({ where: { id: live.id } }), live);
+        const keyword = `PrivateCorrection${suffix}`;
+        const corrections = await Promise.all([
+          request(livePath, reporterToken, "PATCH", {
+            title: keyword, metaDescription: keyword, content: `<p>${keyword}</p>`,
+            categoryId: null, thumbnailUrl: "https://example.test/private.png", expectedRevisionVersion: 1,
+          }),
+          request(livePath, reporterToken, "PUT", {
+            title: keyword, metaDescription: keyword, content: `<p>${keyword}</p>`,
+            categoryId: null, thumbnailUrl: "https://example.test/private.png", expectedRevisionVersion: 1,
+          }),
+        ]);
+        assert.deepEqual(corrections.map(row => row.status).sort(), [200, 409]);
+        assert.equal((await request(livePath, editor)).body.data.title, keyword);
+        assert.equal((await request(path, editor)).body.data.find((row: {id: string}) => row.id === String(live.id)).title, keyword);
+        assert.deepEqual(await readPublic(), publicBefore);
+        assert.equal((await request(`${publicPath}?q=${keyword}`)).body.meta.total, 0);
+        assert.equal((await request(`${publicPath}/${created.body.data.id}`)).status, 404);
+        assert.equal((await request(livePath, editor, "PATCH", {
+          publicationStatus: "DRAFT", expectedRevisionVersion: 1,
+        })).status, 409);
+        assert.equal((await request(`${livePath}?expectedRevisionVersion=1`, editorWithDelete, "DELETE")).status, 409);
+        const stillLive = await prisma.news.findUniqueOrThrow({ where: { id: live.id } });
+        assert.equal(stillLive.liveRevisionVersion, 1);
+        assert.deepEqual(stillLive.publishedAt, live.publishedAt);
         assert.equal(await prisma.news.count({ where: { categoryId: category.id } }), 2);
         assert.equal((await prisma.news.findUniqueOrThrow({
           where: { id: BigInt(created.body.data.id) },
         })).publicationStatus, "DRAFT");
 
-        const withdrawn = await request(livePath, editor, "PATCH", { publicationStatus: "DRAFT" });
+        assert.equal((await request(livePath, editor, "PATCH", {
+          publicationStatus: "DRAFT", expectedRevisionVersion: 2, author: null,
+        })).status, 403);
+        const withdrawn = await request(livePath, editor, "PATCH", { publicationStatus: "DRAFT", expectedRevisionVersion: 2 });
         assert.equal(withdrawn.status, 200);
         assert.equal(withdrawn.body.data.publicationStatus, "DRAFT");
-        assert.equal(withdrawn.body.data.content, live.content);
+        assert.equal(withdrawn.body.data.revisionVersion, 3);
+        assert.equal((await request(livePath, reporterToken, "PATCH", {
+          title: "Stale correction", expectedRevisionVersion: 2,
+        })).status, 409);
+        assert.equal(withdrawn.body.data.content, `<p>${keyword}</p>`);
+        assert.equal(withdrawn.body.data.publishedAt, live.publishedAt!.toISOString());
+        assert.equal((await request(`${publicPath}/${live.id}`)).status, 404);
         const deletable = await prisma.news.create({ data: {
           ...payload, categoryId: category.id, publicationStatus: "PUBLISHED", publishedAt: new Date(),
         } });
-        assert.equal((await request(`${path}/${deletable.id}`, editorWithDelete, "DELETE")).status, 200);
+        await prisma.newsRevision.create({ data: {
+          ...payload, categoryId: category.id, newsId: deletable.id, version: 1, status: "APPROVED",
+        } });
+        await prisma.news.update({ where: { id: deletable.id }, data: { liveRevisionVersion: 1 } });
+        assert.equal((await request(`${path}/${deletable.id}?expectedRevisionVersion=1`, editorWithDelete, "DELETE")).status, 200);
+        assert.equal((await request(`${publicPath}/${deletable.id}`)).status, 404);
         assert.ok((await prisma.news.findUniqueOrThrow({ where: { id: deletable.id } })).deletedAt);
       });
 

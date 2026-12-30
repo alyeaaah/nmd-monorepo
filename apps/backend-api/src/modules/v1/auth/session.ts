@@ -22,9 +22,9 @@ const baseCookie: CookieOptions = {
   ...(env.SESSION_COOKIE_DOMAIN ? { domain: env.SESSION_COOKIE_DOMAIN } : {}),
 };
 
-export type SessionClaims = { userId: string; ver: number };
+export type SessionClaims = { userId: string; ver: number; interactive: boolean };
 
-export function signSession(user: { id: string; tokenVersion: number }) {
+export function signSession(user: { id: string; tokenVersion: number }, interactive = false) {
   if (!Number.isInteger(user.tokenVersion)) {
     // jwt.sign silently drops undefined claims, which mints tokens that can
     // never verify. Fail loudly instead: the Prisma client is stale.
@@ -32,7 +32,7 @@ export function signSession(user: { id: string; tokenVersion: number }) {
       "signSession: user.tokenVersion is missing. Run `pnpm --filter backend-api prisma:generate` and `pnpm migration:run`, then restart.",
     );
   }
-  return jwt.sign({ ver: user.tokenVersion }, env.JWT_SECRET, {
+  return jwt.sign({ ver: user.tokenVersion, interactive }, env.JWT_SECRET, {
     algorithm: "HS256",
     subject: user.id,
     issuer: JWT_ISSUER,
@@ -55,7 +55,7 @@ export function verifySession(token: string): SessionClaims | null {
     ) {
       return null;
     }
-    return { userId: decoded.sub, ver: decoded.ver };
+    return { userId: decoded.sub, ver: decoded.ver, interactive: decoded.interactive === true };
   } catch {
     return null;
   }

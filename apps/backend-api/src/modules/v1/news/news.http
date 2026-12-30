@@ -1,5 +1,6 @@
 @baseUrl = http://localhost:4000
 @authToken = replace-with-local-test-session
+@sessionCookie = replace-with-local-login-cookie-value
 @newsId = 1
 @newsCategoryId = 1
 
@@ -57,8 +58,7 @@ Content-Type: application/json
   "thumbnailUrl": "https://example.com/news/patient-support.jpg",
   "thumbnailPublicId": "news/patient-support",
   "content": "Updated draft content.",
-  "publicationStatus": "DRAFT",
-  "expectedUpdatedAt": "2026-10-01T06:00:00.000Z"
+  "expectedRevisionVersion": 1
 }
 
 ### Patch news title
@@ -67,7 +67,8 @@ Authorization: Bearer {{authToken}}
 Content-Type: application/json
 
 {
-  "title": "Updated news title"
+  "title": "Updated news title",
+  "expectedRevisionVersion": 2
 }
 
 ### Legacy publish action (rejected pending revision review)
@@ -86,7 +87,7 @@ Content-Type: application/json
 }
 
 ### Delete news
-DELETE {{baseUrl}}/api/v1/admin/news/{{newsId}}
+DELETE {{baseUrl}}/api/v1/admin/news/{{newsId}}?expectedRevisionVersion=3
 Authorization: Bearer {{authToken}}
 
 ### Withdraw live news (requires news.update and news.publish)
@@ -94,4 +95,32 @@ PATCH {{baseUrl}}/api/v1/admin/news/{{newsId}}
 Authorization: Bearer {{authToken}}
 Content-Type: application/json
 
-{ "publicationStatus": "DRAFT" }
+{ "publicationStatus": "DRAFT", "expectedRevisionVersion": 3 }
+
+### Submit saved working revision (interactive staff session)
+POST {{baseUrl}}/api/v1/admin/news/{{newsId}}/submit
+Cookie: dx_session={{sessionCookie}}
+Origin: http://localhost:5173
+Content-Type: application/json
+
+{ "newsId": "{{newsId}}", "version": 2 }
+
+### Return the submitted revision to the reporter
+POST {{baseUrl}}/api/v1/admin/news/{{newsId}}/return
+Cookie: dx_session={{sessionCookie}}
+Origin: http://localhost:5173
+Content-Type: application/json
+
+{ "newsId": "{{newsId}}", "version": 2, "reason": "Add the source's publication date." }
+
+### Approve the exact submitted revision after the reporter edits and resubmits
+POST {{baseUrl}}/api/v1/admin/news/{{newsId}}/approve
+Cookie: dx_session={{sessionCookie}}
+Origin: http://localhost:5173
+Content-Type: application/json
+
+{ "newsId": "{{newsId}}", "version": 3 }
+
+### List submitted revisions and review counts
+GET {{baseUrl}}/api/v1/admin/news?reviewState=SUBMITTED
+Authorization: Bearer {{authToken}}

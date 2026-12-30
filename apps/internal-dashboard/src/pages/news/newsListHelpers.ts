@@ -1,4 +1,4 @@
-import type { NewsListQuery } from "@repo/shared-schema/v1";
+import { newsReviewStateSchema, type NewsListQuery } from "@repo/shared-schema/v1";
 
 export type NewsStatusFilter = "all" | "DRAFT" | "PUBLISHED";
 
@@ -9,6 +9,7 @@ export function newsListQueryFromSearch(
   const pageSize = Number(searchParams.get("pageSize") ?? "20");
   const q = searchParams.get("q")?.trim() || undefined;
   const categoryId = searchParams.get("categoryId") || undefined;
+  const reviewState = newsReviewStateSchema.safeParse(searchParams.get("reviewState"));
   const publicationStatus = searchParams.get("publicationStatus") || undefined;
 
   return {
@@ -17,6 +18,7 @@ export function newsListQueryFromSearch(
     sortBy: "createdAt",
     sortOrder: "desc",
     ...(q ? { q } : {}),
+    ...(reviewState.success ? { reviewState: reviewState.data } : {}),
     ...(categoryId ? { categoryId } : {}),
     ...(publicationStatus === "DRAFT" || publicationStatus === "PUBLISHED"
       ? { publicationStatus }

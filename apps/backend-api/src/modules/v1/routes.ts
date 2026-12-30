@@ -45,7 +45,6 @@ v1Router.use(
 );
 v1Router.use(
   "/admin/news",
-  revalidatePublicOnWrite(PUBLIC_CACHE_TAGS.news),
   newsRouter,
 );
 v1Router.use(

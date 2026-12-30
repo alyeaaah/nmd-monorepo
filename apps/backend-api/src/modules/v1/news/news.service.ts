@@ -1,13 +1,15 @@
 import { runInTransaction } from "../../../config/transaction";
-import { sanitizeStoredRichText } from "../../../lib/rich-text";
+import { sanitizeStoredRichText, htmlToPlainText } from "../../../lib/rich-text";
 import { Prisma } from "../../../generated/prisma/client";
 import { prisma } from "../../../config/prisma";
+import { decodeStoredRichText, newsGallerySchema, type NewsReviewState } from "@repo/shared-schema";
+import { resolveAuthContextForUserId } from "../../../middlewares/require-auth";
+import type { SessionClaims } from "../auth/session";
 import type {
   CreateNewsRequest,
   NewsDto,
   NewsListItemDto,
   NewsListQuery,
-  PublishNewsRequest,
   UpdateNewsRequest,
 } from "@repo/shared-schema";
 import {
@@ -18,36 +20,52 @@ import {
   toNewsCategoryOptionDto,
 } from "../news-categories/news-categories.service";
 
-const newsInclude = {
-  category: true,
+const revisionInclude = { category: true, decision: { select: { reason: true } } } satisfies Prisma.NewsRevisionInclude;
+type Revision = Prisma.NewsRevisionGetPayload<{ include: typeof revisionInclude }>;
+const staffInclude = {
+  revisions: { orderBy: { version: "desc" }, take: 1, include: revisionInclude },
 } satisfies Prisma.NewsInclude;
+const publicInclude = { liveRevision: { include: revisionInclude } } satisfies Prisma.NewsInclude;
 
-export type NewsModel = Prisma.NewsGetPayload<{
-  include: typeof newsInclude;
-}>;
+export type NewsModel = Prisma.NewsGetPayload<object> & {
+  category: Revision["category"];
+  revisionVersion?: number;
+  gallery: Prisma.JsonValue;
+  thumbnailAltText: string | null;
+  reviewState?: NewsReviewState;
+  reviewReason?: string | null;
+};
+export type NewsListRow = NewsModel;
 
-// List views never need the article body (unbounded TEXT); select exactly what
-// toNewsListItemDto reads so list queries stay small.
-const newsListSelect = {
-  id: true,
-  categoryId: true,
-  title: true,
-  author: true,
-  thumbnailUrl: true,
-  metaDescription: true,
-  content:true,
-  slug: true,
-  publicationStatus: true,
-  publishedAt: true,
-  createdAt: true,
-  updatedAt: true,
-  deletedAt: true,
-  category: { select: { id: true, name: true, status: true } },
-} satisfies Prisma.NewsSelect;
+function projectRevision(story: Prisma.NewsGetPayload<object>, revision: Revision, staff = false): NewsModel {
+  return {
+    ...story,
+    category: revision.category,
+    categoryId: revision.categoryId,
+    title: revision.title,
+    author: revision.author,
+    thumbnailUrl: revision.thumbnailUrl,
+    thumbnailPublicId: revision.thumbnailPublicId,
+    content: revision.content,
+    metaDescription: revision.metaDescription,
+    updatedAt: revision.updatedAt,
+    gallery: revision.gallery,
+    thumbnailAltText: revision.thumbnailAltText,
+    ...(staff ? { revisionVersion: revision.version, reviewState: revision.status, reviewReason: revision.decision?.reason } : {}),
+  };
+}
 
-export type NewsListRow = Prisma.NewsGetPayload<{
-  select: typeof newsListSelect;
-}>;
+function workingStory(story: Prisma.NewsGetPayload<{ include: typeof staffInclude }>): NewsModel {
+  const revision = story.revisions[0];
+  if (!revision) throw new NewsServiceError(409, "News has no working revision");
+  return projectRevision(story, revision, true);
+}
+
+function publicStory(story: Prisma.NewsGetPayload<{ include: typeof publicInclude }>): NewsModel | null {
+  return story.liveRevision?.status === "APPROVED"
+    ? projectRevision(story, story.liveRevision)
+    : null;
+}
 
 const DEFAULT_NEWS_LIST_QUERY: NewsListQuery = {
   page: 1,
@@ -71,15 +89,6 @@ function newsId(id: bigint | number | string | null | undefined) {
 
 function categoryId(id: string | null | undefined) {
   return id ? parseNewsCategoryId(id) : null;
-}
-
-function expectedDate(expectedUpdatedAt?: string) {
-  if (!expectedUpdatedAt) return null;
-  const date = new Date(expectedUpdatedAt);
-  if (Number.isNaN(date.getTime())) {
-    throw new NewsServiceError(400, "Invalid expectedUpdatedAt");
-  }
-  return date;
 }
 
 async function assertCategoryAssignable(
@@ -115,9 +124,18 @@ function newsWhere(query: NewsListQuery) {
 }
 
 function publicNewsWhere(query: NewsListQuery) {
+  const { q, categoryId: category, ...identity } = query;
   return {
-    ...newsWhere(query),
+    ...newsWhere(identity),
     publicationStatus: "PUBLISHED",
+    liveRevision: { is: {
+      status: "APPROVED",
+      ...(category !== undefined ? { categoryId: categoryId(category) } : {}),
+      ...(q ? { OR: [
+        { title: { contains: q, mode: "insensitive" } },
+        { metaDescription: { contains: q, mode: "insensitive" } },
+      ] } : {}),
+    } },
   } satisfies Prisma.NewsWhereInput;
 }
 
@@ -148,80 +166,27 @@ function newsOrderBy(query: NewsListQuery) {
   ] satisfies Prisma.NewsOrderByWithRelationInput[];
 }
 
-function newsData(input: UpdateNewsRequest | CreateNewsRequest) {
-  const isDraftUpdate = input.publicationStatus === "DRAFT";
-
-  return {
-    ...(input.categoryId !== undefined
-      ? { categoryId: categoryId(input.categoryId) }
-      : {}),
-    ...(input.title !== undefined ? { title: input.title } : {}),
-    ...(input.author !== undefined ? { author: input.author } : {}),
-    ...(input.thumbnailUrl !== undefined
-      ? { thumbnailUrl: input.thumbnailUrl }
-      : {}),
-    ...(input.thumbnailPublicId !== undefined
-      ? { thumbnailPublicId: input.thumbnailPublicId }
-      : {}),
-    ...(input.content !== undefined ? { content: sanitizeStoredRichText(input.content) } : {}),
-    ...(input.metaDescription !== undefined
-      ? { metaDescription: input.metaDescription }
-      : {}),
-    ...(input.publicationStatus !== undefined
-      ? { publicationStatus: input.publicationStatus }
-      : {}),
-    ...(isDraftUpdate ? { publishedAt: null } : {}),
-  } satisfies Prisma.NewsUpdateInput;
-}
-
-async function atomicNewsUpdate(
-  tx: Prisma.TransactionClient,
-  news: NewsModel,
-  input: UpdateNewsRequest | PublishNewsRequest,
-  data: Prisma.NewsUpdateInput,
-) {
-  const expected = expectedDate(input.expectedUpdatedAt);
-  const nextExpectedMillisecond = expected
-    ? new Date(expected.getTime() + 1)
-    : null;
-  const where = {
-    id: news.id,
-    publicationStatus: news.publicationStatus,
-    deletedAt: null,
-    ...(expected && nextExpectedMillisecond
-      ? { updatedAt: { gte: expected, lt: nextExpectedMillisecond } }
-      : {}),
-  };
-  const result = await tx.news.updateMany({
-    where,
-    data: { ...data, updatedAt: new Date() },
-  });
-  if (result.count !== 1) {
-    throw new NewsServiceError(
-      409,
-      "News was modified by another user; reload and retry",
-    );
+async function lockWorkingStory(tx: Prisma.TransactionClient, id: bigint, version?: number) {
+  await tx.$queryRaw`SELECT id FROM public.news WHERE id = ${id} FOR UPDATE`;
+  const story = await tx.news.findFirst({ where: { id, deletedAt: null }, include: staffInclude });
+  if (!story || version === undefined || story.revisions[0]?.version !== version) {
+    throw new NewsServiceError(409, "News changed; reload the working revision and retry");
   }
-}
-
-async function reloadNews(
-  id: bigint,
-  tx: Prisma.TransactionClient | typeof prisma = prisma,
-) {
-  return tx.news.findUniqueOrThrow({
-    where: { id },
-    include: newsInclude,
-  });
+  return workingStory(story);
 }
 
 export function toNewsDto(news: NewsModel): NewsDto {
   return {
     id: newsId(news.id) ?? "",
+    ...(news.revisionVersion !== undefined ? { revisionVersion: news.revisionVersion } : {}),
     categoryId: newsCategoryId(news.categoryId),
     category: news.category ? toNewsCategoryDto(news.category) : null,
     title: news.title,
     author: news.author ?? null,
     thumbnailUrl: news.thumbnailUrl ?? null,
+    thumbnailAltText: news.thumbnailAltText,
+    gallery: newsGallerySchema.safeParse(news.gallery).data ?? [],
+    ...(news.reviewState ? { reviewState: news.reviewState, reviewReason: news.reviewReason } : {}),
     thumbnailPublicId: news.thumbnailPublicId ?? null,
     content: news.content ?? null,
     metaDescription: news.metaDescription ?? null,
@@ -237,8 +202,10 @@ export function toNewsDto(news: NewsModel): NewsDto {
 export function toNewsListItemDto(news: NewsListRow): NewsListItemDto {
   return {
     id: newsId(news.id) ?? "",
+    ...(news.revisionVersion !== undefined ? { revisionVersion: news.revisionVersion } : {}),
     categoryId: newsCategoryId(news.categoryId),
     category: news.category ? toNewsCategoryOptionDto(news.category) : null,
+    ...(news.reviewState ? { reviewState: news.reviewState } : {}),
     title: news.title,
     author: news.author ?? null,
     content: news.content ?? null,
@@ -254,23 +221,47 @@ export function toNewsListItemDto(news: NewsListRow): NewsListItemDto {
 }
 
 export const newsService = {
-  async findPage(
-    query: NewsListQuery = DEFAULT_NEWS_LIST_QUERY,
-  ): Promise<{ news: NewsListRow[]; total: number }> {
+  async findPage(query: NewsListQuery = DEFAULT_NEWS_LIST_QUERY) {
     const normalizedQuery = { ...DEFAULT_NEWS_LIST_QUERY, ...query };
-    const where = newsWhere(normalizedQuery);
-
-    const [news, total] = await Promise.all([
-      prisma.news.findMany({
-        where,
-        select: newsListSelect,
-        orderBy: newsOrderBy(normalizedQuery),
-        skip: (normalizedQuery.page - 1) * normalizedQuery.pageSize,
-        take: normalizedQuery.pageSize,
-      }),
-      prisma.news.count({ where }),
-    ]);
-    return { news, total };
+    const { q, categoryId: category, publicationStatus, createdFrom, sortBy } = normalizedQuery;
+    const filters = [Prisma.sql`n.deleted_at IS NULL`];
+    if (q) filters.push(Prisma.sql`strpos(lower(r.title), lower(${q})) > 0`);
+    if (category !== undefined) filters.push(Prisma.sql`r.category_id = ${categoryId(category)}`);
+    if (publicationStatus) filters.push(Prisma.sql`n.publication_status::text = ${publicationStatus}`);
+    if (createdFrom) filters.push(Prisma.sql`n.created_at >= ${new Date(createdFrom)}`);
+    const direction = normalizedQuery.sortOrder === "asc" ? Prisma.sql`ASC` : Prisma.sql`DESC`;
+    const sort = sortBy === "title" ? Prisma.sql`r.title` :
+      sortBy === "updatedAt" ? Prisma.sql`r.updated_at` :
+      sortBy === "publishedAt" ? Prisma.sql`n.published_at` : Prisma.sql`n.created_at`;
+    return prisma.$transaction(async (tx) => {
+      const offset = (normalizedQuery.page - 1) * normalizedQuery.pageSize;
+      const [{ ids, total, counts }] = await tx.$queryRaw<{ ids: bigint[]; total: bigint; counts: Partial<Record<NewsReviewState, number>> }[]>`
+        WITH matching AS (
+          SELECT n.id, ${sort} AS sort_value, r.status FROM public.news n
+          JOIN LATERAL (
+            SELECT title, category_id, updated_at, status FROM public.news_revisions
+            WHERE news_id = n.id ORDER BY version DESC LIMIT 1
+          ) r ON true
+          WHERE ${Prisma.join(filters, " AND ")}
+        ), filtered AS (
+          SELECT * FROM matching
+          ${normalizedQuery.reviewState ? Prisma.sql`WHERE status::text = ${normalizedQuery.reviewState}` : Prisma.empty}
+        )
+        SELECT ARRAY(SELECT id FROM filtered ORDER BY sort_value ${direction}, id ASC
+          LIMIT ${normalizedQuery.pageSize} OFFSET ${offset}) AS ids,
+          (SELECT count(*) FROM filtered) AS total,
+          COALESCE((SELECT jsonb_object_agg(status, size) FROM (
+            SELECT status, count(*) AS size FROM matching GROUP BY status
+          ) state_counts), '{}'::jsonb) AS counts
+      `;
+      const rows = await tx.news.findMany({ where: { id: { in: ids } }, include: staffInclude });
+      const byId = new Map(rows.map(row => [row.id, workingStory(row)]));
+      return {
+        news: ids.map(id => byId.get(id)!),
+        total: Number(total),
+        reviewCounts: { DRAFT: 0, SUBMITTED: 0, RETURNED: 0, APPROVED: 0, ...counts },
+      };
+    }, { isolationLevel: "RepeatableRead" });
   },
 
   async findPublicPage(
@@ -279,110 +270,218 @@ export const newsService = {
     const normalizedQuery = { ...DEFAULT_NEWS_LIST_QUERY, ...query };
     const where = publicNewsWhere(normalizedQuery);
 
-    const [news, total] = await Promise.all([
+    const [news, total] = await prisma.$transaction([
       prisma.news.findMany({
         where,
-        select: newsListSelect,
-        orderBy: newsOrderBy(normalizedQuery),
+        include: publicInclude,
+        orderBy: normalizedQuery.sortBy === "title"
+          ? [{ liveRevision: { title: normalizedQuery.sortOrder } }, { id: "asc" }]
+          : normalizedQuery.sortBy === "updatedAt"
+            ? [{ liveRevision: { updatedAt: normalizedQuery.sortOrder } }, { id: "asc" }]
+            : newsOrderBy(normalizedQuery),
         skip: (normalizedQuery.page - 1) * normalizedQuery.pageSize,
         take: normalizedQuery.pageSize,
       }),
       prisma.news.count({ where }),
-    ]);
-    return { news, total };
+    ], { isolationLevel: "RepeatableRead" });
+    return { news: news.map(publicStory).filter((story) => story !== null), total };
   },
 
-  findById(id: string): Promise<NewsModel | null> {
-    return prisma.news.findFirst({
+  async findById(id: string): Promise<NewsModel | null> {
+    const story = await prisma.news.findFirst({
       where: { id: parseNewsCategoryId(id), deletedAt: null },
-      include: newsInclude,
+      include: staffInclude,
     });
+    return story ? workingStory(story) : null;
   },
 
-  findPublicById(id: string): Promise<NewsModel | null> {
-    return prisma.news.findFirst({
-      where: {
-        id: parseNewsCategoryId(id),
-        deletedAt: null,
-        publicationStatus: "PUBLISHED",
-      },
-      include: newsInclude,
+  async findPublicById(id: string): Promise<NewsModel | null> {
+    const story = await prisma.news.findFirst({
+      where: { ...publicNewsWhere(DEFAULT_NEWS_LIST_QUERY), id: parseNewsCategoryId(id) },
+      include: publicInclude,
     });
+    return story ? publicStory(story) : null;
   },
 
-  findPublicBySlug(slug: string): Promise<NewsModel | null> {
-    return prisma.news.findFirst({
-      where: {
-        slug,
-        deletedAt: null,
-        publicationStatus: "PUBLISHED",
-      },
-      include: newsInclude,
+  async findPublicBySlug(slug: string): Promise<NewsModel | null> {
+    const story = await prisma.news.findFirst({
+      where: { ...publicNewsWhere(DEFAULT_NEWS_LIST_QUERY), slug },
+      include: publicInclude,
     });
+    return story ? publicStory(story) : null;
   },
 
-  async create(input: CreateNewsRequest): Promise<NewsModel> {
+  async create(input: CreateNewsRequest, authorUserId?: string): Promise<NewsModel> {
     if (input.publicationStatus === "PUBLISHED") {
       throw new NewsServiceError(403, "Publication requires human review");
     }
     return runInTransaction(
       async (tx) => {
         await assertCategoryAssignable(tx, input.categoryId);
-        const publicationStatus = "DRAFT";
         const slug = await uniqueNewsSlug(tx, input.slug ?? input.title);
-        const savedNews = await tx.news.create({
+        const content = {
+          title: input.title,
+          author: input.author ?? null,
+          thumbnailUrl: input.thumbnailUrl ?? null,
+          thumbnailPublicId: input.thumbnailPublicId ?? null,
+          content: sanitizeStoredRichText(input.content ?? null),
+          metaDescription: input.metaDescription ?? null,
+        };
+        const category = categoryId(input.categoryId);
+        const story = await tx.news.create({
           data: {
-            categoryId: categoryId(input.categoryId),
-            title: input.title,
-            author: input.author ?? null,
-            thumbnailUrl: input.thumbnailUrl ?? null,
-            thumbnailPublicId: input.thumbnailPublicId ?? null,
-            content: sanitizeStoredRichText(input.content ?? null),
-            metaDescription: input.metaDescription ?? null,
+            ...content,
+            categoryId: category,
             slug,
-            publicationStatus,
-            publishedAt: null,
+            revisions: { create: {
+              ...content, version: 1, authorUserId, categoryId: category,
+              thumbnailAltText: input.thumbnailAltText, gallery: input.gallery ?? [],
+            } },
+          },
+          include: staffInclude,
+        });
+        return workingStory(story);
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+  },
+
+  async update(news: NewsModel, input: UpdateNewsRequest, canPublish = false, authorUserId?: string): Promise<NewsModel> {
+    if (input.publicationStatus === "PUBLISHED") {
+      throw new NewsServiceError(403, "Publication requires human review");
+    }
+    const withdrawal = input.publicationStatus === "DRAFT";
+    if (withdrawal && news.publicationStatus === "PUBLISHED" && !canPublish) {
+      throw new NewsServiceError(403, "Publication permission required");
+    }
+    return runInTransaction(async (tx) => {
+      const current = await lockWorkingStory(tx, news.id, input.expectedRevisionVersion);
+      if (current.publicationStatus !== news.publicationStatus) {
+        throw new NewsServiceError(409, "Publication changed; reload and retry");
+      }
+      const withdrawLive = withdrawal && current.publicationStatus === "PUBLISHED";
+      if (withdrawLive) {
+        if (Object.keys(input).some(key => !["publicationStatus", "expectedRevisionVersion"].includes(key))) {
+          throw new NewsServiceError(403, "Withdraw without editing public content");
+        }
+      }
+      await assertCategoryAssignable(tx, input.categoryId);
+      const revision = await tx.newsRevision.create({
+        data: {
+          newsId: news.id,
+          version: current.revisionVersion! + 1,
+          gallery: input.gallery ?? (Array.isArray(current.gallery) ? current.gallery : []),
+          thumbnailAltText: input.thumbnailAltText === undefined ? current.thumbnailAltText : input.thumbnailAltText,
+          authorUserId,
+          categoryId: input.categoryId === undefined ? current.categoryId : categoryId(input.categoryId),
+          title: input.title ?? current.title,
+          author: input.author === undefined ? current.author : input.author,
+          thumbnailUrl: input.thumbnailUrl === undefined ? current.thumbnailUrl : input.thumbnailUrl,
+          thumbnailPublicId: input.thumbnailPublicId === undefined ? current.thumbnailPublicId : input.thumbnailPublicId,
+          content: input.content === undefined ? current.content : sanitizeStoredRichText(input.content),
+          metaDescription: input.metaDescription === undefined ? current.metaDescription : input.metaDescription,
+        },
+        include: revisionInclude,
+      });
+      if (withdrawLive) {
+        const withdrawn = await tx.news.update({
+          where: { id: news.id },
+          data: { publicationStatus: "DRAFT", liveRevisionVersion: null },
+        });
+        return projectRevision(withdrawn, revision, true);
+      }
+      return projectRevision(current, revision, true);
+    });
+  },
+
+  async review(
+    id: bigint,
+    version: number,
+    action: "submit" | "return" | "approve",
+    session: SessionClaims,
+    reason?: string,
+  ): Promise<NewsModel> {
+    return runInTransaction(async (tx) => {
+      const current = await lockWorkingStory(tx, id, version);
+      // Hold the same epoch row that staff and grant changes update, then
+      // read the current account and grants without the request auth cache.
+      await tx.$queryRaw`SELECT epoch FROM public.authz_state WHERE id = 1 FOR SHARE`;
+      const auth = await resolveAuthContextForUserId(session.userId, tx);
+      const permission = action === "submit" ? "news.update" : "news.publish";
+      if (!session.interactive || !auth?.staffEligible || auth.user.tokenVersion !== session.ver ||
+          !["credentials", "google"].includes(auth.user.authProvider) ||
+          !auth.permissions.includes(permission)) {
+        throw new NewsServiceError(403, "An eligible human staff session is required");
+      }
+
+      const expected = action === "submit" ? "DRAFT" : "SUBMITTED";
+      if (current.reviewState !== expected) {
+        throw new NewsServiceError(409, "This revision is not in the required review state");
+      }
+      if (action === "approve") await assertReviewCandidate(tx, current);
+      const status = action === "submit" ? "SUBMITTED" : action === "return" ? "RETURNED" : "APPROVED";
+      if (status !== "SUBMITTED") {
+        await tx.newsReviewDecision.create({
+          data: { newsId: id, version, outcome: status, actorId: auth.user.id, reason: reason ?? null },
+        });
+      }
+      const revision = await tx.newsRevision.update({
+        where: { newsId_version: { newsId: id, version } },
+        data: { status },
+        include: revisionInclude,
+      });
+      if (status === "APPROVED") {
+        const story = await tx.news.update({
+          where: { id },
+          data: {
+            publicationStatus: "PUBLISHED",
+            liveRevisionVersion: version,
+            publishedAt: current.publishedAt ?? new Date(),
           },
         });
-
-        return reloadNews(savedNews.id, tx);
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-    );
-  },
-
-  async update(news: NewsModel, input: UpdateNewsRequest, canPublish = false): Promise<NewsModel> {
-    if (input.publicationStatus === "PUBLISHED") {
-      throw new NewsServiceError(403, "Publication requires human review");
-    }
-    if (news.publicationStatus === "PUBLISHED") {
-      if (!canPublish) throw new NewsServiceError(403, "Publication permission required");
-      const withdrawalOnly = input.publicationStatus === "DRAFT" &&
-        Object.keys(input).every((key) => key === "publicationStatus" || key === "expectedUpdatedAt");
-      if (!withdrawalOnly) {
-        throw new NewsServiceError(403, "Live edits require a reviewed revision");
+        return projectRevision(story, revision, true);
       }
-    }
-    return runInTransaction(
-      async (tx) => {
-        await assertCategoryAssignable(tx, input.categoryId);
-        await atomicNewsUpdate(tx, news, input, newsData(input));
-        return reloadNews(news.id, tx);
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-    );
+      return projectRevision(current, revision, true);
+    });
   },
 
-  async softDelete(news: NewsModel, canPublish = false): Promise<NewsModel> {
+  async softDelete(news: NewsModel, canPublish = false, expectedVersion?: number): Promise<NewsModel> {
     if (news.publicationStatus === "PUBLISHED" && !canPublish) {
       throw new NewsServiceError(403, "Publication permission required");
     }
     return runInTransaction(async (tx) => {
-      await atomicNewsUpdate(tx, news, {}, { deletedAt: new Date() });
-      return reloadNews(news.id, tx);
+      const current = await lockWorkingStory(tx, news.id, expectedVersion);
+      if (current.publicationStatus !== news.publicationStatus) {
+        throw new NewsServiceError(409, "Publication changed; reload and retry");
+      }
+      const story = await tx.news.update({
+        where: { id: news.id },
+        data: { deletedAt: new Date(), liveRevisionVersion: null },
+        include: staffInclude,
+      });
+      return workingStory(story);
     });
   },
 };
+
+async function assertReviewCandidate(tx: Prisma.TransactionClient, candidate: NewsModel) {
+  if (!candidate.title.trim() || !candidate.author?.trim() ||
+      !candidate.thumbnailAltText?.trim() || !candidate.thumbnailUrl?.startsWith("https://") ||
+      !URL.canParse(candidate.thumbnailUrl) || !candidate.categoryId) {
+    throw new NewsServiceError(400, "Publication requires a title, byline, active category and HTTPS cover with alt text");
+  }
+  await assertCategoryAssignable(tx, String(candidate.categoryId));
+  const sanitized = sanitizeStoredRichText(candidate.content);
+  if (sanitized !== candidate.content) {
+    throw new NewsServiceError(400, "Save and resubmit sanitized content before publication");
+  }
+  const body = htmlToPlainText(sanitized ? decodeStoredRichText(sanitized) : null)
+    .replace(/&[a-z][a-z0-9]*;/gi, "");
+  const gallery = newsGallerySchema.safeParse(candidate.gallery);
+  if (!gallery.success || (!/[\p{L}\p{N}]/u.test(body) && gallery.data.length === 0)) {
+    throw new NewsServiceError(400, "Publication requires meaningful text or a complete photo gallery");
+  }
+}
 
 const MAX_SLUG_LENGTH = 180;
 
