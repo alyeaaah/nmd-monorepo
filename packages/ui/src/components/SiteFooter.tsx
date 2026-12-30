@@ -3,15 +3,16 @@ export type SiteFooterProps = {
   baseUrl?: string;
   privacyNoticeHref?: string;
   logoSrc?: string;
+  showProducts?: boolean;
 };
 
-const columns = [
-  { title: "Discover", links: [["News & Insights", "/news"], ["Products", "/products"], ["NMD Access", "/nmd-access"]] },
-  { title: "About", links: [["About NMDC Feed", "/about"], ["Editorial approach", "/about/editorial"], ["Contact", "/contact"]] },
+const columns = (showProducts: boolean) => [
+  { title: "Discover", links: [["Home", "/"], ["News & Insights", "/news"], ...(showProducts ? [["Products", "/products"]] : []), ["NMD Access", "/nmd-access"]] },
+  { title: "About", links: [["About NMDC Feed", "/about"], ["Editorial Standards", "/about/editorial"], ["Contact", "/contact"], ["Staff sign in", "/auth/login"]] },
   { title: "Legal", links: [["Privacy Notice", "/privacy-notice"], ["Cookie Notice", "/cookie-notice"], ["Terms and Conditions", "/terms-of-use"], ["Accessibility", "/accessibility"]] },
 ];
 
-export function SiteFooter({ className = "", baseUrl = "", privacyNoticeHref = "/privacy-notice", logoSrc }: SiteFooterProps) {
+export function SiteFooter({ className = "", baseUrl = "", privacyNoticeHref = "/privacy-notice", logoSrc, showProducts = true }: SiteFooterProps) {
   const root = baseUrl.replace(/\/$/, "");
   return (
     <footer className={`bg-[#061f35] text-white/70 ${className}`}>
@@ -22,7 +23,7 @@ export function SiteFooter({ className = "", baseUrl = "", privacyNoticeHref = "
           <a className="font-semibold text-white" href={`${root}/contact`}>Get in touch</a>
         </div>
         <div className="grid gap-8 sm:grid-cols-3">
-          {columns.map((column) => <div key={column.title}>
+          {columns(showProducts).map((column) => <div key={column.title}>
             <h3 className="text-caption font-semibold uppercase tracking-wider text-white/60">{column.title}</h3>
             {column.links.map(([label, href]) => {
               const path = label === "Privacy Notice" ? privacyNoticeHref : href;
