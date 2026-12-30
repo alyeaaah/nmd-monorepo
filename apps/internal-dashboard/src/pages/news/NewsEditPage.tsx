@@ -14,13 +14,11 @@ import {
   newsKeys,
   refreshAfterNewsMutation,
   useNewsDetail,
-  usePublishNews,
   useUpdateNews,
 } from "../../hooks/news";
 import { NewsForm, type NewsSubmitIntent } from "./NewsForm";
 import { newsListReturnPath } from "./newsNavigation";
 import {
-  toPublishNewsRequest,
   toUpdateNewsRequest,
   type NewsFormValues,
 } from "./newsFormSchema";
@@ -36,7 +34,6 @@ export function NewsEditPage() {
   const queryClient = useQueryClient();
   const news = useNewsDetail(id);
   const updateNews = useUpdateNews(id ?? "0");
-  const publishNews = usePublishNews(id ?? "0");
   const isSubmittingRef = useRef(false);
   const apiError = news.error ? toDashboardApiError(news.error) : null;
   const goBack = () => navigate(returnPath);
@@ -87,35 +84,22 @@ export function NewsEditPage() {
   }
 
   const newsData = news.data.data;
-  newsData.content && (newsData.content = decodeURIComponent(newsData.content));
   const handleSubmit = async (
     values: NewsFormValues,
     intent: NewsSubmitIntent,
+    expectedRevisionVersion?: number,
   ) => {
     if (!id || isSubmittingRef.current) return;
     isSubmittingRef.current = true;
 
     try {
-      const response =
-        intent === "publish"
-          ? await publishNews.mutateAsync(
-              toPublishNewsRequest(values, {
-                expectedUpdatedAt: newsData.updatedAt ?? undefined,
-              }),
-            )
-          : await updateNews.mutateAsync(
-              newsData.publicationStatus === "PUBLISHED"
-                ? { publicationStatus: "DRAFT", expectedUpdatedAt: newsData.updatedAt }
-                : toUpdateNewsRequest(values, {
-                expectedUpdatedAt: newsData.updatedAt ?? undefined,
-              }),
-            );
-      queryClient.setQueryData(newsKeys.detail(id), response);
-      message.success(
-        intent === "publish"
-          ? `${response.data.title} published.`
-          : `${response.data.title} updated.`,
+      const response = await updateNews.mutateAsync(
+        intent === "withdraw"
+          ? { publicationStatus: "DRAFT", expectedRevisionVersion }
+          : toUpdateNewsRequest(values, { expectedRevisionVersion }),
       );
+      queryClient.setQueryData(newsKeys.detail(id), response);
+      message.success(intent === "withdraw" ? "Public copy withdrawn." : "Draft saved.");
       void refreshAfterNewsMutation(queryClient, { newsId: id }).catch(() => {
         message.warning(
           "News saved. Refresh if the changes are not visible yet.",
@@ -146,7 +130,7 @@ export function NewsEditPage() {
         initialNews={newsData}
         isSubmitting={updateNews.isLoading}
         canWithdraw={can("news.publish")}
-        submitError={updateNews.error ?? publishNews.error}
+        submitError={updateNews.error}
         onBack={goBack}
         onCancel={goBack}
         onSubmit={handleSubmit}

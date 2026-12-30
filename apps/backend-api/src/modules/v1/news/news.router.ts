@@ -95,7 +95,7 @@ newsRouter.post(
       const parsed = createNewsSchema.safeParse(req.body);
       if (!parsed.success) return validationError(res, parsed.error.issues);
 
-      const news = await newsService.create(parsed.data);
+      const news = await newsService.create(parsed.data, req.authContext?.user.id);
       return res.status(201).json({ data: toNewsDto(news) });
     } catch (err) {
       return handleNewsError(err, res, next);
@@ -111,7 +111,7 @@ async function updateNews(req: Request, res: Response, next: NextFunction) {
     const parsed = updateNewsSchema.safeParse(req.body);
     if (!parsed.success) return validationError(res, parsed.error.issues);
 
-    const updatedNews = await newsService.update(news, parsed.data, canPublish(req));
+    const updatedNews = await newsService.update(news, parsed.data, canPublish(req), req.authContext?.user.id);
     return res.json({ data: toNewsDto(updatedNews) });
   } catch (err) {
     return handleNewsError(err, res, next);
@@ -135,7 +135,7 @@ newsRouter.delete(
       const news = await findNewsOr404(req.params.id, res);
       if (!news) return;
 
-      const deletedNews = await newsService.softDelete(news, canPublish(req));
+      const deletedNews = await newsService.softDelete(news, canPublish(req), Number(req.query.expectedRevisionVersion));
       return res.json({ data: toNewsDto(deletedNews) });
     } catch (err) {
       return handleNewsError(err, res, next);

@@ -57,8 +57,7 @@ Content-Type: application/json
   "thumbnailUrl": "https://example.com/news/patient-support.jpg",
   "thumbnailPublicId": "news/patient-support",
   "content": "Updated draft content.",
-  "publicationStatus": "DRAFT",
-  "expectedUpdatedAt": "2026-10-01T06:00:00.000Z"
+  "expectedRevisionVersion": 1
 }
 
 ### Patch news title
@@ -67,7 +66,8 @@ Authorization: Bearer {{authToken}}
 Content-Type: application/json
 
 {
-  "title": "Updated news title"
+  "title": "Updated news title",
+  "expectedRevisionVersion": 2
 }
 
 ### Legacy publish action (rejected pending revision review)
@@ -86,7 +86,7 @@ Content-Type: application/json
 }
 
 ### Delete news
-DELETE {{baseUrl}}/api/v1/admin/news/{{newsId}}
+DELETE {{baseUrl}}/api/v1/admin/news/{{newsId}}?expectedRevisionVersion=3
 Authorization: Bearer {{authToken}}
 
 ### Withdraw live news (requires news.update and news.publish)
@@ -94,4 +94,4 @@ PATCH {{baseUrl}}/api/v1/admin/news/{{newsId}}
 Authorization: Bearer {{authToken}}
 Content-Type: application/json
 
-{ "publicationStatus": "DRAFT" }
+{ "publicationStatus": "DRAFT", "expectedRevisionVersion": 3 }

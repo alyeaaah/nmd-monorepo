@@ -81,7 +81,10 @@ const DeleteNewsApi = makeEndpoint({
   method: "delete",
   path: "/api/v1/admin/news/:id",
   alias: "deleteNews",
-  parameters: parametersBuilder().addPath("id", newsIdSchema).build(),
+  parameters: parametersBuilder()
+    .addPath("id", newsIdSchema)
+    .addQuery("expectedRevisionVersion", z.number().int().positive().optional())
+    .build(),
   response: dataResponseSchema(newsDtoSchema),
 });
 

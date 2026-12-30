@@ -35,7 +35,7 @@ import {
   type NewsFormValues,
 } from "./newsFormSchema";
 
-export type NewsSubmitIntent = "draft" | "publish";
+export type NewsSubmitIntent = "draft" | "withdraw" | "publish";
 
 type NewsFormProps = {
   mode: "create" | "edit";
@@ -50,6 +50,7 @@ type NewsFormProps = {
   onSubmit: (
     values: NewsFormValues,
     intent: NewsSubmitIntent,
+    expectedRevisionVersion?: number,
   ) => Promise<void> | void;
 };
 
@@ -91,8 +92,8 @@ export function NewsForm({
     shouldFocusError: true,
   });
   const { control, formState, handleSubmit, reset, setValue, watch } = form;
+  const workingVersion = useRef(initialNews?.revisionVersion);
   const hydratedNewsId = useRef<string | null>(null);
-  const hydratedNewsVersion = useRef<string | null>(null);
   const [newerDataAvailable, setNewerDataAvailable] = useState(false);
   const [pendingUpload, setPendingUpload] = useState<PendingUpload | null>(
     null,
@@ -144,12 +145,12 @@ export function NewsForm({
 
     const newsIdChanged = hydratedNewsId.current !== initialNews.id;
     const newsVersionChanged =
-      hydratedNewsVersion.current !== initialNews.updatedAt;
+      workingVersion.current !== initialNews.revisionVersion;
 
     if (newsIdChanged) {
+      workingVersion.current = initialNews.revisionVersion;
       reset(valuesFromNews(initialNews));
       hydratedNewsId.current = initialNews.id;
-      hydratedNewsVersion.current = initialNews.updatedAt;
       setNewerDataAvailable(false);
       return;
     }
@@ -160,8 +161,8 @@ export function NewsForm({
       return;
     }
 
+    workingVersion.current = initialNews.revisionVersion;
     reset(valuesFromNews(initialNews));
-    hydratedNewsVersion.current = initialNews.updatedAt;
     setNewerDataAvailable(false);
   }, [formState.isDirty, initialNews, reset]);
 
@@ -184,9 +185,9 @@ export function NewsForm({
 
   const reloadLatestNews = () => {
     if (!initialNews) return;
+    workingVersion.current = initialNews.revisionVersion;
     reset(valuesFromNews(initialNews));
     hydratedNewsId.current = initialNews.id;
-    hydratedNewsVersion.current = initialNews.updatedAt;
     setNewerDataAvailable(false);
   };
 
@@ -205,8 +206,8 @@ export function NewsForm({
 
   const submit = (intent: NewsSubmitIntent) =>
     handleSubmit(async (values) => {
-      if (intent === "draft" && !confirmUnpublish()) return;
-      await onSubmit(values, intent);
+      if (intent === "withdraw" && !confirmUnpublish()) return;
+      await onSubmit(values, intent, workingVersion.current);
     })();
 
   const startUpload = (file: File) => {
@@ -331,11 +332,25 @@ export function NewsForm({
             shape="round"
             className="font-sans text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-9 !min-w-[120px] !rounded-full !border-[#06396b] !bg-[#06396b] !font-semibold !text-white disabled:!border-[#d7dde5] disabled:!bg-[#d7dde5] disabled:!text-white"
             loading={isSubmitting}
-            disabled={saveDisabled || (initialNews?.publicationStatus === "PUBLISHED" && !canWithdraw)}
+            disabled={saveDisabled}
             onClick={() => void submit("draft")}
           >
-            {initialNews?.publicationStatus === "PUBLISHED" ? "Withdraw" : "Save As Draft"}
+            Save As Draft
           </Button>
+          {initialNews?.publicationStatus === "PUBLISHED" && canWithdraw ? (
+            <Button
+              variant="outline"
+              disabled={isSubmitting}
+              onClick={() => {
+                if (confirmUnpublish()) {
+                  void Promise.resolve(onSubmit(valuesFromNews(initialNews), "withdraw", workingVersion.current))
+                    .catch(() => { /* The form displays the mutation error. */ });
+                }
+              }}
+            >
+              Withdraw
+            </Button>
+          ) : null}
         </div>
       </div>
 

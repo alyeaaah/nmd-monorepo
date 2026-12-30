@@ -60,6 +60,15 @@ export const defaultNewsFormValues: NewsFormValues = {
   slug: null,
 };
 
+function decodeStoredContent(content: string | null): string | null {
+  if (content === null || !/^%[\da-f]{2}/i.test(content)) return content;
+  try {
+    return decodeURIComponent(content);
+  } catch {
+    return content;
+  }
+}
+
 export function valuesFromNews(news?: NewsDto): NewsFormValues {
   if (!news) return defaultNewsFormValues;
   return {
@@ -68,7 +77,7 @@ export function valuesFromNews(news?: NewsDto): NewsFormValues {
     author: news.author,
     thumbnailUrl: news.thumbnailUrl,
     thumbnailPublicId: news.thumbnailPublicId,
-    content: news.content,
+    content: decodeStoredContent(news.content),
     metaDescription: news.metaDescription,
     slug: news.slug,
   };
@@ -108,12 +117,11 @@ export function toCreateNewsRequest(
 
 export function toUpdateNewsRequest(
   values: NewsFormValues,
-  options: { expectedUpdatedAt?: string } = {},
+  options: { expectedRevisionVersion?: number } = {},
 ): z.infer<typeof updateNewsRequestSchema> {
   return updateNewsRequestSchema.parse({
     ...encodeNewsPayload(values),
-    publicationStatus: "DRAFT",
-    expectedUpdatedAt: options.expectedUpdatedAt,
+    expectedRevisionVersion: options.expectedRevisionVersion,
   });
 }
 

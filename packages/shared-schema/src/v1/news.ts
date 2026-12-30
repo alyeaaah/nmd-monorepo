@@ -75,7 +75,7 @@ export const createNewsRequestSchema = newsBasePayloadSchema.superRefine(
 export const updateNewsRequestSchema = newsBasePayloadSchema
   .partial()
   .extend({
-    expectedUpdatedAt: isoDateStringSchema.optional(),
+    expectedRevisionVersion: z.number().int().positive().optional(),
   })
   .refine(
     (value) => Object.keys(value).length > 0,
@@ -100,6 +100,7 @@ export const publishNewsRequestSchema = newsBasePayloadSchema
 
 export const newsDtoSchema = z.object({
   id: z.string(),
+  revisionVersion: z.number().int().positive().optional(),
   categoryId: z.string().nullable(),
   category: newsCategoryDtoSchema.nullable(),
   title: z.string(),
@@ -118,6 +119,7 @@ export const newsDtoSchema = z.object({
 
 export const newsListItemDtoSchema = z.object({
   id: z.string(),
+  revisionVersion: z.number().int().positive().optional(),
   categoryId: z.string().nullable(),
   category: newsCategoryOptionDtoSchema.nullable(),
   title: z.string(),
@@ -196,6 +198,11 @@ export const newsApi = makeApi([
     method: "delete",
     path: "/api/v1/admin/news/:id",
     alias: "deleteNews",
+    parameters: [{
+      name: "expectedRevisionVersion",
+      type: "Query",
+      schema: z.number().int().positive().optional(),
+    }],
     response: dataResponseSchema(newsDtoSchema),
   },
 ]);

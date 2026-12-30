@@ -74,8 +74,8 @@ export function usePublishNews(id: string) {
   return NewsApiHooks.usePublishNews({ params: { id } });
 }
 
-export function useDeleteNews(id: string) {
-  return NewsApiHooks.useDeleteNews({ params: { id } });
+export function useDeleteNews(id: string, expectedRevisionVersion?: number) {
+  return NewsApiHooks.useDeleteNews({ params: { id }, queries: { expectedRevisionVersion } });
 }
 
 function isNewsQueryPath(queryKey: QueryKey, path: string) {

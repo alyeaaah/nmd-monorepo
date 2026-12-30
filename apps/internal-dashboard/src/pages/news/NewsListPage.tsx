@@ -76,7 +76,7 @@ function NewsActions({
 }) {
   const confirm = useConfirm();
   const { can } = useAuthSession();
-  const deleteNews = useDeleteNews(news.id);
+  const deleteNews = useDeleteNews(news.id, news.revisionVersion);
   const isDeletingRef = useRef(false);
   const canEdit = can("news.update");
   const canDelete = can("news.delete") &&
