@@ -1,0 +1,132 @@
+name: Pull request checks
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+  workflow_dispatch:
+
+# PR updates run only the quick jobs; the manual workflow runs the isolated DB rehearsal.
+concurrency:
+  group: pr-checks-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  workspace:
+    name: Workspace type checks
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.9.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @repo/shared-schema build
+      - run: pnpm --filter backend-api prisma:validate
+      - run: pnpm --filter backend-api prisma:generate
+      - run: pnpm type-check
+
+  unit:
+    name: ${{ matrix.package }} unit tests
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [backend-api, internal-dashboard]
+    env:
+      DATABASE_URL: postgresql://test:test@127.0.0.1:1/test
+      JWT_SECRET: pr-checks-test-only-secret
+      CLOUDINARY_URL: cloudinary://test:test@test
+      RBAC_TEST_DATABASE: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.9.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @repo/shared-schema build
+      - run: pnpm --filter backend-api prisma:generate
+      - run: pnpm --filter ${{ matrix.package }} test
+
+  database:
+    name: Disposable PostgreSQL preflight
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: preflight
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.9.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Verify the first migration prefix
+        working-directory: apps/backend-api
+        shell: bash
+        env:
+          DIRECT_URL: postgresql://test:test@127.0.0.1:${{ job.services.postgres.ports[5432] }}/preflight
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          pnpm prisma:preflight
+          migrations=prisma/migrations
+          staged=$(mktemp -d)
+          restore() {
+            for path in "$staged"/*; do
+              [ ! -e "$path" ] || mv "$path" "$migrations/"
+            done
+            rmdir "$staged"
+          }
+          trap restore EXIT
+          for path in "$migrations"/*/; do
+            [[ "$path" == "$migrations/20261001000000_baseline_existing_schema/" ]] || mv "$path" "$staged/"
+          done
+          pnpm prisma:migrate:deploy
+          restore
+          trap - EXIT
+          pnpm prisma:preflight
+          sql() {
+            docker exec "$POSTGRES_CONTAINER" psql -v ON_ERROR_STOP=1 -U test -d preflight -c "$1"
+          }
+          sql 'CREATE VIEW unexpected_preflight_view AS SELECT 1'
+          if pnpm prisma:preflight; then
+            echo 'Preflight accepted an unexpected relation'
+            exit 1
+          fi
+          sql 'DROP VIEW unexpected_preflight_view'
+          pnpm prisma:preflight
+          pnpm prisma:migrate:deploy
+          pnpm prisma:preflight --require-migrated
