@@ -9,5 +9,5 @@ AND "permission_code" NOT IN (
   'nmd_dashboard.view',
   'nmd_premium_content.view',
   'nmd_profile.view',
-  'nmd_profile.update',
+  'nmd_profile.update'
 );
