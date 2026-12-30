@@ -9,6 +9,7 @@ permissions:
 jobs:
   public-navigation:
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     env:
       NEXT_PUBLIC_API_URL: http://127.0.0.1:8081
       API_UPSTREAM_URL: http://127.0.0.1:8081

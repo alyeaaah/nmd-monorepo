@@ -5,7 +5,7 @@ import { setTimeout as delay } from "node:timers/promises";
 const chromePath = "/usr/bin/google-chrome-stable";
 const baseUrl = "http://127.0.0.1:5173";
 const cdpPort = 9222;
-const screenshots = process.env.RUNNER_TEMP ?? "/tmp";
+const outputDir = process.env.RUNNER_TEMP ?? "/tmp";
 let app;
 let chrome;
 let socket;
@@ -79,40 +79,49 @@ async function setViewport(width, height) {
 }
 
 async function navigate(path) {
+  console.log(`Navigating to ${path}`);
   await cdp("Page.navigate", { url: `${baseUrl}${path}` });
   await waitFor(async () => (await evaluate("document.readyState")) === "complete", `page ${path}`);
-  await waitFor(async () => (await evaluate("Boolean(document.querySelector('header nav[aria-label=\\\"Primary navigation\\\"]'))")) === true, "hydrated navigation");
+  await waitFor(async () => await evaluate('Boolean(document.querySelector(\'header nav[aria-label="Primary navigation"]\'))'), "primary navigation");
   await delay(250);
 }
 
 async function screenshot(name) {
   const result = await cdp("Page.captureScreenshot", { format: "png", fromSurface: true });
   const fs = await import("node:fs/promises");
-  await fs.writeFile(`${screenshots}/issue-5-${name}.png`, Buffer.from(result.data, "base64"));
+  await fs.writeFile(`${outputDir}/issue-5-${name}.png`, Buffer.from(result.data, "base64"));
+}
+
+async function stop(child) {
+  if (!child || child.exitCode !== null) return;
+  try {
+    if (child.pid) process.kill(-child.pid, "SIGTERM");
+  } catch {
+    child.kill("SIGTERM");
+  }
 }
 
 async function main() {
   app = spawn("pnpm", ["--filter", "public-site", "start"], {
-    stdio: ["ignore", "pipe", "pipe"],
+    stdio: ["ignore", "inherit", "inherit"],
     env: process.env,
+    detached: true,
   });
-  let appOutput = "";
-  app.stdout.on("data", (chunk) => { appOutput += chunk.toString(); });
-  app.stderr.on("data", (chunk) => { appOutput += chunk.toString(); });
-
   chrome = spawn(chromePath, [
     "--headless=new",
     "--no-sandbox",
     "--disable-dev-shm-usage",
     "--disable-gpu",
     `--remote-debugging-port=${cdpPort}`,
-    `--user-data-dir=${screenshots}/issue-5-chrome-profile`,
+    `--user-data-dir=${outputDir}/issue-5-chrome-profile`,
     "about:blank",
-  ], { stdio: "ignore" });
+  ], { stdio: "inherit", detached: true });
 
   try {
+    console.log("Waiting for the production app and preinstalled Chrome.");
     await waitFor(async () => (await fetch(`http://127.0.0.1:${cdpPort}/json/version`)).ok, "Chrome DevTools endpoint");
     await waitFor(async () => (await fetch(baseUrl)).ok, "production Next server", 60000);
+    console.log("Creating Chrome page target.");
     const created = await fetch(
       `http://127.0.0.1:${cdpPort}/json/new?${encodeURIComponent(baseUrl + "/about")}`,
       { method: "PUT" },
@@ -121,10 +130,13 @@ async function main() {
     const target = await created.json();
 
     socket = new WebSocket(target.webSocketDebuggerUrl);
-    await new Promise((resolve, reject) => {
-      socket.addEventListener("open", resolve, { once: true });
-      socket.addEventListener("error", reject, { once: true });
-    });
+    await Promise.race([
+      new Promise((resolve, reject) => {
+        socket.addEventListener("open", resolve, { once: true });
+        socket.addEventListener("error", reject, { once: true });
+      }),
+      delay(10000).then(() => { throw new Error("Timed out opening Chrome DevTools WebSocket"); }),
+    ]);
     socket.addEventListener("message", (event) => {
       const message = JSON.parse(event.data);
       const waiter = pending.get(message.id);
@@ -200,9 +212,8 @@ async function main() {
     console.log("Browser smoke completed using preinstalled Chrome and synthetic local API responses.");
   } finally {
     if (socket?.readyState === WebSocket.OPEN) socket.close();
-    for (const process of [chrome, app]) {
-      if (process && process.exitCode === null) process.kill("SIGTERM");
-    }
+    await stop(chrome);
+    await stop(app);
     for (const waiter of pending.values()) clearTimeout(waiter.timer);
   }
 }
