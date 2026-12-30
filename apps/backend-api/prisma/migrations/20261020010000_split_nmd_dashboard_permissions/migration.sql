@@ -16,10 +16,6 @@ WHERE "permission_code" = 'dashboard.view'
 ON CONFLICT ("role_id", "permission_code") DO NOTHING;
 
 INSERT INTO "role_permissions" ("role_id", "permission_code")
-FROM "role_permissions"
-ON CONFLICT ("role_id", "permission_code") DO NOTHING;
-
-INSERT INTO "role_permissions" ("role_id", "permission_code")
 SELECT "role_id", 'nmd_premium_content.view'
 FROM "role_permissions"
 WHERE "permission_code" = 'premium_content.view'
@@ -49,7 +45,7 @@ CROSS JOIN (
     ('nmd_dashboard.view'),
     ('nmd_premium_content.view'),
     ('nmd_profile.view'),
-    ('nmd_profile.update'),
+    ('nmd_profile.update')
 ) AS "nmd_permissions" ("permission_code")
 WHERE "roles"."name" = 'user'
 ON CONFLICT ("role_id", "permission_code") DO NOTHING;
