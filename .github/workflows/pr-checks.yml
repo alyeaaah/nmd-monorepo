@@ -72,8 +72,6 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-    env:
-      DIRECT_URL: postgresql://test:test@127.0.0.1:${{ job.services.postgres.ports[5432] }}/preflight
     steps:
       - uses: actions/checkout@v4
         with:
@@ -86,11 +84,14 @@ jobs:
           node-version: '24.24.0'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter backend-api prisma:preflight
       - name: Verify the first migration prefix
         working-directory: apps/backend-api
         shell: bash
+        env:
+          DIRECT_URL: postgresql://test:test@127.0.0.1:${{ job.services.postgres.ports[5432] }}/preflight
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: |
+          pnpm prisma:preflight
           migrations=prisma/migrations
           staged=$(mktemp -d)
           restore() {
@@ -106,6 +107,16 @@ jobs:
           pnpm prisma:migrate:deploy
           restore
           trap - EXIT
+          pnpm prisma:preflight
+          sql() {
+            docker exec "$POSTGRES_CONTAINER" psql -v ON_ERROR_STOP=1 -U test -d preflight -c "$1"
+          }
+          sql 'CREATE VIEW unexpected_preflight_view AS SELECT 1'
+          if pnpm prisma:preflight; then
+            echo 'Preflight accepted an unexpected relation'
+            exit 1
+          fi
+          sql 'DROP VIEW unexpected_preflight_view'
           pnpm prisma:preflight
           pnpm prisma:migrate:deploy
           pnpm prisma:preflight --require-migrated
