@@ -109,6 +109,75 @@ test(
       );
       const { token: noGrantToken } = await fixtureUser([defaultRole]);
 
+      await t.test("news publication gates protect public rows and allow draft work", async () => {
+        const path = "/api/v1/admin/news";
+        const reporter = await fixtureRole(`reporter_${suffix}`, [
+          "news.view", "news.create", "news.update",
+        ]);
+        const publisher = await loadRoleWithPermissions("publishing_editor");
+        assert.deepEqual(publisher.rolePermissions.map(g => g.permissionCode).sort(),
+          ["news.publish", "news.update", "news.view"]);
+        const { token: reporterToken } = await fixtureUser([reporter]);
+        const { token: editor } = await fixtureUser([reporter, publisher]);
+        const { token: disabled } = await fixtureUser([reporter, publisher], "inactive");
+        const { token: publisherOnly } = await fixtureUser([publisher]);
+        const { token: editorWithDelete } = await fixtureUser([publisher, adminRole]);
+        const category = await prisma.newsCategory.create({ data: { name: `News ${suffix}`, status: true } });
+        const title = `Synthetic publication ${suffix}`;
+        const payload = { title, categoryId: String(category.id), content: "<p>Fixture text</p>",
+          author: "Synthetic writer", thumbnailUrl: "https://example.test/cover.png" };
+        const live = await prisma.news.create({ data: {
+          ...payload, categoryId: category.id, publicationStatus: "PUBLISHED", publishedAt: new Date(),
+        } });
+        const livePath = `${path}/${live.id}`;
+        const created = await request(path, reporterToken, "POST", { ...payload, title: `${title} draft` });
+        assert.equal(created.status, 201, JSON.stringify(created.body));
+        const draftPath = `${path}/${created.body.data.id}`;
+        const updated = await request(draftPath, reporterToken, "PATCH", { content: "<p>Draft edit</p>" });
+        assert.equal(updated.status, 200);
+        assert.equal(updated.body.data.publicationStatus, "DRAFT");
+
+        for (const [actor, token, denied] of [
+          ["reporter", reporterToken, 403], ["editor", editor, 403],
+          ["admin without publish", adminTokenA, 403], ["disabled", disabled, 403],
+          ["unauthenticated", undefined, 401],
+        ] as const) {
+          const cases = [
+            ["POST", path, { ...payload, publicationStatus: "PUBLISHED" }],
+            ["PUT", draftPath, { publicationStatus: "PUBLISHED" }],
+            ["PATCH", draftPath, { publicationStatus: "PUBLISHED" }],
+            ["PUT", livePath, { title: "Forbidden replacement" }],
+            ["PATCH", livePath, { content: "<p>&nbsp;</p>" }],
+            ["POST", `${draftPath}/publish`, payload],
+          ] as const;
+          for (const [method, url, body] of cases) {
+            const response = await request(url, token, method, body);
+            assert.equal(response.status, denied, `${actor}: ${method} ${url} ${JSON.stringify(response.body)}`);
+          }
+        }
+        for (const token of [reporterToken, adminTokenA]) {
+          assert.equal((await request(livePath, token, "PATCH", { publicationStatus: "DRAFT" })).status, 403);
+        }
+        for (const token of [adminTokenA, publisherOnly]) {
+          assert.equal((await request(livePath, token, "DELETE")).status, 403);
+        }
+        assert.deepEqual(await prisma.news.findUnique({ where: { id: live.id } }), live);
+        assert.equal(await prisma.news.count({ where: { categoryId: category.id } }), 2);
+        assert.equal((await prisma.news.findUniqueOrThrow({
+          where: { id: BigInt(created.body.data.id) },
+        })).publicationStatus, "DRAFT");
+
+        const withdrawn = await request(livePath, editor, "PATCH", { publicationStatus: "DRAFT" });
+        assert.equal(withdrawn.status, 200);
+        assert.equal(withdrawn.body.data.publicationStatus, "DRAFT");
+        assert.equal(withdrawn.body.data.content, live.content);
+        const deletable = await prisma.news.create({ data: {
+          ...payload, categoryId: category.id, publicationStatus: "PUBLISHED", publishedAt: new Date(),
+        } });
+        assert.equal((await request(`${path}/${deletable.id}`, editorWithDelete, "DELETE")).status, 200);
+        assert.ok((await prisma.news.findUniqueOrThrow({ where: { id: deletable.id } })).deletedAt);
+      });
+
       await t.test(
         "only superadmin can hard delete a user and all account profiles",
         async () => {
