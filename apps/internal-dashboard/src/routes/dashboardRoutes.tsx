@@ -260,6 +260,13 @@ export const dashboardSidebarSections: SidebarSection[] = [
       },
     ],
   },
+  {
+    title: "NMD Access",
+    nodes: [
+      { type: "leaf", path: "/nmd/overview" },
+      { type: "leaf", path: "/nmd/profile" },
+    ],
+  },
 ];
 
 function resourceForPermission(permission: PermissionCode) {
