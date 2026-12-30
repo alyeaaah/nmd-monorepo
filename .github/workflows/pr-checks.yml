@@ -1,0 +1,56 @@
+name: Pull request checks
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  workspace:
+    name: Workspace type checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.9.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @repo/shared-schema build
+      - run: pnpm --filter backend-api prisma:validate
+      - run: pnpm --filter backend-api prisma:generate
+      - run: pnpm type-check
+
+  unit:
+    name: ${{ matrix.package }} unit tests
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [backend-api, internal-dashboard]
+    env:
+      DATABASE_URL: postgresql://test:test@127.0.0.1:1/test
+      JWT_SECRET: pr-checks-test-only-secret
+      CLOUDINARY_URL: cloudinary://test:test@test
+      RBAC_TEST_DATABASE: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.9.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @repo/shared-schema build
+      - run: pnpm --filter backend-api prisma:generate
+      - run: pnpm --filter ${{ matrix.package }} test
