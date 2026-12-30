@@ -221,6 +221,59 @@ export function toNewsListItemDto(news: NewsListRow): NewsListItemDto {
 }
 
 export const newsService = {
+  async getHomepageLead(): Promise<NewsModel | null> {
+    const lead = await prisma.homepageLead.findUnique({
+      where: { id: 1 },
+      include: { news: { include: publicInclude } },
+    });
+    const story = lead?.news;
+    if (!story || story.deletedAt !== null || story.publicationStatus !== "PUBLISHED") return null;
+    return publicStory(story);
+  },
+
+  async setHomepageLead(id: string | null, session: SessionClaims): Promise<NewsModel | null> {
+    return runInTransaction(async (tx) => {
+      let targetId: bigint | null = null;
+      if (id !== null) {
+        targetId = BigInt(id);
+        await tx.$queryRaw`SELECT id FROM public.news WHERE id = ${targetId} FOR UPDATE`;
+        const eligible = await tx.news.findFirst({
+          where: {
+            id: targetId,
+            deletedAt: null,
+            publicationStatus: "PUBLISHED",
+            liveRevision: { is: { status: "APPROVED" } },
+          },
+          select: { id: true },
+        });
+        if (!eligible) throw new NewsServiceError(409, "Homepage lead must be a live, approved news story");
+      }
+
+      await tx.$queryRaw`SELECT epoch FROM public.authz_state WHERE id = 1 FOR SHARE`;
+      const auth = await resolveAuthContextForUserId(session.userId, tx);
+      if (!session.interactive || !auth?.staffEligible || auth.user.tokenVersion !== session.ver ||
+          !["credentials", "google"].includes(auth.user.authProvider) ||
+          !auth.permissions.includes("news.publish")) {
+        throw new NewsServiceError(403, "An eligible human publishing editor is required");
+      }
+
+      if (targetId === null) {
+        await tx.homepageLead.deleteMany({ where: { id: 1 } });
+        return null;
+      }
+      await tx.homepageLead.upsert({
+        where: { id: 1 },
+        create: { id: 1, newsId: targetId },
+        update: { newsId: targetId },
+      });
+      const selected = await tx.news.findUnique({
+        where: { id: targetId },
+        include: publicInclude,
+      });
+      return selected ? publicStory(selected) : null;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  },
+
   async findPage(query: NewsListQuery = DEFAULT_NEWS_LIST_QUERY) {
     const normalizedQuery = { ...DEFAULT_NEWS_LIST_QUERY, ...query };
     const { q, categoryId: category, publicationStatus, createdFrom, sortBy } = normalizedQuery;

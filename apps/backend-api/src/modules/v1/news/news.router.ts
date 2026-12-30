@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
-import { newsRevisionTargetSchema, returnNewsRevisionSchema } from "@repo/shared-schema";
+import { newsRevisionTargetSchema, returnNewsRevisionSchema, setHomepageLeadRequestSchema } from "@repo/shared-schema";
 import { readCookie, SESSION_COOKIE, verifySession } from "../auth/session";
 import { requirePermissions } from "../../../middlewares/require-auth";
 import {
@@ -24,6 +24,12 @@ const refreshNews = revalidatePublicOnWrite(PUBLIC_CACHE_TAGS.news);
 function canPublish(req: Request): boolean {
   return req.authContext?.staffEligible === true &&
     req.authContext.permissions.includes("news.publish");
+}
+
+function interactiveSession(req: Request) {
+  const token = readCookie(req, SESSION_COOKIE);
+  const session = token ? verifySession(token) : null;
+  return session?.interactive && session.userId === req.authContext?.user.id ? session : null;
 }
 
 function validationError(res: Response, issues: unknown) {
@@ -53,6 +59,53 @@ function handleNewsError(err: unknown, res: Response, next: NextFunction) {
 
   return next(err);
 }
+
+newsRouter.get(
+  "/lead",
+  requirePermissions("news.view"),
+  async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const news = await newsService.getHomepageLead();
+      return res.json({ data: news ? toNewsDto(news) : null });
+    } catch (err) {
+      return handleNewsError(err, res, next);
+    }
+  },
+);
+
+newsRouter.post(
+  "/lead",
+  requirePermissions("news.publish"),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const session = interactiveSession(req);
+      if (!session) return res.status(403).json({ error: "An interactive staff session is required" });
+      const body = setHomepageLeadRequestSchema.safeParse(req.body);
+      if (!body.success) return validationError(res, body.error.issues);
+      const news = await newsService.setHomepageLead(body.data.newsId, session);
+      refreshNews(req, res, () => {});
+      return res.json({ data: news ? toNewsDto(news) : null });
+    } catch (err) {
+      return handleNewsError(err, res, next);
+    }
+  },
+);
+
+newsRouter.delete(
+  "/lead",
+  requirePermissions("news.publish"),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const session = interactiveSession(req);
+      if (!session) return res.status(403).json({ error: "An interactive staff session is required" });
+      const news = await newsService.setHomepageLead(null, session);
+      refreshNews(req, res, () => {});
+      return res.json({ data: news ? toNewsDto(news) : null });
+    } catch (err) {
+      return handleNewsError(err, res, next);
+    }
+  },
+);
 
 newsRouter.get(
   "/",

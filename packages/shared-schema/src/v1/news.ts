@@ -147,6 +147,12 @@ export const newsDtoSchema = z.object({
   deletedAt: isoDateStringSchema.nullable(),
 });
 
+export const setHomepageLeadRequestSchema = z.object({ newsId: newsIdParamSchema }).strict().refine(
+  ({ newsId }) => BigInt(newsId) > 0n && BigInt(newsId) <= 9223372036854775807n,
+  { path: ["newsId"], message: "Expected a positive PostgreSQL bigint id" },
+);
+export const homepageLeadResponseSchema = dataResponseSchema(newsDtoSchema.nullable());
+
 export const newsListItemDtoSchema = z.object({
   id: z.string(),
   revisionVersion: z.number().int().positive().optional(),
@@ -197,6 +203,19 @@ export const newsApi = makeApi([
     alias: "approveNewsRevision",
     parameters: [{ name: "body", type: "Body", schema: newsRevisionTargetSchema }],
     response: dataResponseSchema(newsDtoSchema),
+  },
+  {
+    method: "post",
+    path: "/api/v1/admin/news/lead",
+    alias: "setHomepageLead",
+    parameters: [{ name: "body", type: "Body", schema: setHomepageLeadRequestSchema }],
+    response: homepageLeadResponseSchema,
+  },
+  {
+    method: "delete",
+    path: "/api/v1/admin/news/lead",
+    alias: "clearHomepageLead",
+    response: homepageLeadResponseSchema,
   },
   {
     method: "get",
@@ -263,6 +282,12 @@ export const newsApi = makeApi([
 export const publicNewsApi = makeApi([
   {
     method: "get",
+    path: "/api/v1/public/news/lead",
+    alias: "getPublicHomepageLead",
+    response: homepageLeadResponseSchema,
+  },
+  {
+    method: "get",
     path: "/api/v1/public/news",
     alias: "listPublicNews",
     parameters: [{ name: "query", type: "Query", schema: newsListQuerySchema }],
@@ -283,3 +308,4 @@ export type NewsListQuery = z.infer<typeof newsListQuerySchema>;
 export type NewsDto = z.infer<typeof newsDtoSchema>;
 export type NewsListItemDto = z.infer<typeof newsListItemDtoSchema>;
 export type NewsListResponse = z.infer<typeof newsListResponseSchema>;
+export type SetHomepageLeadRequest = z.infer<typeof setHomepageLeadRequestSchema>;

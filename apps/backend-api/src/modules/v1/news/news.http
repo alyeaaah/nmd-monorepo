@@ -124,3 +124,19 @@ Content-Type: application/json
 ### List submitted revisions and review counts
 GET {{baseUrl}}/api/v1/admin/news?reviewState=SUBMITTED
 Authorization: Bearer {{authToken}}
+
+### Read the public homepage lead (approved live content only)
+GET {{baseUrl}}/api/v1/public/news/lead
+
+### Set or replace the homepage lead (interactive publishing editor session)
+POST {{baseUrl}}/api/v1/admin/news/lead
+Cookie: dx_session={{sessionCookie}}
+Origin: http://localhost:5173
+Content-Type: application/json
+
+{ "newsId": "{{newsId}}" }
+
+### Clear the homepage lead (interactive publishing editor session)
+DELETE {{baseUrl}}/api/v1/admin/news/lead
+Cookie: dx_session={{sessionCookie}}
+Origin: http://localhost:5173

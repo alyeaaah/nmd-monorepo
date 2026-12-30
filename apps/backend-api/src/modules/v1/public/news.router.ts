@@ -14,6 +14,18 @@ function validationError(res: Response, issues: unknown) {
 }
 
 publicNewsRouter.get(
+  "/lead",
+  async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const news = await newsService.getHomepageLead();
+      return res.json({ data: news ? toNewsDto(news) : null });
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+publicNewsRouter.get(
   "/",
   async (req: Request, res: Response, next: NextFunction) => {
     try {
