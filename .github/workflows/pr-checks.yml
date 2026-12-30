@@ -2,6 +2,13 @@ name: Pull request checks
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+  workflow_dispatch:
+
+# PR updates run only the quick jobs; the manual workflow runs the isolated DB rehearsal.
+concurrency:
+  group: pr-checks-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -9,6 +16,7 @@ permissions:
 jobs:
   workspace:
     name: Workspace type checks
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -29,6 +37,7 @@ jobs:
 
   unit:
     name: ${{ matrix.package }} unit tests
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -57,6 +66,7 @@ jobs:
 
   database:
     name: Disposable PostgreSQL preflight
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     services:
       postgres:
