@@ -101,6 +101,16 @@ export function getPublicNewsPage(
   );
 }
 
+/** Curated homepage item. The API resolves the approved live revision or null. */
+export async function getPublicHomepageLead() {
+  const body = await publicGet(
+    "/api/v1/public/news/lead",
+    dataResponseSchema(newsDtoSchema.nullable()),
+    { tags: [PUBLIC_CACHE_TAGS.news] },
+  );
+  return body?.data ?? null;
+}
+
 export function getPublicNewsCategories() {
   return required(
     publicGet(
