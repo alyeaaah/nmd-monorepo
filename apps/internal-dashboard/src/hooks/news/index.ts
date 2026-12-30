@@ -27,6 +27,7 @@ export function normalizeNewsListQuery(
     sortOrder: query.sortOrder ?? "desc",
     ...(query.q ? { q: query.q } : {}),
     ...(query.categoryId ? { categoryId: query.categoryId } : {}),
+    ...(query.reviewState ? { reviewState: query.reviewState } : {}),
     ...(query.publicationStatus
       ? { publicationStatus: query.publicationStatus }
       : {}),
@@ -41,6 +42,7 @@ export function useNewsList(query: Partial<NewsListQuery> = {}) {
       query.page,
       query.pageSize,
       query.q,
+      query.reviewState,
       query.categoryId,
       query.publicationStatus,
       query.createdFrom,
@@ -74,8 +76,8 @@ export function usePublishNews(id: string) {
   return NewsApiHooks.usePublishNews({ params: { id } });
 }
 
-export function useDeleteNews(id: string) {
-  return NewsApiHooks.useDeleteNews({ params: { id } });
+export function useDeleteNews(id: string, expectedRevisionVersion?: number) {
+  return NewsApiHooks.useDeleteNews({ params: { id }, queries: { expectedRevisionVersion } });
 }
 
 function isNewsQueryPath(queryKey: QueryKey, path: string) {
