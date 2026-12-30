@@ -55,10 +55,12 @@ test("many stories use publication date then numeric ID and remove lead duplicat
     story("7", "2026-01-03T00:00:00.000Z"),
     story("8", "2026-01-03T00:00:00.000Z"),
     story("3", "2026-01-01T00:00:00.000Z"),
+    story("8", "2026-01-01T00:00:00.000Z", { title: "Older duplicate ID" }),
   ];
   const fallback = resolveHomepageStories(null, feed);
   assert.equal(fallback.lead?.title, "Story 8");
   assert.deepEqual(fallback.latest.map((item) => item.title), ["Story 7", "Story 2", "Story 3"]);
+  assert.equal(new Set([fallback.lead?.href, ...fallback.latest.map((item) => item.href)]).size, 4);
 
   const explicit = resolveHomepageStories(lead(feed[0]), feed);
   assert.equal(explicit.lead?.title, "Story 2");

@@ -89,7 +89,7 @@ async function navigate(path) {
 async function screenshot(name) {
   const result = await cdp("Page.captureScreenshot", { format: "png", fromSurface: true });
   const fs = await import("node:fs/promises");
-  await fs.writeFile(`${outputDir}/issue-5-${name}.png`, Buffer.from(result.data, "base64"));
+  await fs.writeFile(`${outputDir}/${name}.png`, Buffer.from(result.data, "base64"));
 }
 
 async function stop(child) {
@@ -177,7 +177,7 @@ async function main() {
       check(desktop.anchors.some((link) => link.path === path && link.label === label), `desktop link ${label} points to ${path}`);
     }
     check(!desktop.anchors.some((link) => link.label === "Products") && !desktop.productsInFooter, "Products is absent when the catalog setting is off");
-    await screenshot("desktop");
+    await screenshot("issue-5-desktop");
 
     await setViewport(390, 844);
     await delay(300);
@@ -190,7 +190,7 @@ async function main() {
     await evaluate('document.querySelector(\'button[aria-controls="mobile-primary-navigation"]\').click()');
     check(await evaluate('document.querySelector(\'button[aria-controls="mobile-primary-navigation"]\').getAttribute("aria-expanded")') === "true", "menu opens on click");
     check(await evaluate('getComputedStyle(document.querySelector("#mobile-primary-navigation")).display !== "none"'), "mobile navigation is visible when open");
-    await screenshot("mobile-open");
+    await screenshot("issue-5-mobile-open");
 
     await evaluate('document.querySelector(\'button[aria-controls="mobile-primary-navigation"]\').focus()');
     let focusedInsideMenu = false;
@@ -209,6 +209,50 @@ async function main() {
     await waitFor(async () => (await evaluate("location.pathname")) === "/news", "navigation to synthetic news page");
     await waitFor(async () => (await evaluate('document.querySelector(\'button[aria-controls="mobile-primary-navigation"]\').getAttribute("aria-expanded")')) === "false", "menu to close after navigation");
     check(true, "mobile menu closes after client navigation to /news");
+
+    await setViewport(1440, 900);
+    await navigate("/");
+    const homepage = await evaluate(`(() => ({
+      lead: document.querySelector('#lead-story-title a')?.innerText.trim(),
+      leadHref: document.querySelector('#lead-story-title a')?.getAttribute('href'),
+      latest: [...document.querySelectorAll('#news article a[href^="/news/"]')]
+        .map((anchor) => ({ title: anchor.innerText.trim(), href: anchor.getAttribute('href') })),
+      productSection: Boolean(document.querySelector('#products')),
+      horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    }))()`);
+    check(homepage.lead === "Synthetic homepage lead" && homepage.leadHref === "/news/synthetic-homepage-lead", "homepage lead uses the existing slug article route");
+    check(homepage.latest.length === 3 && homepage.latest.every((story) => story.href.startsWith("/news/")), "homepage renders three unique latest stories with existing article routes");
+    check(new Set([homepage.leadHref, ...homepage.latest.map((story) => story.href)]).size === 4, "lead and latest stories contain no duplicate destination");
+    check(!homepage.productSection, "homepage catalog section is hidden when the catalog setting is off");
+    check(!homepage.horizontalOverflow, "desktop homepage has no horizontal overflow");
+    await screenshot("issue-6-home-desktop");
+
+    await evaluate('document.querySelector(\'#lead-story-title a\').click()');
+    await waitFor(async () => (await evaluate("location.pathname")) === "/news/synthetic-homepage-lead", "lead link to open an existing article route");
+    check(await evaluate('document.querySelector("main h1")?.innerText.trim()') === "Synthetic homepage lead", "lead destination renders the expected article");
+
+    await navigate("/");
+    await evaluate('document.querySelectorAll(\'#news article a[href^="/news/"]\')[1].click()');
+    await waitFor(async () => (await evaluate("location.pathname")) === "/news/synthetic-latest-three", "latest link to open an existing article route");
+    check(await evaluate('document.querySelector("main h1")?.innerText.trim()') === "Synthetic latest story three", "latest destination renders the expected article");
+
+    await navigate("/");
+    await setViewport(390, 844);
+    await delay(300);
+    check(await evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'), "mobile homepage has no horizontal overflow at 390px");
+    check(await evaluate('Boolean(document.querySelector("#lead-story-title a")?.getAttribute("href"))'), "mobile lead remains a link");
+    await evaluate("document.activeElement?.blur()");
+    let mobileLeadFocused = false;
+    for (let i = 0; i < 16 && !mobileLeadFocused; i += 1) {
+      await key("Tab", 9);
+      mobileLeadFocused = await evaluate("document.activeElement === document.querySelector('#lead-story-title a')");
+    }
+    check(mobileLeadFocused, "Tab reaches the mobile homepage lead link");
+    await screenshot("issue-6-home-mobile");
+
+    const stats = await (await fetch("http://127.0.0.1:8081/__smoke-stats")).json();
+    check(stats.feedRequests > 0 && stats.leadRequests > 0, "homepage queried the synthetic lead and feed endpoints");
+    check(stats.homepageProductRequests === 0, "hidden homepage catalog made no homepage product request");
     console.log("Browser smoke completed using preinstalled Chrome and synthetic local API responses.");
   } finally {
     if (socket?.readyState === WebSocket.OPEN) socket.close();

@@ -46,7 +46,15 @@ export function resolveHomepageStories(
   requestedLead: HomepageStory | null,
   feed: readonly HomepageStory[],
 ): { lead: NewsCardProps | null; latest: NewsCardProps[] } {
-  const stories = [...feed].filter(isLive).sort(compareStories);
+  const seen = new Set<string>();
+  const stories = [...feed]
+    .filter(isLive)
+    .sort(compareStories)
+    .filter((story) => {
+      if (seen.has(story.id)) return false;
+      seen.add(story.id);
+      return true;
+    });
   const leadStory = requestedLead && isLive(requestedLead)
     ? requestedLead
     : stories[0] ?? null;
