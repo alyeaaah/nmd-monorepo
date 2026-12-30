@@ -186,6 +186,7 @@ async function atomicNewsUpdate(
     : null;
   const where = {
     id: news.id,
+    publicationStatus: news.publicationStatus,
     deletedAt: null,
     ...(expected && nextExpectedMillisecond
       ? { updatedAt: { gte: expected, lt: nextExpectedMillisecond } }
@@ -321,13 +322,13 @@ export const newsService = {
   },
 
   async create(input: CreateNewsRequest): Promise<NewsModel> {
+    if (input.publicationStatus === "PUBLISHED") {
+      throw new NewsServiceError(403, "Publication requires human review");
+    }
     return runInTransaction(
       async (tx) => {
         await assertCategoryAssignable(tx, input.categoryId);
-        if (input.publicationStatus === "PUBLISHED") {
-          requirePublishReady(input);
-        }
-        const publicationStatus = input.publicationStatus ?? "DRAFT";
+        const publicationStatus = "DRAFT";
         const slug = await uniqueNewsSlug(tx, input.slug ?? input.title);
         const savedNews = await tx.news.create({
           data: {
@@ -340,7 +341,7 @@ export const newsService = {
             metaDescription: input.metaDescription ?? null,
             slug,
             publicationStatus,
-            publishedAt: publicationStatus === "PUBLISHED" ? new Date() : null,
+            publishedAt: null,
           },
         });
 
@@ -350,7 +351,18 @@ export const newsService = {
     );
   },
 
-  async update(news: NewsModel, input: UpdateNewsRequest): Promise<NewsModel> {
+  async update(news: NewsModel, input: UpdateNewsRequest, canPublish = false): Promise<NewsModel> {
+    if (input.publicationStatus === "PUBLISHED") {
+      throw new NewsServiceError(403, "Publication requires human review");
+    }
+    if (news.publicationStatus === "PUBLISHED") {
+      if (!canPublish) throw new NewsServiceError(403, "Publication permission required");
+      const withdrawalOnly = input.publicationStatus === "DRAFT" &&
+        Object.keys(input).every((key) => key === "publicationStatus" || key === "expectedUpdatedAt");
+      if (!withdrawalOnly) {
+        throw new NewsServiceError(403, "Live edits require a reviewed revision");
+      }
+    }
     return runInTransaction(
       async (tx) => {
         await assertCategoryAssignable(tx, input.categoryId);
@@ -361,46 +373,16 @@ export const newsService = {
     );
   },
 
-  async publish(
-    news: NewsModel,
-    input: PublishNewsRequest,
-  ): Promise<NewsModel> {
-    return runInTransaction(
-      async (tx) => {
-        await assertCategoryAssignable(tx, input.categoryId);
-        await atomicNewsUpdate(tx, news, input, {
-          ...newsData(input),
-          publicationStatus: "PUBLISHED",
-          publishedAt: new Date(),
-        });
-        return reloadNews(news.id, tx);
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-    );
-  },
-
-  softDelete(news: NewsModel): Promise<NewsModel> {
-    return prisma.news.update({
-      where: { id: news.id },
-      data: { deletedAt: new Date() },
-      include: newsInclude,
+  async softDelete(news: NewsModel, canPublish = false): Promise<NewsModel> {
+    if (news.publicationStatus === "PUBLISHED" && !canPublish) {
+      throw new NewsServiceError(403, "Publication permission required");
+    }
+    return runInTransaction(async (tx) => {
+      await atomicNewsUpdate(tx, news, {}, { deletedAt: new Date() });
+      return reloadNews(news.id, tx);
     });
   },
 };
-
-function requirePublishReady(input: CreateNewsRequest | PublishNewsRequest) {
-  if (
-    !input.categoryId ||
-    !input.author ||
-    !input.thumbnailUrl ||
-    !input.content
-  ) {
-    throw new NewsServiceError(
-      400,
-      "Published news requires category, author, thumbnail, and content",
-    );
-  }
-}
 
 const MAX_SLUG_LENGTH = 180;
 

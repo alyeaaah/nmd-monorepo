@@ -29,7 +29,6 @@ import {
 } from "../../hooks/media";
 import { useNewsCategoryOptions } from "../../hooks/news-categories";
 import {
-  assessPublishReadiness,
   createSlug,
   newsFormSchema,
   valuesFromNews,
@@ -44,6 +43,7 @@ type NewsFormProps = {
   initialNews?: NewsDto;
   isSubmitting: boolean;
   isPublishing?: boolean;
+  canWithdraw?: boolean;
   submitError?: unknown;
   onBack: () => void;
   onCancel: () => void;
@@ -77,7 +77,7 @@ export function NewsForm({
   title,
   initialNews,
   isSubmitting,
-  isPublishing = false,
+  canWithdraw = false,
   submitError,
   onBack,
   onCancel,
@@ -91,7 +91,6 @@ export function NewsForm({
     shouldFocusError: true,
   });
   const { control, formState, handleSubmit, reset, setValue, watch } = form;
-  const watchedValues = watch();
   const hydratedNewsId = useRef<string | null>(null);
   const hydratedNewsVersion = useRef<string | null>(null);
   const [newerDataAvailable, setNewerDataAvailable] = useState(false);
@@ -127,9 +126,6 @@ export function NewsForm({
     categoryOptions.isLoading ||
     categoryOptions.isError ||
     hasUnsafeCategoryState;
-  const publishReadiness = assessPublishReadiness(watchedValues);
-  const publishDisabled =
-    saveDisabled || isPublishing || !publishReadiness.ready;
 
   useEffect(() => {
     pendingUploadRef.current = pendingUpload;
@@ -199,7 +195,7 @@ export function NewsForm({
       mode === "edit" &&
       initialNews?.publicationStatus === "PUBLISHED" &&
       !window.confirm(
-        "This news item is currently published. Saving as a draft will unpublish it. Continue?",
+        "This news item is currently published. Withdraw the public copy? Your unsaved edits will not be applied.",
       )
     ) {
       return false;
@@ -335,21 +331,10 @@ export function NewsForm({
             shape="round"
             className="font-sans text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-9 !min-w-[120px] !rounded-full !border-[#06396b] !bg-[#06396b] !font-semibold !text-white disabled:!border-[#d7dde5] disabled:!bg-[#d7dde5] disabled:!text-white"
             loading={isSubmitting}
-            disabled={saveDisabled}
+            disabled={saveDisabled || (initialNews?.publicationStatus === "PUBLISHED" && !canWithdraw)}
             onClick={() => void submit("draft")}
           >
-            Save As Draft
-          </Button>
-          <Button
-            variant="outline"
-            size="lg"
-            shape="round"
-            className="font-sans text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-9 !min-w-[124px] !rounded-full !border-[#b82a24] !bg-[#b82a24] !font-semibold !text-white disabled:!border-[#d7dde5] disabled:!bg-[#d7dde5] disabled:!text-white"
-            loading={isPublishing}
-            disabled={publishDisabled}
-            onClick={() => void submit("publish")}
-          >
-            Save &amp; Publish
+            {initialNews?.publicationStatus === "PUBLISHED" ? "Withdraw" : "Save As Draft"}
           </Button>
         </div>
       </div>

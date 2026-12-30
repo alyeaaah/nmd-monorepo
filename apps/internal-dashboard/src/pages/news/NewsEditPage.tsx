@@ -8,6 +8,7 @@ import {
   useParams,
   useSearchParams,
 } from "react-router-dom";
+import { useAuthSession } from "../../hooks/useAuth";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
 import {
   newsKeys,
@@ -28,6 +29,7 @@ const { Paragraph, Title } = Typography;
 
 export function NewsEditPage() {
   const { id } = useParams();
+  const { can } = useAuthSession();
   const [searchParams] = useSearchParams();
   const returnPath = newsListReturnPath(searchParams);
   const navigate = useNavigate();
@@ -102,7 +104,9 @@ export function NewsEditPage() {
               }),
             )
           : await updateNews.mutateAsync(
-              toUpdateNewsRequest(values, {
+              newsData.publicationStatus === "PUBLISHED"
+                ? { publicationStatus: "DRAFT", expectedUpdatedAt: newsData.updatedAt }
+                : toUpdateNewsRequest(values, {
                 expectedUpdatedAt: newsData.updatedAt ?? undefined,
               }),
             );
@@ -141,7 +145,7 @@ export function NewsEditPage() {
         title="Edit News & Insight"
         initialNews={newsData}
         isSubmitting={updateNews.isLoading}
-        isPublishing={publishNews.isLoading}
+        canWithdraw={can("news.publish")}
         submitError={updateNews.error ?? publishNews.error}
         onBack={goBack}
         onCancel={goBack}

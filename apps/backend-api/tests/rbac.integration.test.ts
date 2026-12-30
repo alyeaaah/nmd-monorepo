@@ -183,7 +183,7 @@ test(
             superAdminRole.rolePermissions
               .map((grant) => grant.permissionCode)
               .sort(),
-            [...permissionCodes].sort(),
+            permissionCodes.filter((code) => code !== "news.publish").sort(),
           );
           assert.equal(
             permissionAssignmentSchema.safeParse(["products.update"]).success,
@@ -625,7 +625,7 @@ test(
           assert.equal(listed.body.data[0].name, "superadmin");
           assert.equal(
             listed.body.data[0].permissions.length,
-            permissionCodes.length,
+            permissionCodes.filter((code) => code !== "news.publish").length,
           );
           assert.equal(
             (

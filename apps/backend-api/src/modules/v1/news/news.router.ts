@@ -5,7 +5,6 @@ import {
   createNewsSchema,
   newsIdParamSchema,
   newsListQuerySchema,
-  publishNewsSchema,
   updateNewsSchema,
 } from "./news.schema";
 import {
@@ -16,6 +15,11 @@ import {
 } from "./news.service";
 
 export const newsRouter = Router();
+
+function canPublish(req: Request): boolean {
+  return req.authContext?.staffEligible === true &&
+    req.authContext.permissions.includes("news.publish");
+}
 
 function validationError(res: Response, issues: unknown) {
   return res.status(400).json({ error: "Validation failed", issues });
@@ -107,7 +111,7 @@ async function updateNews(req: Request, res: Response, next: NextFunction) {
     const parsed = updateNewsSchema.safeParse(req.body);
     if (!parsed.success) return validationError(res, parsed.error.issues);
 
-    const updatedNews = await newsService.update(news, parsed.data);
+    const updatedNews = await newsService.update(news, parsed.data, canPublish(req));
     return res.json({ data: toNewsDto(updatedNews) });
   } catch (err) {
     return handleNewsError(err, res, next);
@@ -119,21 +123,8 @@ newsRouter.patch("/:id", requirePermissions("news.update"), updateNews);
 
 newsRouter.post(
   "/:id/publish",
-  requirePermissions("news.update"),
-  async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const news = await findNewsOr404(req.params.id, res);
-      if (!news) return;
-
-      const parsed = publishNewsSchema.safeParse(req.body);
-      if (!parsed.success) return validationError(res, parsed.error.issues);
-
-      const publishedNews = await newsService.publish(news, parsed.data);
-      return res.json({ data: toNewsDto(publishedNews) });
-    } catch (err) {
-      return handleNewsError(err, res, next);
-    }
-  },
+  requirePermissions("news.update", "news.publish"),
+  (_req, res) => res.status(403).json({ error: "Publication requires human review" }),
 );
 
 newsRouter.delete(
@@ -144,7 +135,7 @@ newsRouter.delete(
       const news = await findNewsOr404(req.params.id, res);
       if (!news) return;
 
-      const deletedNews = await newsService.softDelete(news);
+      const deletedNews = await newsService.softDelete(news, canPublish(req));
       return res.json({ data: toNewsDto(deletedNews) });
     } catch (err) {
       return handleNewsError(err, res, next);

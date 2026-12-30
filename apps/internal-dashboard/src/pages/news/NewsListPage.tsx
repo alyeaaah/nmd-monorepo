@@ -79,7 +79,8 @@ function NewsActions({
   const deleteNews = useDeleteNews(news.id);
   const isDeletingRef = useRef(false);
   const canEdit = can("news.update");
-  const canDelete = can("news.delete");
+  const canDelete = can("news.delete") &&
+    (news.publicationStatus !== "PUBLISHED" || can("news.publish"));
 
   const handleDelete = () => {
     if (!canDelete || isDeletingRef.current) return;
