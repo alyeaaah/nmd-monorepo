@@ -27,6 +27,7 @@ export function normalizeNewsListQuery(
     sortOrder: query.sortOrder ?? "desc",
     ...(query.q ? { q: query.q } : {}),
     ...(query.categoryId ? { categoryId: query.categoryId } : {}),
+    ...(query.reviewState ? { reviewState: query.reviewState } : {}),
     ...(query.publicationStatus
       ? { publicationStatus: query.publicationStatus }
       : {}),
@@ -41,6 +42,7 @@ export function useNewsList(query: Partial<NewsListQuery> = {}) {
       query.page,
       query.pageSize,
       query.q,
+      query.reviewState,
       query.categoryId,
       query.publicationStatus,
       query.createdFrom,

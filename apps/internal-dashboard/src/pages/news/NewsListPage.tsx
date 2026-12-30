@@ -1,3 +1,4 @@
+import { newsReviewStateSchema } from "@repo/shared-schema/v1";
 import { useConfirm } from "../../components/confirm/ConfirmProvider";
 import { Button } from "@repo/ui/button";
 import { DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
@@ -162,7 +163,7 @@ export function NewsListPage() {
   const isInitialLoading = newsList.isLoading && !newsList.data;
   const statusFilterValue: NewsStatusFilter = query.publicationStatus ?? "all";
   const hasFilters = Boolean(
-    query.q || query.categoryId || query.publicationStatus,
+    query.q || query.categoryId || query.publicationStatus || query.reviewState,
   );
 
   useEffect(() => {
@@ -377,6 +378,22 @@ export function NewsListPage() {
                 { value: "all", label: "All Status" },
                 { value: "PUBLISHED", label: "Published" },
                 { value: "DRAFT", label: "Draft" },
+              ]}
+            />
+            <Select
+              aria-label="Review state"
+              className="min-w-[160px]"
+              value={query.reviewState ?? "all"}
+              onChange={(value) => setSearchParams(updateSearchParams(searchParams, {
+                reviewState: value === "all" ? undefined : value,
+                page: "1",
+              }))}
+              options={[
+                { value: "all", label: "All review states" },
+                ...newsReviewStateSchema.options.map((state) => ({
+                  value: state,
+                  label: `${state.toLowerCase()} (${newsList.data?.meta.reviewCounts?.[state] ?? 0})`,
+                })),
               ]}
             />
           </div>

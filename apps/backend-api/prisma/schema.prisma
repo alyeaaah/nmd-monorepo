@@ -220,6 +220,7 @@ model NewsRevision {
   title              String             @db.VarChar(255)
   author             String?            @db.VarChar(120)
   thumbnailUrl       String?            @map("thumbnail_url")
+  thumbnailAltText   String?            @map("thumbnail_alt_text") @db.VarChar(300)
   thumbnailPublicId  String?            @map("thumbnail_public_id") @db.VarChar(255)
   content            String?
   metaDescription    String?            @map("meta_description") @db.VarChar(300)
@@ -231,8 +232,30 @@ model NewsRevision {
   authorUser         User?              @relation(fields: [authorUserId], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "fk_news_revision_author")
   category           NewsCategory?      @relation(fields: [categoryId], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "fk_news_revision_category")
 
+  decision           NewsReviewDecision?
+
   @@id([newsId, version], map: "pk_news_revisions")
   @@map("news_revisions")
+}
+
+enum NewsReviewOutcome {
+  RETURNED
+  APPROVED
+
+  @@map("news_review_outcome")
+}
+
+model NewsReviewDecision {
+  newsId    BigInt            @map("news_id")
+  version   Int
+  outcome   NewsReviewOutcome
+  actorId   String            @map("actor_id") @db.Uuid
+  reason    String?
+  decidedAt DateTime          @default(now()) @map("decided_at") @db.Timestamptz(6)
+  revision  NewsRevision      @relation(fields: [newsId, version], references: [newsId, version], onDelete: Restrict, onUpdate: NoAction, map: "fk_news_review_revision")
+
+  @@id([newsId, version], map: "pk_news_review_decisions")
+  @@map("news_review_decisions")
 }
 
 model Product {

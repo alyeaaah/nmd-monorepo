@@ -12,12 +12,36 @@ export const newsIdParamSchema = z
   .string()
   .regex(/^\d+$/, "Expected numeric id");
 
+export const newsReviewStateSchema = z.enum(["DRAFT", "SUBMITTED", "RETURNED", "APPROVED"]);
+export type NewsReviewState = z.infer<typeof newsReviewStateSchema>;
+const secureImageUrl = z.string().url().refine(value => value.startsWith("https://"), "Use an HTTPS image URL");
+export const newsGallerySchema = z.array(z.object({
+  url: secureImageUrl,
+  altText: z.string().trim().min(1).max(300),
+  caption: z.string().trim().min(1).max(600),
+  credit: z.string().trim().min(1).max(300),
+}).strict()).max(50);
+export const newsRevisionTargetSchema = z.object({
+  newsId: newsIdParamSchema,
+  version: z.number().int().positive().max(2147483647),
+}).strict();
+export const returnNewsRevisionSchema = newsRevisionTargetSchema.extend({
+  reason: z.string().trim().min(1).max(2000),
+});
+export const newsReviewCountsSchema = z.object({
+  DRAFT: z.number().int().nonnegative(),
+  SUBMITTED: z.number().int().nonnegative(),
+  RETURNED: z.number().int().nonnegative(),
+  APPROVED: z.number().int().nonnegative(),
+});
+
 export const newsListQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
   q: z.string().trim().min(1).max(128).optional(),
   categoryId: newsCategoryIdParamSchema.optional(),
   publicationStatus: publicationStatusSchema.optional(),
+  reviewState: newsReviewStateSchema.optional(),
   /** Only items created at or after this time (dashboard date range). */
   createdFrom: isoDateStringSchema.optional(),
   sortBy: z
@@ -32,6 +56,8 @@ const newsBasePayloadSchema = z.object({
   author: z.string().trim().min(1).max(120).nullable().optional(),
   thumbnailUrl: z.string().trim().min(1).nullable().optional(),
   thumbnailPublicId: z.string().trim().min(1).nullable().optional(),
+  thumbnailAltText: z.string().trim().min(1).max(300).nullable().optional(),
+  gallery: newsGallerySchema.optional(),
   content: z.string().trim().min(1).nullable().optional(),
   metaDescription: z.string().trim().min(1).max(300).nullable().optional(),
   slug: z.string().trim().min(1).max(512).nullable().optional(),
@@ -101,11 +127,15 @@ export const publishNewsRequestSchema = newsBasePayloadSchema
 export const newsDtoSchema = z.object({
   id: z.string(),
   revisionVersion: z.number().int().positive().optional(),
+  reviewState: newsReviewStateSchema.optional(),
+  reviewReason: z.string().nullable().optional(),
   categoryId: z.string().nullable(),
   category: newsCategoryDtoSchema.nullable(),
   title: z.string(),
   author: z.string().nullable(),
   thumbnailUrl: z.string().nullable(),
+  thumbnailAltText: z.string().nullable().optional(),
+  gallery: newsGallerySchema.optional(),
   thumbnailPublicId: z.string().nullable(),
   content: z.string().nullable(),
   metaDescription: z.string().nullable(),
@@ -120,6 +150,7 @@ export const newsDtoSchema = z.object({
 export const newsListItemDtoSchema = z.object({
   id: z.string(),
   revisionVersion: z.number().int().positive().optional(),
+  reviewState: newsReviewStateSchema.optional(),
   categoryId: z.string().nullable(),
   category: newsCategoryOptionDtoSchema.nullable(),
   title: z.string(),
@@ -141,10 +172,32 @@ export const newsListResponseSchema = z.object({
     page: z.number().int().min(1),
     pageSize: z.number().int().min(1),
     total: z.number().int().min(0),
+    reviewCounts: newsReviewCountsSchema.optional(),
   }),
 });
 
 export const newsApi = makeApi([
+  {
+    method: "post",
+    path: "/api/v1/admin/news/:id/submit",
+    alias: "submitNewsRevision",
+    parameters: [{ name: "body", type: "Body", schema: newsRevisionTargetSchema }],
+    response: dataResponseSchema(newsDtoSchema),
+  },
+  {
+    method: "post",
+    path: "/api/v1/admin/news/:id/return",
+    alias: "returnNewsRevision",
+    parameters: [{ name: "body", type: "Body", schema: returnNewsRevisionSchema }],
+    response: dataResponseSchema(newsDtoSchema),
+  },
+  {
+    method: "post",
+    path: "/api/v1/admin/news/:id/approve",
+    alias: "approveNewsRevision",
+    parameters: [{ name: "body", type: "Body", schema: newsRevisionTargetSchema }],
+    response: dataResponseSchema(newsDtoSchema),
+  },
   {
     method: "get",
     path: "/api/v1/admin/news",

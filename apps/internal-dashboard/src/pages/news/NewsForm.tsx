@@ -37,7 +37,11 @@ import {
 
 export type NewsSubmitIntent = "draft" | "withdraw" | "publish";
 
+export type NewsReviewAction = "submit" | "return" | "approve";
+
 type NewsFormProps = {
+  canReview?: boolean;
+  onReview?: (action: NewsReviewAction, version: number, reason?: string) => Promise<void>;
   mode: "create" | "edit";
   title: string;
   initialNews?: NewsDto;
@@ -79,6 +83,8 @@ export function NewsForm({
   initialNews,
   isSubmitting,
   canWithdraw = false,
+  canReview = false,
+  onReview,
   submitError,
   onBack,
   onCancel,
@@ -92,7 +98,9 @@ export function NewsForm({
     shouldFocusError: true,
   });
   const { control, formState, handleSubmit, reset, setValue, watch } = form;
+  const [returnReason, setReturnReason] = useState("");
   const workingVersion = useRef(initialNews?.revisionVersion);
+  const displayedReviewState = useRef(initialNews?.reviewState);
   const hydratedNewsId = useRef<string | null>(null);
   const [newerDataAvailable, setNewerDataAvailable] = useState(false);
   const [pendingUpload, setPendingUpload] = useState<PendingUpload | null>(
@@ -149,22 +157,27 @@ export function NewsForm({
 
     if (newsIdChanged) {
       workingVersion.current = initialNews.revisionVersion;
+      displayedReviewState.current = initialNews.reviewState;
       reset(valuesFromNews(initialNews));
       hydratedNewsId.current = initialNews.id;
       setNewerDataAvailable(false);
       return;
     }
 
-    if (!newsVersionChanged) return;
-    if (formState.isDirty) {
+    if (!newsVersionChanged) {
+      displayedReviewState.current = initialNews.reviewState;
+      return;
+    }
+    if (formState.isDirty || (canReview && displayedReviewState.current === "SUBMITTED")) {
       setNewerDataAvailable(true);
       return;
     }
 
     workingVersion.current = initialNews.revisionVersion;
+    displayedReviewState.current = initialNews.reviewState;
     reset(valuesFromNews(initialNews));
     setNewerDataAvailable(false);
-  }, [formState.isDirty, initialNews, reset]);
+  }, [canReview, formState.isDirty, initialNews, reset]);
 
   useEffect(() => {
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -186,10 +199,14 @@ export function NewsForm({
   const reloadLatestNews = () => {
     if (!initialNews) return;
     workingVersion.current = initialNews.revisionVersion;
+    displayedReviewState.current = initialNews.reviewState;
     reset(valuesFromNews(initialNews));
     hydratedNewsId.current = initialNews.id;
     setNewerDataAvailable(false);
   };
+
+  const reviewDisabled = formState.isDirty || isSubmitting || newerDataAvailable ||
+    workingVersion.current !== initialNews?.revisionVersion || !initialNews?.revisionVersion;
 
   const confirmUnpublish = () => {
     if (
@@ -354,6 +371,46 @@ export function NewsForm({
         </div>
       </div>
 
+      {initialNews?.reviewState && onReview ? (
+        <div className="grid gap-3 rounded-lg bg-white p-5">
+          <Text strong>Revision {initialNews.revisionVersion} · {initialNews.reviewState.toLowerCase()}</Text>
+          {initialNews.reviewReason ? <Text>{initialNews.reviewReason}</Text> : null}
+          {initialNews.gallery?.map((photo, index) => (
+            <a key={index} href={photo.url} target="_blank" rel="noreferrer">
+              {photo.altText} · {photo.caption} · {photo.credit}
+            </a>
+          ))}
+          {newerDataAvailable ? <Text>Reload the current revision before reviewing it.</Text> : null}
+          {formState.isDirty ? <Text>Save your edits before submitting or reviewing this revision.</Text> : null}
+          {initialNews.reviewState === "DRAFT" ? (
+            <Button disabled={reviewDisabled}
+              onClick={() => void onReview("submit", initialNews.revisionVersion!)}>
+              Submit for review
+            </Button>
+          ) : null}
+          {initialNews.reviewState === "SUBMITTED" && canReview ? (
+            <>
+              <Input.TextArea aria-label="Return explanation" maxLength={2000}
+                value={returnReason} onChange={event => setReturnReason(event.target.value)} />
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline"
+                  disabled={reviewDisabled || !returnReason.trim()}
+                  onClick={() => void onReview("return", initialNews.revisionVersion!, returnReason.trim())}>
+                  Return for changes
+                </Button>
+                <Button disabled={reviewDisabled}
+                  onClick={() => {
+                    if (window.confirm(`Approve and publish revision ${initialNews.revisionVersion}?`)) {
+                      void onReview("approve", initialNews.revisionVersion!);
+                    }
+                  }}>
+                  Approve and publish
+                </Button>
+              </div>
+            </>
+          ) : null}
+        </div>
+      ) : null}
       <div className="grid gap-4 rounded-lg bg-white px-5 py-5 md:px-6">
         {apiError ? (
           <Alert type="error" showIcon message={apiError.message} />
@@ -547,6 +604,16 @@ export function NewsForm({
                     disabled={formDisabled}
                     placeholder="Input author name"
                   />
+                </Form.Item>
+              )}
+            />
+            <Controller
+              control={control}
+              name="thumbnailAltText"
+              render={({ field, fieldState }) => (
+                <Form.Item label="Cover image alt text" help={fieldState.error?.message}
+                  validateStatus={fieldState.error ? "error" : undefined}>
+                  <Input {...field} value={field.value ?? ""} maxLength={300} disabled={formDisabled} />
                 </Form.Item>
               )}
             />
