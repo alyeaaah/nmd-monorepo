@@ -54,3 +54,58 @@ jobs:
       - run: pnpm --filter @repo/shared-schema build
       - run: pnpm --filter backend-api prisma:generate
       - run: pnpm --filter ${{ matrix.package }} test
+
+  database:
+    name: Disposable PostgreSQL preflight
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: preflight
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DIRECT_URL: postgresql://test:test@127.0.0.1:${{ job.services.postgres.ports[5432] }}/preflight
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.9.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter backend-api prisma:preflight
+      - name: Verify the first migration prefix
+        working-directory: apps/backend-api
+        shell: bash
+        run: |
+          migrations=prisma/migrations
+          staged=$(mktemp -d)
+          restore() {
+            for path in "$staged"/*; do
+              [ ! -e "$path" ] || mv "$path" "$migrations/"
+            done
+            rmdir "$staged"
+          }
+          trap restore EXIT
+          for path in "$migrations"/*/; do
+            [[ "$path" == "$migrations/20261001000000_baseline_existing_schema/" ]] || mv "$path" "$staged/"
+          done
+          pnpm prisma:migrate:deploy
+          restore
+          trap - EXIT
+          pnpm prisma:preflight
+          pnpm prisma:migrate:deploy
+          pnpm prisma:preflight --require-migrated
