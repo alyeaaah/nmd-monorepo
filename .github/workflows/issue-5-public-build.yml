@@ -1,9 +1,11 @@
 name: Issue 5 public navigation build and browser smoke
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
-# Full production build and browser smoke run on demand, not on every PR update.
+# Staging is tested by manual dispatch; main merges run the browser smoke automatically.
 concurrency:
   group: public-navigation-smoke-${{ github.ref }}
   cancel-in-progress: true
