@@ -30,7 +30,7 @@ on:
     branches:
       - develop
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
 
 permissions:
   contents: read
@@ -39,34 +39,72 @@ permissions:
 jobs:
   preflight:
     name: Preflight (validate + generate + status)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
+    concurrency:
+      group: migration-preflight-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    outputs:
+      run_preflight: ${{ steps.relevance.outputs.run_preflight }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
+      # Keep the job present for required checks, but avoid dependency install for UI/docs-only changes.
+      - name: Check migration preflight relevance
+        id: relevance
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          changed=$(mktemp)
+          trap 'rm -f "$changed"' EXIT
+          # Fail open if the base or diff cannot be verified; unknown changes require preflight.
+          if ! git diff --name-only -z "$BASE_SHA" HEAD > "$changed"; then
+            echo 'run_preflight=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          relevant=false
+          while IFS= read -r -d '' path; do
+            case "$path" in
+              apps/public-site/*|apps/internal-dashboard/*|docs/*|README.md|.github/workflows/issue-5-public-build.yml) ;;
+              *) relevant=true; break ;;
+            esac
+          done < "$changed"
+          echo "run_preflight=$relevant" >> "$GITHUB_OUTPUT"
 
       - uses: pnpm/action-setup@v4
+        if: steps.relevance.outputs.run_preflight != 'false'
         with:
           version: 9.9.0
 
       - uses: actions/setup-node@v4
+        if: steps.relevance.outputs.run_preflight != 'false'
         with:
           node-version: 20
           cache: pnpm
 
       - name: Install dependencies
+        if: steps.relevance.outputs.run_preflight != 'false'
         run: pnpm install --frozen-lockfile
 
       - name: Build shared-schema (runtime dependency)
+        if: steps.relevance.outputs.run_preflight != 'false'
         run: pnpm --filter @repo/shared-schema build
 
       - name: Prisma validate
+        if: steps.relevance.outputs.run_preflight != 'false'
         working-directory: apps/backend-api
         run: pnpm prisma:validate
 
       - name: Prisma generate
+        if: steps.relevance.outputs.run_preflight != 'false'
         working-directory: apps/backend-api
         run: pnpm prisma:generate
 
       - name: Type-check backend
+        if: steps.relevance.outputs.run_preflight != 'false'
         working-directory: apps/backend-api
         run: pnpm type-check
 
@@ -133,7 +171,7 @@ jobs:
   preview-report:
     name: Preview report
     needs: preflight
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && needs.preflight.outputs.run_preflight != 'false'
     runs-on: ubuntu-latest
     steps:
       - run: echo "Preview builds run preflight/validate only; no database migration is performed."

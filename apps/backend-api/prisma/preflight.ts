@@ -22,7 +22,16 @@ const expected = new Set([
   ...sequences.map((name) => `S:${name}`),
 ]);
 
-async function verifyHistory(client: Client) {
+const baselineMigration = "20261001000000_baseline_existing_schema";
+const baselineInventory = new Set([
+  ...["_prisma_migrations", "users", "roles", "permissions", "staff_profiles",
+    "user_roles", "role_permissions", "product_categories", "products",
+    "product_images", "product_warnings"].map((name) => `r:${name}`),
+  ...["product_categories", "products", "product_images", "product_warnings"]
+    .map((name) => `S:${name}_id_seq`),
+]);
+
+async function verifyHistory(client: Client, requireMigrated: boolean) {
   const directory = join(__dirname, "migrations");
   const folders = (await readdir(directory, { withFileTypes: true }))
     .filter((entry) => entry.isDirectory())
@@ -39,10 +48,12 @@ async function verifyHistory(client: Client) {
     FROM public._prisma_migrations
     ORDER BY migration_name
   `);
-  if (folders.length === 0 || rows.length !== folders.length) {
+  const supportedPrefix = !requireMigrated && rows.length === 1 &&
+    folders[0] === baselineMigration && folders.length > 1;
+  if (folders.length === 0 || (rows.length !== folders.length && !supportedPrefix)) {
     throw new Error("Expected the complete migration ledger for this checkout. Review partial or legacy targets separately.");
   }
-  for (const [index, folder] of folders.entries()) {
+  for (const [index, folder] of folders.slice(0, rows.length).entries()) {
     const row = rows[index];
     const sql = await readFile(join(directory, folder, "migration.sql"));
     const checksum = createHash("sha256").update(sql).digest("hex");
@@ -50,6 +61,7 @@ async function verifyHistory(client: Client) {
       throw new Error(`Migration ledger differs from this checkout at ${folder}. Stop and review the target history.`);
     }
   }
+  return supportedPrefix ? baselineInventory : expected;
 }
 
 async function verifyTarget(client: Client, requireMigrated: boolean) {
@@ -89,13 +101,16 @@ async function verifyTarget(client: Client, requireMigrated: boolean) {
     return;
   }
 
+  if (!relations.some(({ name, kind }) => name === "_prisma_migrations" && kind === "r")) {
+    throw new Error("Nonempty public schema has no Prisma migration ledger.");
+  }
+  const expectedRelations = await verifyHistory(client, requireMigrated);
   const actual = new Set(relations.map(({ kind, name }) => `${kind}:${name}`));
-  const missing = [...expected].filter((name) => !actual.has(name));
-  const unexpected = [...actual].filter((name) => !expected.has(name));
+  const missing = [...expectedRelations].filter((name) => !actual.has(name));
+  const unexpected = [...actual].filter((name) => !expectedRelations.has(name));
   if (missing.length > 0 || unexpected.length > 0) {
     throw new Error(`Public relation inventory differs. Missing: ${missing.join(", ") || "none"}. Unexpected: ${unexpected.join(", ") || "none"}.`);
   }
-  await verifyHistory(client);
 
   const { rows: productFks } = await client.query<{ conname: string; delete_rule: string }>(`
     SELECT conname, confdeltype AS delete_rule
