@@ -1,33 +1,27 @@
 # NMDC Feed news portal and NMDC CMS
 
-The public portal is where readers find NMDC Feed’s news, health updates, and product information. The content management system (CMS) is where staff prepare and publish the articles and catalog entries that readers see. Editors can change a headline, replace a thumbnail, or publish a new article through the dashboard without deploying the website.
+NMDC Feed is the public portal for news, health coverage, analysis and visual stories. NMDC CMS is the staff application for editorial work, administration and catalog management. The [route map](sitemap.md) records current behavior, launch destinations and cutover decisions.
 
-## How an article reaches a reader
+## Current behavior
 
-1. An editor opens **News & Insight** in the dashboard and saves a draft. The team can return to it while the story and artwork are being prepared.
-2. When the article is ready, an authorized editor publishes it with a title, category, author, thumbnail, and body.
-3. The API saves the publication state and requests a refresh of cached news on the public site. Readers can discover the article at `/news`, filter by category, or open the article’s own URL.
+Readers browse news at `/news`, filter by category and open a published article by slug or numeric ID. CMS staff prepare and publish stories through News & Insights. Publication writes request a refresh of cached news. The public site also shows a product catalog. The CMS has product and category tools, including medicine-specific fields. Professional registration, profiles and NMD verification are still available. Staff invitation, sign-in and recovery use the portal's account pages, and authenticated staff open the CMS under `/dashboard`.
 
-The product catalog follows a similar publishing workflow. It has its own categories, product images, and dosage forms. Editorial and policy pages, such as Editorial Standards and the Privacy Notice, live in the public site’s source code.
+## Launch target
 
-## Who uses it
+Readers can browse and share stories anonymously. The homepage leads with news. Active news categories get `/section/:slug` pages, and existing `/news?categoryId=…` links and article URLs still work. The portal keeps About, Editorial Standards, contact and policy pages.
 
-| Audience | Main task |
-| --- | --- |
-| Public reader | Find an article or product, learn about the portal, or send a contact enquiry. |
-| Content editor | Prepare, categorize, publish, and maintain news or products within their assigned permissions. |
-| CMS administrator | Invite staff and manage roles and permissions. |
-| Healthcare professional | Register, sign in, submit an NMD professional profile for verification, and check its status. |
-| NMD reviewer | Review professional access requests and record a verification decision. |
+Reporters draft and preview privately. An authorized human publishing editor approves the exact revision. AI-generated drafts are labeled and stay private until human approval. Corrections are reviewed while the prior version stays live. Staff invitations, sign-in, recovery and permissions continue through cutover.
+
+A CMS administrator controls the optional general product catalog through **Show products**. When enabled, readers can browse eligible general products and permitted staff can manage products and categories. When hidden, public product pages return 404, the CMS and APIs block catalog access, and stored records and permissions are preserved. News stays available in either state. The proposed initial state is off, pending confirmation. NMD retirement and the authenticated product feed transition remain separate decisions.
 
 ## Where the code lives
 
 | Location | Responsibility |
 | --- | --- |
-| [Public site](../apps/public-site) | Next.js pages, public content queries, search metadata, and the XML sitemap. |
-| [Internal dashboard](../apps/internal-dashboard) | React and Vite application for editorial work, administration, and NMD profiles. |
-| [Backend API](../apps/backend-api) | Express routes for public reads, authenticated edits, media uploads, and account operations. Prisma manages the PostgreSQL data model. |
+| [Public site](../apps/public-site) | Next.js pages, public content queries, search metadata and XML sitemap. |
+| [Internal dashboard](../apps/internal-dashboard) | React and Vite application for editorial work, administration and NMD profiles. |
+| [Backend API](../apps/backend-api) | Express routes for public reads, authenticated edits, media uploads and account operations. Prisma manages the PostgreSQL data model. |
 | [Shared schemas](../packages/shared-schema) | Request and response contracts used by the API and its clients. |
 | [Shared UI](../packages/ui) | Reusable components and theme shared by the two frontends. |
 
-For product scope and acceptance criteria, see the [PRD](prd.md). For page URLs and access boundaries, see the [sitemap](sitemap.md). Development setup is in the [repository README](../README.md).
+See the [PRD](prd.md) for requirements and the [repository README](../README.md) for development setup.
