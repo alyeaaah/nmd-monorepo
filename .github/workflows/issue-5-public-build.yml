@@ -1,0 +1,32 @@
+name: Issue 5 public navigation build
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  public-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.9.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Check runner browser availability
+        run: |
+          if command -v google-chrome-stable || command -v google-chrome || command -v chromium || command -v chromium-browser; then
+            echo "Runner browser is available"
+          else
+            echo "Runner has no preinstalled browser; no browser download attempted"
+          fi
+      - run: pnpm --filter @repo/shared-schema build
+      - run: pnpm --filter public-site build
