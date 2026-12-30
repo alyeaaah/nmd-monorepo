@@ -69,8 +69,12 @@ export function htmlToPlainText(html: string | null | undefined): string {
     .replace(/<[^>]*>/g, " ")
     .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+\d*);/gi, (match, entity: string) => {
       const lower = entity.toLowerCase();
-      if (lower.startsWith("#x")) return String.fromCodePoint(parseInt(lower.slice(2), 16));
-      if (lower.startsWith("#") && lower !== "#39") return String.fromCodePoint(Number(lower.slice(1)));
+      if (lower.startsWith("#")) {
+        const codePoint = lower.startsWith("#x")
+          ? parseInt(lower.slice(2), 16)
+          : Number(lower.slice(1));
+        return codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : " ";
+      }
       return NAMED_ENTITIES[lower] ?? match;
     })
     .replace(/\s+/g, " ")

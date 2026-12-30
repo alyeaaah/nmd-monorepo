@@ -1,5 +1,7 @@
- import type { NextFunction, Request, Response } from "express";
+import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
+import { newsRevisionTargetSchema, returnNewsRevisionSchema } from "@repo/shared-schema";
+import { readCookie, SESSION_COOKIE, verifySession } from "../auth/session";
 import { requirePermissions } from "../../../middlewares/require-auth";
 import {
   createNewsSchema,
@@ -14,7 +16,10 @@ import {
   toNewsListItemDto,
 } from "./news.service";
 
+import { PUBLIC_CACHE_TAGS, revalidatePublicOnWrite } from "../../../lib/public-site-revalidation";
+
 export const newsRouter = Router();
+const refreshNews = revalidatePublicOnWrite(PUBLIC_CACHE_TAGS.news);
 
 function canPublish(req: Request): boolean {
   return req.authContext?.staffEligible === true &&
@@ -57,13 +62,14 @@ newsRouter.get(
       const parsed = newsListQuerySchema.safeParse(req.query);
       if (!parsed.success) return validationError(res, parsed.error.issues);
 
-      const { news, total } = await newsService.findPage(parsed.data);
+      const { news, total, reviewCounts } = await newsService.findPage(parsed.data);
       return res.json({
         data: news.map(toNewsListItemDto),
         meta: {
           page: parsed.data.page,
           pageSize: parsed.data.pageSize,
           total,
+          reviewCounts,
         },
       });
     } catch (err) {
@@ -112,6 +118,9 @@ async function updateNews(req: Request, res: Response, next: NextFunction) {
     if (!parsed.success) return validationError(res, parsed.error.issues);
 
     const updatedNews = await newsService.update(news, parsed.data, canPublish(req), req.authContext?.user.id);
+    if (news.publicationStatus === "PUBLISHED" && updatedNews.publicationStatus === "DRAFT") {
+      refreshNews(req, res, () => {});
+    }
     return res.json({ data: toNewsDto(updatedNews) });
   } catch (err) {
     return handleNewsError(err, res, next);
@@ -127,6 +136,37 @@ newsRouter.post(
   (_req, res) => res.status(403).json({ error: "Publication requires human review" }),
 );
 
+for (const action of ["submit", "return", "approve"] as const) {
+  newsRouter.post(
+    `/:id/${action}`,
+    requirePermissions(action === "submit" ? "news.update" : "news.publish"),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        // The browser session is required. Bearer credentials are also used
+        // by server-to-server callers and cannot record a human review.
+        const token = readCookie(req, SESSION_COOKIE);
+        const session = token ? verifySession(token) : null;
+        if (!session?.interactive || session.userId !== req.authContext?.user.id) {
+          return res.status(403).json({ error: "An interactive staff session is required" });
+        }
+        const id = newsIdParamSchema.safeParse(req.params.id);
+        if (!id.success) return validationError(res, id.error.issues);
+        const body = (action === "return" ? returnNewsRevisionSchema : newsRevisionTargetSchema).safeParse(req.body);
+        if (!body.success) return validationError(res, body.error.issues);
+        if (body.data.newsId !== id.data) {
+          return res.status(409).json({ error: "Revision belongs to a different story" });
+        }
+        const reason = "reason" in body.data ? body.data.reason as string : undefined;
+        const news = await newsService.review(BigInt(id.data), body.data.version, action, session, reason);
+        if (action === "approve") refreshNews(req, res, () => {});
+        return res.json({ data: toNewsDto(news) });
+      } catch (err) {
+        return handleNewsError(err, res, next);
+      }
+    },
+  );
+}
+
 newsRouter.delete(
   "/:id",
   requirePermissions("news.delete"),
@@ -136,6 +176,7 @@ newsRouter.delete(
       if (!news) return;
 
       const deletedNews = await newsService.softDelete(news, canPublish(req), Number(req.query.expectedRevisionVersion));
+      if (news.publicationStatus === "PUBLISHED") refreshNews(req, res, () => {});
       return res.json({ data: toNewsDto(deletedNews) });
     } catch (err) {
       return handleNewsError(err, res, next);

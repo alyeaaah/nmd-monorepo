@@ -223,7 +223,7 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
             <div className="mt-8 overflow-hidden rounded-[12px] max-md:[&>div]:min-h-[300px]">
               {article.thumbnailUrl ? (
                 <img
-                  alt={article.title}
+                  alt={article.thumbnailAltText ?? article.title}
                   className="min-h-[460px] w-full object-cover max-md:min-h-[300px]"
                   src={article.thumbnailUrl}
                 />

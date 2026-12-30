@@ -66,7 +66,7 @@ async function createAuthResponse(
 
   return {
     user: toAuthUser(context.user, context.permissions, context),
-    token: signSession(context.user),
+    token: signSession(context.user, true),
   };
 }
 
