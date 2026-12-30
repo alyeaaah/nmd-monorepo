@@ -194,6 +194,37 @@ pnpm lint
 Salin `.env.example` -> `.env` / `.env.local` di masing-masing `apps/*`
 sebelum menjalankan dev server.
 
+## Unit tests
+
+Use Node 24 and pnpm 9.9.0 in a clean checkout without local service credentials.
+From the repository root, run:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm --filter @repo/shared-schema build
+pnpm --filter backend-api prisma:generate
+
+(
+  unset DIRECT_URL
+  export DATABASE_URL=postgresql://test:test@127.0.0.1:1/test
+  export JWT_SECRET=unit-test-only-secret
+  export CLOUDINARY_URL=cloudinary://test:test@test
+  export RBAC_TEST_DATABASE=0
+  pnpm --filter backend-api test
+)
+pnpm --filter internal-dashboard test
+```
+
+The backend tests use synthetic configuration. Storage operations in the upload
+tests are mocked, the invitation test checks rendered email, and tests that
+exercise HTTP use local servers or stub responses. The five PostgreSQL suites
+(authorization cache, catalog parity, Google sign-in, RBAC and session cookies)
+are skipped by default. Run them only with an explicitly opted-in, migrated
+disposable localhost database and `RBAC_TEST_DATABASE=1`.
+
+Both package scripts use Node's test runner with tsx loaded as a module. This
+works in environments that prevent the tsx CLI from opening its IPC socket.
+
 ## Kenapa bukan Module Federation?
 
 Kedua app di-_build_ dan di-_deploy_ sebagai artifact terpisah sepenuhnya

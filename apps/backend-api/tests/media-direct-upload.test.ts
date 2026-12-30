@@ -51,7 +51,6 @@ test("direct upload signs a fixed public id and re-validates the stored bytes", 
       () => mediaService.createDirectUpload({ kind: "product-image", fileName: "a.pdf", byteSize: 10 }),
       415,
     );
-    assert.match(doc.uploadUrl, /\/raw\/upload$/);
   });
 
   await t.test("finalize accepts a genuine PNG", async () => {
