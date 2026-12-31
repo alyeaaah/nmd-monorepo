@@ -174,6 +174,61 @@ async function screenshot(name) {
   await fs.writeFile(`${outputDir}/${name}.png`, Buffer.from(result.data, "base64"));
 }
 
+// Run against the disposable database populated by news-numeric-slug.integration.test.ts.
+async function verifyNumericSlugBrowser() {
+  const read=async(path)=>{const r=await fetch(apiOrigin+path);assert.equal(r.status,200);return (await r.json()).data;};
+  const api="/api/v1/public/news";
+  const a=await read(api+"/slug/article-2026"), b=await read(api+"/slug/article-2026-2"), legacy=await read(api+"/2026");
+  check(a.title==="2026"&&b.title==="2026"&&a.id!==b.id&&legacy.id==="2026"&&legacy.title==="Independent ID 2026","actual API separates the two numeric titles and independent historic ID");
+  check((await read(api+"/0002026")).id==="2026","leading-zero API route resolves legacy ID");
+  const links=["/news/article-2026","/news/article-2026-2","/news/independent-id-2026"];
+  const allLinks=async()=>await evaluate(`[...document.querySelectorAll('main a')].map(a=>new URL(a.href).pathname)`);
+  await cdp("Network.setBlockedURLs",{urls:["https://*"]});
+  await setViewport(1440,900);
+  await navigate("/");
+  const home=await allLinks();
+  check(links.every(p=>home.includes(p))&&!home.includes("/news/2026"),"homepage lead and latest use correct canonical story links");
+  await navigate("/news?categoryId="+a.categoryId);
+  const archive=await allLinks();
+  check(links.every(p=>archive.includes(p))&&!archive.includes("/news/2026"),"archive cards preserve all three story identities");
+  await screenshot("issue-45-archive");
+  await navigate("/section/"+a.category.slug);
+  const section=await allLinks();
+  check(links.every(p=>section.includes(p))&&!section.includes("/news/2026"),"section cards use same article paths");
+  await setViewport(390,844);
+  for(const [path, canonical, title] of [
+      [links[0],links[0],"2026"],[links[1],links[1],"2026"],["/news/2026",links[2],"Independent ID 2026"],
+      ["/news/0002026",links[2],"Independent ID 2026"],["/news/"+a.id,links[0],"2026"]]) {
+    await navigate(path);
+    await waitFor(async()=>await evaluate(`document.querySelector("#article-headline")?.innerText===${JSON.stringify(title)}`),path+" story");
+    check(await evaluate(`document.querySelector('link[rel=canonical]').href===${JSON.stringify(baseUrl+canonical)} && document.querySelector('meta[property="og:url"]').content===${JSON.stringify(baseUrl+canonical)}`),path+" canonical and OpenGraph identify correct story");
+    check(await evaluate(`JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent).url===${JSON.stringify(baseUrl+canonical)}`),path+" JSON-LD uses same article URL");
+    check(await evaluate(`new URL([...document.querySelectorAll("article a")].find(a=>a.textContent.trim()==="Suggest a correction").href).searchParams.get("articleUrl")===${JSON.stringify(baseUrl+canonical)}`),path+" correction link uses same article URL");
+    await evaluate(`window.slugShare=[];Object.defineProperty(navigator,"share",{configurable:true,value:async payload=>window.slugShare.push(payload)})`);
+    await evaluate(`document.querySelector('article button[aria-label="Share article"]').click()`);
+    await waitFor(async()=>await evaluate(`window.slugShare?.length===1`),"share "+path);
+    check(await evaluate(`window.slugShare[0].url===${JSON.stringify(baseUrl+canonical)}`),path+" share sends canonical story URL");
+    if(path===links[0]){
+      await waitFor(async()=>await evaluate(`[...document.querySelectorAll('section[aria-labelledby=related-articles-title] a')].some(a=>a.getAttribute("href")===${JSON.stringify(links[1])})`),"related numeric title");
+      check(await evaluate(`[...document.querySelectorAll('section[aria-labelledby=related-articles-title] article a')].every(a=>!["/news/2026",${JSON.stringify(links[0])}].includes(a.getAttribute("href")))`),"related cards never link another story's numeric ID or current article");
+      await screenshot("issue-45-numeric-title");
+    }
+    if(path==="/news/2026") await screenshot("issue-45-independent-id");
+  }
+  await navigate(links[1]);
+  await evaluate(`[...document.querySelectorAll("article a")].find(a=>a.textContent.trim()==="Suggest a correction").click()`);
+  await waitFor(async()=>await evaluate(`location.pathname==="/contact"&&document.querySelector('[name=articleUrl]')?.value===${JSON.stringify(baseUrl+links[1])}`),"numeric-title correction prefill");
+  check(await evaluate(`document.querySelector('[name=topic]').value==="correction"`),"mobile correction prefill retains correct numeric-title article");
+  await screenshot("issue-45-correction");
+  const xml=await (await fetch(baseUrl+"/sitemap.xml")).text();
+  check(links.every(p=>xml.includes("<loc>"+baseUrl+p+"</loc>"))&&!xml.includes("<loc>"+baseUrl+"/news/2026</loc>"),"actual sitemap emits intended canonical URLs, not numeric aliases");
+  for(const path of ["/news/9223372036854775808","/news/000777777"]){
+    const response=await fetch(baseUrl+path);
+    const html=await response.text();
+    check(response.status===404 && !html.includes('property="og:url"'),path+" returns normal not-found without unintended metadata");
+  }
+}
+
 async function verifyPolicyBrowser() {
   const enabled=process.env.NEXT_PUBLIC_TEST_SHOW_PRODUCTS==="1";
   const state=enabled?"on":"off";
@@ -1047,7 +1102,11 @@ async function verifySitemapContract() {
     checkCanonical(large);expectCatalog(large);
     check(large.paths.filter(p=>p.startsWith("/news/synthetic-sitemap-story-")).length===5001,"all 5,001 bulk news URLs included past former cap");
     check(large.paths.filter(p=>p.startsWith("/section/synthetic-sitemap-section-")).length===102,"all 102 active sections included past first page");
-    check(large.paths.includes("/news/299999")&&!large.paths.some(p=>["/news/sitemap-private-draft","/news/sitemap-withdrawn","/news/299990","/news/299993","/news/","/section/synthetic-inactive-section","/section/synthetic-deleted-section"].includes(p)),"ID-only article included; draft, withdrawn, ambiguous/empty slug and inactive/deleted section excluded");
+    check(["/news/299999","/news/299992","/news/299993"].every(p=>large.paths.includes(p))&&!large.paths.some(p=>["/news/sitemap-private-draft","/news/sitemap-withdrawn","/news/299990","/news/","/section/synthetic-inactive-section","/section/synthetic-deleted-section"].includes(p)),"ID-only and stale numeric/empty slugs use actual story IDs; draft/withdrawn and inactive/deleted sections excluded");
+    for(const id of ["299992","299993"]){
+      const response=await fetch(baseUrl+"/news/"+id);
+      check(response.status===200&&(await response.text()).includes('href="'+baseUrl+'/news/'+id+'"'),"legacy malformed or numeric slug fallback resolves its own ID "+id);
+    }
     const corrected=large.urls.find(i=>new URL(i.url).pathname==="/news/synthetic-metadata-correction");
     check(corrected?.lastmod?.startsWith("2026-12-31T10:00:00"),"corrected live story single canonical with updated lastmod");
     const duplicate=large.urls.find(i=>new URL(i.url).pathname==="/news/synthetic-sitemap-story-1");
@@ -1134,12 +1193,12 @@ async function main() {
       return;
     }
     if (process.argv.includes("--verify-sitemap-only")) { await verifySitemapContract(); return; }
-    if (!process.argv.includes("--verify-route-map-only") && !process.argv.includes("--verify-contact-only") && !process.argv.includes("--verify-policy-only")) {
+    if (!process.argv.includes("--verify-route-map-only") && !process.argv.includes("--verify-contact-only") && !process.argv.includes("--verify-policy-only") && !process.argv.includes("--verify-numeric-slugs-only")) {
       await verifyArticleMetadata();
       await verifyArticleSeoContract();
       await verifySectionRoutes();
     }
-    if (!process.argv.includes("--verify-contact-only") && !process.argv.includes("--verify-policy-only")) await verifyLegacyRouteMatrix();
+    if (!process.argv.includes("--verify-contact-only") && !process.argv.includes("--verify-policy-only") && !process.argv.includes("--verify-numeric-slugs-only")) await verifyLegacyRouteMatrix();
     console.log("Creating Chrome page target.");
     const created = await fetch(
       `http://127.0.0.1:${cdpPort}/json/new?${encodeURIComponent(baseUrl + "/about")}`,
@@ -1174,6 +1233,7 @@ async function main() {
     await cdp("Runtime.enable");
     await cdp("Network.enable");
     await cdp("Log.enable");
+    if (process.argv.includes("--verify-numeric-slugs-only")) { await verifyNumericSlugBrowser(); return; }
     if (process.argv.includes("--verify-policy-only")) { await verifyPolicyBrowser(); return; }
     if (process.argv.includes("--verify-contact-only")) { await verifyContactBrowser(); return; }
     if (process.argv.includes("--verify-route-map-only")) { await verifyLegacyRouteBrowser(); return; }

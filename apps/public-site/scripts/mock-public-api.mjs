@@ -285,13 +285,15 @@ const server = createServer(async (request, response) => {
     return;
   }
 
-  const newsPath = path.match(/^\/api\/v1\/public\/news\/(?:slug\/)?([^/]+)$/);
+  const newsPath = path.match(/^\/api\/v1\/public\/news\/(slug\/)?([^/]+)$/);
   if (newsPath) {
-    const key = decodeURIComponent(newsPath[1]);
+    const key = decodeURIComponent(newsPath[2]);
+    const bySlug=Boolean(newsPath[1]);
+    if(bySlug && /^\d+$/.test(key)){response.writeHead(404).end(JSON.stringify({message:"numeric alias is not a slug"}));return;}
     if (key === "synthetic-private-api-row") {
       response.writeHead(200).end(JSON.stringify({data:{...richArticle, id:"9504", slug:key, title:"PRIVATE DRAFT METADATA SENTINEL", metaDescription:"PRIVATE DRAFT DESCRIPTION SENTINEL", publicationStatus:"DRAFT", publishedAt:null}}));return;
     }
-    const story = [...publicStories, imageStory, approvedMetadata, ...detailOnly, ...(sitemapMode!=="normal"?[...bulkSitemapNews,sitemapLegacy,metadataCorrected]:[])].find((item) => item.id === key || item.slug === key);
+    const story = [...publicStories, imageStory, approvedMetadata, ...detailOnly, ...(sitemapMode!=="normal"?[...bulkSitemapNews,sitemapLegacy,sitemapAmbiguous,sitemapInvalidSlug,metadataCorrected]:[])].find(item => bySlug ? item.slug === key : item.id === key.replace(/^0+(?=\d)/,""));
     response.writeHead(story ? 200 : 404).end(JSON.stringify(story ? { data: story } : { message: "synthetic story not found" }));
     return;
   }
