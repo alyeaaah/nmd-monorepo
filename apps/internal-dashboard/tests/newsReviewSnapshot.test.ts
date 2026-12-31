@@ -37,3 +37,14 @@ test("compares public correction fields separately from private reviewer feedbac
   assert.equal(actual?.materialCorrection,true);
   assert.equal(Object.hasOwn(actual!,"reviewReason"),false);
 });
+
+test("cover credit is part of the exact review snapshot and separate from alt text", () => {
+  const proposed={...snapshot,version:2,thumbnailAltText:"New cover description",thumbnailCredit:"Photo by Fixture B"};
+  const diff=compareReviewSnapshots(snapshot,proposed);
+  assert.deepEqual(diff.map(f=>f.key),["thumbnailAltText","thumbnailCredit"]);
+  assert.equal(diff[1].before,null);
+  assert.equal(diff[1].after,"Photo by Fixture B");
+  const dto={...proposed,revisionVersion:2} as unknown as NewsDto;
+  assert.equal(snapshotFromNews(dto)?.thumbnailCredit,proposed.thumbnailCredit);
+  assert.ok(newsReviewSnapshotSchema.safeParse(snapshot).success);
+});

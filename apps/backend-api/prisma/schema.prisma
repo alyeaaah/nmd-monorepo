@@ -233,6 +233,7 @@ model NewsRevision {
   author             String?            @db.VarChar(120)
   thumbnailUrl       String?            @map("thumbnail_url")
   thumbnailAltText   String?            @map("thumbnail_alt_text") @db.VarChar(300)
+  thumbnailCredit    String?            @map("thumbnail_credit") @db.VarChar(300)
   thumbnailPublicId  String?            @map("thumbnail_public_id") @db.VarChar(255)
   content            String?
   metaDescription    String?            @map("meta_description") @db.VarChar(300)

@@ -365,6 +365,11 @@ export function NewsForm({
     }
   };
 
+  const clearCoverAttribution = () => {
+    setValue("thumbnailAltText", null, { shouldDirty: true, shouldValidate: true });
+    setValue("thumbnailCredit", null, { shouldDirty: true, shouldValidate: true });
+  };
+
   const startUpload = (file: File) => {
     if (!canUpload) return;
     const token = ++uploadToken.current;
@@ -397,6 +402,7 @@ export function NewsForm({
         URL.revokeObjectURL(objectUrl);
         pendingUploadRef.current = null;
         setPendingUpload(null);
+        clearCoverAttribution();
         setValue("thumbnailUrl", response.data.url, {
           shouldDirty: true,
           shouldValidate: true,
@@ -430,6 +436,7 @@ export function NewsForm({
       setPendingUpload(null);
       return; // Dismiss failed/replaced upload without discarding the saved cover.
     }
+    clearCoverAttribution();
     setValue("thumbnailUrl", null, { shouldDirty: true, shouldValidate: true });
     setValue("thumbnailPublicId", null, {
       shouldDirty: true,
@@ -717,6 +724,14 @@ export function NewsForm({
                       }}
                     />
                   )}
+                  {field.value && !pendingUpload && canUpload ? (
+                    <div className="mt-3">
+                      <FileUploadDropzone compact accept="image/png,image/jpeg"
+                        disabled={formDisabled} title="Replace cover image"
+                        hint="PNG, JPG up to 5MB. Successful replacement clears the old alt text and credit."
+                        onFilesSelected={([file]) => { if (file) startUpload(file); }} />
+                    </div>
+                  ) : null}
                 </Form.Item>
               )}
             />
@@ -794,7 +809,17 @@ export function NewsForm({
               render={({ field, fieldState }) => (
                 <Form.Item label="Cover image alt text" help={errorHelp("thumbnailAltText", fieldState.error?.message)}
                   validateStatus={fieldError("thumbnailAltText", fieldState.error?.message) ? "error" : undefined}>
-                  <Input aria-label="Cover image alt text" {...errorAttributes("thumbnailAltText", fieldState.error?.message)} {...field} value={field.value ?? ""} maxLength={300} disabled={formDisabled} />
+                  <Input aria-label="Cover image alt text" placeholder="Describe what is visible in the selected image" {...errorAttributes("thumbnailAltText", fieldState.error?.message)} {...field} value={field.value ?? ""} maxLength={300} disabled={formDisabled} />
+                </Form.Item>
+              )}
+            />
+            <Controller
+              control={control}
+              name="thumbnailCredit"
+              render={({ field, fieldState }) => (
+                <Form.Item label="Cover image credit (optional)" help={errorHelp("thumbnailCredit", fieldState.error?.message)}
+                  validateStatus={fieldError("thumbnailCredit", fieldState.error?.message) ? "error" : undefined}>
+                  <Input aria-label="Cover image credit" placeholder="Photographer or source" {...errorAttributes("thumbnailCredit", fieldState.error?.message)} {...field} value={field.value ?? ""} maxLength={300} disabled={formDisabled} />
                 </Form.Item>
               )}
             />

@@ -1,0 +1,101 @@
+import assert from "node:assert/strict";
+import type { AddressInfo } from "node:net";
+import { randomUUID } from "node:crypto";
+import { test } from "node:test";
+import bcrypt from "bcryptjs";
+import { createApp } from "../src/app";
+import { env } from "../src/config/env";
+import { prisma } from "../src/config/prisma";
+import { fixtureRole,fixtureUser } from "./rbac.fixtures";
+import { createNewsRequestSchema, publishNewsRequestSchema } from "@repo/shared-schema";
+
+test("cover attribution is legacy-compatible, revision-pinned and independently enforced by API",{
+  skip:process.env.RBAC_TEST_DATABASE!=="1",
+},async t=>{
+  assert.equal(new URL(process.env.DATABASE_URL??"").hostname,"127.0.0.1");
+  const origin="http://localhost:5173",oldOrigins=[...env.CORS_ORIGINS];
+  env.CORS_ORIGINS.splice(0,env.CORS_ORIGINS.length,origin);
+  const api=createApp().listen(0,"127.0.0.1");
+  await new Promise<void>(resolve=>api.once("listening",resolve));
+  t.after(async()=>{api.close();env.CORS_ORIGINS.splice(0,env.CORS_ORIGINS.length,...oldOrigins);await prisma.$disconnect()});
+  const base="http://127.0.0.1:"+(api.address() as AddressInfo).port;
+  const request=async(path:string,method="GET",body?:unknown,cookie?:string)=>{
+    const r=await fetch(base+path,{method,headers:{Origin:origin,...(cookie?{Cookie:cookie}:{}),...(body?{"Content-Type":"application/json"}:{})},body:body?JSON.stringify(body):undefined});
+    return {status:r.status,body:await r.json(),headers:r.headers};
+  };
+  const suffix=randomUUID().slice(0,8);
+  const writerRole=await fixtureRole("cover_writer_"+suffix,["news.view","news.create","news.update","news.upload"]);
+  const publisherRole=await fixtureRole("cover_publisher_"+suffix,["news.view","news.update","news.publish"]);
+  const [writer,publisher]=await Promise.all([fixtureUser([writerRole]),fixtureUser([publisherRole])]);
+  const password="synthetic-cover-test-only1",passwordHash=await bcrypt.hash(password,4);
+  async function login(user:typeof writer.user){
+    await prisma.user.update({where:{id:user.id},data:{passwordHash,emailVerifiedAt:new Date()}});
+    const r=await request("/api/v1/auth/login","POST",{email:user.email,password});
+    assert.equal(r.status,200);
+    return r.headers.getSetCookie().find(c=>c.startsWith("dx_session="))!.split(";")[0];
+  }
+  const reporter=await login(writer.user),editor=await login(publisher.user);
+  const category=await prisma.newsCategory.create({data:{name:"Cover "+suffix,slug:"cover-"+suffix,status:true}});
+  const stories="/api/v1/admin/news",publicStories="/api/v1/public/news";
+  const payload={title:"Cover fixture "+suffix,author:"Fixture author",categoryId:String(category.id),thumbnailUrl:"https://example.test/one.jpg",thumbnailPublicId:"one",content:"<p>Article text</p>",thumbnailAltText:" A reporter at a desk ",thumbnailCredit:" Fixture Photographer A "};
+  assert.equal(createNewsRequestSchema.parse({...payload,thumbnailCredit:" \t"}).thumbnailCredit,null);
+  assert.ok(!publishNewsRequestSchema.safeParse({...payload,thumbnailAltText:"---"}).success);
+  assert.equal((await request(stories,"POST",{...payload,thumbnailCredit:"x".repeat(301)},reporter)).status,400);
+  const first=await request(stories,"POST",payload,reporter);
+  assert.equal(first.status,201,JSON.stringify(first.body));
+  const id=first.body.data.id,path=stories+"/"+id,publicPath=publicStories+"/"+id;
+  const draft=()=>request(path,"GET",undefined,reporter);
+  const patch=(version:number,value:unknown)=>request(path,"PATCH",{...value as object,expectedRevisionVersion:version},reporter);
+  const review=(action:string,version:number,cookie=reporter)=>request(path+"/"+action,"POST",{newsId:id,version},cookie);
+  const firstDraft=await draft();
+  assert.equal(firstDraft.body.data.thumbnailCredit,"Fixture Photographer A");
+  assert.equal(firstDraft.body.data.thumbnailAltText,"A reporter at a desk");
+  assert.equal((await review("submit",1)).status,200);
+  assert.equal((await review("approve",1,editor)).status,200);
+  let live=(await request(publicPath)).body.data;
+  assert.equal(live.thumbnailCredit,"Fixture Photographer A");
+  assert.equal(live.thumbnailAltText,"A reporter at a desk");
+  const replacement=await patch(1,{thumbnailUrl:"https://example.test/two.jpg"});
+  assert.equal(replacement.status,200);
+  assert.equal(replacement.body.data.thumbnailPublicId,null);
+  assert.equal(replacement.body.data.thumbnailAltText,null);
+  assert.equal(replacement.body.data.thumbnailCredit,null);
+  assert.equal((await review("submit",2)).status,400);
+  const punctuation=await patch(2,{thumbnailAltText:" -- ",thumbnailCredit:" "});
+  assert.equal(punctuation.status,200);
+  assert.equal(punctuation.body.data.thumbnailCredit,null);
+  assert.equal((await review("submit",3)).status,400);
+  const next=await patch(3,{thumbnailAltText:"A second source reading a book",thumbnailCredit:"Fixture Photographer B"});
+  assert.equal(next.status,200);
+  assert.equal((await review("submit",4)).status,200);
+  const privateRevision=await request(path+"/revisions/4/preview","GET",undefined,reporter);
+  assert.equal(privateRevision.body.data.thumbnailCredit,"Fixture Photographer B");
+  assert.equal(privateRevision.body.data.thumbnailAltText,"A second source reading a book");
+  const comparison=(await request(path,"GET",undefined,editor)).body.data;
+  assert.equal(comparison.thumbnailCredit,"Fixture Photographer B");
+  assert.equal(comparison.liveSnapshot.thumbnailCredit,"Fixture Photographer A");
+  assert.deepEqual((await request(publicPath)).body.data,live);
+  assert.equal((await review("approve",4,editor)).status,200);
+  live=(await request(publicPath)).body.data;
+  assert.equal(live.thumbnailCredit,"Fixture Photographer B");
+  assert.equal(live.thumbnailAltText,"A second source reading a book");
+  const cleared=await patch(4,{thumbnailCredit:"\t"});
+  assert.equal(cleared.body.data.thumbnailCredit,null);
+  assert.equal(cleared.body.data.thumbnailAltText,live.thumbnailAltText);
+  assert.equal((await review("submit",5)).status,200);
+  assert.equal((await review("approve",5,editor)).status,200);
+  assert.equal((await request(publicPath)).body.data.thumbnailCredit,null);
+  // Approvals of pre-existing queued content with no meaningful alt remain blocked.
+  const invalid=await patch(5,{thumbnailAltText:null});
+  assert.equal(invalid.status,200);
+  await prisma.newsRevision.update({where:{newsId_version:{newsId:BigInt(id),version:6}},data:{status:"SUBMITTED"}});
+  assert.equal((await review("approve",6,editor)).status,400);
+  assert.equal((await request(publicPath)).body.data.thumbnailAltText,"A second source reading a book");
+  // Existing public rows with missing cover metadata are still readable.
+  const legacy=await prisma.news.create({data:{title:"Legacy fixture "+suffix,slug:"legacy-"+suffix,publicationStatus:"PUBLISHED",publishedAt:new Date(),revisions:{create:{version:1,status:"APPROVED",title:"Legacy fixture "+suffix,thumbnailUrl:"https://example.test/legacy.jpg",thumbnailAltText:null,thumbnailCredit:null}}}});
+  await prisma.news.update({where:{id:legacy.id},data:{liveRevisionVersion:1}});
+  const legacyPublic=await request(publicStories+"/"+legacy.id);
+  assert.equal(legacyPublic.status,200);
+  assert.equal(legacyPublic.body.data.thumbnailCredit,null);
+  assert.equal(legacyPublic.body.data.thumbnailAltText,null);
+});

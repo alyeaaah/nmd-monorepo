@@ -214,7 +214,11 @@ test("human review promotes only the exact submitted revision", {
   const incomplete = await request(stories, "POST", { ...payload, thumbnailAltText: null }, reporterCookie);
   const incompleteId = incomplete.body.data.id;
   const incompletePath = `${stories}/${incompleteId}`;
-  assert.equal((await request(incompletePath + "/submit", "POST", { newsId: incompleteId, version: 1 }, reporterCookie)).status, 200);
+  assert.equal((await request(incompletePath + "/submit", "POST", { newsId: incompleteId, version: 1 }, reporterCookie)).status, 400);
+  assert.equal((await prisma.newsRevision.findUniqueOrThrow({where:{newsId_version:{newsId:BigInt(incompleteId),version:1}}})).status,"DRAFT");
+  // A pre-existing submission from before the strengthened submission gate
+  // must still be rejected at approval.
+  await prisma.newsRevision.update({where:{newsId_version:{newsId:BigInt(incompleteId),version:1}},data:{status:"SUBMITTED"}});
   assert.equal((await request(incompletePath + "/approve", "POST", { newsId: incompleteId, version: 1 }, editorCookie)).status, 400);
 
   const sectionRetired = await request(stories, "POST", payload, reporterCookie);

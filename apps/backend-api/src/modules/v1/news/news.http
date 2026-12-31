@@ -35,6 +35,8 @@ Content-Type: application/json
   "author": "Dr. Maya Hartono",
   "thumbnailUrl": "https://example.com/news/patient-support.jpg",
   "thumbnailPublicId": "news/patient-support",
+  "thumbnailAltText": "A person reading an informational brochure",
+  "thumbnailCredit": "Example photographer",
   "content": "Sample article content for the news portal.",
   "publicationStatus": "DRAFT"
 }
@@ -50,6 +52,8 @@ Content-Type: application/json
   "author": "Editorial Team",
   "thumbnailUrl": "https://example.com/news/quality-control.jpg",
   "thumbnailPublicId": "news/quality-control",
+  "thumbnailAltText": "A laboratory quality-control workstation",
+  "thumbnailCredit": null,
   "content": "Quality control keeps every production stage traceable and reliable.",
   "publicationStatus": "PUBLISHED"
 }
@@ -65,6 +69,8 @@ Content-Type: application/json
   "author": "Dr. Maya Hartono",
   "thumbnailUrl": "https://example.com/news/patient-support.jpg",
   "thumbnailPublicId": "news/patient-support",
+  "thumbnailAltText": "A person reading an informational brochure",
+  "thumbnailCredit": "Example photographer",
   "content": "Updated draft content.",
   "expectedRevisionVersion": 1
 }
@@ -90,6 +96,8 @@ Content-Type: application/json
   "author": "Dr. Maya Hartono",
   "thumbnailUrl": "https://example.com/news/patient-support.jpg",
   "thumbnailPublicId": "news/patient-support",
+  "thumbnailAltText": "A person reading an informational brochure",
+  "thumbnailCredit": "Example photographer",
   "content": "Final published content.",
   "expectedUpdatedAt": "2026-10-01T06:00:00.000Z"
 }

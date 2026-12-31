@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   createNewsRequestSchema,
   decodeStoredRichText,
+  isMeaningfulCoverAltText,
   newsGallerySchema,
   newsCategoryIdParamSchema,
   publishNewsRequestSchema,
@@ -27,6 +28,9 @@ export const newsFormSchema = z.object({
     .preprocess(nullishText, z.string().trim().nullable().optional())
     .transform((value) => value ?? null),
   thumbnailAltText: z
+    .preprocess(nullishText, z.string().trim().max(300).nullable().optional())
+    .transform((value) => value ?? null),
+  thumbnailCredit: z
     .preprocess(nullishText, z.string().trim().max(300).nullable().optional())
     .transform((value) => value ?? null),
   thumbnailPublicId: z
@@ -55,6 +59,7 @@ export const defaultNewsFormValues: NewsFormValues = {
   author: null,
   thumbnailUrl: null,
   thumbnailAltText: null,
+  thumbnailCredit: null,
   thumbnailPublicId: null,
   content: null,
   metaDescription: null,
@@ -71,6 +76,7 @@ export function valuesFromNews(news?: NewsDto): NewsFormValues {
     author: news.author,
     thumbnailUrl: news.thumbnailUrl,
     thumbnailAltText: news.thumbnailAltText ?? null,
+    thumbnailCredit: news.thumbnailCredit ?? null,
     thumbnailPublicId: news.thumbnailPublicId,
     content: news.content === null ? null : decodeStoredRichText(news.content),
     metaDescription: news.metaDescription,
@@ -118,7 +124,7 @@ export function assessPublishReadiness(
   if (!values.thumbnailUrl?.startsWith("https://") || !URL.canParse(values.thumbnailUrl)) {
     add("thumbnailUrl", "An HTTPS cover image is required to publish.");
   }
-  if (!values.thumbnailAltText?.trim()) add("thumbnailAltText", "Cover image alt text is required to publish.");
+  if (!isMeaningfulCoverAltText(values.thumbnailAltText)) add("thumbnailAltText", "Cover image alt text is required to publish.");
   const text = (values.content ?? "").replace(/<[^>]*>/g, " ")
     .replace(/&#(x[0-9a-f]+|[0-9]+);/gi, (_, entity: string) => {
       const code = entity[0].toLowerCase() === "x" ? parseInt(entity.slice(1), 16) : Number(entity);

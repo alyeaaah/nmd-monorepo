@@ -140,7 +140,7 @@ test("publication history is immutable, private, exact, and transactionally orde
   await assert.rejects(prisma.newsPublicationEvent.create({data:{newsId:BigInt(id),version:1,kind:"SUBMITTED",actorKind:"STAFF_ACCOUNT",actorId:reporter.user.id}}));
   assert.deepEqual((await history("?limit=50")).data,full.data);
   // Invalid approval adds no approval or release (not merely hidden in the DTO).
-  const incomplete=await request(stories,"POST",{title:"Incomplete history draft"},reporterCookie);
+  const incomplete=await request(stories,"POST",{title:"Incomplete history draft",thumbnailUrl:"https://example.test/fixture.jpg",thumbnailAltText:"Synthetic cover"},reporterCookie);
   const incompleteId=incomplete.body.data.id;
   assert.equal((await request(stories+"/"+incompleteId+"/submit","POST",{newsId:incompleteId,version:1},reporterCookie)).status,200);
   assert.equal((await request(stories+"/"+incompleteId+"/approve","POST",{newsId:incompleteId,version:1},editorCookie)).status,400);

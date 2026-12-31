@@ -39,7 +39,12 @@ function PreviewArticle({ revision }: { revision: NewsRevisionPreview }) {
         <h2 className="m-0 !text-base font-semibold">Public correction note</h2>
         <p className="mb-0 whitespace-pre-wrap break-words">{revision.correctionNote || "No public note yet"}</p>
       </section> : null}
-      <PreviewImage url={revision.thumbnailUrl} alt={revision.thumbnailAltText ?? ""} fallback="No cover image available" />
+      <figure className="m-0 min-w-0">
+        <PreviewImage url={revision.thumbnailUrl} alt={revision.thumbnailAltText?.trim() || revision.title} fallback="No cover image available" />
+        {safePreviewImageUrl(revision.thumbnailUrl) && revision.thumbnailCredit?.trim() ? (
+          <figcaption className="mt-2 break-words text-sm text-slate-600">Credit: {revision.thumbnailCredit.trim()}</figcaption>
+        ) : null}
+      </figure>
       {revision.content?.trim() ? <RichContent value={revision.content} tone="navy" privatePreview /> :
         <p className="m-0 text-slate-600">No article content in this saved revision.</p>}
       {revision.gallery.length > 0 ? <section aria-label="Photo gallery" className="grid gap-3">
