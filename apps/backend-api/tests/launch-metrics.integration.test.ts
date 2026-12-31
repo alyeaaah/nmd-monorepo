@@ -119,7 +119,7 @@ test(
       assert.equal(req.url, "/api/revalidate");
       assert.equal(
         req.headers["x-revalidate-secret"],
-        "synthetic-cache-secret",
+        "synthetic-cache-secret-metrics-fixture-only",
       );
       cacheRequests++;
       res.writeHead(cacheMode).end();
@@ -128,7 +128,7 @@ test(
     Object.assign(env, {
       CORS_ORIGINS: [origin],
       PUBLIC_SITE_URL: `http://127.0.0.1:${(cache.address() as AddressInfo).port}`,
-      REVALIDATE_SECRET: "synthetic-cache-secret",
+      REVALIDATE_SECRET: "synthetic-cache-secret-metrics-fixture-only",
       CAPTCHA_ENABLED: false,
       CONTACT_DELIVERY_ENABLED: true,
       CONTACT_NEWSROOM_EMAIL: "synthetic-newsroom@example.invalid",
@@ -551,6 +551,8 @@ test(
     assert.ok(!JSON.stringify(report).includes(privateMarker));
     assert.ok(!JSON.stringify(report).includes(email));
     assert.ok(!JSON.stringify(report).includes(secret));
+    // Reproducible aggregate-only evidence for the launch runbook (#74).
+    console.log("SYNTHETIC_LAUNCH_METRICS " + JSON.stringify(report));
     assert.ok(!logs.join("").includes(privateMarker));
     assert.ok(!logs.join("").includes(email));
     assert.ok(!logs.join("").includes(secret));
