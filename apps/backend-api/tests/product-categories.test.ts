@@ -275,6 +275,7 @@ test("public categories only include categories with a visible product", async (
 
   const visible = {
     catalogEligible: true,
+    category: { is: { status: true, deletedAt: null } },
     isActive: true,
     publicationStatus: "PUBLISHED",
     deletedAt: null,

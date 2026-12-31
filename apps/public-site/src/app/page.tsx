@@ -1,19 +1,18 @@
 import { HomeHero } from "./home-hero";
-import type { ProductListItemDto } from "@repo/shared-schema";
+import type { PublicProductListItemDto } from "@repo/shared-schema";
 import { getPublicHomepageLead, getPublicNewsPage, getPublicProductsPage } from "@/lib/publicApi";
-import { dosageFormCardProps } from "@/utils/product";
 import { loadHomepageNews, loadOptionalProducts } from "@/lib/homepage";
 import type { ProductCardProps } from "@repo/ui";
 import { SHOW_PRODUCTS } from "@/lib/catalogVisibility";
 
-function productSlug(product: Pick<ProductListItemDto, "name">) {
+function productSlug(product: Pick<PublicProductListItemDto, "name">) {
   return product.name
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 }
 
-function productHref(product: Pick<ProductListItemDto, "id" | "name">) {
+function productHref(product: Pick<PublicProductListItemDto, "id" | "name">) {
   return `/products/${product.id}?name=${productSlug(product)}`;
 }
 
@@ -22,7 +21,6 @@ async function getHomepageProducts(): Promise<ProductCardProps[]> {
   return products.data.map((product) => ({
     name: product.name,
     category: product.category?.name ?? "Product",
-    ...dosageFormCardProps(product.dosageForm),
     href: productHref(product),
     imageUrl: product.primaryImageUrl ?? undefined,
   }));

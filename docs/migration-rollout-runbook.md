@@ -149,3 +149,57 @@ CMS/category/public page integration (#63/#65/#66) and combined acceptance
 (#67) are separate prerequisites for release. Existing warm caches must be
 purged or made unavailable before enabling catalog traffic. Do not claim
 this migration alone is a working catalog toggle or production cutover.
+
+### Explicit general product publication (#59)
+
+The intermediate backend now supports **separate** general write endpoints,
+without treating any clinical/legacy row as a general item:
+
+- `POST /api/v1/admin/products/general` (`products.create`) creates a draft.
+  A name is required; the category, description and images may be missing.
+  Eligibility is set only by this explicit server route, not by the request.
+- `PUT /api/v1/admin/products/general/:id` (`products.update`) updates supplied
+  fields only; an exact `expectedUpdatedAt` from the last admin response is
+  required. Omitted values are retained; explicit null/empty means clear.
+- `POST /api/v1/admin/products/general/:id/publish` (`products.update`) accepts
+  a patch and validates the exact **resulting** record. An active category,
+  meaningful sanitized description and at least one finalized product image
+  are required, with no clinical fields. Subsequent active published edits
+  must satisfy the same check. Deactivation hides the record; reactivation
+  requires the full check. The initial publication timestamp stays fixed.
+- The product row is locked and version compared before category locking and
+  transactional field/image writes; stale versions return 409. Existing
+  images retained by exact URL/public ID keep their database IDs. New images
+  require the actor-bound `productImageReceipt` from the verified
+  `product-image` direct upload finalize response (24 hours, exact URL and
+  provider ID). Sign-only uploads, other upload kinds, altered IDs/URLs,
+  expired/foreign receipts and unsafe URLs are rejected. Receipts are not
+  persisted in the product or serialized to public responses. This receipt
+  mechanism is not a product-asset deletion registry; provider reconciliation
+  and durable management are separate operations.
+- Descriptions are sanitized, inline image markup removed (use the image
+  collection), meaningful content is tested after sanitization. General writes
+  reject client-controlled type, publication status, eligibility and clinical
+  fields. Legacy write routes remain available for legacy-only records during
+  transition, but cannot edit/publish/attach images to eligible general rows.
+  Legacy records cannot be converted through the general endpoints. This
+  avoids changing or deleting the raw historical clinical data. A deliberate
+  legacy conversion policy, if needed, must be separately approved, not
+  inferred from existing fields.
+- Public list/detail/latest/category membership share active, published,
+  eligible, nondeleted, active-category conditions. Product public JSON is a
+  narrow allowlist (ID, name, category ID/name, description and image
+  information, primary URL); category navigation also returns ID/name only, not historical descriptions/timestamps. Not a clinical DTO with blank medicine fields.
+  No raw clinical fields, staff status/version, provider IDs, or receipts.
+  The authenticated legacy feed still uses its own existing clinical DTO.
+  Public pages use the new contract; the legacy-shaped Next data cache is
+  deliberately not upgraded into a public general item. Purge and validate
+  actual deployment cache before enabling traffic in #64/#67.
+
+Current CMS form intentionally retains the old legacy endpoint until #63
+provides the general form and finalized upload receipt handling. Existing
+public list/detail have only the minimum general rendering adapters; the full
+optional catalog navigation, page and sitemap presentation is #66. The
+persistent setting and external consumer decision remain #62/#64.
+The existing [HTTP examples](../apps/backend-api/src/modules/v1/products/general-products.http)
+document the explicit general endpoints.

@@ -4,15 +4,15 @@ import { useState } from "react";
 import { InfoCircleOutlined } from "@ant-design/icons";
 import { Button } from "@repo/ui/button";
 import type {
-  ProductCategoryDto,
-  ProductListItemDto,
+  PublicProductCategorySummaryDto,
+  PublicProductListItemDto,
 } from "@repo/shared-schema/v1";
 import { ProductCard } from "@repo/ui/product-card";
-import { dosageFormCardProps, productHref } from "@/utils/product";
+import { productHref } from "@/utils/product";
 
 export type ExternalProductsProps = {
-  products: ProductListItemDto[];
-  categories: ProductCategoryDto[];
+  products: PublicProductListItemDto[];
+  categories: PublicProductCategorySummaryDto[];
 };
 
 // Overrides the shared Button's outline look with the site's filter pills.
@@ -63,7 +63,6 @@ export function ExternalProducts({ products, categories }: ExternalProductsProps
             <ProductCard
               category={product.category?.name ?? "Product"}
               color="blue"
-              {...dosageFormCardProps(product.dosageForm)}
               href={productHref(product)}
               imageUrl={product.primaryImageUrl ?? undefined}
               key={product.id}

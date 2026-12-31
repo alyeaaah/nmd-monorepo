@@ -132,8 +132,11 @@ const fixtureProduct = (id, type) => ({
   id, type, categoryId:null, category:null, name:`Synthetic ${type} catalog item`,
   dosageFormId:null, dosageForm:null, publicationStatus:"PUBLISHED", isActive:true,
   publishedAt:"2026-12-20T09:00:00.000Z", createdAt:"2026-12-19T09:00:00.000Z", updatedAt:"2026-12-20T09:00:00.000Z", deletedAt:null,
-  primaryImageUrl:null, indication:null, composition:null, package:null, flavour:null, atcClassification:null, dosages:[],images:[],warnings:[],
+  description:"Synthetic general product description",primaryImageUrl:null, indication:null, composition:null, package:null, flavour:null, atcClassification:null, dosages:[],images:[],warnings:[],
 });
+const isPublicProduct = p => p.publicationStatus === "PUBLISHED" && p.isActive && p.deletedAt === null;
+const publicProductList = p => ({id:p.id,name:p.name,categoryId:p.categoryId,category:p.category,primaryImageUrl:p.primaryImageUrl});
+const publicProductDetail = p => ({...publicProductList(p),description:p.description,images:p.images});
 const fixtureProducts = [fixtureProduct("9701","internal"),fixtureProduct("9702","external")];
 
 // Sitemap-only fixture mode. The ordinary reader suite continues using its
@@ -332,8 +335,8 @@ const server = createServer(async (request, response) => {
     const page=Number(params.get("page")??1),size=Number(pageSize??12);
     if(size===100) counts.sitemapProductRequests++;
     if(sitemapMode==="products-outage"&&size===100){response.writeHead(503).end(JSON.stringify({message:"Synthetic product collection outage"}));return;}
-    const data = (size===100&&sitemapMode!=="normal"?sitemapFixtureProducts():fixtureProducts).filter(product=>types.includes(product.type));
-    response.writeHead(200).end(JSON.stringify({data:data.slice((page-1)*size,page*size),meta:{page,pageSize:size,total:data.length}}));
+    const data = (size===100&&sitemapMode!=="normal"?sitemapFixtureProducts():fixtureProducts).filter(product=>types.includes(product.type)&&isPublicProduct(product));
+    response.writeHead(200).end(JSON.stringify({data:data.slice((page-1)*size,page*size).map(publicProductList),meta:{page,pageSize:size,total:data.length}}));
     return;
   }
 
@@ -341,7 +344,7 @@ const server = createServer(async (request, response) => {
   if (productPath) {
     counts.productRequests += 1;
     const product = fixtureProducts.find(item=>item.id===productPath[1]);
-    response.writeHead(product?200:404).end(JSON.stringify(product?{data:product}:{message:"Synthetic product not found"}));
+    response.writeHead(product?200:404).end(JSON.stringify(product?{data:publicProductDetail(product)}:{message:"Synthetic product not found"}));
     return;
   }
 

@@ -6,7 +6,7 @@ import { createApp } from "../src/app";
 import { env } from "../src/config/env";
 import { prisma } from "../src/config/prisma";
 import { fixtureRole, fixtureUser } from "./rbac.fixtures";
-import { productDtoSchema, openProductListResponseSchema } from "@repo/shared-schema";
+import { publicProductDtoSchema, publicProductListItemDtoSchema, openProductListResponseSchema } from "@repo/shared-schema";
 
 test("general catalog eligibility defaults private and leaves the authorized legacy feed intact", {
   skip:process.env.RBAC_TEST_DATABASE!=="1",
@@ -59,7 +59,7 @@ test("general catalog eligibility defaults private and leaves the authorized leg
   assert.equal(publicList.status,200);
   assert.equal(publicList.body.meta.total,2);
   assert.deepEqual(new Set(publicList.body.data.map((p:any)=>p.id)),new Set([String(general.id),String(external.id)]));
-  assert.ok(publicList.body.data.every((p:any)=>p.catalogEligible===true&&p.dosageFormId===null&&p.dosageForm===null));
+  assert.ok(publicList.body.data.every((p:any)=>publicProductListItemDtoSchema.safeParse(p).success&&!Object.hasOwn(p,"dosageFormId")&&!Object.hasOwn(p,"catalogEligible")));
   const internal=await call(publicPath+"?q="+prefix+"&type=internal");
   assert.equal(internal.body.meta.total,1);assert.equal(internal.body.data[0].id,String(general.id));
   const page=await call(publicPath+query+"&pageSize=1&page=2");
@@ -69,12 +69,11 @@ test("general catalog eligibility defaults private and leaves the authorized leg
   assert.equal(latest.status,200);assert.equal(latest.body.data.id,String(general.id));
   const one=await call(publicPath+"/"+general.id);
   assert.equal(one.status,200);
-  const safe=productDtoSchema.parse(one.body.data);
-  assert.equal(safe.description,"General product description");assert.equal(safe.catalogEligible,true);
+  const safe=publicProductDtoSchema.parse(one.body.data);
+  assert.equal(safe.description,"General product description");
   assert.equal(safe.images[0].imageUrl,"https://example.test/general57.png");
-  assert.equal(safe.dosageForm,null);assert.equal(safe.indication,null);assert.equal(safe.composition,null);
-  assert.equal(safe.package,null);assert.equal(safe.flavour,null);assert.equal(safe.atcClassification,null);
-  assert.deepEqual(safe.dosages,[]);assert.deepEqual(safe.warnings,[]);
+  for(const key of ["dosageForm","dosageFormId","indication","composition","package","flavour","atcClassification","dosages","warnings","type","catalogEligible","publicationStatus","createdAt","updatedAt","deletedAt"])assert.ok(!Object.hasOwn(safe,key),key);
+  assert.deepEqual(Object.keys(safe.images[0]).sort(),["imageUrl","isPrimary","sortOrder"]);
   assert.ok(!JSON.stringify(one.body).includes("RAW_ELIGIBLE"));
   assert.deepEqual(one.body,latest.body);
   const cats=await call("/public/product-categories?q="+prefix+"&type=internal,external");
@@ -99,13 +98,14 @@ test("general catalog eligibility defaults private and leaves the authorized leg
   const legacyFeed=feed.body.data.find((p:any)=>p.id===String(legacy.id));
   assert.equal(legacyFeed.indication,"RAW_CLINICAL_57");
   assert.equal(legacyFeed.composition,"RAW_COMPOSITION_57");assert.equal(legacyFeed.dosageFormId,form.id);
+  assert.equal(legacyFeed.type,"internal");assert.equal(legacyFeed.dosageForm.id,form.id);assert.equal(legacyFeed.dosageForm.name,form.name);
   assert.equal(legacyFeed.warnings[0].description,"RAW_WARNING_DESCRIPTION_57");
   const search=await call(open+"?q=RAW_CLINICAL_57&categoryId="+category[0].id,"GET",undefined,editor.token);
   assert.equal(search.status,200);assert.equal(search.body.meta.total,1);
   assert.equal(search.body.data[0].id,String(legacy.id));
 
   // Existing writes (including publish) cannot supply the reserved flag or
-  // description before the later general-product validation task.
+  // description even after the separate general-product flow is implemented.
   const payload={categoryId:String(category[0].id),name:prefix+" new legacy",publicationStatus:"PUBLISHED"};
   assert.equal((await call(adminPath,"POST",{...payload,catalogEligible:true},editor.token)).status,400);
   assert.equal((await call(adminPath,"POST",{...payload,description:"Forged general description"},editor.token)).status,400);

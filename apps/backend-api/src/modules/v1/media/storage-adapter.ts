@@ -5,6 +5,7 @@ cloudinary.config({ url: env.CLOUDINARY_URL });
 
 export type UploadResult = {
   assetId?: string;
+  productImageReceipt?: string;
   publicId: string;
   secureUrl: string;
   format: string;

@@ -1155,6 +1155,7 @@ async function verifyLegacyRouteMatrix() {
   if (enabled) {
     check(list.includes("Synthetic internal catalog item")&&detail.includes("Synthetic internal catalog item")&&external.includes("Synthetic external catalog item"),"both enabled bookmarked product types render fixture content");
     check(canonical(detail)===baseUrl+"/products/9701"&&canonical(external)===baseUrl+"/products/9702","enabled product detail canonicals remain own URLs");
+    check([detail,external].every(html=>html.includes("Synthetic general product description")&&!/ATC Classification|Dosage form not specified|Consult Your Doctor/.test(html)),"general detail and metadata contain description and no clinical fallback");
     check(!oldLink.test(detail)&&!oldLink.test(external)&&external.includes('href="/products"'),"external product breadcrumb and Back to Products no longer link retired page or fragment");
     check(locs.includes("/products")&&locs.includes("/products/9701")&&locs.includes("/products/9702"),"enabled catalog routes appear in XML");
   } else {
@@ -1207,6 +1208,7 @@ async function verifyLegacyRouteBrowser() {
     await navigate("/products/9702");
     await waitFor(()=>evaluate('document.querySelector("h1")?.innerText==="Synthetic external catalog item"'),"enabled external product");
     check(await evaluate('!Array.from(document.querySelectorAll("a")).some(a=>a.getAttribute("href")?.startsWith("/science-quality"))'),"rendered external detail has no obsolete target");
+    check(await evaluate('document.body.innerText.includes("Synthetic general product description")&&!/ATC Classification|Dosage form not specified|Consult Your Doctor|Composition|Indication/.test(document.body.innerText)'),"general description renders without medicine-specific headings");
     await screenshot("issue-18-catalog-on");
   } else {
     await navigate("/products/9701");

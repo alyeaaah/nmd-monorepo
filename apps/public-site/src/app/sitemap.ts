@@ -118,8 +118,7 @@ async function sectionEntries() {
 async function productEntries() {
   const rows = await allPages("products", page => getPublicProductsPage({ page, pageSize: PAGE_SIZE, type: "internal,external" }));
   return uniqueEntries("products", rows.map(product =>
-    product.publicationStatus === "PUBLISHED" && product.isActive && product.deletedAt === null && ID.test(product.id)
-      ? entry(`/products/${product.id}`, product.updatedAt) : null,
+    ID.test(product.id) ? entry(`/products/${product.id}`) : null,
   ));
 }
 

@@ -6,6 +6,7 @@ export const mediaAssetIdParamSchema = z.string().min(1);
 
 export const mediaAssetDtoSchema = z.object({
   assetId: z.string().uuid().optional(), // Registered editorial uploads only.
+  productImageReceipt: z.string().optional(), // Only finalized direct product-image uploads.
   publicId: z.string(),
   url: z.string(),
   format: z.string(),
