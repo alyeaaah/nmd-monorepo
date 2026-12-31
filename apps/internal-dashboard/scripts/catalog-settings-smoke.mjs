@@ -83,6 +83,12 @@ try{
   const a=await session(tokens[0]),b=await session(tokens[1],390),other=await session(tokens[2]),reader=await session(null);
   await nav(a,settings);await ready(a,false);await nav(b,settings);await ready(b,false);
   check(await has(a,"Site settings"),"settings accessible with catalog off");
+  await fault({failedAdminRead:true});await nav(a,settings);
+  await until(()=>has(a,"Unable to read the saved setting"),"admin read failure");
+  check(await evaluate(a,'[...document.querySelectorAll("button")].some(b=>b.textContent.trim()==="Retry"&&!b.disabled)'),"shared retry action available after failed read");
+  await fault({});await clickText(a,"Retry");await ready(a,false);
+  check((await info()).writes===0,"retry restores persisted setting without mutation");
+
   await nav(other,settings);await until(()=>has(other,"Forbidden"),"non-admin direct route denied");
   check(!await evaluate(other,`!!document.querySelector('${sw}')`),"non-admin cannot access switch");
   await publicState(reader,false,productId);

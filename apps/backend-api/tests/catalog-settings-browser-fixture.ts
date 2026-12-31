@@ -29,7 +29,7 @@ async function main() {
   env.REVALIDATE_SECRET="synthetic-settings-browser-revalidation-secret";
   env.CORS_ORIGINS.splice(0,env.CORS_ORIGINS.length,"http://127.0.0.1:4185","http://127.0.0.1:5173");
   const app=createApp();
-  let productReads=0,publicReads=0,writes=0,purges=0,failedPublicRead=false,invalidPublicRead=false,failWrite=false,failPurge=false;
+  let productReads=0,publicReads=0,writes=0,purges=0,failedPublicRead=false,invalidPublicRead=false,failedAdminRead=false,failWrite=false,failPurge=false;
   const server=createServer(async(req,res)=>{
     const path=new URL(req.url??"/","http://127.0.0.1:8185").pathname;
     const json=(status:number, data:unknown)=>{
@@ -40,7 +40,7 @@ async function main() {
     if(path==="/__settings62"&&req.method==="POST"){
       const chunks=[];for await(const chunk of req) chunks.push(chunk);
       const cmd=JSON.parse(Buffer.concat(chunks).toString());
-      failedPublicRead=Boolean(cmd.failedPublicRead);invalidPublicRead=Boolean(cmd.invalidPublicRead);failWrite=Boolean(cmd.failWrite);failPurge=Boolean(cmd.failPurge);
+      failedPublicRead=Boolean(cmd.failedPublicRead);invalidPublicRead=Boolean(cmd.invalidPublicRead);failedAdminRead=Boolean(cmd.failedAdminRead);failWrite=Boolean(cmd.failWrite);failPurge=Boolean(cmd.failPurge);
       return json(200,{ok:true});
     }
     if(path.startsWith("/api/v1/public/products")||path.startsWith("/api/v1/public/product-categories")) productReads++;
@@ -49,6 +49,7 @@ async function main() {
       if(failedPublicRead) return json(503,{error:"Synthetic unavailable"});
       if(invalidPublicRead) return json(200,{data:{showProducts:"true"}});
     }
+    if(path==="/api/v1/admin/catalog-settings"&&req.method==="GET"&&failedAdminRead) return json(503,{error:"Synthetic admin read failure"});
     if(path==="/api/v1/admin/catalog-settings"&&req.method==="PUT"){
       writes++;
       if(failWrite) return json(503,{error:"Synthetic save failure"});
