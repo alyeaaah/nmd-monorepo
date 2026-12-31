@@ -58,6 +58,16 @@ export const productCategoryListResponseSchema = z.object({
   }),
 });
 
+// Public categories are navigation labels only, not the historical admin
+// description or lifecycle metadata.
+export const publicProductCategorySummarySchema = z.object({
+  id: z.string(), name: z.string(),
+}).strict();
+export const publicProductCategoryListResponseSchema = productCategoryListResponseSchema.extend({
+  data: z.array(publicProductCategorySummarySchema),
+});
+export type PublicProductCategorySummaryDto = z.infer<typeof publicProductCategorySummarySchema>;
+
 export const productCategoryOptionDtoSchema = productCategoryDtoSchema.pick({
   id: true,
   name: true,
@@ -131,7 +141,7 @@ export const publicProductCategoriesApi = makeApi([
     parameters: [
       { name: "query", type: "Query", schema: productCategoryListQuerySchema },
     ],
-    response: productCategoryListResponseSchema,
+    response: publicProductCategoryListResponseSchema,
   },
 ]);
 

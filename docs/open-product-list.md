@@ -238,3 +238,13 @@ integrations. Before rollout, #64 must identify any actual consumer owners,
 agree on migration or shutdown, and ensure the route cannot bypass hidden
 catalog state. The migration inventory and recovery guidance are in the
 [migration rollout runbook](migration-rollout-runbook.md#general-catalog-eligibility--s06-01-57).
+
+The #59 general write routes and public product DTO are separate from this
+authenticated legacy endpoint. The actual legacy response retains `type`,
+`dosageFormId` and `dosageForm` (a nested summary containing `id`, `name` and
+`iconUrl`, or null), as verified against the shared schema and real synthetic
+API; older example strings in historical documentation should not be used as
+the contract. Its raw/URL-encoded clinical field search, filters and grants
+remain in effect during transition. No general description, eligibility or
+media receipt is added to this feed, and no actual external consumer is
+assumed absent. #64 remains the owner-approved migration/shutdown decision.

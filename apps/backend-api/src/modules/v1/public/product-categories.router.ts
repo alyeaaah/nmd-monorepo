@@ -3,7 +3,6 @@ import { Router } from "express";
 import { productCategoryListQuerySchema } from "../product-categories/product-categories.schema";
 import {
   productCategoriesService,
-  toProductCategoryDto,
 } from "../product-categories/product-categories.service";
 
 export const publicProductCategoriesRouter = Router();
@@ -22,7 +21,7 @@ publicProductCategoriesRouter.get(
       const { categories, total } =
         await productCategoriesService.findPublicPage(parsed.data);
       return res.json({
-        data: categories.map(toProductCategoryDto),
+        data: categories.map(category => ({id:category.id.toString(),name:category.name})),
         meta: {
           page: parsed.data.page,
           pageSize: parsed.data.pageSize,

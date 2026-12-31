@@ -7,4 +7,5 @@ export const publicCatalogScope = {
   isActive: true,
   publicationStatus: "PUBLISHED",
   catalogEligible: true,
+  category: { is: { status: true, deletedAt: null } },
 } satisfies Prisma.ProductWhereInput;

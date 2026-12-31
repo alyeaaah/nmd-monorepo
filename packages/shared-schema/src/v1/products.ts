@@ -6,6 +6,7 @@ import {
   productCategoryDtoSchema,
   productCategoryIdParamSchema,
   productCategoryOptionDtoSchema,
+  publicProductCategorySummarySchema,
 } from "./product-categories";
 import { dosageFormSummaryDtoSchema } from "./dosage-forms";
 
@@ -156,6 +157,43 @@ export const publishProductRequestSchema = productBasePayloadSchema
     }),
   );
 
+/** Explicit general-product writes; never silently convert a legacy clinical row.
+ * New image pairs require a server-issued finalized product upload receipt.
+ * Existing pairs retained on the same product do not need a new receipt. */
+export const generalProductImageSchema = z.object({
+  imageUrl: z.string().trim().min(1).max(2048).url().refine(value => {
+    try {
+      const url = new URL(value);
+      return value.startsWith("https://") && !url.username && !url.password
+        && !/[\\\x00-\x1f\x7f]/.test(value) && !url.hash;
+    } catch { return false; }
+  }, "Use a safe HTTPS image URL"),
+  publicId: z.string().trim().min(1).max(255),
+  receipt: z.string().min(1).max(4096).optional(),
+  isPrimary: z.boolean().optional(),
+  sortOrder: z.number().int().min(0).max(4).optional(),
+}).strict();
+
+const generalProductFields = z.object({
+  name: z.string().trim().min(1).max(255),
+  categoryId: productCategoryIdParamSchema.nullable().optional(),
+  description: z.string().max(20000).nullable().optional(),
+  images: z.array(generalProductImageSchema).max(5).optional(),
+  isActive: z.boolean().optional(),
+}).strict();
+export const createGeneralProductRequestSchema = generalProductFields;
+export const updateGeneralProductRequestSchema = generalProductFields.partial().extend({
+  expectedUpdatedAt: isoDateStringSchema,
+}).strict().refine(value => Object.keys(value).length > 1, "At least one edit is required");
+export const publishGeneralProductRequestSchema = generalProductFields.partial().extend({
+  expectedUpdatedAt: isoDateStringSchema,
+}).strict();
+
+export type GeneralProductImage = z.infer<typeof generalProductImageSchema>;
+export type CreateGeneralProductRequest = z.infer<typeof createGeneralProductRequestSchema>;
+export type UpdateGeneralProductRequest = z.infer<typeof updateGeneralProductRequestSchema>;
+export type PublishGeneralProductRequest = z.infer<typeof publishGeneralProductRequestSchema>;
+
 export const productDosageDtoSchema = z.object({
   id: z.string().uuid(),
   labelTitle: z.string().nullable(),
@@ -303,6 +341,48 @@ export const productsApi = makeApi([
   },
 ]);
 
+/** Deliberate public allowlist; no clinical, storage identity, workflow or
+ * staff-only flags. The API returns eligible published products only. */
+export const publicProductListItemDtoSchema = z.object({
+  id: productIdParamSchema,
+  name: z.string(),
+  categoryId: z.string().nullable(),
+  category: publicProductCategorySummarySchema.nullable(),
+  primaryImageUrl: generalProductImageSchema.shape.imageUrl.nullable(),
+}).strict();
+export const publicProductImageDtoSchema = z.object({
+  imageUrl: generalProductImageSchema.shape.imageUrl,
+  isPrimary: z.boolean(),
+  sortOrder: z.number().int(),
+}).strict();
+export const publicProductDtoSchema = publicProductListItemDtoSchema.extend({
+  description: z.string().nullable(),
+  images: z.array(publicProductImageDtoSchema),
+}).strict();
+export const publicProductListResponseSchema = productListResponseSchema.extend({
+  data: z.array(publicProductListItemDtoSchema),
+});
+export type PublicProductDto = z.infer<typeof publicProductDtoSchema>;
+export type PublicProductListItemDto = z.infer<typeof publicProductListItemDtoSchema>;
+
+export const generalProductsApi = makeApi([
+  {
+    method: "post", path: "/api/v1/admin/products/general", alias: "createGeneralProduct",
+    parameters: [{ name: "body", type: "Body", schema: createGeneralProductRequestSchema }],
+    response: dataResponseSchema(productDtoSchema),
+  },
+  {
+    method: "put", path: "/api/v1/admin/products/general/:id", alias: "updateGeneralProduct",
+    parameters: [{ name: "body", type: "Body", schema: updateGeneralProductRequestSchema }],
+    response: dataResponseSchema(productDtoSchema),
+  },
+  {
+    method: "post", path: "/api/v1/admin/products/general/:id/publish", alias: "publishGeneralProduct",
+    parameters: [{ name: "body", type: "Body", schema: publishGeneralProductRequestSchema }],
+    response: dataResponseSchema(productDtoSchema),
+  },
+]);
+
 export const publicProductsApi = makeApi([
   {
     method: "get",
@@ -311,19 +391,19 @@ export const publicProductsApi = makeApi([
     parameters: [
       { name: "query", type: "Query", schema: productListQuerySchema },
     ],
-    response: productListResponseSchema,
+    response: publicProductListResponseSchema,
   },
   {
     method: "get",
     path: "/api/v1/public/products/latest",
     alias: "getLatestProduct",
-    response: dataResponseSchema(productDtoSchema),
+    response: dataResponseSchema(publicProductDtoSchema),
   },
   {
     method: "get",
     path: "/api/v1/public/products/:id",
     alias: "getPublicProduct",
-    response: dataResponseSchema(productDtoSchema),
+    response: dataResponseSchema(publicProductDtoSchema),
   },
 ]);
 

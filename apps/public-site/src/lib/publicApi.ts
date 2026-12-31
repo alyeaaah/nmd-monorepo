@@ -10,9 +10,9 @@ import {
   normalizeNewsId,
   newsSlugLookupSchema,
   newsListResponseSchema,
-  productCategoryListResponseSchema,
-  productDtoSchema,
-  productListResponseSchema,
+  publicProductCategoryListResponseSchema,
+  publicProductDtoSchema,
+  publicProductListResponseSchema,
 } from "@repo/shared-schema";
 import { clientEnv } from "@/config/env";
 
@@ -161,48 +161,9 @@ export const getPublicNewsArticle = cache(async (slugOrId: string) => {
   return body?.data ?? null;
 });
 
-/**
- * Product responses cached before dosage forms became admin-managed rows
- * (`dosageForm: "tablet"`, no `dosageFormId`) can still be served from the
- * Data Cache, which outlives deployments. Upgrade them to the current shape
- * so pages keep rendering until the cache refreshes (revalidate or tags).
- * The placeholder id is never used for lookups; the icon falls back to the
- * generic medicine icon.
- */
-const LEGACY_DOSAGE_FORM_ID = "00000000-0000-4000-8000-000000000000";
-
-function upgradeLegacyProduct(value: unknown): unknown {
-  if (!value || typeof value !== "object") return value;
-  const product = value as Record<string, unknown>;
-  if (typeof product.dosageForm !== "string" && "dosageFormId" in product) {
-    return product;
-  }
-  const legacyName =
-    typeof product.dosageForm === "string" && product.dosageForm
-      ? product.dosageForm.charAt(0).toUpperCase() + product.dosageForm.slice(1)
-      : null;
-  return {
-    ...product,
-    dosageFormId: null,
-    dosageForm: legacyName
-      ? { id: LEGACY_DOSAGE_FORM_ID, name: legacyName, iconUrl: null }
-      : (product.dosageForm ?? null),
-  };
-}
-
-const publicProductListResponseSchema = z.preprocess((value) => {
-  if (!value || typeof value !== "object") return value;
-  const body = value as { data?: unknown };
-  return Array.isArray(body.data)
-    ? { ...body, data: body.data.map(upgradeLegacyProduct) }
-    : value;
-}, productListResponseSchema);
-
-const publicProductResponseSchema = z.preprocess((value) => {
-  if (!value || typeof value !== "object") return value;
-  const body = value as { data?: unknown };
-  return { ...body, data: upgradeLegacyProduct(body.data) };
-}, dataResponseSchema(productDtoSchema));
+// Public general product DTO is intentionally an allowlist. Older cached
+// clinical-shaped payloads cannot be upgraded into public general products.
+const publicProductResponseSchema = dataResponseSchema(publicProductDtoSchema);
 
 export function getPublicProductsPage(query: ListQuery & ProductTypeQuery) {
   return required(
@@ -219,7 +180,7 @@ export function getPublicProductCategories(query: ProductTypeQuery = {}) {
   return required(
     publicGet(
       "/api/v1/public/product-categories",
-      productCategoryListResponseSchema,
+      publicProductCategoryListResponseSchema,
       {
         tags: [PUBLIC_CACHE_TAGS.products],
         query: { page: 1, pageSize: 100, ...query },
