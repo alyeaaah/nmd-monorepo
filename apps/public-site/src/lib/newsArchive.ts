@@ -1,9 +1,6 @@
 import type { NewsListItemDto } from "@repo/shared-schema/v1";
+export { newsArticlePath as newsHref } from "@repo/shared-schema/v1";
 import { plainTextFromRichText } from "@/lib/richText";
-
-export function newsHref(article: Pick<NewsListItemDto, "slug" | "id">) {
-  return `/news/${article.slug ?? article.id}`;
-}
 
 export function formatDate(value: string | null) {
   if (!value) return "Recently";

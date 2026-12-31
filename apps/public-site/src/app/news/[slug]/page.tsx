@@ -16,6 +16,7 @@ import { plainTextFromRichText, renderableArticleBody } from "@/lib/richText";
 import { IconLogoUrl } from "@repo/ui/assets/icons";
 import { PUBLICATION_LOCALE, SITE_NAME, absoluteUrl, jsonLd, publicImageUrl, socialImageUrl } from "@/lib/seo";
 import { ShareArticleButton } from "./ShareArticleButton";
+import { newsHref } from "@/lib/newsArchive";
 
 type NewsDetailPageProps = {
   params: { slug: string };
@@ -29,7 +30,8 @@ export const revalidate = 3600;
 export async function generateStaticParams() {
   try {
     const latest = await getPublicNewsPage({ page: 1, pageSize: 30 });
-    return latest.data.flatMap((item) => (item.slug ? [{ slug: item.slug }] : []));
+    return latest.data.filter(item => item.publicationStatus === "PUBLISHED" && item.deletedAt === null)
+      .map(item => ({ slug: decodeURIComponent(newsHref(item).slice("/news/".length)) }));
   } catch {
     // API unreachable during build: fall back to on-demand rendering.
     return [];
@@ -47,10 +49,6 @@ function formatDate(value: string | null) {
 
 function excerptFromArticle(article: NewsListItemDto) {
   return plainTextFromRichText(article.metaDescription) || plainTextFromRichText(article.content).slice(0, 155);
-}
-
-function newsHref(article: Pick<NewsListItemDto, "slug" | "id">) {
-  return `/news/${article.slug ?? article.id}`;
 }
 
 type NewsArticle = NonNullable<Awaited<ReturnType<typeof getPublicNewsArticle>>>;

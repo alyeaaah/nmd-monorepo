@@ -148,3 +148,12 @@ GET {{baseUrl}}/api/v1/public/news?q=summary&categoryId=1&page=2&pageSize=9&sort
 ### Admin stories referencing this section (working OR approved-live; excludes superseded revisions)
 GET {{baseUrl}}/api/v1/admin/news?categoryId=1&page=1&pageSize=20
 Authorization: Bearer {{authToken}}
+
+### Public article by legacy numeric ID (0002026 is an alias for ID 2026)
+GET {{baseUrl}}/api/v1/public/news/0002026
+
+### Public article by safe nonnumeric slug, produced by numeric title 2026
+GET {{baseUrl}}/api/v1/public/news/slug/article-2026
+
+### Numeric slug namespace is not a slug lookup (404)
+GET {{baseUrl}}/api/v1/public/news/slug/2026
