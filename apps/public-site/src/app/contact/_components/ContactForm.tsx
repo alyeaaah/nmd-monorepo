@@ -1,15 +1,16 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { clientEnv } from "@/config/env";
+import { isAxiosError } from "axios";
 import { axiosInstance } from "@/utils/axios";
 import {
   createContactSubmissionRequestSchema,
+  normalizeContactArticleUrl,
   type CreateContactSubmissionRequest,
 } from "@repo/shared-schema";
-import { message as toast } from "antd";
 
 declare global {
   interface Window {
@@ -23,7 +24,7 @@ declare global {
 const RECAPTCHA_ACTION = "contact_submit";
 
 const inputClass =
-  "h-[42px] w-full rounded-xl border border-[#15314e24] bg-white px-3.5 py-3 text-sm font-medium text-[#17304d] shadow-[inset_0_0_0_1px_rgba(21,49,78,0.02),0_2px_5px_rgba(21,49,78,0.05)] outline-none placeholder:text-[#a7afb9]";
+  "h-[42px] w-full rounded-xl border border-[#15314e24] bg-white px-3.5 py-3 text-sm font-medium text-[#17304d] shadow-[inset_0_0_0_1px_rgba(21,49,78,0.02),0_2px_5px_rgba(21,49,78,0.05)] outline-none focus-visible:ring-2 focus-visible:ring-brand-500 placeholder:text-[#a7afb9]";
 const labelClass =
   "mt-[22px] grid gap-2 text-[15px] font-bold text-[#2e3743]";
 
@@ -32,7 +33,15 @@ function optionalText(value: string | null | undefined) {
   return trimmed ? trimmed : null;
 }
 
-export function ContactForm() {
+const fieldNames = ["fullName", "organization", "topic", "email", "message", "articleUrl"] as const;
+type FieldName = typeof fieldNames[number];
+
+export function ContactForm({ initialTopic, initialArticleUrl }: {
+  initialTopic?: "correction";
+  initialArticleUrl?: string | null;
+}) {
+  const locked = useRef(false);
+  const [feedback, setFeedback] = useState("");
   const [status, setStatus] = useState<
     "idle" | "submitting" | "success" | "error"
   >("idle");
@@ -43,18 +52,32 @@ export function ContactForm() {
     handleSubmit,
     setValue,
     clearErrors,
+    setError,
+    trigger,
     formState: { errors },
   } = useForm<CreateContactSubmissionRequest>({
     resolver: zodResolver(createContactSubmissionRequestSchema),
     defaultValues: {
       fullName: "",
       organization: null,
-      topic: undefined,
+      topic: initialTopic,
+      articleUrl: initialArticleUrl ?? "",
       email: "",
       message: "",
       captchaToken: "",
     },
   });
+
+  function fieldError(name: FieldName) {
+    return errors[name] ? <span id={`contact-${name}-error`} className="text-xs text-[#a52823]" role="alert">{errors[name]?.message}</span> : null;
+  }
+  function field(name: FieldName) {
+    return {
+      ...register(name, { onChange: () => clearErrors(name) }),
+      "aria-invalid": !!errors[name],
+      "aria-describedby": errors[name] ? `contact-${name}-error` : undefined,
+    };
+  }
 
   useEffect(() => {
     if (!clientEnv.CAPTCHA_ENABLED) return;
@@ -96,40 +119,80 @@ export function ContactForm() {
 
   async function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-
+    if (locked.current) return;
+    locked.current = true;
+    setStatus("submitting");
+    setFeedback("");
+    let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
-      const token = await getCaptchaToken();
+      if (!await trigger([...fieldNames], { shouldFocus: true })) {
+        setStatus("idle");
+        return;
+      }
+      const token = await Promise.race([
+        getCaptchaToken(),
+        new Promise<never>((_, reject) => {
+          timeout = setTimeout(() => reject(new Error("Captcha timed out")), 10000);
+        }),
+      ]);
       setValue("captchaToken", token, { shouldValidate: false });
       clearErrors("captchaToken");
-      await handleSubmit(onSubmit)(event);
+      await handleSubmit(onSubmit, () => setStatus("idle"))(event);
     } catch {
-      setValue("captchaToken", "", { shouldValidate: true });
       setStatus("error");
-      toast.error("Captcha verification is not ready. Please try again.");
+      setFeedback("Captcha verification is not ready. Please try again.");
+    } finally {
+      clearTimeout(timeout);
+      clearCaptchaToken();
+      locked.current = false;
     }
   }
 
   async function onSubmit(values: CreateContactSubmissionRequest) {
-    setStatus("submitting");
+    const rawUrl = optionalText(values.articleUrl);
+    const articleUrl = rawUrl ? normalizeContactArticleUrl(rawUrl, clientEnv.PUBLIC_URL) : null;
+    if (rawUrl && !articleUrl) {
+      setError("articleUrl", { message: "Enter a public NMDC Feed article URL." }, { shouldFocus: true });
+      setStatus("idle");
+      return;
+    }
 
     try {
       await axiosInstance.post("/api/v1/public/contact", {
-        fullName: values.fullName,
+        ...values,
         organization: optionalText(values.organization),
-        topic: values.topic,
-        email: values.email,
-        message: values.message,
-        captchaToken: values.captchaToken,
+        articleUrl,
       });
 
-      reset();
-      clearCaptchaToken();
+      reset({ fullName: "", organization: null, topic: undefined, articleUrl: "", email: "", message: "", captchaToken: "" });
       setStatus("success");
-      toast.success("Thank you. Your message has been sent.");
-    } catch {
-      clearCaptchaToken();
+      setFeedback("Thank you. Your message has been received.");
+    } catch (error) {
       setStatus("error");
-      toast.error("We could not send your message. Please try again.");
+      let mapped = false;
+      if (isAxiosError(error)) {
+        const issues: unknown = error.response?.data?.issues;
+        if (Array.isArray(issues)) for (const issue of issues) {
+          const name = issue?.path?.[0];
+          if (fieldNames.includes(name) && typeof issue.message === "string") {
+            setError(name, { message: issue.message }, { shouldFocus: !mapped });
+            mapped = true;
+          }
+        }
+        if (mapped) {
+          setFeedback("Please correct the highlighted fields.");
+          return;
+        }
+        if (error.response?.status === 429) {
+          setFeedback("Too many requests. Please wait and try again.");
+          return;
+        }
+        if (error.response?.status === 400 && typeof error.response.data?.error === "string" && error.response.data.error.startsWith("Captcha")) {
+          setFeedback("Captcha verification failed. Please try again.");
+          return;
+        }
+      }
+      setFeedback("We could not send your message. Please try again.");
     }
   }
 
@@ -137,6 +200,7 @@ export function ContactForm() {
     <form
       className="w-[min(100%,600px)] rounded-[18px] border border-[#15314e1f] bg-white px-[42px] py-10 shadow-[0_18px_42px_rgba(21,49,78,0.05)] max-md:px-[22px] max-md:py-[30px]"
       onSubmit={handleFormSubmit}
+      aria-busy={status === "submitting"}
       noValidate
     >
       <input type="hidden" {...register("captchaToken")} />
@@ -148,11 +212,9 @@ export function ContactForm() {
             className={inputClass}
             placeholder="Your name"
             type="text"
-            {...register("fullName")}
+            {...field("fullName")}
           />
-          {errors.fullName ? (
-            <span className="text-xs text-[#c34a43]">{errors.fullName.message}</span>
-          ) : null}
+          {fieldError("fullName")}
         </label>
         <label className="grid gap-2 text-[15px] font-bold text-[#2e3743]">
           <span>Organization</span>
@@ -160,51 +222,51 @@ export function ContactForm() {
             className={inputClass}
             placeholder="Company or institution"
             type="text"
-            {...register("organization")}
+            {...field("organization")}
           />
+          {fieldError("organization")}
         </label>
       </div>
 
       <label className={labelClass}>
         <span>Topic</span>
-        <select className={inputClass} {...register("topic")} defaultValue="">
+        <select className={inputClass} {...field("topic")} defaultValue={initialTopic ?? ""}>
           <option value="" disabled>
             Select an option
           </option>
-          <option value="business">Business enquiry</option>
-          <option value="distribution">Distribution</option>
+          <option value="news_tip">News tip</option>
+          <option value="correction">Correction</option>
           <option value="partnership">Partnership</option>
-          <option value="other">Other</option>
+          <option value="feedback">Feedback</option>
         </select>
-        {errors.topic ? (
-          <span className="text-xs text-[#c34a43]">{errors.topic.message}</span>
-        ) : null}
+        {fieldError("topic")}
       </label>
 
+      <label className={labelClass}>
+        <span>Article URL (optional)</span>
+        <input className={inputClass} type="url" placeholder="Link to the article" {...field("articleUrl")} />
+        {fieldError("articleUrl")}
+      </label>
       <label className={labelClass}>
         <span>Email</span>
         <input
           className={inputClass}
           placeholder="you@example.com"
           type="email"
-          {...register("email")}
+          {...field("email")}
         />
-        {errors.email ? (
-          <span className="text-xs text-[#c34a43]">{errors.email.message}</span>
-        ) : null}
+        {fieldError("email")}
       </label>
 
       <label className={labelClass}>
         <span>Message</span>
         <textarea
-          className="min-h-[122px] w-full resize-y rounded-xl border border-[#15314e24] bg-white px-3.5 py-3 text-sm font-medium text-[#17304d] shadow-[inset_0_0_0_1px_rgba(21,49,78,0.02),0_2px_5px_rgba(21,49,78,0.05)] outline-none placeholder:text-[#a7afb9]"
+          className="min-h-[122px] w-full resize-y rounded-xl border border-[#15314e24] bg-white px-3.5 py-3 text-sm font-medium text-[#17304d] shadow-[inset_0_0_0_1px_rgba(21,49,78,0.02),0_2px_5px_rgba(21,49,78,0.05)] outline-none focus-visible:ring-2 focus-visible:ring-brand-500 placeholder:text-[#a7afb9]"
           placeholder="How can we help?"
           rows={6}
-          {...register("message")}
+          {...field("message")}
         />
-        {errors.message ? (
-          <span className="text-xs text-[#c34a43]">{errors.message.message}</span>
-        ) : null}
+        {fieldError("message")}
       </label>
 
       <button
@@ -214,6 +276,7 @@ export function ContactForm() {
       >
         {status === "submitting" ? "Submitting…" : "Submit"}
       </button>
+      <p role="status" aria-live="polite" className="mt-3 text-sm text-navy-500">{feedback}</p>
     </form>
   );
 }
