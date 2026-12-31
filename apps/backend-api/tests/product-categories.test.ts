@@ -194,6 +194,8 @@ test("Prisma catalog DTO mappers serialize bigint identifiers as strings", () =>
     category,
     name: "Pain Relief",
     type: "internal",
+    description: null,
+    catalogEligible: false,
     dosageFormId: "22222222-2222-4222-8222-222222222222",
     dosageForm: {
       id: "22222222-2222-4222-8222-222222222222",
@@ -272,6 +274,7 @@ test("public categories only include categories with a visible product", async (
   prisma.productCategory.count = (async () => 0) as never;
 
   const visible = {
+    catalogEligible: true,
     isActive: true,
     publicationStatus: "PUBLISHED",
     deletedAt: null,

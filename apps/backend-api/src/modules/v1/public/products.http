@@ -1,0 +1,18 @@
+@baseUrl = http://localhost:4000
+@productId = 1
+
+### Public catalog: only explicitly eligible, active, published, live rows
+GET {{baseUrl}}/api/v1/public/products?page=1&pageSize=20&type=internal,external
+Accept: application/json
+
+### Public eligible detail (otherwise 404)
+GET {{baseUrl}}/api/v1/public/products/{{productId}}
+Accept: application/json
+
+### Latest public eligible internal product (404 if none)
+GET {{baseUrl}}/api/v1/public/products/latest
+Accept: application/json
+
+### Categories with at least one eligible public item
+GET {{baseUrl}}/api/v1/public/product-categories?type=internal,external
+Accept: application/json
