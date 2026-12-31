@@ -6,7 +6,9 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
-      // Sign-in flows, share redirects and the API have nothing to index.
+      // Auth and query/preview pages are crawlable so noindex can be seen.
+      // API and proxied CMS are not reader discovery surfaces.
+      disallow: ["/api/", "/dashboard", "/dashboard/"],
     },
     sitemap: absoluteUrl("/sitemap.xml"),
   };

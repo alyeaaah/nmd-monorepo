@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { readFileSync, existsSync } from "node:fs";
 
 const port = Number(process.env.PORT ?? 8081);
 const emptyList = (pageSize = 100) => ({
@@ -121,7 +122,7 @@ const metadataBodyFallback = {
 let approvedMetadata = metadataInitial;
 const detailOnly = [richArticle, relatedOutageArticle, relatedEmptyArticle, metadataEmpty, metadataBodyFallback];
 const publicStories = [...stories, ...sectionStories].filter(story => story.publicationStatus === "PUBLISHED" && story.publishedAt && story.deletedAt === null);
-const counts = { homepageProductRequests: 0, productRequests: 0, feedRequests: 0, leadRequests: 0, sectionPage2Requests: 0 };
+const counts = { homepageProductRequests: 0, productRequests: 0, feedRequests: 0, leadRequests: 0, sectionPage2Requests: 0, sitemapNewsRequests:0, sitemapSectionRequests:0, sitemapProductRequests:0 };
 const fixtureProduct = (id, type) => ({
   id, type, categoryId:null, category:null, name:`Synthetic ${type} catalog item`,
   dosageFormId:null, dosageForm:null, publicationStatus:"PUBLISHED", isActive:true,
@@ -129,6 +130,30 @@ const fixtureProduct = (id, type) => ({
   primaryImageUrl:null, indication:null, composition:null, package:null, flavour:null, atcClassification:null, dosages:[],images:[],warnings:[],
 });
 const fixtureProducts = [fixtureProduct("9701","internal"),fixtureProduct("9702","external")];
+
+// Sitemap-only fixture mode. The ordinary reader suite continues using its
+// small curated data set; pageSize=100 is the sitemap's collection request.
+let sitemapMode = "normal";
+const bulkSitemapNews = Array.from({length:5001},(_,i)=>({
+  ...stories[0],id:String(200000+i),slug:`synthetic-sitemap-story-${i+1}`,
+  title:`Synthetic sitemap story ${i+1}`,publishedAt:"2026-12-10T09:00:00.000Z",
+  updatedAt:"2026-12-10T09:00:00.000Z",
+}));
+const sitemapLegacy = {...stories[0],id:"299999",slug:null,title:"Synthetic ID-only story"};
+const sitemapPrivate = {...stories[0],id:"299990",slug:"sitemap-private-draft",publicationStatus:"DRAFT",publishedAt:null};
+const sitemapRemoved = {...stories[0],id:"299991",slug:"sitemap-withdrawn",deletedAt:"2026-12-31T10:00:00.000Z"};
+const sitemapAmbiguous = {...stories[0],id:"299992",slug:"299990"};
+const sitemapInvalidSlug = {...stories[0],id:"299993",slug:""};
+const bulkSections = Array.from({length:102},(_,i)=>category(String(250000+i),`synthetic-sitemap-section-${i+1}`,`Synthetic sitemap section ${i+1}`));
+const sitemapFixtureNews = () => [...bulkSitemapNews,metadataCorrected,sitemapLegacy,sitemapPrivate,sitemapRemoved,sitemapAmbiguous,sitemapInvalidSlug,{...bulkSitemapNews[0],updatedAt:"2026-12-31T11:00:00.000Z"}];
+const sitemapFixtureSections = () => [...bulkSections,sections[2],sections[4],bulkSections[0]];
+const sitemapFixtureProducts = () => [
+  ...fixtureProducts,
+  {...fixtureProducts[0],id:"9791",publicationStatus:"DRAFT"},
+  {...fixtureProducts[0],id:"9792",isActive:false},
+  {...fixtureProducts[0],id:"9793",deletedAt:"2026-12-31T10:00:00.000Z"},
+  fixtureProducts[0],
+];
 
 const server = createServer((request, response) => {
   const path = new URL(request.url ?? "/", "http://127.0.0.1").pathname;
@@ -147,6 +172,20 @@ const server = createServer((request, response) => {
     return;
   }
 
+  if (path === "/dashboard" || path.startsWith("/dashboard/")) {
+    // Reproduce the dashboard's deployment response headers. A real built
+    // dashboard index is used when available, otherwise the source HTML
+    // (public-site workflow does not build the dashboard).
+    const dashboardDist = new URL("../../internal-dashboard/dist/index.html", import.meta.url);
+    const dashboardIndex = existsSync(dashboardDist) ? dashboardDist : new URL("../../internal-dashboard/index.html", import.meta.url);
+    const config = JSON.parse(readFileSync(new URL("../../internal-dashboard/vercel.json",import.meta.url),"utf8"));
+    const robotHeader = config.headers.flatMap(rule=>rule.headers).find(header=>header.key.toLowerCase()==="x-robots-tag");
+    if(robotHeader)response.setHeader(robotHeader.key,robotHeader.value);
+    response.setHeader("content-type","text/html; charset=utf-8");
+    response.writeHead(200).end(readFileSync(dashboardIndex,"utf8"));
+    return;
+  }
+
   if (path === "/health") {
     response.writeHead(200).end(JSON.stringify({ ok: true }));
     return;
@@ -158,6 +197,15 @@ const server = createServer((request, response) => {
     approvedMetadata = metadataCorrected;
     response.writeHead(200).end(JSON.stringify({ approved: true }));
     return;
+  }
+
+  if (path === "/__smoke-sitemap" && request.method === "POST") {
+    const mode = new URL(request.url, "http://127.0.0.1").searchParams.get("mode");
+    if (!["normal","large","news-outage","sections-outage","products-outage","capacity"].includes(mode)) {
+      response.writeHead(400).end(JSON.stringify({message:"Unknown sitemap fixture mode"}));return;
+    }
+    sitemapMode = mode;
+    response.writeHead(200).end(JSON.stringify({mode}));return;
   }
 
   if (path === "/__smoke-stats") {
@@ -179,6 +227,15 @@ const server = createServer((request, response) => {
     const categoryId = params.get("categoryId");
     if (categoryId === "9206") { response.writeHead(503).end(JSON.stringify({ message: "synthetic news feed outage" })); return; }
     if (categoryId === "9201" && page === 2) counts.sectionPage2Requests += 1;
+    if (pageSize === 100 && !categoryId && !params.get("q")) counts.sitemapNewsRequests++;
+    if (pageSize === 100 && !categoryId && !params.get("q") && sitemapMode !== "normal") {
+      if (sitemapMode === "news-outage" && page === 2) {
+        response.writeHead(503).end(JSON.stringify({message:"Synthetic second news page outage"})); return;
+      }
+      const rows=sitemapFixtureNews();
+      const total=sitemapMode==="capacity"?10001:rows.length;
+      response.writeHead(200).end(JSON.stringify({data:rows.slice((page-1)*pageSize,page*pageSize),meta:{page,pageSize,total}}));return;
+    }
     const q = params.get("q")?.trim().toLowerCase();
     const data = publicStories.filter(story => (!categoryId || story.categoryId === categoryId) &&
       (!q || story.title.toLowerCase().includes(q) || story.metaDescription?.toLowerCase().includes(q)))
@@ -196,14 +253,18 @@ const server = createServer((request, response) => {
     if (key === "synthetic-private-api-row") {
       response.writeHead(200).end(JSON.stringify({data:{...richArticle, id:"9504", slug:key, title:"PRIVATE DRAFT METADATA SENTINEL", metaDescription:"PRIVATE DRAFT DESCRIPTION SENTINEL", publicationStatus:"DRAFT", publishedAt:null}}));return;
     }
-    const story = [...publicStories, imageStory, approvedMetadata, ...detailOnly].find((item) => item.id === key || item.slug === key);
+    const story = [...publicStories, imageStory, approvedMetadata, ...detailOnly, ...(sitemapMode!=="normal"?[...bulkSitemapNews,sitemapLegacy,metadataCorrected]:[])].find((item) => item.id === key || item.slug === key);
     response.writeHead(story ? 200 : 404).end(JSON.stringify(story ? { data: story } : { message: "synthetic story not found" }));
     return;
   }
 
   if (path === "/api/v1/public/news-categories") {
-    const data = sections.filter(section => section.status && section.deletedAt === null);
-    response.writeHead(200).end(JSON.stringify({ data, meta: { page: 1, pageSize: 100, total: data.length } }));
+    const params=new URL(request.url ?? "/", "http://127.0.0.1").searchParams;
+    const page=Number(params.get("page")??1), pageSize=Number(params.get("pageSize")??100);
+    if(pageSize===100) counts.sitemapSectionRequests++;
+    if(sitemapMode==="sections-outage"&&pageSize===100){response.writeHead(503).end(JSON.stringify({message:"Synthetic section collection outage"}));return;}
+    const data = pageSize===100&&sitemapMode!=="normal" ? sitemapFixtureSections() : sections.filter(section => section.status && section.deletedAt === null);
+    response.writeHead(200).end(JSON.stringify({ data:data.slice((page-1)*pageSize,page*pageSize), meta: { page, pageSize,total:data.length } }));
     return;
   }
 
@@ -211,7 +272,7 @@ const server = createServer((request, response) => {
   if (categoryPath) {
     const slug = decodeURIComponent(categoryPath[1]);
     if (slug === "synthetic-lookup-outage") { response.writeHead(503).end(JSON.stringify({ message: "synthetic category lookup outage" })); return; }
-    const section = sections.find(item => item.slug === slug && item.status && item.deletedAt === null);
+    const section = [...sections,...(sitemapMode!=="normal"?bulkSections:[])].find(item => item.slug === slug && item.status && item.deletedAt === null);
     response.writeHead(section ? 200 : 404).end(JSON.stringify(section ? { data: section } : { message: "synthetic section not found" }));
     return;
   }
@@ -220,9 +281,13 @@ const server = createServer((request, response) => {
     const pageSize = new URL(request.url ?? "/", "http://127.0.0.1").searchParams.get("pageSize");
     counts.productRequests += 1;
     if (pageSize === "4") counts.homepageProductRequests += 1;
-    const types = (new URL(request.url ?? "/", "http://127.0.0.1").searchParams.get("type") ?? "internal").split(",");
-    const data = fixtureProducts.filter(product=>types.includes(product.type));
-    response.writeHead(200).end(JSON.stringify({data,meta:{page:1,pageSize:Number(pageSize??12),total:data.length}}));
+    const params = new URL(request.url ?? "/", "http://127.0.0.1").searchParams;
+    const types = (params.get("type") ?? "internal").split(",");
+    const page=Number(params.get("page")??1),size=Number(pageSize??12);
+    if(size===100) counts.sitemapProductRequests++;
+    if(sitemapMode==="products-outage"&&size===100){response.writeHead(503).end(JSON.stringify({message:"Synthetic product collection outage"}));return;}
+    const data = (size===100&&sitemapMode!=="normal"?sitemapFixtureProducts():fixtureProducts).filter(product=>types.includes(product.type));
+    response.writeHead(200).end(JSON.stringify({data:data.slice((page-1)*size,page*size),meta:{page,pageSize:size,total:data.length}}));
     return;
   }
 

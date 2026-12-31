@@ -154,7 +154,18 @@ const nextConfig = {
     // Enforced subset that cannot break the current site (no plugins, no
     // <base>, no third-party framing). Tighten script-src once inline scripts
     // from Google sign-in / reCAPTCHA are inventoried.
+    const privateIndex = [{ key: "X-Robots-Tag", value: "noindex, nofollow" }];
     return [
+      // Independent of robots.txt; covers auth redirects, preview query URLs
+      // and CMS rewrites without forcing static article routes into SSR.
+      { source: "/auth/:path*", headers: privateIndex },
+      { source: "/dashboard/:path*", headers: privateIndex },
+      { source: "/:path*", has: [{ type: "query", key: "preview" }], headers: privateIndex },
+      { source: "/news", has: [{ type: "query", key: "q" }], headers: privateIndex },
+      { source: "/news", has: [{ type: "query", key: "categoryId" }], headers: privateIndex },
+      { source: "/products", has: [{ type: "query", key: "q" }], headers: privateIndex },
+      { source: "/products", has: [{ type: "query", key: "categoryId" }], headers: privateIndex },
+      ...(process.env.VERCEL_ENV === "preview" ? [{ source: "/:path*", headers: privateIndex }] : []),
       {
         source: "/:path*",
         headers: [

@@ -113,18 +113,22 @@ export async function getPublicHomepageLead() {
   return body?.data ?? null;
 }
 
-export function getPublicNewsCategories() {
+export function getPublicNewsCategoriesPage({ page, pageSize }: Pick<ListQuery, "page" | "pageSize">) {
   return required(
     publicGet(
       "/api/v1/public/news-categories",
       newsCategoryListResponseSchema,
       {
         tags: [PUBLIC_CACHE_TAGS.news],
-        query: { page: 1, pageSize: 100, sortBy: "name", sortOrder: "asc" },
+        query: { page, pageSize, sortBy: "name", sortOrder: "asc" },
       },
     ),
     "news categories",
   );
+}
+
+export function getPublicNewsCategories() {
+  return getPublicNewsCategoriesPage({ page: 1, pageSize: 100 });
 }
 
 /** Resolve a permanent section URL. Check current visibility before rendering. */
