@@ -1,7 +1,7 @@
 import { Button } from "@repo/ui/button";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Alert, Spin, Typography, message } from "antd";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import {
   Link,
   useNavigate,
@@ -44,6 +44,7 @@ export function NewsEditPage() {
     return NewsApiClient.approveNewsRevision(target, config);
   });
   const isSubmittingRef = useRef(false);
+  const [conflictId, setConflictId] = useState<string | null>(null);
   const apiError = news.error ? toDashboardApiError(news.error) : null;
   const goBack = () => navigate(returnPath);
 
@@ -64,7 +65,7 @@ export function NewsEditPage() {
     );
   }
 
-  if (apiError?.kind === "notFound") {
+  if (!news.data && apiError?.kind === "notFound") {
     return (
       <NewsNotFoundState
         message="The requested news item was not found."
@@ -73,7 +74,7 @@ export function NewsEditPage() {
     );
   }
 
-  if (news.isError) {
+  if (news.isError && !news.data) {
     return (
       <Alert
         type="error"
@@ -116,8 +117,10 @@ export function NewsEditPage() {
       });
       goBack();
     } catch (error) {
-      isSubmittingRef.current = false;
+      if (toDashboardApiError(error).kind === "conflict") setConflictId(id);
       throw error;
+    } finally {
+      isSubmittingRef.current = false;
     }
   };
 
@@ -136,7 +139,18 @@ export function NewsEditPage() {
       <NewsForm
         mode="edit"
         title="Edit News & Insight"
+        key={id}
         initialNews={newsData}
+        versionConflict={conflictId === id}
+        refreshError={news.isError ? apiError?.message : undefined}
+        onReloadLatest={async () => {
+          const latest = await news.refetch();
+          if (latest.isError || !latest.data) throw latest.error ?? new Error("Unable to load the latest revision.");
+          updateNews.reset();
+          review.reset();
+          setConflictId(null);
+          return latest.data.data;
+        }}
         isSubmitting={updateNews.isLoading || review.isLoading}
         canReview={can("news.publish")}
         onReview={async (action, version, reason) => {
@@ -146,7 +160,8 @@ export function NewsEditPage() {
             const response = await review.mutateAsync({ action, version, reason });
             queryClient.setQueryData(newsKeys.detail(id), response);
             void refreshAfterNewsMutation(queryClient, { newsId: id });
-          } catch {
+          } catch (error) {
+            if (toDashboardApiError(error).kind === "conflict") setConflictId(id);
             // The form displays the mutation error.
           } finally {
             isSubmittingRef.current = false;
