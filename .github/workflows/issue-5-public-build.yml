@@ -56,7 +56,15 @@ jobs:
           pnpm --filter @repo/shared-schema build
           pnpm --filter public-site build
       - name: Run production browser smoke
+        id: production-smoke
         run: node apps/public-site/scripts/navigation-browser-smoke.mjs
+      # A manual failing smoke may run one bounded non-minified comparison.
+      # This never changes the original production-smoke conclusion.
+      - name: Diagnose article hydration in development mode
+        if: ${{ failure() && github.event_name == 'workflow_dispatch' && steps.production-smoke.outcome == 'failure' }}
+        timeout-minutes: 3
+        continue-on-error: true
+        run: node apps/public-site/scripts/navigation-browser-smoke.mjs --diagnostic-dev
       - name: Upload desktop and mobile screenshots
         if: always()
         uses: actions/upload-artifact@v4

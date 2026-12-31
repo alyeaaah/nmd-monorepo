@@ -3,9 +3,10 @@ import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 
 const chromePath = "/usr/bin/google-chrome-stable";
-const baseUrl = "http://127.0.0.1:5173";
+const diagnosticDev = process.argv.includes("--diagnostic-dev");
+const baseUrl = diagnosticDev ? "http://127.0.0.1:5175" : "http://127.0.0.1:5173";
 const apiOrigin = "http://127.0.0.1:8081";
-const cdpPort = 9222;
+const cdpPort = diagnosticDev ? 9223 : 9222;
 const outputDir = process.env.RUNNER_TEMP ?? "/tmp";
 const localOrigins = new Set([new URL(baseUrl).origin, apiOrigin]);
 let app;
@@ -74,11 +75,11 @@ function recordCdpEvent(message) {
       line: details.lineNumber ?? null,
       frames: callFrames(details.stackTrace),
     }, 30);
-  } else if (message.method === "Runtime.consoleAPICalled" && ["error", "assert"].includes(message.params.type)) {
+  } else if (message.method === "Runtime.consoleAPICalled" && (diagnosticDev ? ["error", "assert", "warning", "warn"] : ["error", "assert"]).includes(message.params.type)) {
     boundedPush(pageExceptions, {
       source: "console-api",
       message: (message.params.args ?? []).slice(0, 4).map((arg) =>
-        sanitizedMessage(arg.description ?? arg.value ?? arg.preview?.description ?? arg.type, 700)).join(" | ").slice(0, 1200),
+        sanitizedMessage(arg.description ?? arg.value ?? arg.preview?.description ?? arg.type, diagnosticDev ? 1800 : 700)).join(" | ").slice(0, diagnosticDev ? 3500 : 1200),
       frames: callFrames(message.params.stackTrace),
     }, 30);
   } else if (message.method === "Log.entryAdded" && message.params.entry?.level === "error") {
@@ -216,18 +217,20 @@ async function diagnoseArticleNavigationFailure(label, path, originalError) {
   }
 
   const expectedTitle = label === "lead" ? "Synthetic homepage lead" : "Synthetic latest story three";
+  console.error(`ISSUE6_BEFORE_HYDRATION ${JSON.stringify(await directNavigationComparison(path, expectedTitle, true))}`);
   console.error(`ISSUE6_DIRECT_NAVIGATION_COMPARISON ${JSON.stringify(await directNavigationComparison(path, expectedTitle))}`);
   throw originalError;
 }
 
-async function directNavigationComparison(path, expectedTitle) {
+async function directNavigationComparison(path, expectedTitle, disableScripts = false) {
   let target;
   let comparisonSocket;
   let directCdp;
   let directEvaluate;
   const directPending = new Map();
   let directSequence = 0;
-  const result = { attempted: true, url: `${baseUrl}${path}`, target: "fresh about:blank page" };
+  let documentLoaded = false;
+  const result = { attempted: true, url: `${baseUrl}${path}`, target: "fresh about:blank page", mode: diagnosticDev ? "development" : "production", scriptsDisabled: disableScripts };
 
   try {
     networkDiagnostics.length = 0;
@@ -247,6 +250,7 @@ async function directNavigationComparison(path, expectedTitle) {
     comparisonSocket.addEventListener("message", (event) => {
       const message = JSON.parse(event.data);
       if (message.method) {
+        if (message.method === "Page.loadEventFired") documentLoaded = true;
         recordCdpEvent(message);
         return;
       }
@@ -280,10 +284,30 @@ async function directNavigationComparison(path, expectedTitle) {
     await directCdp("Runtime.enable");
     await directCdp("Network.enable");
     await directCdp("Log.enable");
+    if (disableScripts) {
+      await directCdp("DOM.enable");
+      await directCdp("Emulation.setScriptExecutionDisabled", { value: true });
+    }
+    documentLoaded = false;
     const navigation = await directCdp("Page.navigate", { url: `${baseUrl}${path}` });
     if (navigation.errorText) throw new Error(`Page.navigate failed: ${sanitizedMessage(navigation.errorText)}`);
+    if (disableScripts) {
+      await waitFor(() => documentLoaded, "script-disabled document load", 15000);
+      const { root } = await directCdp("DOM.getDocument", { depth: 0 });
+      const counts = {};
+      for (const selector of ["html", "head", "body", "main", "article", "article header h1", "script[type='application/ld+json']"]) {
+        const { nodeIds } = await directCdp("DOM.querySelectorAll", { nodeId: root.nodeId, selector });
+        counts[selector] = nodeIds.length;
+      }
+      const { nodeId } = await directCdp("DOM.querySelector", { nodeId: root.nodeId, selector: "article header h1" });
+      const headingMarkup = nodeId ? (await directCdp("DOM.getOuterHTML", { nodeId })).outerHTML : null;
+      return { ...result, loaderId: navigation.loaderId ?? null, counts, headingMarkup: headingMarkup ? sanitizedMessage(headingMarkup, 400) : null };
+    }
     await waitFor(async () => (await directEvaluate("document.readyState")) === "complete", "fresh direct article document", 10000);
     await waitFor(async () => await directEvaluate(`document.querySelector('article header h1')?.innerText.trim() === ${JSON.stringify(expectedTitle)}`), "fresh direct article heading", 10000);
+    // A server-rendered heading can be visible before hydration. Preserve the
+    // post-render exception buffer and compare the actual DOM after it settles.
+    if (diagnosticDev) await delay(2000);
     return { ...result, loaderId: navigation.loaderId ?? null, dom: await articleDiagnosticSnapshot(directEvaluate), network: networkDiagnostics.slice(-50), exceptions: pageExceptions.slice(-20) };
   } catch (error) {
     let dom;
@@ -313,9 +337,9 @@ async function stop(child) {
 }
 
 async function main() {
-  app = spawn("pnpm", ["--filter", "public-site", "start"], {
+  app = spawn("pnpm", diagnosticDev ? ["--filter", "public-site", "exec", "next", "dev", "-p", "5175"] : ["--filter", "public-site", "start"], {
     stdio: ["ignore", "inherit", "inherit"],
-    env: process.env,
+    env: diagnosticDev ? { ...process.env, NEXT_PUBLIC_PUBLIC_URL: baseUrl } : process.env,
     detached: true,
   });
   chrome = spawn(chromePath, [
@@ -324,14 +348,28 @@ async function main() {
     "--disable-dev-shm-usage",
     "--disable-gpu",
     `--remote-debugging-port=${cdpPort}`,
-    `--user-data-dir=${outputDir}/issue-5-chrome-profile`,
+    `--user-data-dir=${outputDir}/issue-5-chrome-profile${diagnosticDev ? "-dev" : ""}`,
     "about:blank",
   ], { stdio: "inherit", detached: true });
 
   try {
-    console.log("Waiting for the production app and preinstalled Chrome.");
+    console.log(`Waiting for the ${diagnosticDev ? "development" : "production"} app and preinstalled Chrome.`);
     await waitFor(async () => (await fetch(`http://127.0.0.1:${cdpPort}/json/version`)).ok, "Chrome DevTools endpoint");
-    await waitFor(async () => (await fetch(baseUrl)).ok, "production Next server", 60000);
+    await waitFor(async () => (await fetch(baseUrl, { signal: AbortSignal.timeout(diagnosticDev ? 55000 : 10000) })).ok, "Next server", diagnosticDev ? 90000 : 60000);
+    if (diagnosticDev) {
+      for (const [path, title] of [
+        ["/news/synthetic-homepage-lead", "Synthetic homepage lead"],
+        ["/news/synthetic-latest-three", "Synthetic latest story three"],
+      ]) {
+        // Warm the development compilation before attaching browser diagnostics.
+        const response = await fetch(baseUrl + path, { signal: AbortSignal.timeout(55000) });
+        if (!response.ok) throw new Error(`Development article returned HTTP ${response.status}: ${path}`);
+        await response.text();
+        console.log(`ISSUE6_DEV_BEFORE_HYDRATION ${JSON.stringify(await directNavigationComparison(path, title, true))}`);
+        console.log(`ISSUE6_DEV_HYDRATED ${JSON.stringify(await directNavigationComparison(path, title))}`);
+      }
+      return;
+    }
     console.log("Creating Chrome page target.");
     const created = await fetch(
       `http://127.0.0.1:${cdpPort}/json/new?${encodeURIComponent(baseUrl + "/about")}`,
