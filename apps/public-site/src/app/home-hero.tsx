@@ -8,6 +8,7 @@ import { SiteFooter } from "@/components/landing/SiteFooter";
 type HomeHeroProps = {
   products?: ProductCardProps[];
   showProducts?: boolean;
+  productsUnavailable?: boolean;
   lead?: NewsCardProps | null;
   news?: NewsCardProps[];
   newsState: "ready" | "empty" | "error";
@@ -16,6 +17,7 @@ type HomeHeroProps = {
 export function HomeHero({
   products = [],
   showProducts = false,
+  productsUnavailable = false,
   lead = null,
   news = [],
   newsState,
@@ -64,10 +66,10 @@ export function HomeHero({
         </LayoutWrapper>
       </section>
 
-      {showProducts && products.length > 0 && <section id="products" aria-labelledby="published-products-title" className="bg-[#f4f8fb]">
+      {showProducts && (productsUnavailable || products.length > 0) && <section id="products" aria-labelledby="published-products-title" className="bg-[#f4f8fb]">
         <LayoutWrapper className="py-16">
-          <div className="mb-8 flex flex-wrap items-end justify-between gap-4"><h2 id="published-products-title" className="m-0 text-heading-3 font-semibold text-navy-500">Published products</h2><Link className="font-semibold text-brand-500" href="/products">View catalog <ArrowRightOutlined /></Link></div>
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">{products.map((product) => <ProductCard key={product.href ?? product.name} {...product} />)}</div>
+          <div className="mb-8 flex flex-wrap items-end justify-between gap-4"><h2 id="published-products-title" className="m-0 text-heading-3 font-semibold text-navy-500">Published products</h2><a className="font-semibold text-brand-500" href="/products">View catalog <ArrowRightOutlined /></a></div>
+          {productsUnavailable ? <p role="status" className="rounded-xl bg-white p-4 text-navy-500">Product catalog temporarily unavailable. News remains available above.</p> : <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">{products.map((product) => <ProductCard key={product.href ?? product.name} {...product} />)}</div>}
         </LayoutWrapper>
       </section>}
 

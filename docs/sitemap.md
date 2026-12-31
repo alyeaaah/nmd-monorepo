@@ -107,7 +107,7 @@ Routes in this table start with `/api/v1`. For mounted groups the path names the
 
 ## Catalog acceptance against B01–B07
 
-The proposed initial state is off, pending product-owner confirmation. A visibility read failure behaves as off and news remains available. API response details for a hidden catalog belong to [#64](https://github.com/alyeaaah/nmd-monorepo/issues/64). Test with synthetic eligible, draft, inactive and historical medicine records, and use bookmarked URLs and warmed caches.
+The proposed initial state is off, pending product-owner confirmation. A visibility read failure behaves as off and news remains available. When enabled, the public product list, detail, and category filters use fresh bounded upstream requests (no persistent product response cache) so a failed cache refresh cannot resurrect an ineligible product. News remains tagged and cached. Public catalog surfaces include both internal and external reviewed source records; catalog eligibility, active state, publication and category status determine visibility. Catalog and home links use document navigation; restored catalog/home history entries refresh the SSR snapshot. Already-open documents are not a security boundary; the API and every new SSR request enforce the current switch. API response details for a hidden catalog belong to [#64](https://github.com/alyeaaah/nmd-monorepo/issues/64). Test with synthetic eligible, draft, inactive and historical medicine records, and use bookmarked URLs and warmed caches.
 
 | PRD row | Show products on | Show products off | Test owner |
 | --- | --- | --- | --- |
@@ -154,9 +154,9 @@ The proposed initial state is off, pending product-owner confirmation. A visibil
   the failing collection. A subsequent tagged cache refresh retries. These
   guards are for operations, not normal pagination. Next 14's static
   metadata XML can persist after tag/path invalidation. The sitemap therefore
-  assembles XML on request from explicitly cached (one-hour, news/products
-  tagged) API fetches; warm requests reuse these responses, and publication
-  revalidation changes the XML without a fresh deployment.
+  assembles XML on request from news-tagged API fetches (one-hour cache)
+  and fresh product queries. Warm requests reuse news responses only;
+  publication revalidation changes the XML without a fresh deployment.
 - **Scale plan:** monitor the structured warnings in deployment logs. Before
   any collection reaches 8,000, implement an XML index at the same
   `/sitemap.xml` endpoint, with one static child and stable paginated news,

@@ -28,12 +28,20 @@ export function SiteNavbar({ showProducts = false }: { showProducts?: boolean })
         { key: "/auth/login", href: "/auth/login", label: "Staff sign in" },
       ]}
       logo={
-        <Link href="/" className="inline-flex w-auto items-center" aria-label="NMDC Feed home">
+        <a href="/" className="inline-flex w-auto items-center" aria-label="NMDC Feed home">
           <IconLogo className="!max-h-12 w-auto object-contain" height={"100%"} />
-        </Link>
+        </a>
       }
       activeKey={pathname ?? "/"}
-      renderLink={(item, children) => <Link href={item.url ?? item.href ?? item.key} aria-current={pathname === (item.href ?? item.key) ? "page" : undefined}>{children}</Link>}
+      renderLink={(item, children) => {
+        const href = item.url ?? item.href ?? item.key;
+        const current = pathname === (item.href ?? item.key) ? "page" : undefined;
+        // Catalog and home visits must request a new SSR visibility snapshot,
+        // not a previously prefetched or visited client-router payload.
+        return item.key === "/products" || item.key === "/" || pathname.startsWith("/products")
+          ? <a href={href} aria-current={current}>{children}</a>
+          : <Link href={href} aria-current={current}>{children}</Link>;
+      }}
       onSignIn={() => {
         startNavigationProgress();
         router.push("/nmd-access");

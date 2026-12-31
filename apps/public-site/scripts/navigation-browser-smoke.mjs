@@ -1266,7 +1266,8 @@ async function verifySitemapContract() {
     const statsBefore=await (await fetch(apiOrigin+"/__smoke-stats")).json();
     const warm=await getXml();
     const statsAfter=await (await fetch(apiOrigin+"/__smoke-stats")).json();
-    check(warm.xml===baseline.xml&&["sitemapNewsRequests","sitemapSectionRequests","sitemapProductRequests"].every(k=>statsAfter[k]===statsBefore[k]),"warm sitemap XML reuses tagged API cache without new collection requests");
+    check(warm.xml===baseline.xml&&["sitemapNewsRequests","sitemapSectionRequests"].every(k=>statsAfter[k]===statsBefore[k]),"warm sitemap XML reuses tagged news and section cache");
+    check(enabled ? statsAfter.sitemapProductRequests>statsBefore.sitemapProductRequests : statsAfter.sitemapProductRequests===statsBefore.sitemapProductRequests,"warm sitemap reads eligible products fresh only while enabled");
     check(baseline.paths.includes("/section/synthetic-section")&&!baseline.paths.includes("/section/synthetic-inactive-section")&&!baseline.paths.includes("/section/synthetic-deleted-section"),"active canonical section only");
     await refresh("large");
     const large=await getAfter(paths=>paths.includes("/news/synthetic-sitemap-story-5001")&&paths.includes("/section/synthetic-sitemap-section-102"));
@@ -1440,7 +1441,9 @@ async function main() {
     for (const [path, label] of expected) {
       check(desktop.anchors.some((link) => link.path === path && link.label === label), `desktop link ${label} points to ${path}`);
     }
-    check(!desktop.anchors.some((link) => link.label === "Products") && !desktop.productsInFooter, "Products is absent when the catalog setting is off");
+    const catalogEnabled = process.env.NEXT_PUBLIC_TEST_SHOW_PRODUCTS === "1";
+    check(desktop.anchors.some((link) => link.label === "Products" && link.path === "/products") === catalogEnabled && desktop.productsInFooter === catalogEnabled,
+      "desktop nav and footer catalog links follow configured visibility");
     await screenshot("issue-5-desktop");
 
     await setViewport(390, 844);
@@ -1487,7 +1490,7 @@ async function main() {
     check(homepage.lead === "Synthetic homepage lead" && homepage.leadHref === "/news/synthetic-homepage-lead", "homepage lead uses the existing slug article route");
     check(homepage.latest.length === 3 && homepage.latest.every((story) => story.href.startsWith("/news/")), "homepage renders three unique latest stories with existing article routes");
     check(new Set([homepage.leadHref, ...homepage.latest.map((story) => story.href)]).size === 4, "lead and latest stories contain no duplicate destination");
-    check(!homepage.productSection, "homepage catalog section is hidden when the catalog setting is off");
+    check(homepage.productSection === catalogEnabled, "homepage catalog section follows configured visibility");
     check(!homepage.horizontalOverflow, "desktop homepage has no horizontal overflow");
     await screenshot("issue-6-home-desktop");
 
@@ -1557,7 +1560,7 @@ async function main() {
 
     const stats = await (await fetch("http://127.0.0.1:8081/__smoke-stats")).json();
     check(stats.feedRequests > 0 && stats.leadRequests > 0, "homepage queried the synthetic lead and feed endpoints");
-    check(stats.homepageProductRequests === 0, "hidden homepage catalog made no homepage product request");
+    check(catalogEnabled ? stats.homepageProductRequests > 0 : stats.homepageProductRequests === 0, "homepage reads products only when catalog enabled");
     await verifySectionBrowser();
     const sectionStats = await (await fetch("http://127.0.0.1:8081/__smoke-stats")).json();
     check(sectionStats.sectionPage2Requests > 0, "page 2 queried the section category ID in the backend fixture");

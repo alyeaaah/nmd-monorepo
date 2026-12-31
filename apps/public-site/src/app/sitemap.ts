@@ -7,7 +7,7 @@ import { newsHref } from "@/lib/newsArchive";
 
 // Next 14's prerendered metadata route can retain the old XML even after
 // revalidateTag/revalidatePath. Generate XML from the tagged API responses
-// on request. The explicit one-hour fetch cache in publicApi remains active;
+// on request. The explicit one-hour news fetch cache in publicApi remains active;
 // publishing/withdrawal/correction and catalog changes invalidate those tags.
 export const revalidate = 0;
 
@@ -115,7 +115,7 @@ async function sectionEntries() {
 }
 
 async function productEntries() {
-  const rows = await allPages("products", page => getPublicProductsPage({ page, pageSize: PAGE_SIZE, type: "internal,external" }));
+  const rows = await allPages("products", page => getPublicProductsPage({ page, pageSize: PAGE_SIZE }));
   return uniqueEntries("products", rows.map(product =>
     ID.test(product.id) ? entry(`/products/${product.id}`) : null,
   ));
