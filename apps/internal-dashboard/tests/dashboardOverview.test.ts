@@ -21,3 +21,33 @@ test("only known ranges are accepted from the URL", () => {
   assert.equal(isDashboardRange("365d"), false);
   assert.equal(isDashboardRange(null), false);
 });
+
+import type { PermissionCode } from "@repo/shared-schema/v1/permissions";
+import { newsroomQueues, queueListPath, queuePreviewQuery } from "../src/pages/dashboard/dashboardOverviewHelpers";
+import { newsListQueryFromSearch } from "../src/pages/news/newsListHelpers";
+
+const grants = (...codes: PermissionCode[]) => (code: PermissionCode) => codes.includes(code);
+
+test("newsroom queues respect effective grants for synthetic editor, reporter, staff admin, mixed and disabled users", () => {
+  assert.deepEqual(newsroomQueues(grants("dashboard.view", "news.view", "news.publish")).map(q => q.key), ["drafts", "review", "published"]);
+  assert.deepEqual(newsroomQueues(grants("dashboard.view", "news.view", "news.create")).map(q => q.key), ["drafts", "published"]);
+  assert.deepEqual(newsroomQueues(grants("dashboard.view", "cms_staff.view", "roles.view")), []);
+  assert.deepEqual(newsroomQueues(grants("dashboard.view", "nmd_profile.view", "news.view", "news.publish")).map(q => q.key), ["drafts", "review", "published"]);
+  assert.deepEqual(newsroomQueues(grants()), []);
+  assert.deepEqual(newsroomQueues(grants("news.publish")), []);
+});
+
+test("all queue preview filters and linked full-list filters are identical apart from page size", () => {
+  for (const createdFrom of [undefined, "2026-12-01T00:00:00.000Z"]) {
+    for (const queue of newsroomQueues(grants("news.view", "news.publish"))) {
+      const path = new URL(queueListPath(queue, createdFrom), "http://localhost");
+      const preview = queuePreviewQuery(queue, createdFrom);
+      assert.equal(preview.pageSize, 3);
+      assert.deepEqual(newsListQueryFromSearch(path.searchParams), { ...preview, pageSize: 20 });
+      path.searchParams.set("page", "2");
+      assert.deepEqual(newsListQueryFromSearch(path.searchParams), { ...preview, pageSize: 20, page: 2 });
+    }
+  }
+  assert.equal(newsListQueryFromSearch(new URLSearchParams("sortBy=bogus&createdFrom=bogus")).createdFrom, undefined);
+  assert.equal(newsListQueryFromSearch(new URLSearchParams("sortBy=bogus")).sortBy, "createdAt");
+});

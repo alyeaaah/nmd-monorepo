@@ -1,0 +1,183 @@
+// Run against isolated, synthetic API and built Vite app only (no real account).
+// Build: VITE_API_URL=http://127.0.0.1:8185 VITE_PUBLIC_URL=http://127.0.0.1:4185 VITE_DASHBOARD_URL=http://127.0.0.1:4185 pnpm --filter internal-dashboard build
+// Run from repo root: CHROME_BIN=/path/to/chromium RUNNER_TEMP=/tmp/evidence node apps/internal-dashboard/scripts/newsroom-browser-smoke.mjs
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { createServer } from "node:http";
+import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+
+const base = "http://127.0.0.1:4185";
+const api = "http://127.0.0.1:8185";
+const output = process.env.RUNNER_TEMP || "/tmp";
+const now = new Date().toISOString();
+const editor = ["dashboard.view", "news.view", "news.create", "news.update", "news.publish"];
+const reporter = ["dashboard.view", "news.view", "news.create", "news.update"];
+const admin = ["dashboard.view", "cms_staff.view", "roles.view"];
+let permissions = editor;
+let roles = ["synthetic_staff"];
+let disabled = false;
+let failReview = false;
+let empty = false;
+let hold = null;
+let requestLog = [];
+const fixtures = Array.from({ length: 24 }, (_, index) => {
+  const publicationStatus = index < 12 ? "DRAFT" : "PUBLISHED";
+  const reviewState = index < 7 ? "SUBMITTED" : index < 12 ? "DRAFT" : "APPROVED";
+  return { id: String(index+1), revisionVersion: 1, reviewState, publicationStatus,
+    title: `Synthetic article ${index+1}`, categoryId: null, category: null, author: null,
+    content: null, thumbnailUrl: null, metaDescription: null, slug: null,
+    publishedAt: publicationStatus === "PUBLISHED" ? now : null, createdAt: now, updatedAt: now, deletedAt: null };
+});
+const mock = createServer(async (req,res) => {
+  const url = new URL(req.url, api);
+  const json = (status, body) => {res.writeHead(status, {
+    "Content-Type": "application/json", "Access-Control-Allow-Origin": base,
+    "Access-Control-Allow-Credentials": "true", "Access-Control-Allow-Headers": "content-type",
+    "Access-Control-Allow-Methods": "GET, OPTIONS"
+  }); res.end(JSON.stringify(body));};
+  if (req.method === "OPTIONS") return json(204, null);
+  requestLog.push({ path: url.pathname, query: Object.fromEntries(url.searchParams) });
+  if (url.pathname === "/api/v1/auth/me") {
+    if (disabled) return json(401, { message: "Disabled" });
+    return json(200, { data: {
+      id: "c483e126-1996-4cdb-986c-92a2d8b8500e", email: "synthetic@example.test", name: "Synthetic User",
+      avatarUrl: null, authProvider: "credentials", roles, permissions, pendingVerificationPermissions: [],
+      nmdVerificationStatus: null, emailVerifiedAt: now
+    }});
+  }
+  if (url.pathname === "/api/v1/admin/news/categories/options") return json(200, {data: []});
+  if (url.pathname === "/api/v1/admin/news") {
+    if (!permissions.includes("news.view")) return json(403, { message: "Forbidden" });
+    if (hold) await hold;
+    const q = url.searchParams;
+    if (failReview && q.get("reviewState") === "SUBMITTED") return json(500, { message: "Synthetic partial failure" });
+    const page = Number(q.get("page") ?? 1), pageSize = Number(q.get("pageSize") ?? 20);
+    const matches = empty ? [] : fixtures.filter(row =>
+      (!q.has("publicationStatus") || row.publicationStatus === q.get("publicationStatus")) &&
+      (!q.has("reviewState") || row.reviewState === q.get("reviewState")) &&
+      (!q.has("createdFrom") || row.createdAt >= q.get("createdFrom")));
+    return json(200, { data: matches.slice((page-1)*pageSize,page*pageSize), meta: { page, pageSize, total: matches.length } });
+  }
+  return json(404,{message:"No synthetic fixture for this request"});
+});
+const profile = await mkdtemp(join(tmpdir(), "nmdc-queue-chrome-"));
+await mkdir(output,{recursive:true});
+const app = spawn("pnpm", ["--filter","internal-dashboard","preview","--host","127.0.0.1","--port","4185"], {stdio:"ignore",detached:true});
+const chrome = spawn(process.env.CHROME_BIN || "/usr/bin/google-chrome-stable", [
+  "--headless=new","--no-sandbox","--disable-dev-shm-usage","--disable-gpu","--remote-debugging-port=9285",`--user-data-dir=${profile}`,"about:blank"
+], {stdio:"ignore",detached:true});
+let ws, id=0;
+const pending = new Map();
+function check(value, label) { assert.ok(value,label); console.log("PASS " + label); }
+async function until(fn,label,ms=30000) {
+  const end=Date.now()+ms;
+  while(Date.now()<end) { try {if(await fn()) return;} catch{} await sleep(150); }
+  throw Error("Timeout: "+label);
+}
+function cdp(method,params={}) {
+  const current=++id;
+  return new Promise((resolve,reject) => {
+    const timer=setTimeout(()=>{pending.delete(current);reject(Error(method+" timeout"));},10000);
+    pending.set(current,{resolve,reject,timer});
+    ws.send(JSON.stringify({id:current,method,params}));
+  });
+}
+async function evaluate(expression) {
+  const response=await cdp("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});
+  if(response.exceptionDetails) throw Error(response.exceptionDetails.exception?.description || response.exceptionDetails.text);
+  return response.result.value;
+}
+const has = text => evaluate(`document.body.innerText.includes(${JSON.stringify(text)})`);
+const screenshot = async name => writeFile(join(output,name+".png"),Buffer.from((await cdp("Page.captureScreenshot",{format:"png"})).data,"base64"));
+async function viewport(width,height) { await cdp("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:false}); }
+async function navigate(path="/dashboard/") { await cdp("Page.navigate",{url:base+path}); }
+async function session(grants, profileRoles=["synthetic_staff"], locked=false,path="/dashboard/") {
+  permissions=grants;roles=profileRoles;disabled=locked;requestLog=[];
+  await cdp("Network.clearBrowserCookies");
+  await cdp("Network.setCookie",{name:"dx_signed_in",value:"1",url:base});
+  await navigate(path);
+  await until(()=>requestLog.some(r=>r.path==="/api/v1/auth/me"),"fresh session request");
+}
+function forbiddenRequests() { return requestLog.some(r=>/products|product-categories|nmd-requests|hcp/i.test(r.path)); }
+async function key(key,code) {
+  await cdp("Input.dispatchKeyEvent",{type:"keyDown",key,code:key,windowsVirtualKeyCode:code});
+  await cdp("Input.dispatchKeyEvent",{type:"keyUp",key,code:key,windowsVirtualKeyCode:code});
+}
+try {
+  await new Promise(resolve=>mock.listen(8185,"127.0.0.1",resolve));
+  await until(async()=>(await fetch("http://127.0.0.1:9285/json/version")).ok,"Chrome");
+  await until(async()=>(await fetch(base+"/dashboard/")).ok,"Vite");
+  const target=await(await fetch("http://127.0.0.1:9285/json/new?about:blank",{method:"PUT"})).json();
+  ws=new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((resolve,reject)=>{ws.addEventListener("open",resolve,{once:true});ws.addEventListener("error",reject,{once:true});});
+  ws.addEventListener("message",event=>{const msg=JSON.parse(event.data);const p=pending.get(msg.id);if(!p)return;pending.delete(msg.id);clearTimeout(p.timer);if(msg.error)p.reject(Error(msg.error.message));else p.resolve(msg.result);});
+  await cdp("Page.enable");await cdp("Network.enable");await viewport(1400,950);
+  let release;
+  hold=new Promise(resolve=>{release=resolve;});
+  await session(editor);
+  await until(()=>evaluate('document.querySelectorAll("[role=status][aria-label^=Loading]").length === 3'),"three loading states");
+  check(await evaluate('location.pathname.endsWith("/overview")'),"editor first permitted landing");
+  await screenshot("newsroom-loading");
+  release();hold=null;
+  await until(()=>evaluate('document.querySelectorAll("section p[aria-label$=total]").length===3'),"editor server totals");
+  check(await evaluate('document.querySelector("#queue-drafts").closest("section").querySelector("p[aria-label]").innerText==="12" && document.querySelector("#queue-review").closest("section").querySelector("p[aria-label]").innerText==="7" && document.querySelector("#queue-published").closest("section").querySelector("p[aria-label]").innerText==="12"'),"server totals differ from preview size");
+  check(requestLog.some(r=>r.query.sortBy==="publishedAt") && requestLog.some(r=>r.query.reviewState==="SUBMITTED"),"correct sort and review filters sent");
+  check(!forbiddenRequests(),"editor did not request product or NMD data");
+  await screenshot("newsroom-editor-desktop");
+  const preview=requestLog.find(r=>r.query.reviewState==="SUBMITTED").query;
+  // Use real keyboard focus/Enter on the review-queue link.
+  await evaluate('document.querySelector("#queue-review").parentElement.querySelector("a").focus()');
+  check(await evaluate('document.activeElement.textContent.includes("View all awaiting review")'),"queue link keyboard focus");
+  await key("Enter",13);
+  await until(()=>has("Showing 7 of 7 data"),"full linked list count");
+  const full=requestLog.findLast(r=>r.path==="/api/v1/admin/news" && r.query.pageSize==="20").query;
+  check(full.reviewState===preview.reviewState && full.createdFrom===preview.createdFrom && full.sortBy===preview.sortBy,"linked list sends identical queue filters");
+  // Exercise a second page with a small page size and compare count.
+  await navigate("/dashboard/news?"+new URLSearchParams({...full,page:"2",pageSize:"3"}));
+  await until(()=>has("Showing 3 of 7 data"),"second page");
+  check(!forbiddenRequests(),"full list and page did not request unrelated records");
+  await viewport(390,844);
+  await session(reporter);
+  await until(()=>has("Showing 3 of 12"),"reporter queues");
+  check(!await has("Awaiting review") && !requestLog.some(r=>r.query.reviewState==="SUBMITTED") && !forbiddenRequests(),"reporter lacks approval queue");
+  check(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'),"mobile width has no horizontal overflow");
+  await screenshot("newsroom-reporter-mobile");
+  await viewport(1400,950);
+  await session(admin);
+  await until(()=>has("No newsroom queues available"),"staff admin no newsroom grant");
+  check(!requestLog.some(r=>r.path==="/api/v1/admin/news")&&!forbiddenRequests(),"staff admin has no unauthorized requests");
+  await screenshot("newsroom-staff-admin");
+  await navigate("/dashboard/news");
+  await until(()=>has("Forbidden"),"unauthorized direct link");
+  check(!requestLog.some(r=>r.path==="/api/v1/admin/news"),"direct link did not fetch news");
+  await session([...editor,"nmd_profile.view"],["synthetic_staff","nmd_access"]);
+  await until(()=>has("Showing 3 of 7"),"mixed user queues");
+  check(!forbiddenRequests(),"mixed user without NMD request grant made no unrelated requests");
+  await session([]);
+  await until(()=>has("No dashboard access"),"no grants");
+  check(!requestLog.some(r=>r.path==="/api/v1/admin/news"),"no-grant user made no queue requests");
+  await session([],["synthetic_staff"],true);
+  await until(()=>evaluate('location.pathname==="/auth/login"'),"disabled user redirected");
+  check(!requestLog.some(r=>r.path==="/api/v1/admin/news"),"disabled no queue access");
+  empty=true;
+  await session(editor);
+  await until(()=>has("No drafts"),"empty state");
+  check(await evaluate('document.querySelector("#queue-drafts").closest("section").querySelector("p[aria-label]").innerText==="0"'),"zero total rendered");
+  await screenshot("newsroom-empty");
+  empty=false;failReview=true;
+  await session(editor);
+  await until(()=>has("Unable to load awaiting review"),"partial failure",45000);
+  check(await has("Showing 3 of 12"),"other queues remain visible on failure");
+  await screenshot("newsroom-partial-error");
+  failReview=false;
+  await evaluate('document.querySelector("#queue-review").closest("section").querySelector("button").click()');
+  await until(()=>has("Showing 3 of 7"),"retry recovery");
+  console.log("Newsroom browser smoke completed.");
+} finally {
+  ws?.close(); mock.closeAllConnections(); mock.close();
+  for(const child of [app,chrome]) try{process.kill(-child.pid,"SIGTERM");}catch{}
+  await sleep(300);await rm(profile,{recursive:true,force:true});
+}
