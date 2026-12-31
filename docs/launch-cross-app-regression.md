@@ -60,3 +60,15 @@ Actual staging `6db4d593e2761b2af91b74781e65069c1f7bd4dc`; local candidates addi
 | Public reader regression | Canonical, filtered Back/search, article/section, accessibility and redirects | 289/289 local browser/SSR/API regression checks with synthetic API; final completion recorded. |
 
 All 629 passing integrated-candidate gallery, editorial-journey, catalog and reader regression checks are separate from the unfinished role suite. Mail recovery and private preview are additionally covered by the serial backend integration tests. Production/manual gates and actual staging integration remain outstanding; do not use this draft PR or candidate result as launch approval. The three role-suite failures are test-harness verification blockers, documented in the verification evidence, not confirmed application authorization failures. Recheck the full matrix after a further authorized diagnostic.
+
+#### Authorized fourth diagnostic, 02:12 WIB
+
+517 role/API/menu PASS checks were recorded, covering the full ON matrix and OFF for anonymous, reporter, publisher, catalog editor and inactive staff, plus all nine OFF administrator API route checks and initial direct/menu checks. The run then stopped at the OFF administrator news categories route. Its live diagnostic screenshot and DOM show the actual permitted page, with the fixture newsroom category and edit action; the API read returned 200. The exact page heading is “News & Insight Categories”, rather than the incomplete test marker “News Categor”. This is an assertion mismatch, not an observed authorization denial. The later administrator OFF routes, full menu pass and second role rehearsal have not been claimed as passed. The disposable database was dropped.
+
+The corrected exact heading and opt-in **admin-only** local diagnostic mode are prepared, but not run without further explicit approval. It checks the administrator in both catalog states at both widths and creates one disposable database; the default full runner remains unchanged and still checks all roles twice. To run the focused diagnostic after approval (with the same guarded local DB, builds and Chrome):
+
+```sh
+LAUNCH_ROLE_MATRIX=1 LAUNCH_ROLE_ADMIN_DIAGNOSTIC=1 node apps/backend-api/scripts/run-catalog-acceptance-matrix.mjs --matrix-only
+```
+
+The draft and issue remain open. Do not use a partial diagnostic as a substitute for the release gate on actual integrated staging.

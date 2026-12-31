@@ -5,7 +5,7 @@ const checks = [
   { path:"/overview", api:null, roles:["reporter","editor","admin"], marker:"Dashboard" },
   { path:"/news", api:"/api/v1/admin/news", roles:["reporter","publisher","admin"], marker:"News & Insight" },
   { path:"/media", api:"/api/v1/admin/media/assets", roles:["reporter","publisher","admin"], marker:"Media Library" },
-  { path:"/news-categories", api:"/api/v1/admin/news/categories", roles:["admin"], marker:"News Categor" },
+  { path:"/news-categories", api:"/api/v1/admin/news/categories", roles:["admin"], marker:"News & Insight Categories" },
   { path:"/products", api:"/api/v1/admin/products", roles:["editor","admin"], marker:"Products", catalog:true },
   { path:"/product-categories", api:"/api/v1/admin/product-categories", roles:["editor","admin"], marker:"Product Categor", catalog:true },
   { path:"/settings", api:"/api/v1/admin/catalog-settings", roles:["admin"], marker:"Site settings" },
@@ -14,14 +14,15 @@ const checks = [
   { path:"/roles", api:"/api/v1/roles", roles:["admin"], marker:"Role Management" },
 ];
 const roles=["public","reporter","publisher","editor","disabled","admin"];
-export async function verifyLaunchRoles({ids,visible,request,session,cdp,evaluate,until,check,dashboard,site,shot}) {
+export async function verifyLaunchRoles({ids,visible,request,session,cdp,evaluate,until,check,dashboard,site,shot,roleScope="all"}) {
   assert.equal(process.env.NODE_ENV,"test");
   assert.equal(process.env.RBAC_TEST_DATABASE,"1");
   const db=new URL(process.env.DATABASE_URL);
   assert.equal(db.hostname,"127.0.0.1");
   assert.match(db.pathname,/^\/catalog67_[a-z0-9_]+$/);
   assert.ok(ids.tokens.disabled,"explicit inactive staff fixture required");
-  for(const role of roles) {
+  assert.ok(["all","admin"].includes(roleScope),"recognized diagnostic scope only");
+  for(const role of roleScope==="admin"?["admin"]:roles) {
     const token=role==="public"?undefined:ids.tokens[role];
     for(const c of checks.filter(c=>c.api)) {
       const expected=role==="public"?401:!c.roles.includes(role)?403:c.catalog&&!visible?404:200;

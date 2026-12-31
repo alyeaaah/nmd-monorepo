@@ -17,6 +17,11 @@ const root=resolve(dirname(fileURLToPath(import.meta.url)),"../../..");
 const out=resolve(process.env.CATALOG_MATRIX_OUTPUT??join(root,".catalog-matrix-evidence"));
 mkdirSync(out,{recursive:true});
 const matrixOnly=process.argv.includes("--matrix-only");
+const adminDiagnostic=process.env.LAUNCH_ROLE_ADMIN_DIAGNOSTIC==="1";
+if(adminDiagnostic){
+  assert.ok(matrixOnly,"focused diagnostic requires prebuilt local apps");
+  assert.equal(process.env.LAUNCH_ROLE_MATRIX,"1");
+}
 const ownerBase=new URL(process.env.CATALOG_MATRIX_OWNER_URL??"");
 const appBase=new URL(process.env.CATALOG_MATRIX_APP_URL??"");
 for(const url of [ownerBase,appBase]){
@@ -148,6 +153,7 @@ try{
   }else{
     assert.ok(existsSync(join(root,"apps/public-site/.next/BUILD_ID"))&&existsSync(join(root,"apps/internal-dashboard/dist/index.html")),"Existing local builds required for --matrix-only");
   }
-  await matrix(1);await matrix(2);
-  console.log("Catalog acceptance matrix completed twice; all disposable databases dropped.");
+  await matrix(1);
+  if(adminDiagnostic) console.log("Focused admin-only diagnostic completed once; disposable database dropped.");
+  else { await matrix(2); console.log("Catalog acceptance matrix completed twice; all disposable databases dropped."); }
 }finally{await cleanup();}

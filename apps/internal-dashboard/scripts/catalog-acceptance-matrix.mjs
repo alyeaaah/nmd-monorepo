@@ -155,6 +155,17 @@ try{
   });
 
   const ids=await info(),tokens=ids.tokens;
+  if(process.env.LAUNCH_ROLE_ADMIN_DIAGNOSTIC==="1"){
+    assert.equal(process.env.LAUNCH_ROLE_MATRIX,"1");
+    admin=await session(tokens.admin);
+    await nav(admin,settings);await ready(admin,false);
+    await adminToggle(admin,true);
+    await verifyLaunchRoles({ids,visible:true,request,session,cdp,evaluate,until,check,dashboard,site,shot,roleScope:"admin"});
+    await nav(admin,settings);await adminToggle(admin,false);
+    await verifyLaunchRoles({ids,visible:false,request,session,cdp,evaluate,until,check,dashboard,site,shot,roleScope:"admin"});
+    check(exceptions.length===0,"no unexpected browser runtime exception");
+    console.log("S76 focused admin-only diagnostic complete (ON/OFF); not a full catalog or role suite");
+  } else {
   admin=await session(tokens.admin);editor=await session(tokens.editor,390);reporter=await session(tokens.reporter);reader=await session(null);
   await assertNonAdminSettings(ids);
   await nav(admin,settings);await ready(admin,false);
@@ -231,6 +242,7 @@ try{
   check((await info()).providerDeletes===0,"all provider objects preserved across complete matrix");
   check(exceptions.length===0,"no unexpected browser runtime exception");
   console.log("Catalog acceptance matrix complete");
+  }
 
 }catch(error){
   for(const [label,s] of [["admin",admin],["editor",editor],["reporter",reporter],["reader",reader]])if(s){try{console.log("Diagnostic "+label,await evaluate(s,'({url:location.href,text:document.body.innerText.slice(0,1500)})'));await shot(s,"diagnostic-"+label)}catch{}}
