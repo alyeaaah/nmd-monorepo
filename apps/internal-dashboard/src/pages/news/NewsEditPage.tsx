@@ -1,9 +1,10 @@
 import { Button } from "@repo/ui/button";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Alert, Spin, Typography, message } from "antd";
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Link,
+  useLocation,
   useNavigate,
   useParams,
   useSearchParams,
@@ -17,6 +18,7 @@ import {
   useNewsDetail,
   useUpdateNews,
 } from "../../hooks/news";
+import { NewsRevisionPreview } from "./NewsRevisionPreview";
 import { NewsForm, type NewsReviewAction, type NewsSubmitIntent } from "./NewsForm";
 import { newsListReturnPath } from "./newsNavigation";
 import {
@@ -29,7 +31,14 @@ const { Paragraph, Title } = Typography;
 export function NewsEditPage() {
   const { id } = useParams();
   const { can } = useAuthSession();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const previewVersion = searchParams.get("previewVersion");
+  const wasPreviewOpen = useRef(false);
+  useEffect(() => {
+    if (wasPreviewOpen.current && previewVersion === null) document.getElementById("news-preview-saved")?.focus();
+    wasPreviewOpen.current = previewVersion !== null;
+  }, [previewVersion]);
   const returnPath = newsListReturnPath(searchParams);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -47,6 +56,25 @@ export function NewsEditPage() {
   const [conflictId, setConflictId] = useState<string | null>(null);
   const apiError = news.error ? toDashboardApiError(news.error) : null;
   const goBack = () => navigate(returnPath);
+  const openPreview = (version: number) => {
+    const next = new URLSearchParams(searchParams);
+    next.set("previewVersion", String(version));
+    setSearchParams(next, { state: { ...(location.state ?? {}), privatePreviewFromEditor: true } });
+  };
+  const selectPreviewVersion = (version: string) => {
+    const next = new URLSearchParams(searchParams);
+    next.set("previewVersion", version);
+    setSearchParams(next, { replace: true, state: location.state });
+  };
+  const closePreview = useCallback(() => {
+    if (location.state?.privatePreviewFromEditor) {
+      navigate(-1);
+    } else {
+      const next = new URLSearchParams(location.search);
+      next.delete("previewVersion");
+      setSearchParams(next, { replace: true });
+    }
+  }, [location.search, location.state, navigate, setSearchParams]);
 
   if (!id) {
     return (
@@ -142,6 +170,7 @@ export function NewsEditPage() {
         title="Edit News & Insight"
         key={id}
         initialNews={newsData}
+        onPreview={openPreview}
         versionConflict={conflictId === id}
         refreshError={news.isError ? apiError?.message : undefined}
         onReloadLatest={async () => {
@@ -177,6 +206,10 @@ export function NewsEditPage() {
         onCancel={goBack}
         onSubmit={handleSubmit}
       />
+      {previewVersion !== null && can("news.view") ? (
+        <NewsRevisionPreview key={previewVersion} id={id} version={previewVersion}
+          onSelectVersion={selectPreviewVersion} onClose={closePreview} />
+      ) : null}
     </div>
   );
 }

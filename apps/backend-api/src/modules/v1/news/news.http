@@ -3,6 +3,7 @@
 @sessionCookie = replace-with-local-login-cookie-value
 @newsId = 1
 @newsCategoryId = 1
+@revisionVersion = 1
 
 ### List news
 GET {{baseUrl}}/api/v1/admin/news?page=1&pageSize=20
@@ -15,6 +16,13 @@ Authorization: Bearer {{authToken}}
 ### Get news by id
 GET {{baseUrl}}/api/v1/admin/news/{{newsId}}
 Authorization: Bearer {{authToken}}
+
+### Private exact saved revision — staff only, no-store and noindex
+GET {{baseUrl}}/api/v1/admin/news/{{newsId}}/revisions/{{revisionVersion}}/preview
+Authorization: Bearer {{authToken}}
+
+### Private preview without authorization — 401, no-store
+GET {{baseUrl}}/api/v1/admin/news/{{newsId}}/revisions/{{revisionVersion}}/preview
 
 ### Create news draft
 POST {{baseUrl}}/api/v1/admin/news

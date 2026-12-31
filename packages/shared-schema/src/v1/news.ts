@@ -1,4 +1,4 @@
-import { makeApi } from "@zodios/core";
+import { makeApi, makeEndpoint } from "@zodios/core";
 import { z } from "zod";
 import { dataResponseSchema, isoDateStringSchema } from "../common";
 import {
@@ -164,6 +164,29 @@ export const newsReviewSnapshotSchema = z.object({
 });
 export type NewsReviewSnapshot = z.infer<typeof newsReviewSnapshotSchema>;
 
+/** Exact saved revision, staff-only; never emitted by a public endpoint. */
+export const newsPreviewIdParamSchema = z.string().regex(/^[1-9][0-9]{0,18}$/)
+  .refine(value => value.length < 19 || value <= "9223372036854775807", "Invalid story id");
+export const newsPreviewVersionParamSchema = z.string().regex(/^[1-9][0-9]{0,9}$/)
+  .refine(value => Number(value) <= 2147483647, "Invalid revision version");
+export const newsRevisionPreviewSchema = newsReviewSnapshotSchema.extend({
+  newsId: newsPreviewIdParamSchema,
+  reviewState: newsReviewStateSchema,
+  createdAt: isoDateStringSchema,
+  updatedAt: isoDateStringSchema,
+});
+export type NewsRevisionPreview = z.infer<typeof newsRevisionPreviewSchema>;
+export const newsRevisionPreviewEndpoint = makeEndpoint({
+  method: "get",
+  path: "/api/v1/admin/news/:id/revisions/:version/preview",
+  alias: "previewNewsRevision",
+  parameters: [
+    { name: "id", type: "Path", schema: newsPreviewIdParamSchema },
+    { name: "version", type: "Path", schema: newsPreviewVersionParamSchema },
+  ],
+  response: dataResponseSchema(newsRevisionPreviewSchema),
+});
+
 export const newsDtoSchema = z.object({
   id: z.string(),
   revisionVersion: z.number().int().positive().optional(),
@@ -320,6 +343,7 @@ export const newsApi = makeApi([
     }],
     response: dataResponseSchema(newsDtoSchema),
   },
+  newsRevisionPreviewEndpoint,
 ]);
 
 export const publicNewsApi = makeApi([

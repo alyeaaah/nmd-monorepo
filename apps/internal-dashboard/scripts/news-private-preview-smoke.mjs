@@ -1,0 +1,324 @@
+// Actual built dashboard + disposable local PostgreSQL API only.
+// Build with VITE_API_URL=http://127.0.0.1:8185 and public/dashboard URL http://127.0.0.1:4185.
+// Run with NODE_ENV=test RBAC_TEST_DATABASE=1 DATABASE_URL=<loopback preview50_* DB>,
+// CHROME_BIN and RUNNER_TEMP. No live credentials or provider traffic.
+import assert from "node:assert/strict";
+import { openSync, closeSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+
+assert.equal(process.env.NODE_ENV, "test");
+assert.equal(process.env.RBAC_TEST_DATABASE, "1");
+const db = new URL(process.env.DATABASE_URL);
+assert.equal(db.hostname, "127.0.0.1");
+assert.match(db.pathname, /^\/preview50_[a-z0-9_]+$/);
+const base = "http://127.0.0.1:4185", api = "http://127.0.0.1:8185";
+const profile = await mkdtemp(join(tmpdir(), "preview50-chrome-"));
+const output = process.env.RUNNER_TEMP || "/tmp";
+await mkdir(output, {recursive:true});
+const app = spawn("pnpm", ["--filter","internal-dashboard","preview","--host","127.0.0.1","--port","4185"], {stdio:"ignore",detached:true});
+const backend = spawn("pnpm", ["--filter","backend-api","exec","node","--import","tsx","tests/news-private-preview-fixture.ts"], {stdio:["ignore","inherit","inherit"],detached:true});
+const chrome = spawn(process.env.CHROME_BIN || "/usr/bin/google-chrome-stable", [
+  "--headless=new","--no-sandbox","--disable-dev-shm-usage","--disable-gpu","--remote-debugging-port=9288",`--user-data-dir=${profile}`,"about:blank"
+], {stdio:"ignore",detached:true});
+let ws, seq=0;
+const pending = new Map(), dialogs = new Map(), exceptions = [], patchResponses = [], requests = [], reviewResponses=[], browserRequests=[];
+const check=(value,label)=>{assert.ok(value,label);console.log("PASS "+label);};
+async function until(fn,label,ms=30000) {
+  const end=Date.now()+ms;
+  while(Date.now()<end) {try {if(await fn()) return;} catch{} await sleep(100);}
+  throw Error("Timeout: "+label);
+}
+function cdp(method,params={},sessionId) {
+  const id=++seq;
+  return new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>{pending.delete(id);reject(Error(method+" timeout"));},15000);
+    pending.set(id,{resolve,reject,timer});
+    ws.send(JSON.stringify({id,method,params,...(sessionId?{sessionId}:{})}));
+  });
+}
+async function evaluate(session,expression) {
+  const result=await cdp("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true},session);
+  if(result.exceptionDetails) throw Error(result.exceptionDetails.exception?.description||result.exceptionDetails.text);
+  return result.result.value;
+}
+async function request(path,method="GET",data,cookie) {
+  const response=await fetch(api+path,{method,headers:{Origin:base,...(data?{"Content-Type":"application/json"}:{}),...(cookie?{Cookie:cookie}:{})},body:data?JSON.stringify(data):undefined});
+  return {status:response.status,body:await response.json(),cookies:response.headers.getSetCookie(),headers:response.headers};
+}
+const state = async()=> (await request("/__preview50")).body;
+const fault = async({failSave=false,failGet=false,slowGet=false,failQueue=false}={}) => request("/__preview50","POST",{failSave,failGet,slowGet,failQueue});
+async function login(credentials) {
+  const result=await request("/api/v1/auth/login","POST",credentials);
+  assert.equal(result.status,200,JSON.stringify(result.body));
+  const cookies=result.cookies.map(cookie=>cookie.split(";")[0]);
+  assert.ok(cookies.some(cookie=>cookie.startsWith("dx_session=")));
+  return cookies;
+}
+async function openSession(cookies,width=1400,height=950) {
+  const {browserContextId}=await cdp("Target.createBrowserContext");
+  const {targetId}=await cdp("Target.createTarget",{url:"about:blank",browserContextId});
+  const {sessionId}=await cdp("Target.attachToTarget",{targetId,flatten:true});
+  await cdp("Page.enable",{},sessionId);
+  await cdp("Runtime.enable",{},sessionId);
+  await cdp("Network.enable",{},sessionId);
+  await cdp("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:false},sessionId);
+  // No outbound provider calls. Intercept clipboard in the fixture only to
+  // exercise the selectable recovery fallback independently of host grants.
+  await cdp("Network.setBlockedURLs",{urls:["http://localhost:*"]},sessionId);
+  await cdp("Fetch.enable",{patterns:[{urlPattern:"https://*"}]},sessionId);
+
+  for(const cookie of cookies){
+    const split=cookie.indexOf("=");
+    await cdp("Network.setCookie",{name:cookie.slice(0,split),value:cookie.slice(split+1),url:base,path:"/",httpOnly:cookie.startsWith("dx_session="),sameSite:"Lax"},sessionId);
+  }
+  return sessionId;
+}
+const has=(s,value)=>evaluate(s,`document.body.innerText.includes(${JSON.stringify(value)})`);
+const title=(s)=>evaluate(s,'document.querySelector(\'input[aria-label="Title"]\')?.value');
+const meta=(s)=>evaluate(s,'document.querySelector(\'textarea[aria-label="Meta Description"]\')?.value');
+const content=(s)=>evaluate(s,'document.querySelector(".ql-editor")?.innerText');
+const button=(text)=>`[...document.querySelectorAll("button")].find(b=>b.textContent.trim()===${JSON.stringify(text)})`;
+const enabled=(s,text)=>evaluate(s,`(()=>{const b=${button(text)};return !!b&&!b.disabled})()`);
+async function click(s,text,times=1) { await evaluate(s,`(()=>{const b=${button(text)};if(!b||b.disabled)throw Error("button unavailable: "+${JSON.stringify(text)});for(let i=0;i<${times};i++)b.click()})()`); }
+async function field(s,label,value) {
+  await evaluate(s,`(()=>{const el=document.querySelector('[aria-label='+JSON.stringify(${JSON.stringify(label)})+']');if(!el)throw Error("field missing");const setter=Object.getOwnPropertyDescriptor(el instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,"value").set;setter.call(el,${JSON.stringify(value)});el.dispatchEvent(new Event("input",{bubbles:true}));})()`);
+}
+async function key(s,key,virtual) {
+  await cdp("Input.dispatchKeyEvent",{type:"keyDown",key,code:key,windowsVirtualKeyCode:virtual,...(key==="Enter"?{text:"\r",unmodifiedText:"\r"}:{})},s);
+  await cdp("Input.dispatchKeyEvent",{type:"keyUp",key,code:key,windowsVirtualKeyCode:virtual},s);
+}
+async function navigate(s,path) {
+  await cdp("Page.navigate",{url:"about:blank"},s);
+  await until(()=>evaluate(s,'location.href==="about:blank"'),"prior document unloaded");
+  await cdp("Page.navigate",{url:base+path},s);
+  await until(()=>evaluate(s,`location.pathname===${JSON.stringify(new URL(base+path).pathname)}`),"target route loaded");
+}
+async function edit(s,id) { await navigate(s,`/dashboard/news/${id}/edit`); try { await until(()=>enabled(s,"Save As Draft"),"editor ready"); } catch (err) {console.log("Editor diagnostic",await evaluate(s,'({url:location.href,text:document.body.innerText.slice(0,2000)})'),requests,exceptions);await screenshot(s,"editor-diagnostic");throw err;} }
+async function screenshot(s,name) {await writeFile(join(output,name+".png"),Buffer.from((await cdp("Page.captureScreenshot",{format:"png"},s)).data,"base64"));}
+const publicBase="http://127.0.0.1:5173";
+const assetHost="https://preview50.invalid/";
+const fixtureImage=Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="640" height="360" fill="#d7e4ef"/><circle cx="320" cy="155" r="78" fill="#325e83"/><text x="320" y="275" text-anchor="middle" font-family="sans-serif" font-size="28" fill="#173851">Synthetic preview artwork</text></svg>').toString("base64");
+let publicApp;
+
+async function runPublicBuild() {
+  // Every run creates a different disposable database. Remove only this
+  // checkout's generated Next data/build cache so old synthetic fixtures cannot
+  // masquerade as the current published control at build time.
+  await rm("apps/public-site/.next",{recursive:true,force:true});
+  const env={...process.env,NODE_ENV:"production",NEXT_PUBLIC_API_URL:api,API_UPSTREAM_URL:api,
+    NEXT_PUBLIC_PUBLIC_URL:publicBase,NEXT_PUBLIC_DASHBOARD_URL:base,DASHBOARD_UPSTREAM_URL:base,
+    NEXT_PUBLIC_GOOGLE_CLIENT_ID:"test-client-id.apps.googleusercontent.test",
+    NEXT_PUBLIC_CAPTCHA_ENABLED:"false",NEXT_PUBLIC_CAPTCHA_SITE_KEY:"test-captcha-site-key"};
+  const buildLog=openSync(join(output,"public-build.log"),"w");
+  const build=spawn("pnpm",["--filter","public-site","build"],{env,stdio:["ignore",buildLog,buildLog]});
+  const result=await new Promise((resolve,reject)=>{build.on("error",reject);build.on("exit",resolve);});
+  closeSync(buildLog);
+  assert.equal(result,0,"Next production build");
+  console.log("PASS public-site production build against actual synthetic API");
+  publicApp=spawn("pnpm",["--filter","public-site","start"],{env,stdio:"ignore",detached:true});
+  await until(async()=>(await fetch(publicBase)).ok,"Next production application",60000);
+}
+async function setCookies(s,cookies) {
+  await cdp("Network.clearBrowserCookies",{},s);
+  for(const cookie of cookies){
+    const split=cookie.indexOf("=");
+    await cdp("Network.setCookie",{name:cookie.slice(0,split),value:cookie.slice(split+1),url:base,path:"/",httpOnly:cookie.startsWith("dx_session="),sameSite:"Lax"},s);
+  }
+}
+async function keyOn(s, selector, code="Enter", virtual=13) {
+  await evaluate(s,`document.querySelector(${JSON.stringify(selector)}).focus()`);
+  await key(s,code,virtual);
+}
+async function showRevision(s,version) {
+  await until(()=>has(s,`Private preview of revision ${version}`).then(async value=>value||evaluate(s,`!!document.querySelector('article[aria-label="Private preview of revision ${version}"]')`)),"preview exact revision "+version);
+}
+const modalSelector='[role="dialog"]';
+const navigatedError = err => /navigated or closed|execution context was destroyed|cannot find context|session closed|target closed/i.test(err.message);
+async function duringNavigation(s, expression) {
+  try { await evaluate(s,expression); }
+  catch (err) { if (!navigatedError(err)) throw err; }
+}
+function safeEventCall(promise) {
+  void promise.catch(err=>{if(!navigatedError(err)) exceptions.push(err.message);});
+}
+const previewArticle = (s)=>evaluate(s,`document.querySelector('article[aria-label^="Private preview of revision"]')?.innerText??""`);
+const previewUrl=(id,v)=>`/api/v1/admin/news/${id}/revisions/${v}/preview`;
+const storyPath=id=>`/api/v1/admin/news/${id}`;
+
+try {
+  await until(async()=>(await fetch(api+"/__preview50")).ok,"synthetic API");
+  await until(async()=>(await fetch(base+"/dashboard/")).ok,"Vite");
+  await until(async()=>(await fetch("http://127.0.0.1:9288/json/version")).ok,"Chrome");
+  const version=await(await fetch("http://127.0.0.1:9288/json/version")).json();
+  console.log("Browser "+version.Browser);
+  ws=new WebSocket(version.webSocketDebuggerUrl);
+  await new Promise((resolve,reject)=>{ws.addEventListener("open",resolve,{once:true});ws.addEventListener("error",reject,{once:true});});
+  ws.addEventListener("message",event=>{
+    const msg=JSON.parse(event.data);
+    if(msg.method==="Fetch.requestPaused"){
+      const url=msg.params.request.url;
+      if(url.startsWith(assetHost)&&!url.includes("missing")) safeEventCall(cdp("Fetch.fulfillRequest",{requestId:msg.params.requestId,responseCode:200,responseHeaders:[{name:"Content-Type",value:"image/svg+xml"}],body:fixtureImage},msg.sessionId));
+      else safeEventCall(cdp("Fetch.failRequest",{requestId:msg.params.requestId,errorReason:"BlockedByClient"},msg.sessionId));
+    }
+    if(msg.method==="Network.requestWillBeSent") browserRequests.push({session:msg.sessionId,url:msg.params.request.url,headers:msg.params.request.headers});
+    if(msg.method==="Page.javascriptDialogOpening") safeEventCall(cdp("Page.handleJavaScriptDialog",{accept:false},msg.sessionId));
+    if(msg.method==="Runtime.exceptionThrown") exceptions.push(msg.params.exceptionDetails?.exception?.description??msg.params.exceptionDetails?.text);
+    const p=pending.get(msg.id);if(!p)return;pending.delete(msg.id);clearTimeout(p.timer);if(msg.error)p.reject(Error(msg.error.message));else p.resolve(msg.result);
+  });
+  const {credentials,categoryId}=await state();
+  const staffCookies=await login(credentials[0]), publisherCookies=await login(credentials[1]), otherCookies=await login(credentials[2]);
+  const staffAuth=staffCookies.join("; "),publisherAuth=publisherCookies.join("; "), otherAuth=otherCookies.join("; ");
+  const staff=await openSession(staffCookies), other=await openSession(otherCookies);
+  const unique=String(Date.now()), marker="PRIVATE_BODY_"+unique, latestMarker="PRIVATE_LATEST_"+unique, unsaved="UNSAVED_ONLY_"+unique;
+  const gallery=[{url:assetHost+"gallery.svg",altText:"Synthetic gallery alt",caption:"Gallery caption fixture",credit:"Fixture credit"}];
+  const first=await request("/api/v1/admin/news","POST",{
+    title:"Private synthetic draft "+unique,author:"Synthetic reporter",categoryId,
+    thumbnailUrl:assetHost+"cover.svg",thumbnailAltText:"Synthetic cover alt",
+    content:encodeURIComponent(`<p>${marker} <strong>50% saved</strong><a href="https://example.test/tracker">Safe link text</a></p><h1>Reader heading</h1><table><tbody><tr><th scope="col">Sample</th></tr><tr><td>Table cell fixture</td></tr></tbody></table><img src="${assetHost}inline.svg" alt="Inline fixture" onerror="alert(1)"><script>alert("bad")</script>`),
+    metaDescription:"Private saved first description",gallery
+  },staffAuth);
+  assert.equal(first.status,201,JSON.stringify(first.body));
+  const id=first.body.data.id,draftSlug=first.body.data.slug;
+  const second=await request(storyPath(id),"PUT",{expectedRevisionVersion:1,title:"Private synthetic second draft",
+    thumbnailUrl:null,thumbnailAltText:null,gallery:[],content:`<p>${latestMarker}</p>`,metaDescription:"Private saved second description"},staffAuth);
+  assert.equal(second.status,200,JSON.stringify(second.body));
+  const published=await request("/api/v1/admin/news","POST",{title:"Approved synthetic preview control "+unique,author:"Synthetic editor",categoryId,thumbnailUrl:assetHost+"public.svg",thumbnailAltText:"Public fixture cover",content:"<p>PUBLIC_APPROVED_CONTROL</p>",metaDescription:"Public approved summary"},publisherAuth);
+  assert.equal(published.status,201,JSON.stringify(published.body));
+  const publicId=published.body.data.id, publicSlug=published.body.data.slug;
+  assert.equal((await request(storyPath(publicId)+"/submit","POST",{newsId:publicId,version:1},publisherAuth)).status,200);
+  assert.equal((await request(storyPath(publicId)+"/approve","POST",{newsId:publicId,version:1},publisherAuth)).status,200);
+  await until(async()=>(await state()).revalidations>0,"synthetic approval revalidation");
+  const hiddenCorrection="UNPUBLISHED_CORRECTION_"+unique;
+  const correction=await request(storyPath(publicId),"PUT",{title:"Synthetic private correction",content:`<p>${hiddenCorrection}</p>`,expectedRevisionVersion:1},publisherAuth);
+  assert.equal(correction.status,200);
+  await runPublicBuild();
+  const publicBefore=await fetch(publicBase+"/news/"+publicSlug);
+  const publicBeforeHtml=await publicBefore.text();
+  console.log("Public initial reader cache:",publicBefore.headers.get("x-nextjs-cache")??"not advertised");
+  check(publicBefore.ok&&publicBeforeHtml.includes("PUBLIC_APPROVED_CONTROL")&&!publicBeforeHtml.includes(hiddenCorrection),"Next actual approved reader/cache has only the published version");
+  const sitemapBefore=await(await fetch(publicBase+"/sitemap.xml")).text();
+  check(sitemapBefore.includes(publicSlug)&&!sitemapBefore.includes(draftSlug),"actual sitemap includes approved control and excludes private draft");
+
+  const direct=await request(previewUrl(id,1),"GET",undefined,staffAuth);
+  check(direct.status===200&&direct.body.data.version===1&&direct.body.data.content.includes(marker)&&!direct.body.data.content.includes(latestMarker),"private API returns exact historical revision, not current draft");
+  check(/private.*no-store/.test(direct.headers.get("cache-control")??"")&&/noindex.*nofollow/.test(direct.headers.get("x-robots-tag")??""),"private API no-store/noindex");
+  for(const [auth,code] of [[undefined,401],[otherAuth,403]]) {
+    const denied=await request(previewUrl(id,1),"GET",undefined,auth);
+    check(denied.status===code&&/no-store/.test(denied.headers.get("cache-control")??"")&&!JSON.stringify(denied.body).includes(marker),"private API denies "+code+" without article data, no-store");
+  }
+  const proxied=await fetch(publicBase+previewUrl(id,1));
+  check(proxied.status===401&&/no-store/.test(proxied.headers.get("cache-control")??"")&&!(await proxied.text()).includes(marker),"public-origin proxy cannot expose anonymous private preview");
+  const missing=await request(previewUrl(id,99),"GET",undefined,staffAuth);
+  check(missing.status===404&&/no-store/.test(missing.headers.get("cache-control")??""),"missing exact revision returns 404 no-store");
+  const before=(await state()).revalidations;
+
+  await edit(staff,id);
+  await field(staff,"Title","Unsaved title "+unique);
+  await field(staff,"Meta Description","Unsaved metadata");
+  await evaluate(staff,'document.querySelector(".ql-editor").focus()');
+  await cdp("Input.insertText",{text:unsaved},staff);
+  await until(async()=> (await content(staff)).includes(unsaved),"unsaved editor content");
+  const editorUrl=await evaluate(staff,"location.href");
+  const networkStart=browserRequests.length;
+  await click(staff,"Preview saved revision");
+  await showRevision(staff,2);
+  const latest=await previewArticle(staff);
+  check(latest.includes(latestMarker)&&!latest.includes(unsaved)&&!latest.includes("Unsaved title"),"current saved preview excludes unsaved title/content");
+  check(latest.includes("No cover image available"),"missing cover shows graceful placeholder");
+  check(await evaluate(staff,'new URL(location.href).searchParams.get("previewVersion")==="2"'),"preview uses private dashboard history parameter");
+  await field(staff,"Revision number","1");
+  await click(staff,"Load revision");
+  await showRevision(staff,1);
+  await until(()=>evaluate(staff,`(()=>{const article=document.querySelector('article[aria-label^="Private preview"]');return article?.querySelector('img[alt="Synthetic cover alt"]')?.naturalWidth>0&&article?.querySelector('img[alt="Inline fixture"]')?.naturalWidth>0&&article?.querySelector('img[alt="Synthetic gallery alt"]')?.naturalWidth>0})()`),"cover, inline and gallery images rendered from intercepted fixture");
+  const historical=await previewArticle(staff);
+  check(historical.includes(marker)&&historical.includes("Table cell fixture")&&historical.includes("Gallery caption fixture")&&historical.includes("Private saved first description"),"historical metadata, content, table and gallery faithfully rendered");
+  check(await evaluate(staff,`(()=>{const a=document.querySelector('article[aria-label^="Private preview"]');return !!a.querySelector("table th[scope=col]")&&!a.querySelector("script, [onerror], a[href]")&&[...a.querySelectorAll("img")].every(i=>i.referrerPolicy==="no-referrer")})()`),"preview keeps semantic table and blocks script/event handlers, public link navigation and referrer");
+  check(await evaluate(staff,`!JSON.stringify(localStorage).includes(${JSON.stringify(marker)})&&!JSON.stringify(sessionStorage).includes(${JSON.stringify(marker)})`),"private marker is absent from browser local/session storage");
+  check(!browserRequests.slice(networkStart).some(x=>x.session===staff&&x.url.includes("/api/v1/public/")),"private preview makes zero public news or public metrics requests");
+  check((await state()).revalidations===before,"private preview triggers no public revalidation");
+  await sleep(350);
+  await screenshot(staff,"private-preview-desktop");
+  await cdp("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:false},staff);
+  await evaluate(staff,`document.querySelector('article[aria-label^="Private preview"] table').scrollIntoView({block:"center"})`);
+  await screenshot(staff,"private-preview-mobile");
+  // Browser Back must close modal without unmounting React Hook Form.
+  await evaluate(staff,"history.back()");
+  await until(async()=>!(await evaluate(staff,'!!document.querySelector(\'article[aria-label^="Private preview"]\')'))&&(await evaluate(staff,"location.href"))===editorUrl,"browser Back closes preview");
+  check(await title(staff)==="Unsaved title "+unique&&await meta(staff)==="Unsaved metadata"&&(await content(staff)).includes(unsaved),"signed-in browser Back preserves unsaved title, meta, and body");
+  await until(()=>evaluate(staff,'document.activeElement?.id==="news-preview-saved"'),"focus restored to preview button");
+  check(true,"keyboard focus restored after browser Back");
+  await click(staff,"Preview saved revision");
+  await showRevision(staff,2);
+  await field(staff,"Revision number","99");
+  await click(staff,"Load revision");
+  await until(()=>has(staff,"News revision not found"),"missing preview UI");
+  check(!await evaluate(staff,'!!document.querySelector(\'article[aria-label^="Private preview"]\')'),"missing revision never falls back to latest or stale private content");
+  await field(staff,"Revision number","1");
+  const control=await request("/__preview50","POST",{failPreview:true});
+  assert.equal(control.status,200);
+  await click(staff,"Load revision");
+  await until(()=>has(staff,"Synthetic preview load failure"),"preview failure state");
+  await request("/__preview50","POST",{failPreview:false});
+  await click(staff,"Retry preview");
+  await showRevision(staff,1);
+  check((await previewArticle(staff)).includes(marker),"preview retries exact selected version after failure");
+  await evaluate(staff,`[...document.querySelectorAll('[role="dialog"] button')].find(b=>b.textContent.trim()==="Return to editor").focus()`);
+  await key(staff,"Enter",13);
+  await until(async()=>!(await evaluate(staff,'!!document.querySelector(\'article[aria-label^="Private preview"]\')')),"explicit keyboard close");
+  check(await title(staff)==="Unsaved title "+unique&&(await content(staff)).includes(unsaved),"keyboard return preserves unsaved draft");
+  // Unauthorized staff in a separate browser context may not open preview.
+  await navigate(other,`/dashboard/news/${id}/edit?previewVersion=1`);
+  await until(()=>has(other,"Forbidden"),"unauthorized dashboard route");
+  check(!(await has(other,marker)),"unauthorized dashboard route shows no private marker");
+  // Session sign-out in the original editor context: discard private DOM on
+  // revalidation, then exercise browser history and a different staff login.
+  await click(staff,"Preview saved revision");
+  await showRevision(staff,2);
+  const logoutStatus=await evaluate(staff,`fetch(${JSON.stringify(api+"/api/v1/auth/logout")},{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:"{}"}).then(r=>r.status)`);
+  check(logoutStatus===200||logoutStatus===204,"actual same-browser session signed out");
+  await duringNavigation(staff,'window.dispatchEvent(new Event("focus"));document.dispatchEvent(new Event("visibilitychange"))');
+  await until(async()=>!(await has(staff,latestMarker))&&!await evaluate(staff,'!!document.querySelector(\'article[aria-label^="Private preview"]\')'),"signed-out preview cleared");
+  await until(()=>evaluate(staff,'location.pathname.includes("/auth/login")'),"redirect after sign out");
+  await duringNavigation(staff,"history.back()");
+  // Repeated visible DOM checks during restoration, not only a final 401.
+  let privateFlash=false;
+  for(let n=0;n<15;n++){
+    try { if(await has(staff,marker)||await has(staff,latestMarker)) privateFlash=true; }
+    catch(err){ if(!navigatedError(err)) throw err; }
+    await sleep(50);
+  }
+  check(!privateFlash&&!await has(staff,marker)&&!await has(staff,latestMarker),"same-tab browser Back after logout cannot restore private marker");
+  const freshOtherCookies=await login(credentials[2]);
+  await setCookies(staff,freshOtherCookies);
+  await navigate(staff,`/dashboard/news/${id}/edit?previewVersion=1`);
+  await until(()=>has(staff,"Forbidden"),"different staff session denied");
+  check(!await has(staff,marker)&&!await has(staff,latestMarker)&&!await has(staff,unsaved),"different staff session inherits no prior private preview or editor state");
+  // Public API/Next positive controls after the entire preview workflow.
+  const publicSearch=await request("/api/v1/public/news?q="+encodeURIComponent("Private synthetic second draft"));
+  check(publicSearch.status===200&&publicSearch.body.meta.total===0,"public search API excludes current private title");
+  check((await request("/api/v1/public/news?q="+encodeURIComponent(marker))).body.meta.total===0,"public search API excludes historical private body marker");
+  const publicSearchPage=await fetch(publicBase+"/news?q="+encodeURIComponent("Private synthetic second draft"));
+  const searchHtml=await publicSearchPage.text();
+  check(publicSearchPage.ok&&searchHtml.includes("No published news found.")&&!searchHtml.includes(draftSlug),"actual Next public search results exclude private story");
+  const publicAfter=await fetch(publicBase+"/news/"+publicSlug);
+  const afterHtml=await publicAfter.text();
+  console.log("Public reader cache after preview:",publicAfter.headers.get("x-nextjs-cache")??"not advertised");
+  check(publicAfter.ok&&afterHtml.includes("PUBLIC_APPROVED_CONTROL")&&!afterHtml.includes(hiddenCorrection)&&!afterHtml.includes(marker),"actual public reader cache remains approved-only after preview");
+  const privatePage=await fetch(publicBase+"/news/"+draftSlug);
+  check(privatePage.status===404&&!(await privatePage.text()).includes(marker),"Next public draft article is 404 without private body");
+  const sitemap=await(await fetch(publicBase+"/sitemap.xml")).text();
+  check(sitemap.includes(publicSlug)&&!sitemap.includes(draftSlug),"actual sitemap remains approved-only");
+  const home=await(await fetch(publicBase)).text();
+  check(!home.includes(marker)&&!home.includes(hiddenCorrection),"public homepage excludes draft markers");
+  check(!exceptions.length,"no uncaught browser runtime errors");
+  console.log("All private revision preview browser/API/public isolation checks passed.");
+} finally {
+  ws?.close();
+  for(const child of [app,backend,chrome,publicApp].filter(Boolean)) if(child.pid) try{process.kill(-child.pid,"SIGTERM");}catch{}
+  await sleep(500);
+  await rm(profile,{recursive:true,force:true});
+}

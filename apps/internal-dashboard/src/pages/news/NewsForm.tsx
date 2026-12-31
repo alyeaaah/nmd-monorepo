@@ -57,6 +57,7 @@ type NewsFormProps = {
   versionConflict?: boolean;
   refreshError?: string;
   onReloadLatest?: () => Promise<NewsDto>;
+  onPreview?: (version: number) => void;
   onBack: () => void;
   onCancel: () => void;
   onSubmit: (
@@ -97,6 +98,7 @@ export function NewsForm({
   versionConflict = false,
   refreshError,
   onReloadLatest,
+  onPreview,
   onBack,
   onCancel,
   onSubmit,
@@ -450,6 +452,10 @@ export function NewsForm({
           </div>
         </div>
         <div className="grid gap-3 sm:flex sm:flex-wrap sm:justify-end">
+          {onPreview && workingVersion.current ? <Button id="news-preview-saved" variant="outline"
+            onClick={() => onPreview(workingVersion.current!)} disabled={isSubmitting || reloading}>
+            Preview saved revision
+          </Button> : null}
           <Button
             variant="outline"
             size="lg"

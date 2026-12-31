@@ -1,6 +1,6 @@
 import { newsCategoryReferencePredicate } from "../news-categories/news-category-references";
 import { runInTransaction } from "../../../config/transaction";
-import { sanitizeStoredRichText, htmlToPlainText } from "../../../lib/rich-text";
+import { sanitizeRichText, sanitizeStoredRichText, htmlToPlainText } from "../../../lib/rich-text";
 import { Prisma } from "../../../generated/prisma/client";
 import { prisma } from "../../../config/prisma";
 import { decodeStoredRichText, newsGallerySchema, type NewsReviewState } from "@repo/shared-schema";
@@ -12,6 +12,7 @@ import type {
   NewsListItemDto,
   NewsListQuery,
   NewsReviewSnapshot,
+  NewsRevisionPreview,
   UpdateNewsRequest,
 } from "@repo/shared-schema";
 import {
@@ -365,6 +366,24 @@ export const newsService = {
       prisma.news.count({ where }),
     ], { isolationLevel: "RepeatableRead" });
     return { news: news.map(publicStory).filter((story) => story !== null), total };
+  },
+
+  /** Exact persisted revision; never falls back to the working/live copy. */
+  async previewRevision(id: string, version: number): Promise<NewsRevisionPreview | null> {
+    const revision = await prisma.newsRevision.findFirst({
+      where: { newsId: BigInt(id), version, news: { deletedAt: null } },
+      include: revisionInclude,
+    });
+    if (!revision) return null;
+    return {
+      ...reviewSnapshot(revision),
+      newsId: String(revision.newsId),
+      reviewState: revision.status,
+      createdAt: revision.createdAt.toISOString(),
+      updatedAt: revision.updatedAt.toISOString(),
+      // Re-sanitize even historic rows, and return decoded renderable HTML.
+      content: revision.content === null ? null : sanitizeRichText(decodeStoredRichText(revision.content)),
+    };
   },
 
   async findById(id: string): Promise<NewsModel | null> {

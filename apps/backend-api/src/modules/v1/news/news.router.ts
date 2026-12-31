@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
-import { newsRevisionTargetSchema, returnNewsRevisionSchema, setHomepageLeadRequestSchema } from "@repo/shared-schema";
+import { newsPreviewIdParamSchema, newsPreviewVersionParamSchema, newsRevisionTargetSchema, returnNewsRevisionSchema, setHomepageLeadRequestSchema } from "@repo/shared-schema";
 import { readCookie, SESSION_COOKIE, verifySession } from "../auth/session";
 import { requirePermissions } from "../../../middlewares/require-auth";
 import {
@@ -125,6 +125,34 @@ newsRouter.get(
           reviewCounts,
         },
       });
+    } catch (err) {
+      return handleNewsError(err, res, next);
+    }
+  },
+);
+
+newsRouter.get(
+  "/:id/revisions/:version/preview",
+  // Set privacy headers before authentication, including on auth errors.
+  (_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader("Cache-Control", "private, no-store, max-age=0");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive");
+    res.vary("Cookie");
+    res.vary("Authorization");
+    next();
+  },
+  requirePermissions("news.view"),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      if (!req.authContext?.staffEligible) return res.status(403).json({ error: "Staff access required" });
+      const id = newsPreviewIdParamSchema.safeParse(req.params.id);
+      const version = newsPreviewVersionParamSchema.safeParse(req.params.version);
+      if (!id.success) return validationError(res, id.error.issues);
+      if (!version.success) return validationError(res, version.error.issues);
+      const revision = await newsService.previewRevision(id.data, Number(version.data));
+      if (!revision) return res.status(404).json({ error: "News revision not found" });
+      return res.json({ data: revision });
     } catch (err) {
       return handleNewsError(err, res, next);
     }
