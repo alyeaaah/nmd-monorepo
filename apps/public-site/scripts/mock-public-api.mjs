@@ -8,7 +8,7 @@ const emptyList = (pageSize = 100) => ({
 const stories = [
   {
     id: "8101", categoryId: null, category: null, title: "Synthetic homepage lead",
-    author: "Test editor", content: "Synthetic article body.", thumbnailUrl: null,
+    author: "Test editor", content: "Synthetic article body.\nSecond plain-text paragraph.", thumbnailUrl: null,
     thumbnailAltText: null, thumbnailPublicId: null,
     metaDescription: "Fixture story selected as the homepage lead.", slug: "synthetic-homepage-lead",
     publicationStatus: "PUBLISHED", publishedAt: "2026-12-30T10:00:00.000Z",
@@ -77,6 +77,24 @@ const sectionStories = [
   sectionStory(13, 0, { title: "Synthetic draft story", publicationStatus: "DRAFT", publishedAt: null }),
   sectionStory(14, 0, { title: "Synthetic deleted story", deletedAt: "2026-12-25T00:00:00.000Z" }),
 ];
+// Detail-only fixtures: preserve the existing homepage and archive counts.
+const richArticle = {
+  ...imageStory, id:"9501", slug:"synthetic-rich-article", title:"Synthetic accessible rich article",
+  categoryId:sections[0].id, category:sections[0], author:"Synthetic reporter",
+  metaDescription:"A genuine synthetic article summary.", thumbnailAltText:"Synthetic article cover",
+  thumbnailUrl:"http://127.0.0.1:8081/fixtures/article-cover.svg",
+  updatedAt:"2026-12-31T10:00:00.000Z",
+  content:encodeURIComponent(
+    '<h1 class="text-heading-1">Body introduction</h1><p>Intro with <strong>emphasis</strong>.</p>'+
+    '<h2>Details</h2><ul><li>First bullet</li><li>Second bullet</li></ul><ol><li>Step one</li></ol>'+
+    '<table style="width:9999px"><caption>Evidence table</caption><thead><tr><th scope="col">Column A</th><th scope="col">Column B with a longer label</th><th scope="col">Column C with a longer label</th><th scope="col">Column D</th></tr></thead><tbody><tr><td>42</td><td>'+"X".repeat(120)+'</td><td>Example</td><td>Last</td></tr></tbody></table>'+
+    '<p><a href="https://example.test/'+ "long".repeat(70) +'">https://example.test/'+ "long".repeat(70) +'</a></p>'+
+    '<img src="https://example.test/synthetic-inline.png" width="1800" height="900" alt="Inline chart" onerror="alert(1)"><a href="javascript:alert(1)">bad link</a><script>window.articleAttack=true</script>'
+  ),
+};
+const relatedOutageArticle = {...richArticle,id:"9502",slug:"synthetic-related-outage-article",title:"Synthetic article with unavailable related stories",categoryId:sections[5].id,category:sections[5],metaDescription:null,author:null,thumbnailUrl:null,content:"Body survives optional related outage."};
+const relatedEmptyArticle = {...richArticle,id:"9503",slug:"synthetic-related-empty-article",title:"Synthetic article with no related stories",categoryId:sections[1].id,category:sections[1],metaDescription:null,author:null,thumbnailUrl:null,content:"No optional related stories."};
+const detailOnly = [richArticle, relatedOutageArticle, relatedEmptyArticle];
 const publicStories = [...stories, ...sectionStories].filter(story => story.publicationStatus === "PUBLISHED" && story.publishedAt && story.deletedAt === null);
 const counts = { homepageProductRequests: 0, feedRequests: 0, leadRequests: 0, sectionPage2Requests: 0 };
 
@@ -88,6 +106,12 @@ const server = createServer((request, response) => {
   if (/^\/fixtures\/upload\/(?:c_fill,w_(?:300|1200)\/)?v1\/cover\.png$/.test(path)) {
     response.setHeader("content-type", "image/png");
     response.writeHead(200).end(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j0WQAAAAASUVORK5CYII=", "base64"));
+    return;
+  }
+
+  if (path === "/fixtures/article-cover.svg") {
+    response.setHeader("content-type","image/svg+xml");
+    response.writeHead(200).end('<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540"><rect width="960" height="540" fill="#eaf2f9"/><path d="M0 540L290 110l195 280 130-180L960 540" fill="#8baec4"/><circle cx="720" cy="125" r="80" fill="#c8dde9"/><text x="48" y="66" font-family="sans-serif" font-size="29" fill="#15314e">Synthetic test cover</text></svg>');
     return;
   }
 
@@ -129,7 +153,10 @@ const server = createServer((request, response) => {
   const newsPath = path.match(/^\/api\/v1\/public\/news\/(?:slug\/)?([^/]+)$/);
   if (newsPath) {
     const key = decodeURIComponent(newsPath[1]);
-    const story = [...publicStories, imageStory].find((item) => item.id === key || item.slug === key);
+    if (key === "synthetic-private-api-row") {
+      response.writeHead(200).end(JSON.stringify({data:{...richArticle, id:"9504", slug:key, publicationStatus:"DRAFT", publishedAt:null}}));return;
+    }
+    const story = [...publicStories, imageStory, ...detailOnly].find((item) => item.id === key || item.slug === key);
     response.writeHead(story ? 200 : 404).end(JSON.stringify(story ? { data: story } : { message: "synthetic story not found" }));
     return;
   }

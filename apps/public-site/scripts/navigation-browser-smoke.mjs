@@ -489,6 +489,60 @@ async function verifyNewsSearchBrowser() {
   check(await sameAfterDebounce(null,null,1), "Clear filters resets query, category and page");
 }
 
+async function verifyArticleReadingBrowser() {
+  const assert404 = async slug => {
+    const res = await fetch(`${baseUrl}/news/${slug}`);
+    check(res.status === 404, `${slug} is HTTP 404`);
+  };
+  await assert404("synthetic-missing-article");
+  await assert404("synthetic-section-story-13"); // real fixture draft, excluded by public endpoint
+  await assert404("synthetic-private-api-row"); // defense in depth if API unexpectedly returns draft
+  await setViewport(1440,900);
+  await navigate("/news/8101"); // historic numeric ID, no cover, plain text
+  await waitFor(()=>evaluate('document.querySelector("#article-headline")?.innerText==="Synthetic homepage lead"'),"legacy article");
+  check(await evaluate('document.querySelectorAll("main").length===1&&document.querySelectorAll("main h1").length===1'),"legacy article has one main and headline");
+  check(await evaluate(`document.querySelector(".article-plain-text")?.innerText.includes("Second plain-text paragraph")`),"legacy plain-text content retained");
+  check(await evaluate('!document.querySelector("article[aria-labelledby=article-headline] figure")'),"missing cover omits empty image area");
+  await screenshot("issue-10-legacy-desktop");
+  await navigate("/news/synthetic-rich-article");
+  await waitFor(()=>evaluate('document.querySelector("#article-headline")?.innerText==="Synthetic accessible rich article"'),"rich article");
+  await waitFor(()=>evaluate('!!document.querySelector("#related-articles-title")'),"independently loaded related stories");
+  check(await evaluate('document.querySelectorAll("main").length===1&&document.querySelectorAll("main h1").length===1&&document.querySelector(".news-detail-content h2")?.textContent==="Body introduction"&&document.querySelector(".news-detail-content h3")?.textContent==="Details"'),"editor h1/h2 become semantically subordinate h2/h3");
+  check(await evaluate(`document.querySelector("article header")?.innerText.includes("A genuine synthetic article summary.") && document.querySelector("article header")?.innerText.includes("By Synthetic reporter") && document.querySelector("article header a[href='/section/synthetic-section']")?.textContent.includes("Synthetic Section")`),"summary, byline and permanent section link present");
+  check(await evaluate(`[...document.querySelectorAll("article header time")].map(t=>t.dateTime).join("|")==="2026-12-27T10:00:00.000Z|2026-12-31T10:00:00.000Z"`),"publication and update times machine readable");
+  check(await evaluate(`document.querySelector("article figure img")?.alt==="Synthetic article cover"&&!document.querySelector("article figure figcaption")`),"lead image uses alt and omits nonexistent credit");
+  check(await evaluate(`document.querySelector(".news-detail-content ul li")?.innerText==="First bullet"&&document.querySelector(".news-detail-content ol li")?.innerText==="Step one"&&document.querySelector(".news-table-scroll table caption")?.innerText==="Evidence table"&&document.querySelector(".news-table-scroll th")?.getAttribute("scope")==="col"`),"rich lists and semantic table survive sanitizer");
+  check(await evaluate(`!document.querySelector(".news-detail-content script,.news-detail-content [onerror],.news-detail-content [onclick],.news-detail-content [href^='javascript:']") && !window.articleAttack && document.querySelector(".news-detail-content a[href^='https://example.test/long']")?.getAttribute("rel")==="noopener noreferrer"`),"unsafe markup removed while safe long link retained");
+  check(await evaluate(`!document.querySelector("#related-articles-title").closest("section").querySelector('a[href="/news/synthetic-rich-article"]')`),"related cards exclude current article");
+  await waitFor(()=>evaluate('document.querySelector("article figure img")?.naturalWidth===960'),"lead test cover loaded");
+  await screenshot("issue-10-rich-desktop");
+  await setViewport(360,800);
+  await delay(250);
+  check(await evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'),"rich article has no page overflow at 360px");
+  check(await evaluate(`(() => {const body=document.querySelector(".news-detail-content"), width=body.clientWidth, image=body.querySelector("img"), table=body.querySelector(".news-table-scroll"), link=body.querySelector("a[href^=https]");return image.getBoundingClientRect().width<=width+1&&link.getBoundingClientRect().width<=width+1&&table.clientWidth<=width+1&&table.scrollWidth>table.clientWidth&&table.tabIndex===0&&getComputedStyle(table).overflowX==="auto";})()`),"body image/link constrained; wide table scrolls independently and accepts keyboard focus");
+  await evaluate(`document.querySelector('article header a[href="/section/synthetic-section"]').focus()`);
+  check(await evaluate(`document.activeElement.getAttribute("href")==="/section/synthetic-section"`),"section link keyboard focus");
+  await screenshot("issue-10-rich-mobile");
+  await evaluate(`document.querySelector(".news-table-scroll").scrollIntoView({block:"center", behavior:"instant"});document.querySelector(".news-table-scroll").focus({preventScroll:true});`);
+  check(await evaluate('document.activeElement.classList.contains("news-table-scroll")'),"table scroll region keyboard focus");
+  await waitFor(()=>evaluate('(() => {const r=document.querySelector(".news-table-scroll").getBoundingClientRect();return r.top>=0&&r.top<innerHeight&&r.bottom>0;})()'),"focused table visible in viewport");
+  await screenshot("issue-10-table-mobile");
+  await key("ArrowRight",39);
+  await waitFor(()=>evaluate('document.querySelector(".news-table-scroll").scrollLeft>0'),"keyboard scrolls table");
+  check(true,"keyboard horizontal scroll exposes offscreen columns");
+  await navigate("/news/synthetic-related-outage-article");
+  await waitFor(()=>evaluate('document.querySelector("#article-headline")?.innerText==="Synthetic article with unavailable related stories"'),"related API outage article");
+  await delay(200);
+  check(await evaluate(`document.querySelector(".news-detail-content")?.innerText.includes("Body survives optional related outage.")&&!document.querySelector("#related-articles-title")&&!document.querySelector("article figure")&&!document.querySelector("article header").innerText.includes("By NMDC Feed")`),"failed optional related query does not blank article or invent author/cover");
+  await navigate("/news/synthetic-related-empty-article");
+  await waitFor(()=>evaluate('document.querySelector("#article-headline")?.innerText==="Synthetic article with no related stories"'),"no related items");
+  await delay(200);
+  check(await evaluate('!document.querySelector("#related-articles-title")&&document.querySelector(".news-detail-content")?.innerText.includes("No optional related stories.")'),"empty optional related section omitted");
+  await navigate("/news/synthetic-section-story-01");
+  await waitFor(()=>evaluate('!!document.querySelector("#related-articles-title")'),"related list includes current source row");
+  check(await evaluate(`[...document.querySelectorAll("#related-articles-title ~ div article a,section[aria-labelledby=related-articles-title] article a")].every(a=>a.getAttribute("href")!=="/news/synthetic-section-story-01")`),"related list excludes current story when it appears in API feed");
+}
+
 async function main() {
   app = spawn("pnpm", diagnosticDev ? ["--filter", "public-site", "exec", "next", "dev", "-p", "5175"] : ["--filter", "public-site", "start"], {
     stdio: ["ignore", "inherit", "inherit"],
@@ -559,6 +613,7 @@ async function main() {
     await cdp("Runtime.enable");
     await cdp("Network.enable");
     await cdp("Log.enable");
+    if (process.argv.includes("--verify-article-reading-only")) { await verifyArticleReadingBrowser(); return; }
     await setViewport(1440, 900);
     await navigate("/about");
 
@@ -708,6 +763,7 @@ async function main() {
     const sectionStats = await (await fetch("http://127.0.0.1:8081/__smoke-stats")).json();
     check(sectionStats.sectionPage2Requests > 0, "page 2 queried the section category ID in the backend fixture");
     await verifyNewsSearchBrowser();
+    await verifyArticleReadingBrowser();
     console.log("Browser smoke completed using local Chrome and synthetic local API responses.");
   } finally {
     if (socket?.readyState === WebSocket.OPEN) socket.close();

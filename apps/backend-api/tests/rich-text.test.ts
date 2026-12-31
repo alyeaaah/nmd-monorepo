@@ -51,3 +51,10 @@ test("preserves the URL-encoded storage format", () => {
   assert.equal(sanitizeStoredRichText(null), null);
   assert.equal(sanitizeStoredRichText(undefined), undefined);
 });
+
+test("article table structure survives sanitization without executable attributes", () => {
+  const html = '<table style="width:3000px" onclick="x()"><caption>Results</caption><thead><tr><th scope="col">Name</th></tr></thead><tbody><tr><td colspan="2"><a href="javascript:x()">Unsafe</a></td></tr></tbody></table>';
+  const clean = sanitizeRichText(html);
+  for (const needle of ["<table>", "<caption>Results</caption>", '<th scope="col">Name</th>', '<td colspan="2">', "<tbody>"]) assert.ok(clean.includes(needle), needle);
+  for (const needle of ["style=", "onclick", "javascript:"]) assert.ok(!clean.includes(needle), needle);
+});

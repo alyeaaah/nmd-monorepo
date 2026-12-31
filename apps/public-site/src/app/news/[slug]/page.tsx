@@ -4,17 +4,15 @@ import { notFound } from "next/navigation";
 import type { NewsListItemDto } from "@repo/shared-schema/v1";
 import {
   ArrowRightOutlined,
-  ShareAltOutlined,
   UserOutlined,
 } from "@ant-design/icons";
 import { NewsCard } from "@repo/ui/news-card";
-import { PlaceholderImage } from "@repo/ui/placeholder-image";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { Suspense } from "react";
 import { getPublicNewsArticle, getPublicNewsPage } from "@/lib/publicApi";
 import { imageResizerDimension } from "@repo/ui/utils/image";
-import { plainTextFromRichText, renderableRichText } from "@/lib/richText";
+import { plainTextFromRichText, renderableArticleBody } from "@/lib/richText";
 import { IconLogoUrl } from "@repo/ui/assets/icons";
 import { SITE_NAME, absoluteUrl, jsonLd, socialImageUrl } from "@/lib/seo";
 
@@ -46,41 +44,8 @@ function formatDate(value: string | null) {
   }).format(new Date(value));
 }
 
-// Article body headings render one step smaller than the page's own headings
-// (content h1 -> text-heading-3, h2 -> text-heading-4, and so on).
-const CONTENT_HEADING_CLASS: Record<string, string> = {
-  h1: "text-heading-3",
-  h2: "text-heading-4",
-  h3: "text-heading-5",
-  h4: "text-heading-6",
-  h5: "text-heading-7",
-};
-
-function applyContentHeadingClasses(html: string): string {
-  return html.replace(
-    /<(h[1-5])(\s[^>]*)?>/gi,
-    (match, tag: string, attrs = "") => {
-      const cls = CONTENT_HEADING_CLASS[tag.toLowerCase()];
-      if (!cls) return match;
-      if (/\bclass\s*=/.test(attrs)) {
-        return `<${tag}${attrs.replace(
-          /class\s*=\s*(["'])(.*?)\1/i,
-          (_m: string, q: string, existing: string) =>
-            `class=${q}${existing} ${cls}${q}`
-        )}>`;
-      }
-      return `<${tag}${attrs} class="${cls}">`;
-    }
-  );
-}
-
 function excerptFromArticle(article: NewsListItemDto) {
-  // The CMS meta description is the card excerpt (QA #42); the generic line
-  // is only a fallback for articles saved without one.
-  return (
-    article.metaDescription?.trim() ||
-    `Read the latest update from ${article.category?.name ?? "NMDC Feed"}.`
-  );
+  return plainTextFromRichText(article.metaDescription) || plainTextFromRichText(article.content).slice(0, 155);
 }
 
 function newsHref(article: Pick<NewsListItemDto, "slug" | "id">) {
@@ -92,7 +57,7 @@ export async function generateMetadata({
 }: NewsDetailPageProps): Promise<Metadata> {
   const article = await getPublicNewsArticle(params.slug);
 
-  if (!article) {
+  if (!article || article.publicationStatus !== "PUBLISHED" || article.deletedAt !== null) {
     return { title: "Article Not Found | NMDC Feed" };
   }
 
@@ -177,68 +142,59 @@ function newsArticleJsonLd(article: NewsArticle) {
 export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
   const article = await getPublicNewsArticle(params.slug);
 
-  if (!article) notFound();
-  const contentHtml = applyContentHeadingClasses(
-    renderableRichText(article.content),
-  );
-
-  const category = article.category?.name ?? "News";
-  const publishedDate = formatDate(article.publishedAt ?? article.createdAt);
+  if (!article || article.publicationStatus !== "PUBLISHED" || article.deletedAt !== null) notFound();
+  const contentHtml = renderableArticleBody(article.content);
+  const summary = plainTextFromRichText(article.metaDescription);
+  const author = article.author?.trim();
+  const category = article.category;
+  const categoryHref = category && (category.slug
+    ? `/section/${encodeURIComponent(category.slug)}`
+    : `/news?categoryId=${encodeURIComponent(category.id)}`);
+  const publishedAt = article.publishedAt ?? article.createdAt;
+  const updatedAt = Date.parse(article.updatedAt) > Date.parse(publishedAt) ? article.updatedAt : null;
 
   return (
     <div className="overflow-hidden bg-white">
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(newsArticleJsonLd(article))} />
       <LayoutWrapper className="py-9 pb-[80px]">
-          <nav className="mb-7 flex flex-wrap items-center gap-2 font-sans text-[13px] font-medium leading-none tracking-normal text-[#8b9bb0]">
+          <nav aria-label="Breadcrumb" className="mb-7 flex min-w-0 flex-wrap items-center gap-2 font-sans text-[13px] font-medium leading-none tracking-normal text-[#8b9bb0]">
             <Link href="/">Home</Link>
             <span>&gt;</span>
             <Link href="/news">News & Insights</Link>
             <span>&gt;</span>
-            <span className="text-[#c8322b]">{article.title}</span>
+            <span aria-current="page" className="min-w-0 break-words text-[#c8322b]">{article.title}</span>
           </nav>
 
-          <article>
+          <article aria-labelledby="article-headline" className="mx-auto min-w-0 max-w-[850px]">
             <header>
-              <h1 className="m-0 max-w-[980px] font-display text-[38.4px] font-semibold leading-[43px] tracking-[-0.69px] text-[#15314e]">
+              <h1 id="article-headline" className="m-0 break-words font-display text-[30px] font-semibold leading-tight tracking-[-0.69px] text-[#15314e] sm:text-[38.4px]">
                 {article.title}
               </h1>
-              <div className="mt-6 flex flex-wrap items-center gap-5 text-[18px] font-normal leading-[29.25px] tracking-normal align-middle text-[#617186]">
-                <span className="inline-flex items-center gap-2">
-                  <UserOutlined /> {article.author ?? "NMDC Feed"}
-                </span>
-                <span>-</span>
-                <time>{publishedDate}</time>
-                <span>-</span>
-                <span className="rounded border border-[#d9e2ea] bg-white px-3 py-1 text-[14.5px] font-normal leading-[24.65px] tracking-normal text-[#8b9bb0]">
-                  {category}
-                </span>
-                <button
-                  className="grid h-8 w-8 place-items-center rounded-full text-[#18a9c6]"
-                  type="button"
-                >
-                  <ShareAltOutlined />
-                </button>
+              {summary ? <p className="mt-4 break-words text-[18px] leading-relaxed text-[#617186]">{summary}</p> : null}
+              <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-body-sm leading-relaxed text-[#617186]">
+                {author ? <span className="inline-flex min-w-0 items-center gap-2 break-words"><UserOutlined aria-hidden="true" /> By {author}</span> : null}
+                <span>{article.publishedAt ? "Published" : "Article date"} <time dateTime={publishedAt}>{formatDate(publishedAt)}</time></span>
+                {updatedAt ? <span>Updated <time dateTime={updatedAt}>{formatDate(updatedAt)}</time></span> : null}
+                {categoryHref && category ? (
+                  <Link href={categoryHref} className="rounded border border-[#d9e2ea] px-3 py-1 font-semibold text-navy-500 underline hover:text-brand-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+                    {category.name}
+                  </Link>
+                ) : null}
               </div>
             </header>
 
-            <div className="mt-8 overflow-hidden rounded-[12px] max-md:[&>div]:min-h-[300px]">
-              {article.thumbnailUrl ? (
-                <img
-                  alt={article.thumbnailAltText ?? article.title}
-                  className="min-h-[460px] w-full object-cover max-md:min-h-[300px]"
-                  src={article.thumbnailUrl}
-                />
-              ) : (
-                <PlaceholderImage label={article.title} />
-              )}
-            </div>
+            {article.thumbnailUrl ? (
+              <figure className="m-0 mt-8 overflow-hidden rounded-xl">
+                <img alt={article.thumbnailAltText?.trim() || article.title}
+                  className="block h-auto max-h-[520px] w-full max-w-full object-contain"
+                  src={article.thumbnailUrl} />
+              </figure>
+            ) : null}
 
-            <div
-              className="news-detail-content flex flex-col gap-2  mx-0 mt-8 max-w-[100%] break-words"
-              dangerouslySetInnerHTML={{
-                __html: contentHtml,
-              }}
-            />
+            {contentHtml ? (
+              <div className="news-detail-content mt-8 min-w-0 max-w-full"
+                dangerouslySetInnerHTML={{ __html: contentHtml }} />
+            ) : null}
           </article>
 
           {/* Streams in after the article: never blocks the main content. */}
@@ -263,14 +219,21 @@ async function RelatedNews({
   categoryId?: string;
 }) {
   const related = await getPublicNewsPage({ page: 1, pageSize: 4, categoryId })
-    .then((response) => response.data.filter((item) => item.id !== articleId).slice(0, 3))
+    .then((response) => {
+      const seen = new Set([articleId]);
+      return response.data.filter(item => {
+        if (seen.has(item.id) || item.publicationStatus !== "PUBLISHED" || item.deletedAt !== null) return false;
+        seen.add(item.id);
+        return true;
+      }).slice(0, 3);
+    })
     .catch(() => [] as NewsListItemDto[]);
   if (related.length === 0) return null;
 
   return (
-    <section className="mt-[86px]">
+    <section className="mt-[86px]" aria-labelledby="related-articles-title">
       <div className="mb-6 flex items-center justify-between gap-8">
-        <h2 className="m-0 text-heading-3 text-[28px] font-normal text-gray-darkCharcoal">
+        <h2 id="related-articles-title" className="m-0 text-heading-3 text-[28px] font-normal text-gray-darkCharcoal">
           Related Articles
         </h2>
         <Link
