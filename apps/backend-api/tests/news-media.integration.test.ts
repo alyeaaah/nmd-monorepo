@@ -77,12 +77,20 @@ test("editorial media uses distinct grants and actor-bound signed uploads", {
   assert.equal(jpegResult.status,201);
   assert.equal(jpegResult.body.data.format,"jpg");
   const cleanupCount=destroy.mock.callCount();
-  assert.equal((await finish()).status,415); // PNG claim with JPEG bytes.
-  head=png; bytes=env.MEDIA_MAX_BYTES+1;
-  assert.equal((await finish()).status,413);
-  bytes=png.length; readFail=true;
-  assert.equal((await finish()).status,502);
-  assert.equal(destroy.mock.callCount(),cleanupCount+3);
+  const findBeforeReplay=find.mock.callCount();
+  assert.deepEqual((await finish()).body,verified.body); // never re-read/delete a verified object.
+  assert.equal(find.mock.callCount(),findBeforeReplay);
+  const finishFresh=async()=>{
+    const fresh=await sign(reporter.token);
+    assert.equal(fresh.status,201);
+    return request(reporter.token,{kind:"news-image",publicId:fresh.body.data.publicId,uploadToken:fresh.body.data.uploadToken},true);
+  };
+  assert.equal((await finishFresh()).status,415); // Different PNG upload with JPEG bytes.
+  head=png;bytes=env.MEDIA_MAX_BYTES+1;
+  assert.equal((await finishFresh()).status,413);
+  bytes=png.length;readFail=true;
+  assert.equal((await finishFresh()).status,502);
+  assert.equal(destroy.mock.callCount(),cleanupCount+2); // Transient read failure is retryable, not proof of corruption.
   readFail=false;
   const productSigned=await sign(product.token,"product-image");
   assert.equal(productSigned.status,201);

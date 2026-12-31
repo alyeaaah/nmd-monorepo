@@ -1,0 +1,30 @@
+@baseUrl = http://localhost:4000
+@token = replace-with-local-test-session
+@assetId = 00000000-0000-4000-8000-000000000000
+
+### Search active editorial media (stable cursor; optional status)
+GET {{baseUrl}}/api/v1/admin/media/assets?limit=20&q=cover
+Authorization: Bearer {{token}}
+
+### Asset detail
+GET {{baseUrl}}/api/v1/admin/media/assets/{{assetId}}
+Authorization: Bearer {{token}}
+
+### All historical and private revision uses, authorized newsroom staff only
+GET {{baseUrl}}/api/v1/admin/media/assets/{{assetId}}/usage?limit=20
+Authorization: Bearer {{token}}
+
+### Update rights/default credit; does not change placement-specific alt or credit
+PATCH {{baseUrl}}/api/v1/admin/media/assets/{{assetId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "rights": "Licensed for this publication", "credit": "Example photographer" }
+
+### Explicit deletion (409 before provider when referenced or uncertain)
+DELETE {{baseUrl}}/api/v1/admin/media/assets/{{assetId}}
+Authorization: Bearer {{token}}
+
+### Inspect failed deletion tombstones
+GET {{baseUrl}}/api/v1/admin/media/assets?status=DELETE_FAILED
+Authorization: Bearer {{token}}

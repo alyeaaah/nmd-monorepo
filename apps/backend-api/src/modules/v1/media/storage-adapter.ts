@@ -4,10 +4,13 @@ import { env } from "../../../config/env";
 cloudinary.config({ url: env.CLOUDINARY_URL });
 
 export type UploadResult = {
+  assetId?: string;
   publicId: string;
   secureUrl: string;
   format: string;
   bytes: number;
+  /** Persisted first verification time for editorial direct uploads. */
+  createdAt?: Date;
   /** Pixel dimensions, when the storage reports them (images). */
   width?: number;
   height?: number;
@@ -63,11 +66,12 @@ export const storageAdapter = {
     resourceType: StorageResourceType = "image",
     deliveryType: StorageDeliveryType = "upload",
   ): Promise<void> {
-    await cloudinary.uploader.destroy(publicId, {
+    const result = await cloudinary.uploader.destroy(publicId, {
       resource_type: resourceType,
       type: deliveryType,
       invalidate: true,
     });
+    if (result.result !== "ok" && result.result !== "not found") throw new Error("Storage did not confirm deletion");
   },
 
   /**
