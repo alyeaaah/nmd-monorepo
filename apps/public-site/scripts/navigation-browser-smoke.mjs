@@ -543,6 +543,108 @@ async function verifyArticleReadingBrowser() {
   check(await evaluate(`[...document.querySelectorAll("#related-articles-title ~ div article a,section[aria-labelledby=related-articles-title] article a")].every(a=>a.getAttribute("href")!=="/news/synthetic-section-story-01")`),"related list excludes current story when it appears in API feed");
 }
 
+async function verifyArticleShareBrowser() {
+  const button = 'article button[aria-label="Share article"]';
+  const canonical = new URL("/news/synthetic-homepage-lead", baseUrl).href;
+  const expectPayload = { title: "Synthetic homepage lead", url: canonical };
+  const status = 'article [role="status"]';
+  const field = 'article input[readonly]';
+  const ready = async () => {
+    await waitFor(() => evaluate(`Boolean(document.querySelector('${button}')) && document.querySelector("#article-headline")?.innerText === "Synthetic homepage lead"`), "article share control");
+  };
+  const stub = async (share, copy) => evaluate(`(() => {
+    window.shareCalls = []; window.copyCalls = [];
+    Object.defineProperty(navigator, "share", { configurable: true, value: ${share} });
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: ${copy} });
+  })()`);
+  const native = 'async payload => { window.shareCalls.push(payload); }';
+  const clipboard = '{ writeText: async url => { window.copyCalls.push(url); } }';
+  // Chromium activates native buttons on Enter's keypress; CDP must supply text as well.
+  const pressEnter = async () => {
+    await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r", unmodifiedText: "\r" });
+    await cdp("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+  };
+  const activate = async () => {
+    await evaluate(`document.querySelector('${button}').focus()`);
+    await pressEnter();
+  };
+  const settled = () => waitFor(() => evaluate(`document.querySelector('${button}')?.getAttribute("aria-busy")==="false"`), "share action settled");
+
+  await setViewport(1440, 900);
+  await navigate("/news/8101?utm_source=synthetic-preview&preview=true");
+  await ready();
+  check(await evaluate('document.querySelector("link[rel=canonical]").href') === canonical, "historic ID resolves to slug canonical metadata");
+  await stub('payload => { window.shareCalls.push(payload); return new Promise(resolve => { window.finishShare = resolve; }); }', clipboard);
+  await evaluate('document.querySelector("nav[aria-label=Breadcrumb] a[href=\'/news\']").focus()');
+  let focused = false;
+  for (let i = 0; i < 8 && !focused; i++) {
+    await key("Tab", 9);
+    focused = await evaluate(`document.activeElement === document.querySelector('${button}')`);
+  }
+  check(focused, "Tab reaches labelled share button");
+  await pressEnter();
+  await waitFor(() => evaluate("window.shareCalls.length===1"), "native share invoked via keyboard");
+  check(JSON.stringify(await evaluate("window.shareCalls[0]")) === JSON.stringify(expectPayload), "native share receives title and server canonical URL without query");
+  check(await evaluate(`document.querySelector('${button}').getAttribute("aria-busy")==="true"`), "pending share announces busy state");
+  await pressEnter();
+  check(await evaluate("window.shareCalls.length===1"), "duplicate activation while native share pending is ignored");
+  await evaluate("window.finishShare()");
+  await settled();
+  check(await evaluate(`window.copyCalls.length===0 && !document.querySelector('${status}').textContent && !document.querySelector('${field}')`), "successful native share does not claim copy or fallback");
+
+  await navigate("/news/synthetic-homepage-lead?utm_medium=preview");
+  await ready();
+  await stub('async payload => { window.shareCalls.push(payload); throw new DOMException("Cancelled","AbortError"); }', clipboard);
+  await activate();
+  await waitFor(() => evaluate("window.shareCalls.length===1"), "cancelled share invoked");
+  await settled();
+  check(await evaluate(`window.copyCalls.length===0 && !document.querySelector('${status}').textContent && !document.querySelector('${field}')`), "native cancellation is silent and does not copy");
+  await stub('async payload => { window.shareCalls.push(payload); throw new Error("Unavailable"); }', clipboard);
+  await activate();
+  await waitFor(() => evaluate("window.copyCalls.length===1"), "failed native share falls back to clipboard");
+  await settled();
+  check(await evaluate("window.copyCalls[0]") === canonical, "non-cancellation error copies only the canonical URL");
+  check(await evaluate(`document.querySelector('${status}').textContent`) === "Article link copied.", "copy success announced in status live region");
+
+  // A different loopback origin simulates a preview deployment without touching a real site.
+  const preview = new URL(baseUrl); preview.hostname = "localhost";
+  await cdp("Page.navigate", { url: `${preview.origin}/news/synthetic-homepage-lead?preview=true` });
+  await waitFor(() => evaluate(`location.origin === ${JSON.stringify(preview.origin)} && document.readyState === "complete"`), "alternate preview origin");
+  await ready();
+  await stub("undefined", clipboard);
+  await activate();
+  await waitFor(() => evaluate("window.copyCalls.length===1"), "unsupported share uses clipboard");
+  await settled();
+  check(await evaluate("window.copyCalls[0]") === canonical, "alternate preview host never appears in shared URL");
+  check(await evaluate(`document.querySelector('${status}').textContent`) === "Article link copied.", "clipboard-only share announces successful copy");
+
+  await setViewport(360, 800);
+  await stub("undefined", '{ writeText: async url => { window.copyCalls.push(url); throw new DOMException("Denied","NotAllowedError"); } }');
+  await activate();
+  await waitFor(() => evaluate(`!!document.querySelector('${field}')`), "manual fallback displayed");
+  await settled();
+  check(await evaluate(`document.querySelector('${field}').value`) === canonical, "denied clipboard reveals exact canonical link");
+  check(await evaluate(`document.querySelector('${status}').textContent`) === "Copy the link manually below.", "manual instructions announced without false copy success");
+  await key("Tab",9);
+  check(await evaluate(`document.activeElement===document.querySelector('${field}') && document.activeElement.selectionStart===0 && document.activeElement.selectionEnd===document.activeElement.value.length`), "Tab reaches and selects readonly fallback URL");
+  check(await evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'), "manual link and share control fit at 360px");
+  await screenshot("issue-11-manual-mobile");
+
+  await stub("undefined", "undefined");
+  await activate();
+  await waitFor(() => evaluate(`!!document.querySelector('${field}')`), "missing clipboard also provides manual link");
+  await settled();
+  check(await evaluate(`document.querySelector('${field}').value`) === canonical, "missing clipboard API handled safely");
+  await stub(native, clipboard);
+  await activate();
+  await waitFor(() => evaluate("window.shareCalls.length===1"), "share works after manual fallback");
+  await settled();
+  check(await evaluate(`!document.querySelector('${field}') && !document.querySelector('${status}').textContent`), "subsequent native share clears stale fallback and status");
+  check(JSON.stringify(await evaluate("window.shareCalls[0]")) === JSON.stringify(expectPayload), "slug and historic ID share the identical canonical payload");
+  await setViewport(1440,900);
+  await screenshot("issue-11-share-desktop");
+}
+
 async function main() {
   app = spawn("pnpm", diagnosticDev ? ["--filter", "public-site", "exec", "next", "dev", "-p", "5175"] : ["--filter", "public-site", "start"], {
     stdio: ["ignore", "inherit", "inherit"],
@@ -613,6 +715,7 @@ async function main() {
     await cdp("Runtime.enable");
     await cdp("Network.enable");
     await cdp("Log.enable");
+    if (process.argv.includes("--verify-article-share-only")) { await verifyArticleShareBrowser(); return; }
     if (process.argv.includes("--verify-article-reading-only")) { await verifyArticleReadingBrowser(); return; }
     await setViewport(1440, 900);
     await navigate("/about");
@@ -764,6 +867,7 @@ async function main() {
     check(sectionStats.sectionPage2Requests > 0, "page 2 queried the section category ID in the backend fixture");
     await verifyNewsSearchBrowser();
     await verifyArticleReadingBrowser();
+    await verifyArticleShareBrowser();
     console.log("Browser smoke completed using local Chrome and synthetic local API responses.");
   } finally {
     if (socket?.readyState === WebSocket.OPEN) socket.close();

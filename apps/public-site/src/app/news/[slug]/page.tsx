@@ -15,6 +15,7 @@ import { imageResizerDimension } from "@repo/ui/utils/image";
 import { plainTextFromRichText, renderableArticleBody } from "@/lib/richText";
 import { IconLogoUrl } from "@repo/ui/assets/icons";
 import { SITE_NAME, absoluteUrl, jsonLd, socialImageUrl } from "@/lib/seo";
+import { ShareArticleButton } from "./ShareArticleButton";
 
 type NewsDetailPageProps = {
   params: { slug: string };
@@ -181,6 +182,7 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
                   </Link>
                 ) : null}
               </div>
+              <ShareArticleButton title={article.title} url={absoluteUrl(articlePath(article))} />
             </header>
 
             {article.thumbnailUrl ? (
