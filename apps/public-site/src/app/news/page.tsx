@@ -29,7 +29,8 @@ export function generateMetadata({ searchParams }: NewsPageProps): Metadata {
     // Each page of the list is its own canonical URL; filters fold into it.
     alternates: { canonical: page > 1 ? `/news?page=${page}` : "/news" },
     // Search results are thin, endless variations: keep them out of the index.
-    ...(searchParams?.q ? { robots: { index: false, follow: true } } : {}),
+    ...(searchParams?.q !== undefined || searchParams?.categoryId !== undefined
+      ? { robots: { index: false, follow: true } } : {}),
   };
 }
 

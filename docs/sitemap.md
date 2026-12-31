@@ -131,4 +131,45 @@ The proposed initial state is off, pending product-owner confirmation. A visibil
 - No no-replacement retirement is approved yet; retain the existing NMD professional and registration routes pending the decision, and keep unmatched paths as 404. Staff authentication/recovery/invitation routes are unchanged.
 - Before #62 connects the persisted administrator **Show products** setting, the public portal is deliberately fail-closed: no catalog links or fetches and listing/detail return 404. The local-only fixture build flag `NEXT_PUBLIC_TEST_SHOW_PRODUCTS=1` (requires loopback public and API URLs) exists solely to rehearse enabled routes; it is not a production toggle. #62/#63/#64/#67 remain responsible for the actual shared setting, eligible general-product records and full API/cache enforcement.
 
+### S03-04 sitemap capacity and crawler contract
+
+- `/sitemap.xml` is a single canonical URL set for the approved static routes,
+  active sections, approved live news and eligible products only when the
+  catalog is enabled. No search/preview/account/dashboard/redirect URLs. The
+  canonical origin is the same configured origin as article sharing and SEO.
+  Ambiguous numeric-only article slugs are omitted until #45 fixes collision
+  routing; an ID-only article remains valid. Duplicate canonical URLs are
+  deduplicated and counted in a structured warning.
+- The reader sitemap reads complete 100-row pages using the API's stable
+  ordering (published time/created time/ID for news, published time/created
+  time/ID for products, name/ID for sections). Its explicit safety limit is
+  **10,000 rows per collection** (100 requests, batches of four); the three
+  collections combined stay below 30,000 URLs plus static pages. Each URL is
+  bounded to 1,024 bytes, leaving ample room below 50 MiB and 50,000 URLs.
+  Between 8,000 and 10,000 entries, log `sitemap.capacity_near` with count.
+  Above 10,000, log `sitemap.capacity_exceeded` with actual count and cap,
+  omit only that oversized collection (don't silently return an incomplete
+  first 5,000); healthy collections remain available. Pagination consistency
+  errors or API failures log `sitemap.collection_unavailable` and omit only
+  the failing collection. A subsequent tagged cache refresh retries. These
+  guards are for operations, not normal pagination. Next 14's static
+  metadata XML can persist after tag/path invalidation. The sitemap therefore
+  assembles XML on request from explicitly cached (one-hour, news/products
+  tagged) API fetches; warm requests reuse these responses, and publication
+  revalidation changes the XML without a fresh deployment.
+- **Scale plan:** monitor the structured warnings in deployment logs. Before
+  any collection reaches 8,000, implement an XML index at the same
+  `/sitemap.xml` endpoint, with one static child and stable paginated news,
+  sections and (if enabled) product child files, <=10,000 URLs each.
+  Verify each indexed child in the actual production build, bounded requests,
+  no duplicate/omitted boundary rows and partial failure isolation. Use a
+  stable cursor/snapshot rather than request-time shifting offsets for
+  collections that grow during generation. Preserve the robots pointer.
+- Robots excludes API/CMS paths from discovery; account pages and query-based
+  search/preview responses independently send noindex via metadata or
+  `X-Robots-Tag`. The CMS upstream also emits its own noindex HTTP header
+  and HTML meta (the public-site external rewrite may not preserve its own
+  added headers). A Vercel preview deployment itself is also noindex.
+  Robots is not an access control; the API and CMS enforce visibility.
+
 Implementation references include the [Next page tree](../apps/public-site/src/app), [portal rewrites](../apps/public-site/next.config.js), [XML sitemap generator](../apps/public-site/src/app/sitemap.ts), [dashboard route registry](../apps/internal-dashboard/src/routes/dashboardRouteRegistry.ts), [dashboard utility routes](../apps/internal-dashboard/src/App.tsx) and [versioned API mounts](../apps/backend-api/src/modules/v1/routes.ts).

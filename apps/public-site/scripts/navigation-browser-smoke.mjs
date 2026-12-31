@@ -846,6 +846,114 @@ async function verifyLegacyRouteBrowser() {
   }
 }
 
+async function verifySitemapContract() {
+  const enabled = process.env.NEXT_PUBLIC_TEST_SHOW_PRODUCTS === "1";
+  const fs = await import("node:fs/promises");
+  const getXml = async () => {
+    const res = await fetch(baseUrl + "/sitemap.xml", { signal:AbortSignal.timeout(55000) });
+    assert.equal(res.status,200);
+    const xml=await res.text();
+    assert.match(xml,/<urlset\b/);
+    const urls=[...xml.matchAll(/<url>\s*<loc>([^<]+)<\/loc>([\s\S]*?)<\/url>/g)].map(([,url,rest])=>({
+      url:url.replace(/&amp;/g,"&"),lastmod:rest.match(/<lastmod>([^<]+)<\/lastmod>/)?.[1],
+    }));
+    return { xml, urls, paths:urls.map(i=>new URL(i.url).pathname) };
+  };
+  const refresh = async mode => {
+    const change = await fetch(apiOrigin+"/__smoke-sitemap?mode="+mode,{method:"POST"});
+    assert.equal(change.status,200);
+    const res = await fetch(baseUrl+"/api/revalidate",{
+      method:"POST",headers:{"content-type":"application/json","x-revalidate-secret":fixtureRevalidateSecret},
+      body:JSON.stringify({tags:["news","products"],paths:["/sitemap.xml"]}),
+    });
+    assert.equal(res.status,200);
+  };
+  const getAfter = async predicate => {
+    let result;
+    try {
+      await waitFor(async()=>{result=await getXml();return predicate(result.paths);},"revalidated sitemap fixture collection",55000);
+    } catch(error) {
+      console.error("SITEMAP_DIAG", {count:result?.paths.length, first:result?.paths.slice(0,5), last:result?.paths.slice(-4), counts:await (await fetch(apiOrigin+"/__smoke-stats")).json()});
+      throw error;
+    }
+    return result;
+  };
+  const checkCanonical = result => {
+    check(result.urls.every(item=>new URL(item.url).origin===baseUrl&&!new URL(item.url).search&&!new URL(item.url).hash),"sitemap only absolute configured-origin canonical URLs");
+    check(result.paths.length===new Set(result.paths).size,"no duplicate canonical URLs");
+    check(result.paths.every(path=>!/^\/(auth|dashboard|preview|api)(\/|$)/.test(path))&&!result.paths.some(path=>["/our-impact","/science-quality","/about/dexa-nigeria","/about/dexa-international"].includes(path)),"no account/CMS/preview/API/redirect route in sitemap");
+    check(["/","/news","/about","/about/editorial","/contact","/nmd-access"].every(p=>result.paths.includes(p)),"approved static pages remain discoverable");
+  };
+  const expectCatalog = result => {
+    const paths=result.paths.filter(path=>path.startsWith("/products"));
+    check(enabled ? paths.includes("/products")&&paths.includes("/products/9701")&&paths.includes("/products/9702")&&!paths.some(p=>["/products/9791","/products/9792","/products/9793"].includes(p)) : paths.length===0,
+      enabled?"only eligible product URLs in enabled sitemap":"hidden product URLs absent from sitemap");
+  };
+  try {
+    const baseline=await getXml();
+    checkCanonical(baseline);expectCatalog(baseline);
+    const statsBefore=await (await fetch(apiOrigin+"/__smoke-stats")).json();
+    const warm=await getXml();
+    const statsAfter=await (await fetch(apiOrigin+"/__smoke-stats")).json();
+    check(warm.xml===baseline.xml&&["sitemapNewsRequests","sitemapSectionRequests","sitemapProductRequests"].every(k=>statsAfter[k]===statsBefore[k]),"warm sitemap XML reuses tagged API cache without new collection requests");
+    check(baseline.paths.includes("/section/synthetic-section")&&!baseline.paths.includes("/section/synthetic-inactive-section")&&!baseline.paths.includes("/section/synthetic-deleted-section"),"active canonical section only");
+    await refresh("large");
+    const large=await getAfter(paths=>paths.includes("/news/synthetic-sitemap-story-5001")&&paths.includes("/section/synthetic-sitemap-section-102"));
+    checkCanonical(large);expectCatalog(large);
+    check(large.paths.filter(p=>p.startsWith("/news/synthetic-sitemap-story-")).length===5001,"all 5,001 bulk news URLs included past former cap");
+    check(large.paths.filter(p=>p.startsWith("/section/synthetic-sitemap-section-")).length===102,"all 102 active sections included past first page");
+    check(large.paths.includes("/news/299999")&&!large.paths.some(p=>["/news/sitemap-private-draft","/news/sitemap-withdrawn","/news/299990","/news/299993","/news/","/section/synthetic-inactive-section","/section/synthetic-deleted-section"].includes(p)),"ID-only article included; draft, withdrawn, ambiguous/empty slug and inactive/deleted section excluded");
+    const corrected=large.urls.find(i=>new URL(i.url).pathname==="/news/synthetic-metadata-correction");
+    check(corrected?.lastmod?.startsWith("2026-12-31T10:00:00"),"corrected live story single canonical with updated lastmod");
+    const duplicate=large.urls.find(i=>new URL(i.url).pathname==="/news/synthetic-sitemap-story-1");
+    check(duplicate?.lastmod?.startsWith("2026-12-31T11:00:00"),"duplicate retains latest modification timestamp");
+    const boundary=await fetch(baseUrl+"/news/synthetic-sitemap-story-5001");
+    check(boundary.status===200&&(await boundary.text()).includes('href="'+baseUrl+'/news/synthetic-sitemap-story-5001"'),"5,001st advertised article resolves to its canonical page");
+    await fs.writeFile(outputDir+"/issue-20-sitemap-5001.xml",large.xml);
+
+    await refresh("news-outage");
+    const newsOutage=await getAfter(paths=>!paths.some(p=>p.startsWith("/news/synthetic-sitemap-story-"))&&paths.includes("/section/synthetic-sitemap-section-102"));
+    checkCanonical(newsOutage);expectCatalog(newsOutage);
+    check(!newsOutage.paths.some(p=>p.startsWith("/news/")),"a failed second page omits incomplete news collection but preserves healthy sections/static");
+    await refresh("sections-outage");
+    const sectionOutage=await getAfter(paths=>paths.includes("/news/synthetic-sitemap-story-5001")&&!paths.some(p=>p.startsWith("/section/")));
+    checkCanonical(sectionOutage);expectCatalog(sectionOutage);
+    check(sectionOutage.paths.includes("/news/synthetic-sitemap-story-5001"),"section collection outage preserves complete news");
+    if(enabled){
+      await refresh("products-outage");
+      const productOutage=await getAfter(paths=>paths.includes("/news/synthetic-sitemap-story-5001")&&paths.includes("/section/synthetic-sitemap-section-102")&&!paths.some(p=>p.startsWith("/products/")));
+      checkCanonical(productOutage);
+      check(productOutage.paths.includes("/products")&&!productOutage.paths.some(p=>p.startsWith("/products/")),"product API outage retains approved listing route and healthy collections without stale detail entries");
+    }
+    await refresh("capacity");
+    const cap=await getAfter(paths=>!paths.some(p=>p.startsWith("/news/"))&&paths.includes("/section/synthetic-sitemap-section-102"));
+    checkCanonical(cap);expectCatalog(cap);
+    check(!cap.paths.some(p=>p.startsWith("/news/")),"10,001 reported rows trigger measured collection guard, not silent prefix truncation");
+  } finally {
+    await refresh("normal");
+    await getAfter(paths=>paths.includes("/news/synthetic-homepage-lead")&&!paths.includes("/news/synthetic-sitemap-story-5001"));
+  }
+
+  const robots=await (await fetch(baseUrl+"/robots.txt")).text();
+  check(robots.includes("Sitemap: "+baseUrl+"/sitemap.xml")&&robots.includes("Disallow: /api/")&&robots.includes("Disallow: /dashboard"),"robots points to public sitemap and excludes API/CMS discovery");
+  check(!robots.includes("Disallow: /auth"),"auth stays crawlable to see independent noindex response");
+  await fs.writeFile(outputDir+"/issue-20-robots.txt",robots);
+  for (const path of ["/auth/login","/auth/forgot-password","/auth/register","/auth/accept-invitation?token=synthetic-invalid","/news/synthetic-homepage-lead?preview=true","/news?q=summary","/news?categoryId=9201","/products?q=fixture"]) {
+    const r=await fetch(baseUrl+path,{redirect:"manual"});
+    check(r.headers.get("x-robots-tag")?.includes("noindex"),"independent noindex header: "+path);
+    if(path.startsWith("/auth/")&&r.status===200)check((await r.text()).includes("noindex"),"auth rendered noindex meta: "+path);
+  }
+  const search=await fetch(baseUrl+"/news?q=summary");
+  check((await search.text()).includes("noindex"),"news search noindex meta remains independent of robots");
+  const ordinary=await fetch(baseUrl+"/news/synthetic-homepage-lead");
+  check(!ordinary.headers.get("x-robots-tag")?.includes("noindex"),"ordinary live article remains indexable");
+  if(process.env.DASHBOARD_UPSTREAM_URL===apiOrigin){
+    const cms=await fetch(baseUrl+"/dashboard/news");
+    const html=await cms.text();
+    check(cms.status===200&&cms.headers.get("x-robots-tag")?.includes("noindex")&&/<meta[^>]*name="robots"[^>]*content="noindex, nofollow"/.test(html),"actual CMS rewrite preserves upstream noindex header and dashboard shell meta");
+  }
+}
+
 async function main() {
   app = spawn("pnpm", diagnosticDev ? ["--filter", "public-site", "exec", "next", "dev", "-p", "5175"] : ["--filter", "public-site", "start"], {
     stdio: ["ignore", "inherit", "inherit"],
@@ -880,6 +988,7 @@ async function main() {
       }
       return;
     }
+    if (process.argv.includes("--verify-sitemap-only")) { await verifySitemapContract(); return; }
     if (!process.argv.includes("--verify-route-map-only")) {
       await verifyArticleMetadata();
       await verifyArticleSeoContract();
@@ -1077,6 +1186,7 @@ async function main() {
     await verifyArticleShareBrowser();
     await verifyCorrectedArticleBrowser();
     await verifyLegacyRouteBrowser();
+    await verifySitemapContract();
     console.log("Browser smoke completed using local Chrome and synthetic local API responses.");
   } finally {
     if (socket?.readyState === WebSocket.OPEN) socket.close();
