@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { SHOW_PRODUCTS } from "@/lib/catalogVisibility";
 import type { ProductDto } from "@repo/shared-schema/v1";
 import {
   ExperimentOutlined,
@@ -24,6 +25,7 @@ type ProductDetailPageProps = {
 export const revalidate = 3600;
 
 export async function generateStaticParams() {
+  if (!SHOW_PRODUCTS) return [];
   try {
     const latest = await getPublicProductsPage({ page: 1, pageSize: 50 });
     return latest.data.map((item) => ({ id: item.id }));
@@ -35,6 +37,7 @@ export async function generateStaticParams() {
 export async function generateMetadata({
   params,
 }: ProductDetailPageProps): Promise<Metadata> {
+  if (!SHOW_PRODUCTS) return { title: "Product catalog unavailable | NMDC Feed", robots: { index: false, follow: false } };
   const product = await getPublicProduct(params.id);
 
   if (!product) {
@@ -89,6 +92,7 @@ function compositionItems(product: ProductDto) {
 export default async function ProductDetailPage({
   params,
 }: ProductDetailPageProps) {
+  if (!SHOW_PRODUCTS) notFound();
   const product = await getPublicProduct(params.id);
 
   if (!product) notFound();
@@ -106,15 +110,7 @@ export default async function ProductDetailPage({
           <nav className="mb-9 flex flex-wrap items-center gap-2 text-[12px] font-semibold text-[#8b9bb0]">
             <Link href="/">Home</Link>
             <span><ChevronRight className="h-4" /></span>
-            {product.type === "internal" ? (
-              <Link href="/products">Products</Link>
-            ) : (
-              <>
-                <Link href="/science-quality">Science &amp; Quality</Link>
-                <span><ChevronRight className="h-4" /></span>
-                <Link href="/science-quality#external-products">Products</Link>
-              </>
-            )}
+            <Link href="/products">Products</Link>
             <span><ChevronRight className="h-4" /></span>
             <span className="text-[#c8322b]">{product.name}</span>
           </nav>
@@ -245,7 +241,7 @@ export default async function ProductDetailPage({
           </section>
 
           <div className="mt-8">
-            <Link className="ds-btn ds-btn-md ds-btn-outline" href={product.type === "internal" ? `/products` : `/science-quality#external-products`}>
+            <Link className="ds-btn ds-btn-md ds-btn-outline" href="/products">
               Back To Products
             </Link>
           </div>

@@ -121,7 +121,14 @@ const metadataBodyFallback = {
 let approvedMetadata = metadataInitial;
 const detailOnly = [richArticle, relatedOutageArticle, relatedEmptyArticle, metadataEmpty, metadataBodyFallback];
 const publicStories = [...stories, ...sectionStories].filter(story => story.publicationStatus === "PUBLISHED" && story.publishedAt && story.deletedAt === null);
-const counts = { homepageProductRequests: 0, feedRequests: 0, leadRequests: 0, sectionPage2Requests: 0 };
+const counts = { homepageProductRequests: 0, productRequests: 0, feedRequests: 0, leadRequests: 0, sectionPage2Requests: 0 };
+const fixtureProduct = (id, type) => ({
+  id, type, categoryId:null, category:null, name:`Synthetic ${type} catalog item`,
+  dosageFormId:null, dosageForm:null, publicationStatus:"PUBLISHED", isActive:true,
+  publishedAt:"2026-12-20T09:00:00.000Z", createdAt:"2026-12-19T09:00:00.000Z", updatedAt:"2026-12-20T09:00:00.000Z", deletedAt:null,
+  primaryImageUrl:null, indication:null, composition:null, package:null, flavour:null, atcClassification:null, dosages:[],images:[],warnings:[],
+});
+const fixtureProducts = [fixtureProduct("9701","internal"),fixtureProduct("9702","external")];
 
 const server = createServer((request, response) => {
   const path = new URL(request.url ?? "/", "http://127.0.0.1").pathname;
@@ -211,12 +218,24 @@ const server = createServer((request, response) => {
 
   if (path === "/api/v1/public/products") {
     const pageSize = new URL(request.url ?? "/", "http://127.0.0.1").searchParams.get("pageSize");
+    counts.productRequests += 1;
     if (pageSize === "4") counts.homepageProductRequests += 1;
-    response.writeHead(200).end(JSON.stringify(emptyList(12)));
+    const types = (new URL(request.url ?? "/", "http://127.0.0.1").searchParams.get("type") ?? "internal").split(",");
+    const data = fixtureProducts.filter(product=>types.includes(product.type));
+    response.writeHead(200).end(JSON.stringify({data,meta:{page:1,pageSize:Number(pageSize??12),total:data.length}}));
+    return;
+  }
+
+  const productPath = path.match(/^\/api\/v1\/public\/products\/(\d+)$/);
+  if (productPath) {
+    counts.productRequests += 1;
+    const product = fixtureProducts.find(item=>item.id===productPath[1]);
+    response.writeHead(product?200:404).end(JSON.stringify(product?{data:product}:{message:"Synthetic product not found"}));
     return;
   }
 
   if (path === "/api/v1/public/product-categories") {
+    counts.productRequests += 1;
     response.writeHead(200).end(JSON.stringify(emptyList(100)));
     return;
   }
