@@ -92,7 +92,7 @@ Routes in this table start with `/api/v1`. For mounted groups the path names the
 | `/admin/products` | Catalog staff | Product management | Permission checks and general product validation when enabled. Reject all reads and writes when hidden. | Catalog QA |
 | `/admin/product-categories` | Catalog staff | Product category management | Permission checks when enabled. Reject all reads and writes when hidden. | Catalog QA |
 | `/admin/dosage-forms` | Catalog staff | Medicine dosage form operations | Retire from the general catalog workflow in both states. Preserve historical data and verify dependencies before removing the API. | Catalog QA |
-| `/admin/media` | Staff with upload permissions | Direct upload signing and finalizing, plus legacy upload. News currently uses the product-image kind and grant. | Gate product media with the catalog. Keep an independent permission path for editorial uploads in both states. | API and catalog QA |
+| `/admin/media` | Staff with upload permissions | Direct upload signing and finalizing, plus legacy upload. News uses the independent news-image kind and news.upload grant. | Keep editorial uploads available in both catalog states; gate product media with the catalog in the planned shared setting. | API and catalog QA |
 | `/admin/nmd-requests` | NMD reviewers | Professional review operations | Preserve permissions and responses pending retirement approval. | Accounts QA |
 | `/nmd/profile` | Professional account holder | Professional profile operations | Preserve permissions and responses pending retirement approval. | Accounts QA |
 | `/public/news` | Anonymous reader or portal | Listing, slug lookup and numeric detail | Keep public listing and both lookup forms for live news only. | API QA |

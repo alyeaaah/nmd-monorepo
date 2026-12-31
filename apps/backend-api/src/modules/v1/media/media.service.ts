@@ -144,7 +144,7 @@ export const mediaService = {
     await storageAdapter.destroy(publicId);
   },
 
-  createDirectUpload(input: CreateDirectUploadRequest): DirectUploadDto {
+  createDirectUpload(input: CreateDirectUploadRequest, actorId: string): DirectUploadDto {
     assertWithinSizeLimit(input.byteSize);
     const target = directUploadTarget(input.fileName);
     const publicId = `${env.CLOUDINARY_UPLOAD_FOLDER}/${cloudinaryFilename(
@@ -164,6 +164,7 @@ export const mediaService = {
       publicId,
       uploadToken: signUploadToken({
         kind: input.kind,
+        actorId,
         publicId,
         resourceType: target.resourceType,
         extension: target.extension,
@@ -180,9 +181,10 @@ export const mediaService = {
    */
   async finalizeDirectUpload(
     input: FinalizeDirectUploadRequest,
+    actorId: string,
   ): Promise<UploadResult> {
     const claims = verifyUploadToken(input.uploadToken);
-    if (!claims || claims.kind !== input.kind || claims.publicId !== input.publicId) {
+    if (!claims || claims.kind !== input.kind || claims.publicId !== input.publicId || claims.actorId !== actorId) {
       throw new MediaServiceError(400, "Invalid or expired upload token");
     }
 
@@ -195,7 +197,13 @@ export const mediaService = {
       throw new MediaServiceError(400, "Uploaded file is empty");
     }
 
-    const head = await storageAdapter.readHead(asset.secureUrl, 512);
+    let head: Buffer;
+    try {
+      head = await storageAdapter.readHead(asset.secureUrl, 512);
+    } catch {
+      await storageAdapter.destroy(asset.publicId, claims.resourceType);
+      throw new MediaServiceError(502, "Could not verify uploaded image. Please retry.");
+    }
     const format = sniffDirectUploadFormat(claims.extension, head);
     if (!format) {
       await storageAdapter.destroy(asset.publicId, claims.resourceType);
@@ -268,6 +276,7 @@ function sniffDirectUploadFormat(
 
 type UploadTokenClaims = {
   kind: DirectUploadKind;
+  actorId: string;
   publicId: string;
   resourceType: StorageResourceType;
   extension: string;

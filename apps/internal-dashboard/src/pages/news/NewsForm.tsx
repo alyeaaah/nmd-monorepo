@@ -26,10 +26,11 @@ import { FileUploadDropzone } from "../../components/upload/FileUploadDropzone";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
 import {
   toUploadImageError,
-  uploadProductImage,
+  uploadNewsImage,
   validateImageFile,
   type UploadImageError,
 } from "../../hooks/media";
+import { useAuthSession } from "../../hooks/useAuth";
 import { useNewsCategoryOptions } from "../../hooks/news-categories";
 import {
   assessPublishReadiness,
@@ -105,6 +106,8 @@ export function NewsForm({
   onCancel,
   onSubmit,
 }: NewsFormProps) {
+  const { can } = useAuthSession();
+  const canUpload = can("news.upload");
   const categoryOptions = useNewsCategoryOptions(100);
   const form = useForm<NewsFormValues>({
     resolver: zodResolver(newsFormSchema),
@@ -363,6 +366,7 @@ export function NewsForm({
   };
 
   const startUpload = (file: File) => {
+    if (!canUpload) return;
     const token = ++uploadToken.current;
     if (pendingUploadRef.current) {
       URL.revokeObjectURL(pendingUploadRef.current.objectUrl);
@@ -382,7 +386,7 @@ export function NewsForm({
     pendingUploadRef.current = pending;
     setPendingUpload(pending);
 
-    uploadProductImage(file, (percent) => {
+    uploadNewsImage(file, (percent) => {
       if (uploadToken.current !== token) return;
       setPendingUpload((current) =>
         current ? { ...current, progress: percent } : current,
@@ -693,6 +697,7 @@ export function NewsForm({
                                 size="md"
                                 shape="round"
                                 className="font-sans !font-bold text-body-sm !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+                                disabled={!canUpload}
                                 onClick={retryUpload}
                               >
                                 Retry
@@ -705,8 +710,8 @@ export function NewsForm({
                   ) : (
                     <FileUploadDropzone
                       accept="image/png,image/jpeg"
-                      disabled={formDisabled}
-                      hint="PNG, JPG up to 5MB"
+                      disabled={formDisabled || !canUpload}
+                      hint={canUpload ? "PNG, JPG up to 5MB" : "Image uploads require editorial upload permission."}
                       onFilesSelected={([file]) => {
                         if (file) startUpload(file);
                       }}
@@ -854,6 +859,8 @@ export function NewsForm({
                   help={errorHelp("content", fieldState.error?.message)}
                 >
                   <RichTextEditor
+                    uploadImage={uploadNewsImage}
+                    imageUploadDisabled={!canUpload}
                     value={field.value}
                     ariaLabel="News content"
                     ariaInvalid={Boolean(fieldError("content", fieldState.error?.message))}

@@ -61,6 +61,8 @@ import { FileUploadDropzone } from "./upload/FileUploadDropzone";
 type RichTextEditorProps = {
   value?: string | null;
   disabled?: boolean;
+  imageUploadDisabled?: boolean;
+  uploadImage?: typeof uploadProductImage;
   placeholder?: string;
   ariaLabel?: string;
   ariaInvalid?: boolean;
@@ -148,6 +150,8 @@ function RichTextEditorComponent(
   {
     value,
     disabled = false,
+    imageUploadDisabled = false,
+    uploadImage = uploadProductImage,
     placeholder = "Write content here",
     ariaLabel,
     ariaInvalid,
@@ -370,10 +374,10 @@ function RichTextEditorComponent(
   }, []);
 
   const openImageModal = useCallback(() => {
-    if (disabled) return;
+    if (disabled || imageUploadDisabled) return;
     saveSelection();
     setImageModalOpen(true);
-  }, [disabled, saveSelection]);
+  }, [disabled, imageUploadDisabled, saveSelection]);
 
   const closeImageModal = useCallback(() => {
     setImageModalOpen(false);
@@ -382,6 +386,7 @@ function RichTextEditorComponent(
 
   const startImageUpload = useCallback(
     (file: File) => {
+      if (disabled || imageUploadDisabled) return;
       clearPendingImageUpload();
       const uploadToken = imageUploadTokenRef.current + 1;
       imageUploadTokenRef.current = uploadToken;
@@ -408,7 +413,7 @@ function RichTextEditorComponent(
         error: null,
       });
 
-      uploadProductImage(file, (percent) => {
+      uploadImage(file, (percent) => {
         if (imageUploadTokenRef.current !== uploadToken) return;
         setPendingImageUpload((current) =>
           current ? { ...current, progress: percent } : current,
@@ -434,7 +439,7 @@ function RichTextEditorComponent(
           );
         });
     },
-    [clearPendingImageUpload, insertImageAtSavedSelection],
+    [clearPendingImageUpload, insertImageAtSavedSelection, uploadImage, disabled, imageUploadDisabled],
   );
 
   const retryImageUpload = useCallback(() => {
@@ -604,7 +609,7 @@ function RichTextEditorComponent(
         <ToolbarButton
           label="Image"
           icon={<PictureOutlined />}
-          disabled={disabled}
+          disabled={disabled || imageUploadDisabled}
           onClick={openImageModal}
         />
         <Dropdown
@@ -738,6 +743,7 @@ function RichTextEditorComponent(
                         size="md"
                         shape="round"
                         className="font-sans !font-bold text-body-sm !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+                        disabled={disabled || imageUploadDisabled}
                         onClick={retryImageUpload}
                       >
                         Retry
@@ -759,7 +765,7 @@ function RichTextEditorComponent(
           ) : (
             <FileUploadDropzone
               accept="image/png,image/jpeg"
-              disabled={disabled}
+              disabled={disabled || imageUploadDisabled}
               hint="PNG, JPG up to 5MB"
               onFilesSelected={([file]) => {
                 if (file) startImageUpload(file);

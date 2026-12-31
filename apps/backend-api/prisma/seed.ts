@@ -33,6 +33,7 @@ const permissions = [
   ["news.update", "news", "update"],
   ["news.delete", "news", "delete"],
   ["news.publish", "news", "publish"],
+  ["news.upload", "news", "upload"],
 ] as const;
 
 const superadminId = "7b6a2483-fb7a-4e2a-b3c9-78e4a5d99e57";

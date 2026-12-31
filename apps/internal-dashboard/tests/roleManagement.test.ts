@@ -140,3 +140,11 @@ test("return path preserves role-list context and rejects external paths", () =>
   assert.equal(roleListReturnPath(new URLSearchParams("returnTo=https%3A%2F%2Fexample.com")), "/roles");
   assert.equal(roleListReturnPath(new URLSearchParams("returnTo=%2Fusers")), "/roles");
 });
+
+test("news image upload is assignable without product or publication permissions", () => {
+  const newsroom = { resource: "news", codes: ["news.view", "news.update", "news.publish", "news.upload"] as PermissionCode[] };
+  assert.deepEqual(togglePermissionCode([], newsroom, "news.upload", true), ["news.upload", "news.view"]);
+  assert.deepEqual(togglePermissionCode(["news.view", "news.upload"], newsroom, "news.view", false), []);
+  assert.equal(roleFormSchema.safeParse({ label:"Uploader", description:"", isActive:true, permissions:["news.upload"] }).success, false);
+  assert.deepEqual(roleFormSchema.parse({ label:"Uploader", description:"", isActive:true, permissions:["news.view","news.upload"] }).permissions, ["news.upload","news.view"]);
+});
