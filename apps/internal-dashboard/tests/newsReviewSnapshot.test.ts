@@ -27,3 +27,13 @@ test("projects only the actual saved revision and includes full gallery and meta
   assert.deepEqual(actual.gallery, news.gallery);
   assert.equal(snapshotFromNews({...news,revisionVersion:undefined}),null);
 });
+
+test("compares public correction fields separately from private reviewer feedback", () => {
+  const proposed = {...snapshot,version:2,materialCorrection:true,correctionNote:"Corrected facts."};
+  assert.deepEqual(compareReviewSnapshots(snapshot,proposed).map(x=>x.key),["materialCorrection","correctionNote"]);
+  const dto = {...proposed,revisionVersion:2,reviewReason:"Private reason"} as unknown as NewsDto;
+  const actual = snapshotFromNews(dto);
+  assert.equal(actual?.correctionNote,"Corrected facts.");
+  assert.equal(actual?.materialCorrection,true);
+  assert.equal(Object.hasOwn(actual!,"reviewReason"),false);
+});

@@ -165,3 +165,27 @@ Authorization: Bearer {{authToken}}
 ### Continue private history using the returned nextCursor
 GET {{baseUrl}}/api/v1/admin/news/{{newsId}}/history?limit=20&cursor=1
 Authorization: Bearer {{authToken}}
+
+### Save proposed material correction (private until exact human approval)
+PATCH {{baseUrl}}/api/v1/admin/news/{{newsId}}
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "expectedRevisionVersion": 3,
+  "title": "Corrected title",
+  "content": "<p>Corrected facts.</p>",
+  "metaDescription": "Updated public summary",
+  "materialCorrection": true,
+  "correctionNote": "The original date was incorrect; the article now reflects the verified date."
+}
+
+### Remove the proposed marker on a new nonmaterial edit
+PATCH {{baseUrl}}/api/v1/admin/news/{{newsId}}
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{ "expectedRevisionVersion": 4, "materialCorrection": false, "correctionNote": null }
+
+### Public reader detail: current live copy and previously released correction notes
+GET {{baseUrl}}/api/v1/public/news/{{newsId}}

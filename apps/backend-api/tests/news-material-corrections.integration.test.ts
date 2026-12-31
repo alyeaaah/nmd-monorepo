@@ -1,0 +1,134 @@
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { randomUUID } from "node:crypto";
+import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
+import bcrypt from "bcryptjs";
+import { createApp } from "../src/app";
+import { env } from "../src/config/env";
+import { prisma } from "../src/config/prisma";
+import { fixtureRole, fixtureUser } from "./rbac.fixtures";
+
+test("material correction releases note/body/metadata atomically; retains URL, first date and earlier corrections", {
+  skip: process.env.RBAC_TEST_DATABASE !== "1",
+}, async t => {
+  assert.equal(new URL(process.env.DATABASE_URL ?? "").hostname,"127.0.0.1");
+  const origin="http://localhost:5173", oldOrigins=[...env.CORS_ORIGINS], oldUrl=env.PUBLIC_SITE_URL, oldSecret=env.REVALIDATE_SECRET;
+  env.CORS_ORIGINS.splice(0,env.CORS_ORIGINS.length,origin);
+  let revalidations=0, publicVersionAtRefresh: number|null = null, trackedId: bigint|undefined;
+  const cache=createServer(async(req,res)=>{
+    assert.equal(req.url,"/api/revalidate");
+    assert.equal(req.headers["x-revalidate-secret"],"synthetic-correction-only-secret");
+    const chunks=[];for await(const c of req) chunks.push(c);
+    assert.deepEqual(JSON.parse(Buffer.concat(chunks).toString()),{tags:["news"]});
+    if(trackedId) publicVersionAtRefresh=(await prisma.news.findUniqueOrThrow({where:{id:trackedId}})).liveRevisionVersion;
+    revalidations++;res.writeHead(200).end();
+  }).listen(0,"127.0.0.1");
+  await new Promise<void>(resolve=>cache.once("listening",resolve));
+  env.PUBLIC_SITE_URL=`http://127.0.0.1:${(cache.address() as AddressInfo).port}`;
+  env.REVALIDATE_SECRET="synthetic-correction-only-secret";
+  const api=createApp().listen(0,"127.0.0.1");
+  await new Promise<void>(resolve=>api.once("listening",resolve));
+  t.after(async()=>{ api.close();cache.close();env.PUBLIC_SITE_URL=oldUrl;env.REVALIDATE_SECRET=oldSecret;env.CORS_ORIGINS.splice(0,env.CORS_ORIGINS.length,...oldOrigins);await prisma.$disconnect(); });
+  const base=`http://127.0.0.1:${(api.address() as AddressInfo).port}`;
+  const request=async(path:string,method="GET",data?:unknown,cookie?:string)=>{
+    const res=await fetch(base+path,{method,headers:{Origin:origin,...(data?{"Content-Type":"application/json"}:{}),...(cookie?{Cookie:cookie}:{})},body:data?JSON.stringify(data):undefined});
+    const raw=await res.text(); let body:any;try{body=JSON.parse(raw)}catch{body=raw}
+    return {status:res.status,body,headers:res.headers};
+  };
+  const waitRefresh=async(expected:number,version:number)=>{
+    for(let i=0;i<100&&revalidations<expected;i++) await sleep(20);
+    assert.equal(revalidations,expected); assert.equal(publicVersionAtRefresh,version);
+  };
+  const suffix=randomUUID().slice(0,8);
+  const writerRole=await fixtureRole("correction-writer-"+suffix,["news.view","news.create","news.update"]);
+  const editorRole=await fixtureRole("correction-editor-"+suffix,["news.view","news.update","news.publish"]);
+  const [writer,editor]=await Promise.all([fixtureUser([writerRole]),fixtureUser([editorRole])]);
+  const password="synthetic-correction-password1",hash=await bcrypt.hash(password,4);
+  async function login(user:typeof writer.user) {
+    await prisma.user.update({where:{id:user.id},data:{passwordHash:hash,emailVerifiedAt:new Date()}});
+    const r=await request("/api/v1/auth/login","POST",{email:user.email,password});assert.equal(r.status,200,JSON.stringify(r.body));
+    return r.headers.getSetCookie().find(c=>c.startsWith("dx_session="))!.split(";")[0];
+  }
+  const writerCookie=await login(writer.user),editorCookie=await login(editor.user);
+  const category=await prisma.newsCategory.create({data:{name:"Correction "+suffix,slug:"correction-"+suffix}});
+  const stories="/api/v1/admin/news", publicStories="/api/v1/public/news";
+  const initialTitle="Correction story "+suffix, initialSummary="Original summary "+suffix;
+  const payload={title:initialTitle,author:"Synthetic writer",categoryId:String(category.id),
+    thumbnailUrl:"https://example.test/correction.jpg",thumbnailAltText:"Synthetic cover",content:"<p>Original body</p>",metaDescription:initialSummary};
+  assert.equal((await request(stories,"POST",{...payload,materialCorrection:true,correctionNote:"Not a correction"},writerCookie)).status,400);
+  const initial=await request(stories,"POST",payload,writerCookie);
+  assert.equal(initial.status,201,JSON.stringify(initial.body));
+  const id=initial.body.data.id as string,path=stories+"/"+id,publicPath=publicStories+"/"+id;trackedId=BigInt(id);
+  const patch=(version:number,data:object,cookie=writerCookie)=>request(path,"PATCH",{expectedRevisionVersion:version,...data},cookie);
+  const review=(action:string,version:number,cookie=editorCookie,extra={})=>request(path+"/"+action,"POST",{newsId:id,version,...extra},cookie);
+  assert.equal((await patch(1,{materialCorrection:true,correctionNote:"No prior public story"})).status,400);
+  assert.equal((await review("submit",1,writerCookie)).status,200);
+  assert.equal((await review("approve",1)).status,200);
+  await waitRefresh(1,1);
+  const old=(await request(publicPath)).body.data;
+  assert.equal(old.title,initialTitle);assert.equal(old.publishedAt,old.updatedAt);
+  assert.deepEqual(old.publishedCorrections,[]);assert.equal(old.correctionNote,null);
+  const bySlug=publicStories+"/slug/"+encodeURIComponent(old.slug);
+  assert.deepEqual((await request(bySlug)).body.data,old);
+  assert.equal((await patch(1,{materialCorrection:false,correctionNote:"Invalid unmarked note"})).status,400);
+  const newTitle="Corrected title "+suffix, newSummary="Corrected summary "+suffix;
+  assert.equal((await patch(1,{title:newTitle,metaDescription:newSummary,content:"<p>Corrected body</p>",materialCorrection:true})).status,200);
+  const noNote=await review("submit",2,writerCookie);
+  assert.equal(noNote.status,400);assert.match(noNote.body.error,/public correction note/i);
+  assert.equal(await prisma.newsPublicationEvent.count({where:{newsId:BigInt(id),version:2,kind:"SUBMITTED"}}),0);
+  const rejectedNote="Rejected proposed note "+suffix,reason="Private reviewer feedback "+suffix;
+  assert.equal((await patch(2,{correctionNote:rejectedNote})).status,200);
+  assert.equal((await review("submit",3,writerCookie)).status,200);
+  const proposed=(await request(path,"GET",undefined,editorCookie)).body.data;
+  assert.equal(proposed.correctionNote,rejectedNote);assert.equal(proposed.liveSnapshot.correctionNote,null);
+  const preview=(await request(path+"/revisions/3/preview","GET",undefined,editorCookie)).body.data;
+  assert.equal(preview.correctionNote,rejectedNote);assert.equal(preview.materialCorrection,true);
+  assert.deepEqual((await request(bySlug)).body.data,old);
+  assert.equal((await review("return",3,editorCookie,{reason})).status,200);
+  assert.deepEqual((await request(bySlug)).body.data,old);
+  assert.equal((await request(publicStories+"?q="+encodeURIComponent(newSummary))).body.meta.total,0);
+  await sleep(50);assert.equal(revalidations,1);
+  const note="Corrected date <not markup> "+suffix;
+  await sleep(10);
+  const revised=await patch(3,{correctionNote:note});
+  assert.equal(revised.status,200);assert.equal(revised.body.data.materialCorrection,true);
+  const savedAt=revised.body.data.updatedAt;
+  assert.equal((await review("submit",4,writerCookie)).status,200);
+  assert.equal((await review("approve",3)).status,409);
+  assert.equal((await review("approve",4,writerCookie)).status,403);
+  assert.deepEqual((await request(bySlug)).body.data,old);
+  await sleep(20);
+  assert.equal((await review("approve",4)).status,200);
+  await waitRefresh(2,4);
+  const live=(await request(bySlug)).body.data;
+  assert.equal(live.slug,old.slug);assert.equal(live.publishedAt,old.publishedAt);
+  assert.equal(live.title,newTitle);assert.equal(live.content,"<p>Corrected body</p>");assert.equal(live.metaDescription,newSummary);
+  assert.equal(live.materialCorrection,true);assert.equal(live.correctionNote,note);
+  assert.ok(Date.parse(live.updatedAt)>Date.parse(savedAt));assert.ok(Date.parse(live.updatedAt)>Date.parse(old.updatedAt));
+  assert.deepEqual(live.publishedCorrections,[{note,publishedAt:live.updatedAt}]);
+  assert.deepEqual((await request(publicPath)).body.data,live);
+  assert.doesNotMatch(JSON.stringify(live),new RegExp(reason+"|"+rejectedNote));
+  const list=(await request(publicStories+"?q="+encodeURIComponent(newSummary))).body.data;
+  assert.equal(list[0].metaDescription,newSummary);assert.equal(list[0].updatedAt,live.updatedAt);assert.equal(list[0].publishedAt,old.publishedAt);
+  assert.equal(list[0].correctionNote,undefined);
+  const next=await patch(4,{metaDescription:"Later minor edit"});
+  assert.equal(next.status,200);assert.equal(next.body.data.materialCorrection,false);assert.equal(next.body.data.correctionNote,null);
+  assert.equal((await review("submit",5,writerCookie)).status,200);
+  assert.deepEqual((await request(bySlug)).body.data,live);
+  assert.equal((await review("approve",5)).status,200);await waitRefresh(3,5);
+  const minor=(await request(bySlug)).body.data;
+  assert.equal(minor.metaDescription,"Later minor edit");assert.equal(minor.slug,old.slug);assert.equal(minor.publishedAt,old.publishedAt);
+  assert.equal(minor.materialCorrection,false);assert.equal(minor.correctionNote,null);
+  assert.deepEqual(minor.publishedCorrections,live.publishedCorrections,"a nonmaterial edit does not erase previously published correction");
+  // A later material correction gets its own dated note, no duplication of the first.
+  const note2="Revised location "+suffix;
+  assert.equal((await patch(5,{materialCorrection:true,correctionNote:note2,content:"<p>Location updated</p>"})).status,200);
+  assert.equal((await review("submit",6,writerCookie)).status,200);
+  assert.equal((await review("approve",6)).status,200);await waitRefresh(4,6);
+  const latest=(await request(bySlug)).body.data;
+  assert.deepEqual(latest.publishedCorrections.map((x:any)=>x.note),[note2,note]);
+  assert.equal(latest.publishedAt,old.publishedAt);assert.equal(latest.slug,old.slug);
+  assert.doesNotMatch(JSON.stringify(latest),new RegExp(reason+"|"+rejectedNote));
+});

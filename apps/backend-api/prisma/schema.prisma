@@ -236,6 +236,8 @@ model NewsRevision {
   thumbnailPublicId  String?            @map("thumbnail_public_id") @db.VarChar(255)
   content            String?
   metaDescription    String?            @map("meta_description") @db.VarChar(300)
+  materialCorrection Boolean           @default(false) @map("material_correction")
+  correctionNote     String?            @map("correction_note") @db.VarChar(2000)
   gallery            Json               @default("[]")
   createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime           @default(now()) @map("updated_at") @db.Timestamptz(6)

@@ -20,6 +20,8 @@ export function NewsReviewSnapshotPanel({ news }: { news: NewsDto }) {
       </h3>
       <p className="m-0 break-words font-semibold">{submitted.title}</p>
       <p className="m-0 text-sm">Byline: {submitted.author ?? "Not set"}</p>
+      {submitted.materialCorrection ? <Alert type="info" showIcon message="Public correction note (proposed)"
+        description={<span className="whitespace-pre-wrap break-words">{submitted.correctionNote || "No public note yet"}</span>} /> : null}
       <details className="rounded border border-slate-200 p-3">
         <summary className="cursor-pointer font-semibold">View exact saved fields and content</summary>
         <dl className="mt-3 grid gap-3">

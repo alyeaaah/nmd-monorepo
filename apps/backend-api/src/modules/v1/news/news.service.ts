@@ -15,6 +15,7 @@ import type {
   NewsRevisionPreview,
   NewsHistoryQuery,
   NewsHistoryResponse,
+  PublishedCorrection,
   UpdateNewsRequest,
 } from "@repo/shared-schema";
 import {
@@ -40,6 +41,9 @@ export type NewsModel = Prisma.NewsGetPayload<object> & {
   thumbnailAltText: string | null;
   reviewState?: NewsReviewState;
   reviewReason?: string | null;
+  materialCorrection?: boolean;
+  correctionNote?: string | null;
+  publishedCorrections?: PublishedCorrection[];
   liveSnapshot?: NewsReviewSnapshot | null;
 };
 export type NewsListRow = NewsModel;
@@ -58,6 +62,8 @@ function projectRevision(story: Prisma.NewsGetPayload<object>, revision: Revisio
     updatedAt: revision.updatedAt,
     gallery: revision.gallery,
     thumbnailAltText: revision.thumbnailAltText,
+    materialCorrection: revision.materialCorrection,
+    correctionNote: revision.correctionNote,
     ...(staff ? { revisionVersion: revision.version, reviewState: revision.status, reviewReason: revision.decision?.reason } : {}),
   };
 }
@@ -72,6 +78,8 @@ function reviewSnapshot(revision: Revision): NewsReviewSnapshot {
     thumbnailAltText: revision.thumbnailAltText,
     content: revision.content,
     metaDescription: revision.metaDescription,
+    materialCorrection: revision.materialCorrection,
+    correctionNote: revision.correctionNote,
     gallery: newsGallerySchema.safeParse(revision.gallery).data ?? [],
   };
 }
@@ -219,6 +227,9 @@ export function toNewsDto(news: NewsModel): NewsDto {
     thumbnailPublicId: news.thumbnailPublicId ?? null,
     content: news.content ?? null,
     metaDescription: news.metaDescription ?? null,
+    materialCorrection: news.materialCorrection ?? false,
+    correctionNote: news.correctionNote ?? null,
+    ...(news.publishedCorrections !== undefined ? { publishedCorrections: news.publishedCorrections } : {}),
     slug: news.slug ?? null,
     publicationStatus: news.publicationStatus,
     publishedAt: news.publishedAt?.toISOString() ?? null,
@@ -429,24 +440,19 @@ export const newsService = {
   },
 
   async findPublicById(id: string): Promise<NewsModel | null> {
-    const story = await prisma.news.findFirst({
-      where: { ...publicNewsWhere(DEFAULT_NEWS_LIST_QUERY), id: parseNewsCategoryId(id) },
-      include: publicInclude,
-    });
-    return story ? publicStory(story) : null;
+    return findPublicDetail({ id: parseNewsCategoryId(id) });
   },
 
   async findPublicBySlug(slug: string): Promise<NewsModel | null> {
-    const story = await prisma.news.findFirst({
-      where: { ...publicNewsWhere(DEFAULT_NEWS_LIST_QUERY), slug },
-      include: publicInclude,
-    });
-    return story ? publicStory(story) : null;
+    return findPublicDetail({ slug });
   },
 
   async create(input: CreateNewsRequest, authorUserId?: string): Promise<NewsModel> {
     if (input.publicationStatus === "PUBLISHED") {
       throw new NewsServiceError(403, "Publication requires human review");
+    }
+    if (input.materialCorrection || input.correctionNote?.trim()) {
+      throw new NewsServiceError(400, "Material corrections apply only to previously published news");
     }
     return runInTransaction(
       async (tx) => {
@@ -498,6 +504,18 @@ export const newsService = {
           throw new NewsServiceError(403, "Withdraw without editing public content");
         }
       }
+      // A new proposal after approval starts with a clean correction marker.
+      // While editing/resubmitting a private proposal, retain its flag and note
+      // unless the author deliberately changes them. Public prior notices have
+      // their own release-event history, not copied into new corrections.
+      const inherit = current.reviewState !== "APPROVED";
+      const materialCorrection = input.materialCorrection ?? (inherit && current.materialCorrection === true);
+      const suppliedNote = input.correctionNote === undefined ? undefined : input.correctionNote?.trim() || null;
+      const correctionNote = materialCorrection
+        ? (suppliedNote === undefined ? (inherit ? current.correctionNote ?? null : null) : suppliedNote)
+        : null;
+      if (!materialCorrection && suppliedNote) throw new NewsServiceError(400, "Mark the proposal as a material correction before adding its public note");
+      if (materialCorrection && !current.publishedAt) throw new NewsServiceError(400, "Material corrections apply only to previously published news");
       const effectiveCategory = input.categoryId === undefined ? current.categoryId : categoryId(input.categoryId);
       // An edit that retains the current category must also acquire the
       // lock; no new working revision may reference a retired section.
@@ -517,6 +535,7 @@ export const newsService = {
           thumbnailPublicId: input.thumbnailPublicId === undefined ? current.thumbnailPublicId : input.thumbnailPublicId,
           content: input.content === undefined ? current.content : sanitizeStoredRichText(input.content),
           metaDescription: input.metaDescription === undefined ? current.metaDescription : input.metaDescription,
+          materialCorrection, correctionNote,
         },
         include: revisionInclude,
       });
@@ -560,7 +579,11 @@ export const newsService = {
       if (current.reviewState !== expected) {
         throw new NewsServiceError(409, "This revision is not in the required review state");
       }
+      if (action !== "return" && current.materialCorrection && (!current.publishedAt || !current.correctionNote?.trim())) {
+        throw new NewsServiceError(400, "A material correction requires a public correction note on a previously published story");
+      }
       if (action === "approve") await assertReviewCandidate(tx, current);
+      let releaseAt: Date | undefined;
       const status = action === "submit" ? "SUBMITTED" : action === "return" ? "RETURNED" : "APPROVED";
       if (status === "SUBMITTED") {
         await recordPublicationEvent(tx, id, version, "SUBMITTED", auth.user.id);
@@ -576,6 +599,7 @@ export const newsService = {
           actorId: decision.actorId, occurredAt: decision.decidedAt, feedback: decision.reason,
         } });
         if (status === "APPROVED") {
+          releaseAt = decision.decidedAt;
           // Immediate release is performed by the approving human, not a
           // scheduler or a generation requester. Future workers need distinct events.
           await tx.newsPublicationEvent.create({ data: {
@@ -587,7 +611,9 @@ export const newsService = {
       }
       const revision = await tx.newsRevision.update({
         where: { newsId_version: { newsId: id, version } },
-        data: { status },
+        // Only approval makes a draft's edits publicly effective. Use the
+        // decision time, not the earlier draft-save time, for dateModified.
+        data: { status, ...(releaseAt ? { updatedAt: releaseAt } : {}) },
         include: revisionInclude,
       });
       if (status === "APPROVED") {
@@ -596,7 +622,7 @@ export const newsService = {
           data: {
             publicationStatus: "PUBLISHED",
             liveRevisionVersion: version,
-            publishedAt: current.publishedAt ?? new Date(),
+            publishedAt: current.publishedAt ?? releaseAt!,
           },
         });
         return { ...projectRevision(story, revision, true), liveSnapshot: reviewSnapshot(revision) };
@@ -626,6 +652,39 @@ export const newsService = {
     });
   },
 };
+
+/** The approved live snapshot and public notices are read at one database
+ * snapshot. Only material revisions with a real release event are eligible:
+ * a newer submitted/returned draft or future merely approved revision never
+ * leaks, and later nonmaterial edits do not erase earlier published corrections.
+ * The output deliberately selects no private feedback or actor identifiers. */
+async function findPublicDetail(identity: Pick<Prisma.NewsWhereInput, "id" | "slug">): Promise<NewsModel | null> {
+  return prisma.$transaction(async tx => {
+    const story = await tx.news.findFirst({
+      where: { ...publicNewsWhere(DEFAULT_NEWS_LIST_QUERY), ...identity },
+      include: publicInclude,
+    });
+    if (!story || story.liveRevisionVersion === null) return null;
+    const live = publicStory(story);
+    if (!live) return null;
+    const notices = await tx.newsPublicationEvent.findMany({
+      where: {
+        newsId: story.id, version: { lte: story.liveRevisionVersion },
+        kind: { in: ["RELEASED", "REPUBLISHED"] },
+        revision: { materialCorrection: true, correctionNote: { not: null }, status: "APPROVED" },
+      },
+      select: { version: true, occurredAt: true, revision: { select: { correctionNote: true } } },
+      orderBy: [{ occurredAt: "desc" }, { id: "desc" }],
+    });
+    const seen = new Set<number>();
+    live.publishedCorrections = notices.flatMap(event => {
+      if (!event.revision.correctionNote || seen.has(event.version)) return [];
+      seen.add(event.version);
+      return [{ note: event.revision.correctionNote, publishedAt: event.occurredAt.toISOString() }];
+    });
+    return live;
+  }, { isolationLevel: "RepeatableRead" });
+}
 
 async function recordPublicationEvent(
   tx: Prisma.TransactionClient, newsId: bigint, version: number,
