@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { Alert, Button, Card, Switch, Typography } from "antd";
+import { Alert, Card, Switch, Typography } from "antd";
+import { Button } from "@repo/ui/button";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { catalogSettingsApi } from "@repo/shared-schema";
 import { createAuthenticatedZodiosClient } from "../../lib/apiClient";
@@ -88,7 +89,7 @@ export function CatalogSettingsPage() {
         </div>
         {query.isError ? (
           <Alert className="mt-4" type="error" showIcon message="Unable to read the saved setting."
-            action={<Button disabled={saving || query.isFetching} onClick={() => void query.refetch()}>Retry</Button>} />
+            action={<Button variant="outline" disabled={saving || query.isFetching} onClick={() => void query.refetch()}>Retry</Button>} />
         ) : query.data ? (
           <p className="mb-0 mt-4" role="status">Saved state: {query.data.showProducts ? "Visible" : "Hidden"}</p>
         ) : <p role="status" className="mb-0 mt-4">Loading saved state…</p>}

@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Button } from "@repo/ui/button";
 import { isRetiredNmdPermission } from "@repo/shared-schema/v1/permissions";
 import { Alert } from "antd";
 import Link from "next/link";
@@ -298,11 +299,11 @@ function LoginForm() {
         <section className="mx-auto max-w-2xl space-y-5 px-6 py-12">
           <Alert type="info" showIcon message="Signed in" description="Your account has no staff dashboard access. Public news is available without a staff account." />
           <Link className="font-semibold text-brand-500" href="/news">Read the news</Link>
-          <button type="button" className="ml-5 underline" onClick={async () => {
+          <Button type="button" variant="text" size="sm" className="ml-5 !text-body-sm underline" onClick={async () => {
             await AuthApiClient.logout(undefined).catch(() => undefined);
             clearSessionHint();
             setNoStaffAccess(false);
-          }}>Sign out</button>
+          }}>Sign out</Button>
         </section>
       ) : (
       <section className="mx-auto grid max-w-[1540px] gap-20 px-6 py-20 md:grid-cols-[0.95fr_1.05fr] md:px-16 lg:px-24">

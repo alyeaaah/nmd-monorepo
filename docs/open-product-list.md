@@ -234,9 +234,9 @@ The general public catalog has a separate default-deny eligibility field.
 When the persisted Show products setting is enabled, this does **not** change
 the authenticated open feed filters, permissions, response fields or clinical
 content during transition. OFF/missing/read failure denies the feed. No
-external consumer has been confirmed from source alone; its purpose is
-authenticated integrations. Before rollout, the maintainer must identify
-actual consumer owners and agree on migration or retirement. The migration inventory and recovery guidance are in the
+external consumer was identified in source-only research; its purpose is
+authenticated integrations. The maintainer has since confirmed there are no
+external consumers and agreed on planned retirement (decision below). The migration inventory and recovery guidance are in the
 [migration rollout runbook](migration-rollout-runbook.md#general-catalog-eligibility--s06-01-57).
 
 The #59 general write routes and public product DTO are separate from this
@@ -246,10 +246,11 @@ authenticated legacy endpoint. The actual legacy response retains `type`,
 API; older example strings in historical documentation should not be used as
 the contract. Its raw/URL-encoded clinical field search, filters and grants
 remain in effect during transition. No general description, eligibility or
-media receipt is added to this feed, and no actual external consumer is
-assumed absent. #64 remains the owner-approved migration/shutdown decision.
+media receipt is added to this feed. The maintainer's direct confirmation
+below supersedes the uncertainty of the source-only inventory; it is not
+evidence from production traffic logs.
 
-### Consumer inventory and release decision (pending maintainer agreement)
+### Consumer inventory and release decision
 
 On 2026-12-31, the exact NMDC source review found the service, shared API
 declaration, tests and HTTP/docs, not a separately deployed consumer. A
@@ -262,13 +263,21 @@ NMDC's feed. Separate-project identifiers and source are not copied here. The in
 NMDC source, so this is not an exhaustive inventory. No external/private
 client, running service, credentials or traffic logs were inspected.
 
-**Recommended decision:** preserve the authenticated legacy contract only
-while ON and treat all live rollout as blocked until the owner confirms
-whether consumers exist. If none, explicitly agree retirement and a separate
-versioned removal; if consumers exist, identify owner, purpose, fields,
-auth scope, expected cadence and migration deadline, then develop a scoped
-versioned general feed and test with synthetic clients before retirement.
-Never expose legacy clinical data via a new public contract. Do not rotate
-or revoke real credentials, contact consumers or cut over production in this
-PR. Maintainer agreement is still pending; #64 is not complete on source-only
-evidence.
+**Maintainer decision (2026-12-31, 22:42 WIB):** Zau confirmed there are
+no external consumers of NMDC Feed's authenticated legacy product endpoint and
+agreed to planned retirement. This is the maintainer's inventory confirmation,
+not an inferred absence from code search or independently inspected production
+traffic. No consumer migration is needed on that confirmation.
+
+**Agreed retirement plan:** keep the existing authenticated contract and
+permissions while the setting is ON and deny it before catalog access while
+OFF/unavailable. Do not add clinical fields to any public endpoint. Prepare a
+separate versioned removal change with route/shared-contract/docs updates,
+tests that the retired route is unavailable and auth/public eligibility
+remain intact, and explicit release review before any public cutover. If an
+unexpected consumer is discovered before removal, stop retirement and agree a
+compatibility/migration plan with the maintainer. No real credentials rotated
+or revoked, no live traffic inspected, and no production rollout in this PR.
+The #64 consumer decision is recorded; #67 integration acceptance and separate
+removal/release review remain required. This PR implements the current gate,
+not the removal itself.

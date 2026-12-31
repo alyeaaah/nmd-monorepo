@@ -194,21 +194,23 @@ export function TopNavbar({
         </Button>
         {extra ?? (
           user ? (
-            <button
-              className="ds-btn ds-btn-sm ds-btn-primary !h-9 !px-5 !text-[12px]"
+            <Button
+              variant="primary" shape="round" size="sm"
+              className="!h-9 !px-5 !text-body-xs"
               type="button"
               onClick={onPortalClick}
             >
               {user.staffAccess ? "NMDC CMS" : "Account"}
-            </button>
+            </Button>
           ) : (
-            <button
-              className="ds-btn ds-btn-sm ds-btn-outline !h-9 !px-5 !text-[12px]"
+            <Button
+              variant="outline" shape="round" size="sm"
+              className="!h-9 !px-5 !text-body-xs"
               type="button"
               onClick={onSignIn}
             >
               Sign in
-            </button>
+            </Button>
           )
         )}
       </div>

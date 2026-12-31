@@ -49,8 +49,11 @@ fails, new public requests still check OFF and direct catalog API responses
 are never cacheable; the warning provides a recovery signal. Previously
 delivered pages or bytes are outside this guarantee.
 
-**Release gate:** legacy consumer agreement in [the feed inventory](open-product-list.md#consumer-inventory-and-release-decision-pending-maintainer-agreement),
-CMS/product navigation adaptation #63/#65/#66 and integrated #67 remain.
+**Release gate:** the maintainer confirmed no external consumers and agreed
+planned retirement in [the feed inventory](open-product-list.md#consumer-inventory-and-release-decision).
+Current authenticated feed remains gated while awaiting separate versioned
+removal/release review. CMS/product navigation adaptation #63/#65/#66 and
+integrated #67 are separate prerequisites for rollout.
 No authorization for public rollout or live database changes.
 
 ## General CMS products (#63)
