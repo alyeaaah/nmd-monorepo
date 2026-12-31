@@ -73,6 +73,7 @@ jobs:
           path: |
             ${{ runner.temp }}/issue-5-*.png
             ${{ runner.temp }}/issue-6-*.png
+            ${{ runner.temp }}/issue-8-*.png
           if-no-files-found: ignore
           retention-days: 7
       - name: Stop synthetic API

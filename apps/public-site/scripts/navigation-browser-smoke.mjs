@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 
-const chromePath = "/usr/bin/google-chrome-stable";
+const chromePath = process.env.CHROME_BIN || "/usr/bin/google-chrome-stable";
 const diagnosticDev = process.argv.includes("--diagnostic-dev");
 const baseUrl = diagnosticDev ? "http://127.0.0.1:5175" : "http://127.0.0.1:5173";
 const apiOrigin = "http://127.0.0.1:8081";
@@ -360,6 +360,79 @@ async function verifyArticleMetadata() {
   check([...imageHead.matchAll(/<meta\b[^>]*>/gi)].some(([tag]) => tag.includes('name="twitter:image"') && tag.includes(`content="${expectedSocial}"`)), "article thumbnail preserves Twitter image metadata");
 }
 
+const sectionPath = "/section/synthetic-section";
+const sectionCardHrefs = (first, last) => Array.from({ length: last - first + 1 }, (_, i) => `/news/synthetic-section-story-${String(first + i).padStart(2, "0")}`);
+
+async function verifySectionRoutes() {
+  async function html(path, expectedStatus) {
+    const response = await fetch(baseUrl + path, { signal: AbortSignal.timeout(55000) });
+    check(response.status === expectedStatus, `${path} returns HTTP ${expectedStatus}`);
+    return response.text();
+  }
+  const articles = (source) => [...source.matchAll(/<article\b[^>]*>[\s\S]*?<\/article>/gi)].map(m => m[0]).map(article => article.match(/href="(\/news\/[^"?]+)"/)?.[1]).filter(Boolean);
+  const page2 = await html(`${sectionPath}?page=2`, 200);
+  check(page2.includes("Synthetic section description."), "section description appears");
+  check(JSON.stringify(articles(page2)) === JSON.stringify(sectionCardHrefs(10, 11)), "page 2 contains exactly the two remaining published section cards in date order");
+  const canonical = (source) => source.match(/<link\b[^>]*rel="canonical"[^>]*href="([^"]+)"[^>]*>/)?.[1];
+  check(canonical(page2) === `${baseUrl}${sectionPath}?page=2`, "page 2 canonical retains section slug and page");
+  const page1 = await html(sectionPath, 200);
+  check(JSON.stringify(articles(page1)) === JSON.stringify(sectionCardHrefs(1, 9)), "page 1 contains newest nine published section cards; no sibling, draft or deleted items");
+  check(canonical(page1) === `${baseUrl}${sectionPath}`, "page 1 canonical omits redundant page query");
+  const legacy = await html("/news?categoryId=9201", 200);
+  check(JSON.stringify(articles(legacy)) === JSON.stringify(sectionCardHrefs(1, 9)), "legacy numeric category filter still works");
+  const empty = await html("/section/synthetic-empty-section", 200);
+  check(empty.includes("No published news in this section yet.") && articles(empty).length === 0, "active empty section renders explicit empty state");
+  for (const slug of ["synthetic-inactive-section", "synthetic-deleted-section", "unknown-section"]) await html(`/section/${slug}`, 404);
+  const lookupOutage = await html("/section/synthetic-lookup-outage", 200);
+  check(lookupOutage.includes("Section temporarily unavailable") && !lookupOutage.includes("No published news in this section yet."), "lookup outage is not reported as missing or empty");
+  const feedOutage = await html("/section/synthetic-feed-outage", 200);
+  check(feedOutage.includes("News is temporarily unavailable.") && !feedOutage.includes("No published news in this section yet."), "feed outage is distinct from empty section");
+}
+
+async function verifySectionBrowser() {
+  const cards = () => evaluate(`Array.from(document.querySelectorAll('#section-stories article a[href^="/news/"]'), anchor => anchor.getAttribute('href'))`);
+  const exact = async (first, last) => JSON.stringify(await cards()) === JSON.stringify(sectionCardHrefs(first, last));
+  await setViewport(1440, 900);
+  await navigate(`${sectionPath}?page=2`);
+  await waitFor(() => exact(10, 11), "section page 2 cards");
+  check(await evaluate('document.querySelector("main h1")?.innerText.trim()') === "Synthetic Section", "page 2 directly renders section heading");
+  check(await exact(10, 11), "browser page 2 displays only the two live section stories");
+  check(await evaluate(`Array.from(document.querySelectorAll('#section-stories article')).every(card => card.innerText.includes('No image available') && !card.querySelector('img'))`), "thumbnail-less section cards render a local no-image fallback");
+  check(await evaluate(`document.querySelector('nav[aria-label="Section pagination"] [aria-current="page"]')?.innerText.trim()`) === "2", "pagination selects page 2");
+  await screenshot("issue-8-section-desktop");
+  await evaluate(`(() => {
+    window.sectionProgressSeen = false;
+    new MutationObserver(() => {
+      if (document.querySelector('[role="progressbar"][aria-label="Loading page"]')) window.sectionProgressSeen = true;
+    }).observe(document.body, { childList: true, subtree: true });
+    document.querySelector('nav[aria-label="Section pagination"] a[rel="prev"]').click();
+  })()`);
+  await waitFor(async () => await evaluate('location.pathname + location.search') === sectionPath && await exact(1, 9), "Previous to page 1 and its correct card list");
+  check(await exact(1, 9), "Previous returns to newest nine articles in the same section");
+  check(await evaluate("window.sectionProgressSeen === true"), "existing navigation progress indicator appears during section pagination");
+  await waitFor(() => evaluate(`!document.querySelector('[role="progressbar"][aria-label="Loading page"]')`), "navigation progress to clear");
+  check(true, "navigation progress clears after section pagination");
+  await setViewport(390, 844);
+  await navigate(`${sectionPath}?page=2`);
+  await waitFor(() => exact(10, 11), "mobile section page 2 cards");
+  check(await evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'), "mobile section has no horizontal overflow at 390px");
+  await evaluate('Array.from(document.querySelectorAll("#section-stories article a")).at(-1).focus()');
+  await key("Tab", 9);
+  check(await evaluate(`document.activeElement === document.querySelector('nav[aria-label="Section pagination"] a[rel="prev"]')`), "Tab reaches the Previous pagination link");
+  await screenshot("issue-8-section-mobile");
+  await evaluate(`document.querySelector('nav[aria-label="Section pagination"]').scrollIntoView({ block: "center" })`);
+  await screenshot("issue-8-section-mobile-pagination");
+  await key("Enter", 13);
+  await waitFor(async () => await evaluate('location.pathname + location.search') === sectionPath && await exact(1, 9), "keyboard Previous navigation");
+  check(await exact(1, 9), "Enter on Previous opens page 1");
+  await navigate("/section/synthetic-empty-section");
+  check(await evaluate('document.querySelector("main").innerText.includes("No published news in this section yet.")'), "browser renders active empty state");
+  await screenshot("issue-8-section-empty");
+  await navigate("/section/synthetic-feed-outage");
+  check(await evaluate('document.querySelector("main [role=alert]")?.innerText.includes("News is temporarily unavailable.")'), "browser renders feed outage independently of empty state");
+  await screenshot("issue-8-section-outage");
+}
+
 async function main() {
   app = spawn("pnpm", diagnosticDev ? ["--filter", "public-site", "exec", "next", "dev", "-p", "5175"] : ["--filter", "public-site", "start"], {
     stdio: ["ignore", "inherit", "inherit"],
@@ -395,6 +468,7 @@ async function main() {
       return;
     }
     await verifyArticleMetadata();
+    await verifySectionRoutes();
     console.log("Creating Chrome page target.");
     const created = await fetch(
       `http://127.0.0.1:${cdpPort}/json/new?${encodeURIComponent(baseUrl + "/about")}`,
@@ -574,7 +648,10 @@ async function main() {
     const stats = await (await fetch("http://127.0.0.1:8081/__smoke-stats")).json();
     check(stats.feedRequests > 0 && stats.leadRequests > 0, "homepage queried the synthetic lead and feed endpoints");
     check(stats.homepageProductRequests === 0, "hidden homepage catalog made no homepage product request");
-    console.log("Browser smoke completed using preinstalled Chrome and synthetic local API responses.");
+    await verifySectionBrowser();
+    const sectionStats = await (await fetch("http://127.0.0.1:8081/__smoke-stats")).json();
+    check(sectionStats.sectionPage2Requests > 0, "page 2 queried the section category ID in the backend fixture");
+    console.log("Browser smoke completed using local Chrome and synthetic local API responses.");
   } finally {
     if (socket?.readyState === WebSocket.OPEN) socket.close();
     await stop(chrome);
@@ -592,6 +669,8 @@ if (process.argv.includes("--self-test-diagnostics")) {
   assert.equal(values.length, 100);
   assert.equal(values[0], 10);
   console.log("Diagnostic sanitizer and bounded buffer self-test passed.");
+} else if (process.argv.includes("--verify-section-only")) {
+  verifySectionRoutes().catch(error => { console.error(error); process.exitCode = 1; });
 } else if (process.argv.includes("--verify-metadata-only")) {
   verifyArticleMetadata().catch((error) => {
     console.error(error);

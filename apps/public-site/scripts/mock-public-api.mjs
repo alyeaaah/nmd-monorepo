@@ -47,7 +47,38 @@ const imageStory = {
   thumbnailUrl: "http://127.0.0.1:8081/fixtures/upload/v1/cover.png",
   thumbnailAltText: "Synthetic thumbnail",
 };
-const counts = { homepageProductRequests: 0, feedRequests: 0, leadRequests: 0 };
+// Synthetic sections are older than the four homepage fixtures so the lead
+// and latest-story regression checks remain unchanged.
+const category = (id, slug, name, description = null, status = true, deletedAt = null) => ({
+  id, slug, name, description, status, deletedAt,
+  createdAt: "2026-12-01T00:00:00.000Z", updatedAt: "2026-12-01T00:00:00.000Z",
+});
+const sections = [
+  category("9201", "synthetic-section", "Synthetic Section", "Synthetic section description."),
+  category("9202", "synthetic-empty-section", "Synthetic Empty Section"),
+  category("9203", "synthetic-inactive-section", "Synthetic Inactive Section", null, false),
+  category("9204", "synthetic-sibling-section", "Synthetic Sibling Section"),
+  category("9205", "synthetic-deleted-section", "Synthetic Deleted Section", null, true, "2026-12-02T00:00:00.000Z"),
+  category("9206", "synthetic-feed-outage", "Synthetic Feed Outage"),
+];
+const sectionStory = (index, categoryIndex = 0, changes = {}) => {
+  const value = String(index).padStart(2, "0");
+  const section = sections[categoryIndex];
+  return {
+    ...stories[0], id: String(9300 + index), title: `Synthetic section story ${value}`,
+    slug: `synthetic-section-story-${value}`, categoryId: section.id, category: section,
+    publishedAt: `2026-12-${String(26 - index).padStart(2, "0")}T10:00:00.000Z`,
+    metaDescription: `Synthetic section story summary ${value}.`, ...changes,
+  };
+};
+const sectionStories = [
+  ...Array.from({ length: 11 }, (_, index) => sectionStory(index + 1)),
+  sectionStory(12, 3, { title: "Synthetic sibling story" }),
+  sectionStory(13, 0, { title: "Synthetic draft story", publicationStatus: "DRAFT", publishedAt: null }),
+  sectionStory(14, 0, { title: "Synthetic deleted story", deletedAt: "2026-12-25T00:00:00.000Z" }),
+];
+const publicStories = [...stories, ...sectionStories].filter(story => story.publicationStatus === "PUBLISHED" && story.publishedAt && story.deletedAt === null);
+const counts = { homepageProductRequests: 0, feedRequests: 0, leadRequests: 0, sectionPage2Requests: 0 };
 
 const server = createServer((request, response) => {
   const path = new URL(request.url ?? "/", "http://127.0.0.1").pathname;
@@ -78,10 +109,17 @@ const server = createServer((request, response) => {
 
   if (path === "/api/v1/public/news") {
     counts.feedRequests += 1;
-    const pageSize = Number(new URL(request.url ?? "/", "http://127.0.0.1").searchParams.get("pageSize") ?? 20);
+    const params = new URL(request.url ?? "/", "http://127.0.0.1").searchParams;
+    const page = Number(params.get("page") ?? 1);
+    const pageSize = Number(params.get("pageSize") ?? 20);
+    const categoryId = params.get("categoryId");
+    if (categoryId === "9206") { response.writeHead(503).end(JSON.stringify({ message: "synthetic news feed outage" })); return; }
+    if (categoryId === "9201" && page === 2) counts.sectionPage2Requests += 1;
+    const data = publicStories.filter(story => !categoryId || story.categoryId === categoryId)
+      .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt) || Number(b.id) - Number(a.id));
     response.writeHead(200).end(JSON.stringify({
-      data: stories.slice(0, pageSize),
-      meta: { page: 1, pageSize, total: stories.length },
+      data: data.slice((page - 1) * pageSize, page * pageSize),
+      meta: { page, pageSize, total: data.length },
     }));
     return;
   }
@@ -89,13 +127,23 @@ const server = createServer((request, response) => {
   const newsPath = path.match(/^\/api\/v1\/public\/news\/(?:slug\/)?([^/]+)$/);
   if (newsPath) {
     const key = decodeURIComponent(newsPath[1]);
-    const story = [...stories, imageStory].find((item) => item.id === key || item.slug === key);
+    const story = [...publicStories, imageStory].find((item) => item.id === key || item.slug === key);
     response.writeHead(story ? 200 : 404).end(JSON.stringify(story ? { data: story } : { message: "synthetic story not found" }));
     return;
   }
 
   if (path === "/api/v1/public/news-categories") {
-    response.writeHead(200).end(JSON.stringify(emptyList(100)));
+    const data = sections.filter(section => section.status && section.deletedAt === null);
+    response.writeHead(200).end(JSON.stringify({ data, meta: { page: 1, pageSize: 100, total: data.length } }));
+    return;
+  }
+
+  const categoryPath = path.match(/^\/api\/v1\/public\/news-categories\/([^/]+)$/);
+  if (categoryPath) {
+    const slug = decodeURIComponent(categoryPath[1]);
+    if (slug === "synthetic-lookup-outage") { response.writeHead(503).end(JSON.stringify({ message: "synthetic category lookup outage" })); return; }
+    const section = sections.find(item => item.slug === slug && item.status && item.deletedAt === null);
+    response.writeHead(section ? 200 : 404).end(JSON.stringify(section ? { data: section } : { message: "synthetic section not found" }));
     return;
   }
 

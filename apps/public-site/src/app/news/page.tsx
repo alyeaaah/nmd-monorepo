@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import { listIdParam, listSearchParam } from "@/lib/listParams";
 import Link from "next/link";
-import type { NewsListItemDto } from "@repo/shared-schema/v1";
 import { LeftOutlined, RightOutlined } from "@ant-design/icons";
 import { NewsCard } from "@repo/ui/news-card";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { getPublicNewsCategories, getPublicNewsPage } from "@/lib/publicApi";
-import { plainTextFromRichText } from "@/lib/richText";
+import { newsHref, formatDate, excerptFromArticle, paginationPages } from "@/lib/newsArchive";
 import { NewsSearchBox } from "./NewsSearchBox";
 
 const PAGE_SIZE = 9;
@@ -38,28 +37,6 @@ function normalizedPage(value?: string) {
   return Number.isInteger(page) && page > 0 ? page : 1;
 }
 
-function newsHref(article: Pick<NewsListItemDto, "slug" | "id">) {
-  return `/news/${article.slug ?? article.id}`;
-}
-
-function formatDate(value: string | null) {
-  if (!value) return "Recently";
-  return new Intl.DateTimeFormat("en", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  }).format(new Date(value));
-}
-
-function excerptFromArticle(article: NewsListItemDto) {
-  // The CMS meta description is the card excerpt (QA #42); the generic line
-  // is only a fallback for articles saved without one.
-  return (
-    plainTextFromRichText(article.metaDescription) || plainTextFromRichText(article.content) ||
-    `Read the latest update from ${article.category?.name ?? "NMDC Feed"}.`
-  );
-}
-
 function pageHref(params: {
   page?: number;
   q?: string;
@@ -71,12 +48,6 @@ function pageHref(params: {
   if (params.page && params.page > 1) query.set("page", String(params.page));
   const suffix = query.toString();
   return suffix ? `/news?${suffix}` : "/news";
-}
-
-function paginationPages(currentPage: number, totalPages: number) {
-  const start = Math.max(1, Math.min(currentPage - 2, totalPages - 4));
-  const end = Math.min(totalPages, start + 4);
-  return Array.from({ length: end - start + 1 }, (_, index) => start + index);
 }
 
 export default async function NewsPage({ searchParams }: NewsPageProps) {

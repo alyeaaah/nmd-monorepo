@@ -3,6 +3,8 @@ import { cache } from "react";
 import { z } from "zod";
 import {
   dataResponseSchema,
+  newsCategoryDtoSchema,
+  newsCategorySlugParamSchema,
   newsCategoryListResponseSchema,
   newsDtoSchema,
   newsListResponseSchema,
@@ -124,6 +126,18 @@ export function getPublicNewsCategories() {
     "news categories",
   );
 }
+
+/** Resolve a permanent section URL. Check current visibility before rendering. */
+export const getPublicNewsCategoryBySlug = cache(async (slug: string) => {
+  if (!newsCategorySlugParamSchema.safeParse(slug).success) return null;
+  const body = await publicGet(
+    `/api/v1/public/news-categories/${encodeURIComponent(slug)}`,
+    dataResponseSchema(newsCategoryDtoSchema),
+    { tags: [PUBLIC_CACHE_TAGS.news], fresh: true },
+  );
+  const category = body?.data;
+  return category?.status && category.deletedAt === null ? category : null;
+});
 
 /** Slug or legacy numeric id. Memoised per request (metadata + page share it). */
 export const getPublicNewsArticle = cache(async (slugOrId: string) => {
