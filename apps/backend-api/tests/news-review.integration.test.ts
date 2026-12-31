@@ -154,6 +154,8 @@ test("human review promotes only the exact submitted revision", {
   assert.equal(firstPublic.thumbnailUrl, payload.thumbnailUrl);
   assert.equal(firstPublic.thumbnailAltText, payload.thumbnailAltText);
   assert.ok(firstPublic.publishedAt);
+  assert.equal(firstPublic.updatedAt, approved.body.data.updatedAt);
+  assert.deepEqual((await request(`/api/v1/public/news/slug/${encodeURIComponent(firstPublic.slug)}`)).body.data, firstPublic);
   assert.equal((await review("approve", 2)).status, 409);
   for (const method of ["PUT", "PATCH"]) {
     assert.equal((await request(path, method, { publicationStatus: "PUBLISHED", expectedRevisionVersion: 2 }, editorCookie)).status, 403);
@@ -177,6 +179,11 @@ test("human review promotes only the exact submitted revision", {
   const afterRace = (await request(publicPath)).body.data;
   assert.equal(afterRace.title, racedApproval.status === 200 ? "Reviewed correction" : payload.title);
   assert.equal(afterRace.publishedAt, firstPublic.publishedAt);
+  const liveVersion = (await prisma.news.findUniqueOrThrow({ where: { id: BigInt(id) } })).liveRevisionVersion!;
+  const liveRevision = await prisma.newsRevision.findUniqueOrThrow({ where: { newsId_version: { newsId: BigInt(id), version: liveVersion } } });
+  assert.equal(afterRace.updatedAt, liveRevision.updatedAt.toISOString());
+  assert.equal(afterRace.metaDescription, liveRevision.metaDescription);
+  assert.deepEqual((await request(`/api/v1/public/news/slug/${encodeURIComponent(afterRace.slug)}`)).body.data, afterRace);
   assert.equal((await request(path, "GET", undefined, editorCookie)).body.data.title, "Unreviewed concurrent text");
   assert.equal((await review("approve", 3)).status, 409);
 

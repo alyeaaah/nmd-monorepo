@@ -14,7 +14,7 @@ import { getPublicNewsArticle, getPublicNewsPage } from "@/lib/publicApi";
 import { imageResizerDimension } from "@repo/ui/utils/image";
 import { plainTextFromRichText, renderableArticleBody } from "@/lib/richText";
 import { IconLogoUrl } from "@repo/ui/assets/icons";
-import { SITE_NAME, absoluteUrl, jsonLd, socialImageUrl } from "@/lib/seo";
+import { PUBLICATION_LOCALE, SITE_NAME, absoluteUrl, jsonLd, publicImageUrl, socialImageUrl } from "@/lib/seo";
 import { ShareArticleButton } from "./ShareArticleButton";
 
 type NewsDetailPageProps = {
@@ -53,84 +53,90 @@ function newsHref(article: Pick<NewsListItemDto, "slug" | "id">) {
   return `/news/${article.slug ?? article.id}`;
 }
 
-export async function generateMetadata({
-  params,
-}: NewsDetailPageProps): Promise<Metadata> {
+type NewsArticle = NonNullable<Awaited<ReturnType<typeof getPublicNewsArticle>>>;
+
+function isPublicArticle(article: NewsArticle | null): article is NewsArticle {
+  return Boolean(article && article.publicationStatus === "PUBLISHED" && article.deletedAt === null);
+}
+
+/** Public metadata, visible dates and share use the same live revision DTO.
+ * The API preserves story.publishedAt on corrections, and projects the
+ * approved (not working) revision's updatedAt. */
+function articleSeo(article: NewsArticle) {
+  const summary = plainTextFromRichText(article.metaDescription);
+  const description = summary || plainTextFromRichText(article.content).slice(0, 155)
+    || "Read the latest published news and insights on NMDC Feed.";
+  const url = absoluteUrl(newsHref(article));
+  const cover = publicImageUrl(article.thumbnailUrl);
+  const image = socialImageUrl(cover);
+  const imageAlt = article.thumbnailAltText?.trim() || article.title;
+  const author = article.author?.trim() || undefined;
+  const publishedAt = article.publishedAt ?? undefined;
+  const articleDate = publishedAt ?? article.createdAt;
+  const updatedAt = Date.parse(article.updatedAt) > Date.parse(articleDate) ? article.updatedAt : undefined;
+  // An approval can update the revision milliseconds before the story's first
+  // publication. Never advertise a modification timestamp before publication.
+  const modifiedAt = updatedAt ?? publishedAt;
+  return { title: article.title, summary, description, url, cover, image, imageAlt, author,
+    section: article.category?.name, publishedAt, articleDate, updatedAt, modifiedAt };
+}
+
+export async function generateMetadata({ params }: NewsDetailPageProps): Promise<Metadata> {
   const article = await getPublicNewsArticle(params.slug);
-
-  if (!article || article.publicationStatus !== "PUBLISHED" || article.deletedAt !== null) {
-    return { title: "Article Not Found | NMDC Feed" };
+  if (!isPublicArticle(article)) {
+    return {
+      title: "Article Not Found | NMDC Feed",
+      description: "This article is not available.",
+      robots: { index: false, follow: false },
+      openGraph: null,
+      twitter: null,
+      alternates: null,
+    };
   }
-
-  const title = `${article.title} | NMDC Feed`;
-  const description = articleDescription(article);
-  const url = articlePath(article);
-  const image = socialImageUrl(article.thumbnailUrl);
-  const author = article.author ?? "NMDC Feed";
-
+  const seo = articleSeo(article);
+  const { title, description, url, cover, image, imageAlt, author, section, publishedAt, modifiedAt } = seo;
   return {
-    title,
+    title: `${title} | ${SITE_NAME}`,
     description,
-    authors: [{ name: author }],
-    applicationName: "NMDC Feed",
-    // An empty asset href is not hoistable by React's App Router metadata
-    // renderer. Omit the link entirely for articles without a thumbnail.
-    ...(article.thumbnailUrl
-      ? { assets: [imageResizerDimension(article.thumbnailUrl, 300, "w")] }
-      : {}),
+    authors: author ? [{ name: author }] : undefined,
+    applicationName: SITE_NAME,
+    // Preserve the existing asset link only for a validated non-empty cover.
+    ...(cover ? { assets: [imageResizerDimension(cover, 300, "w")] } : {}),
     alternates: { canonical: url },
     openGraph: {
       type: "article",
       siteName: SITE_NAME,
-      locale: "en_NG",
-      url,
-      title,
-      description,
-      publishedTime: article.publishedAt ?? article.createdAt,
-      modifiedTime: article.updatedAt,
-      section: article.category?.name,
-      authors: [author],
-      images: image ? [{ url: image, alt: article.title }] : undefined,
+      ...(PUBLICATION_LOCALE ? { locale: PUBLICATION_LOCALE } : {}),
+      url, title, description,
+      publishedTime: publishedAt,
+      modifiedTime: modifiedAt,
+      section,
+      authors: author ? [author] : undefined,
+      images: image ? [{ url: image, alt: imageAlt }] : undefined,
     },
     twitter: {
       card: image ? "summary_large_image" : "summary",
-      title,
-      description,
-      images: image ? [image] : undefined,
+      title, description,
+      images: image ? [{ url: image, alt: imageAlt }] : undefined,
     },
   };
 }
 
-type NewsArticle = NonNullable<Awaited<ReturnType<typeof getPublicNewsArticle>>>;
-
-function articlePath(article: Pick<NewsArticle, "slug" | "id">) {
-  return `/news/${article.slug ?? article.id}`;
-}
-
-/** The editor's meta description (dashboard news form), else the opening of the body. */
-function articleDescription(article: NewsArticle) {
-  return (
-    plainTextFromRichText(article.metaDescription) ||
-    plainTextFromRichText(article.content).slice(0, 155)
-  );
-}
-
-/** schema.org NewsArticle, for Google's article and Top Stories results. */
-function newsArticleJsonLd(article: NewsArticle) {
-  const image = socialImageUrl(article.thumbnailUrl);
+/** Same values as canonical metadata and the article itself, without unsafe
+ * JSON interpolation or invented author/correction information. */
+function newsArticleJsonLd(seo: ReturnType<typeof articleSeo>) {
   return {
     "@context": "https://schema.org",
     "@type": "NewsArticle",
-    headline: article.title.slice(0, 110),
-    description: articleDescription(article),
-    mainEntityOfPage: absoluteUrl(articlePath(article)),
-    ...(image ? { image: [image] } : {}),
-    datePublished: article.publishedAt ?? article.createdAt,
-    dateModified: article.updatedAt,
-    ...(article.category ? { articleSection: article.category.name } : {}),
-    author: article.author
-      ? { "@type": "Person", name: article.author }
-      : { "@type": "Organization", name: SITE_NAME, url: absoluteUrl("/") },
+    headline: seo.title,
+    description: seo.description,
+    url: seo.url,
+    mainEntityOfPage: seo.url,
+    ...(seo.image ? { image: [seo.image] } : {}),
+    datePublished: seo.publishedAt,
+    dateModified: seo.modifiedAt,
+    articleSection: seo.section,
+    ...(seo.author ? { author: { "@type": "Person", name: seo.author } } : {}),
     publisher: {
       "@type": "Organization",
       name: SITE_NAME,
@@ -143,20 +149,18 @@ function newsArticleJsonLd(article: NewsArticle) {
 export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
   const article = await getPublicNewsArticle(params.slug);
 
-  if (!article || article.publicationStatus !== "PUBLISHED" || article.deletedAt !== null) notFound();
+  if (!isPublicArticle(article)) notFound();
+  const seo = articleSeo(article);
   const contentHtml = renderableArticleBody(article.content);
-  const summary = plainTextFromRichText(article.metaDescription);
-  const author = article.author?.trim();
+  const { summary, author, articleDate, updatedAt, cover, imageAlt } = seo;
   const category = article.category;
   const categoryHref = category && (category.slug
     ? `/section/${encodeURIComponent(category.slug)}`
     : `/news?categoryId=${encodeURIComponent(category.id)}`);
-  const publishedAt = article.publishedAt ?? article.createdAt;
-  const updatedAt = Date.parse(article.updatedAt) > Date.parse(publishedAt) ? article.updatedAt : null;
 
   return (
     <div className="overflow-hidden bg-white">
-      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(newsArticleJsonLd(article))} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(newsArticleJsonLd(seo))} />
       <LayoutWrapper className="py-9 pb-[80px]">
           <nav aria-label="Breadcrumb" className="mb-7 flex min-w-0 flex-wrap items-center gap-2 font-sans text-[13px] font-medium leading-none tracking-normal text-[#8b9bb0]">
             <Link href="/">Home</Link>
@@ -174,7 +178,7 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
               {summary ? <p className="mt-4 break-words text-[18px] leading-relaxed text-[#617186]">{summary}</p> : null}
               <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-body-sm leading-relaxed text-[#617186]">
                 {author ? <span className="inline-flex min-w-0 items-center gap-2 break-words"><UserOutlined aria-hidden="true" /> By {author}</span> : null}
-                <span>{article.publishedAt ? "Published" : "Article date"} <time dateTime={publishedAt}>{formatDate(publishedAt)}</time></span>
+                <span>{article.publishedAt ? "Published" : "Article date"} <time dateTime={articleDate}>{formatDate(articleDate)}</time></span>
                 {updatedAt ? <span>Updated <time dateTime={updatedAt}>{formatDate(updatedAt)}</time></span> : null}
                 {categoryHref && category ? (
                   <Link href={categoryHref} className="rounded border border-[#d9e2ea] px-3 py-1 font-semibold text-navy-500 underline hover:text-brand-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
@@ -182,14 +186,14 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
                   </Link>
                 ) : null}
               </div>
-              <ShareArticleButton title={article.title} url={absoluteUrl(articlePath(article))} />
+              <ShareArticleButton title={seo.title} url={seo.url} />
             </header>
 
-            {article.thumbnailUrl ? (
+            {cover ? (
               <figure className="m-0 mt-8 overflow-hidden rounded-xl">
-                <img alt={article.thumbnailAltText?.trim() || article.title}
+                <img alt={imageAlt}
                   className="block h-auto max-h-[520px] w-full max-w-full object-contain"
-                  src={article.thumbnailUrl} />
+                  src={cover} />
               </figure>
             ) : null}
 

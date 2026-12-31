@@ -94,7 +94,32 @@ const richArticle = {
 };
 const relatedOutageArticle = {...richArticle,id:"9502",slug:"synthetic-related-outage-article",title:"Synthetic article with unavailable related stories",categoryId:sections[5].id,category:sections[5],metaDescription:null,author:null,thumbnailUrl:null,content:"Body survives optional related outage."};
 const relatedEmptyArticle = {...richArticle,id:"9503",slug:"synthetic-related-empty-article",title:"Synthetic article with no related stories",categoryId:sections[1].id,category:sections[1],metaDescription:null,author:null,thumbnailUrl:null,content:"No optional related stories."};
-const detailOnly = [richArticle, relatedOutageArticle, relatedEmptyArticle];
+const metadataInitial = {
+  ...imageStory, id:"9601", slug:"synthetic-metadata-correction",
+  title:"Synthetic original approved headline", metaDescription:"Original approved description.",
+  content:"Original approved article.",
+  publishedAt:"2026-12-20T09:00:00.000Z", createdAt:"2026-12-19T09:00:00.000Z", updatedAt:"2026-12-20T09:00:00.000Z",
+};
+const metadataCorrected = {
+  ...metadataInitial,
+  title:'Reviewed correction: "A & B" <C> </script>',
+  metaDescription:encodeURIComponent('<p>Corrected &quot;A &amp; B&quot; &lt;C&gt; &lt;/script&gt;</p><script>window.metadataAttack=true</script>'),
+  content:"Approved corrected article.",
+  thumbnailUrl:"http://127.0.0.1:8081/fixtures/article-cover.svg",
+  thumbnailAltText:"Corrected approved cover",
+  updatedAt:"2026-12-31T10:00:00.000Z",
+};
+const metadataEmpty = {
+  ...metadataInitial, id:"9602", slug:"synthetic-metadata-empty",
+  title:"Synthetic empty description", metaDescription:"<p>&nbsp;</p>", content:"<p>&nbsp;</p>",
+  thumbnailUrl:"javascript:alert(1)", author:" ",
+};
+const metadataBodyFallback = {
+  ...metadataEmpty,id:"9603",slug:"synthetic-metadata-body-fallback",
+  title:"Synthetic body description", content:"<p>Fallback &amp; wisdom.</p>", thumbnailUrl:null,
+};
+let approvedMetadata = metadataInitial;
+const detailOnly = [richArticle, relatedOutageArticle, relatedEmptyArticle, metadataEmpty, metadataBodyFallback];
 const publicStories = [...stories, ...sectionStories].filter(story => story.publicationStatus === "PUBLISHED" && story.publishedAt && story.deletedAt === null);
 const counts = { homepageProductRequests: 0, feedRequests: 0, leadRequests: 0, sectionPage2Requests: 0 };
 
@@ -117,6 +142,14 @@ const server = createServer((request, response) => {
 
   if (path === "/health") {
     response.writeHead(200).end(JSON.stringify({ ok: true }));
+    return;
+  }
+
+  // Local fixture control models a new working revision and a later approval.
+  // Only the approved revision is reachable through public detail routes.
+  if (path === "/__smoke-metadata-correction" && request.method === "POST") {
+    approvedMetadata = metadataCorrected;
+    response.writeHead(200).end(JSON.stringify({ approved: true }));
     return;
   }
 
@@ -154,9 +187,9 @@ const server = createServer((request, response) => {
   if (newsPath) {
     const key = decodeURIComponent(newsPath[1]);
     if (key === "synthetic-private-api-row") {
-      response.writeHead(200).end(JSON.stringify({data:{...richArticle, id:"9504", slug:key, publicationStatus:"DRAFT", publishedAt:null}}));return;
+      response.writeHead(200).end(JSON.stringify({data:{...richArticle, id:"9504", slug:key, title:"PRIVATE DRAFT METADATA SENTINEL", metaDescription:"PRIVATE DRAFT DESCRIPTION SENTINEL", publicationStatus:"DRAFT", publishedAt:null}}));return;
     }
-    const story = [...publicStories, imageStory, ...detailOnly].find((item) => item.id === key || item.slug === key);
+    const story = [...publicStories, imageStory, approvedMetadata, ...detailOnly].find((item) => item.id === key || item.slug === key);
     response.writeHead(story ? 200 : 404).end(JSON.stringify(story ? { data: story } : { message: "synthetic story not found" }));
     return;
   }

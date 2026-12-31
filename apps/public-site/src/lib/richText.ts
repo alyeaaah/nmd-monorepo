@@ -42,6 +42,9 @@ export function plainTextFromRichText(stored: string | null | undefined): string
     allowedTags: [],
     allowedAttributes: {},
   })
+    // sanitize-html returns escaped HTML even with no allowed tags. Decode
+    // exactly that output once, for React text and metadata (never raw HTML).
+    .replace(/&(amp|lt|gt);/g, (_, entity: "amp" | "lt" | "gt") => ({ amp: "&", lt: "<", gt: ">" }[entity]))
     .replace(/\s+/g, " ")
     .trim();
 }
