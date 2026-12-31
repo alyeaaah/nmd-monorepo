@@ -44,7 +44,7 @@ function handleProductCategoryError(
   next: NextFunction,
 ) {
   if (err instanceof ProductCategoryServiceError) {
-    return res.status(err.status).json({ error: err.message });
+    return res.status(err.status).json({ error: err.message, ...(err.code ? { code: err.code } : {}) });
   }
 
   return next(err);

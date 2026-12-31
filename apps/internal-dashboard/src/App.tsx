@@ -234,7 +234,7 @@ export default function App() {
               key={route.path}
               element={<PermissionRoute permissions={route.permissions} />}
             >
-              <Route path={route.path} element={route.parentPath === "/products" || route.parentPath === "/product-categories" ? <CatalogRoute preserve={route.parentPath === "/products"}>{route.element}</CatalogRoute> : route.element} />
+              <Route path={route.path} element={route.parentPath === "/products" || route.parentPath === "/product-categories" ? <CatalogRoute preserve>{route.element}</CatalogRoute> : route.element} />
             </Route>
           ))}
           <Route path="/forbidden" element={<ForbiddenPage />} />
