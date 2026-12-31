@@ -155,7 +155,8 @@ const sitemapFixtureProducts = () => [
   fixtureProducts[0],
 ];
 
-const server = createServer((request, response) => {
+let contactRequests = 0;
+const server = createServer(async (request, response) => {
   const path = new URL(request.url ?? "/", "http://127.0.0.1").pathname;
   response.setHeader("content-type", "application/json; charset=utf-8");
   response.setHeader("cache-control", "no-store");
@@ -184,6 +185,43 @@ const server = createServer((request, response) => {
     response.setHeader("content-type","text/html; charset=utf-8");
     response.writeHead(200).end(readFileSync(dashboardIndex,"utf8"));
     return;
+  }
+
+  if (path === "/__smoke-contact-count") {
+    response.writeHead(200).end(JSON.stringify({ count: contactRequests }));
+    return;
+  }
+  if (path === "/api/v1/public/contact") {
+    response.setHeader("access-control-allow-origin", "http://127.0.0.1:5173");
+    response.setHeader("access-control-allow-credentials", "true");
+    response.setHeader("access-control-allow-methods", "POST, OPTIONS");
+    response.setHeader("access-control-allow-headers", "content-type");
+    if (request.method === "OPTIONS") { response.writeHead(204).end(); return; }
+    if (request.method === "POST") {
+      contactRequests++;
+      const chunks = [];
+      for await (const chunk of request) chunks.push(chunk);
+      const body = JSON.parse(Buffer.concat(chunks).toString());
+      if (!body.captchaToken?.startsWith("synthetic-contact-")) {
+        response.writeHead(400).end(JSON.stringify({error:"Captcha verification failed."})); return;
+      }
+      if (body.message === "field error") {
+        response.writeHead(400).end(JSON.stringify({issues:[{path:["message"],message:"Synthetic field error"}]}));return;
+      }
+      if (body.message === "captcha rejected") {
+        response.writeHead(400).end(JSON.stringify({error:"Captcha verification failed. Please try again."}));return;
+      }
+      if (body.message === "rate limited") {
+        response.writeHead(429).end(JSON.stringify({error:"Too many requests."}));return;
+      }
+      if (body.message === "server error") {
+        response.writeHead(503).end(JSON.stringify({error:"Synthetic failure"}));return;
+      }
+      if (!((body.topic === "correction" && body.articleUrl === "http://127.0.0.1:5173/news/synthetic-homepage-lead") || (body.topic === "news_tip" && body.articleUrl === null))) {
+        response.writeHead(400).end(JSON.stringify({issues:[{path:["articleUrl"],message:"Synthetic article mismatch"}]}));return;
+      }
+      response.writeHead(201).end(JSON.stringify({data:{id:"1"}}));return;
+    }
   }
 
   if (path === "/health") {

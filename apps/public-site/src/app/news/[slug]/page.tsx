@@ -187,6 +187,10 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
                 ) : null}
               </div>
               <ShareArticleButton title={seo.title} url={seo.url} />
+              <Link href={`/contact?topic=correction&articleUrl=${encodeURIComponent(seo.url)}#contact-form`}
+                className="mt-4 inline-block text-sm font-semibold text-navy-500 underline underline-offset-4 focus-visible:outline focus-visible:outline-2">
+                Suggest a correction
+              </Link>
             </header>
 
             {cover ? (

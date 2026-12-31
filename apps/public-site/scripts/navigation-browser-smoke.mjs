@@ -174,6 +174,92 @@ async function screenshot(name) {
   await fs.writeFile(`${outputDir}/${name}.png`, Buffer.from(result.data, "base64"));
 }
 
+async function verifyContactBrowser() {
+  const count = async () => (await (await fetch(apiOrigin + "/__smoke-contact-count")).json()).count;
+  const before = await count();
+  await cdp("Network.setBlockedURLs", {urls:["https://www.google.com/recaptcha/*"]});
+  await cdp("Page.addScriptToEvaluateOnNewDocument", {source:`
+    window.syntheticCaptcha = {calls:0, release:null, reject:false};
+    window.grecaptcha = {
+      ready: fn => fn(),
+      execute: (_site, options) => {
+        if (options.action !== "contact_submit") return Promise.reject(new Error("Unexpected action"));
+        const state=window.syntheticCaptcha;
+        state.calls++;
+        if (state.reject) return Promise.reject(new Error("Synthetic captcha failure"));
+        return new Promise(resolve=>{state.release=()=>resolve("synthetic-contact-"+state.calls)});
+      }
+    };
+  `});
+  await setViewport(1440,900);
+  await navigate("/contact");
+  await waitFor(async()=>await evaluate(`!!document.querySelector('[name=topic]')`),"contact hydration");
+  check(await evaluate(`document.querySelector('select[name="topic"]').value === "" &&
+    [...document.querySelector('select[name="topic"]').options].slice(1).map(o=>o.value).join(",") === "news_tip,correction,partnership,feedback"`),"direct form shows four current topics without preselection");
+  const submit = () => evaluate(`document.querySelector('#contact-form form button[type="submit"]').click()`);
+  const status = async (value) => waitFor(async()=>await evaluate(`document.querySelector('#contact-form form [role="status"]').innerText.includes(${JSON.stringify(value)})`),value);
+  await submit();
+  await waitFor(async()=>await evaluate(`!!document.querySelector('#contact-fullName-error')`),"required field error");
+  check(await evaluate(`document.querySelector('[name=fullName]').getAttribute("aria-describedby")==="contact-fullName-error" && window.syntheticCaptcha.calls===0`),"invalid direct submission identifies field before CAPTCHA");
+  check(await count()===before,"invalid direct form makes no POST");
+  const field = async (name,value) => {
+    await evaluate(`(() => {const el=document.querySelector('[name="${name}"]');el.focus();el.select?.();})()`);
+    await cdp("Input.insertText",{text:value});
+  };
+  await field("fullName","Synthetic Reader");
+  await field("email","reader@example.test");
+  await field("message","A synthetic news tip");
+  await evaluate(`(() => {const el=document.querySelector('[name=topic]');el.value="news_tip";el.dispatchEvent(new Event("change",{bubbles:true}));})()`);
+  await submit();
+  await waitFor(async()=>await evaluate(`window.syntheticCaptcha.release!==null`),"direct CAPTCHA");
+  await evaluate(`window.syntheticCaptcha.release()`);
+  await status("message has been received");
+  check(await count()===before+1,"direct news tip submits exactly once");
+  await navigate("/news/synthetic-homepage-lead");
+  const href = await evaluate(`[...document.querySelectorAll("a")].find(a=>a.textContent.trim()==="Suggest a correction").getAttribute("href")`);
+  check(href.includes("topic=correction"),"live article links to correction form");
+  await setViewport(390,844);
+  await navigate(href);
+  check(await evaluate(`document.querySelector('[name=topic]').value==="correction" && document.querySelector('[name=articleUrl]').value==="http://127.0.0.1:5173/news/synthetic-homepage-lead"`),"correction form prefills canonical URL and topic");
+  await field("fullName","Synthetic Reader");
+  await field("email","reader@example.test");
+  await field("message","field error");
+  await submit();
+  await waitFor(async()=>await evaluate(`window.syntheticCaptcha.release !== null`),"pending CAPTCHA");
+  check(await evaluate(`document.querySelector('#contact-form form button[type="submit"]').disabled`),"submit disabled during CAPTCHA");
+  await evaluate(`document.querySelector('#contact-form form').requestSubmit();window.syntheticCaptcha.release()`);
+  await status("highlighted fields");
+  check(await count()===before+2,"double submission while CAPTCHA pending generates one request");
+  check(await evaluate(`document.querySelector('#contact-message-error').innerText === "Synthetic field error"`),"API field error is localized");
+  await evaluate(`document.querySelector("#contact-message-error").scrollIntoView({block:"center"})`);
+  await delay(300);
+  await screenshot("issue-19-contact-mobile-field-error");
+  for (const [message, expected] of [["captcha rejected","Captcha verification failed"],["rate limited","Too many requests"],["server error","could not send"]]) {
+    await field("message",message);
+    await evaluate(`window.syntheticCaptcha.release=null`);
+    await submit();
+    await waitFor(async()=>await evaluate(`window.syntheticCaptcha.release!==null`),"fresh CAPTCHA");
+    await evaluate(`window.syntheticCaptcha.release()`);
+    await status(expected);
+    check(await evaluate(`!document.querySelector('#contact-form form button[type="submit"]').disabled`),"retry enabled after "+message);
+  }
+  await field("message","A synthetic correction");
+  await evaluate(`window.syntheticCaptcha.release=null;window.syntheticCaptcha.reject=true`);
+  await submit();await status("Captcha verification is not ready");
+  check(await count()===before+5,"client CAPTCHA rejection makes no POST");
+  await evaluate(`window.syntheticCaptcha.reject=false;document.querySelector('#contact-form form button[type="submit"]').focus()`);
+  await cdp("Input.dispatchKeyEvent",{type:"keyDown",key:"Enter",code:"Enter",windowsVirtualKeyCode:13,text:"\r",unmodifiedText:"\r"});
+  await cdp("Input.dispatchKeyEvent",{type:"keyUp",key:"Enter",code:"Enter",windowsVirtualKeyCode:13});
+  await waitFor(async()=>await evaluate(`window.syntheticCaptcha.release!==null`),"keyboard CAPTCHA");
+  await evaluate(`window.syntheticCaptcha.release()`);
+  await status("message has been received");
+  check(await count()===before+6,"successful retry submits exactly once");
+  check(await evaluate(`document.querySelector('[name=fullName]').value==="" && document.querySelector('[name=articleUrl]').value==="" && document.querySelector('[name=message]').value===""`),"successful form clears personal fields");
+  await screenshot("issue-19-contact-mobile-success");
+  await navigate("/contact?topic=correction&articleUrl="+encodeURIComponent("https://evil.example.test/news/example"));
+  check(await evaluate(`document.querySelector('[name=articleUrl]').value===""`),"foreign URL is not prefilled");
+}
+
 async function articleDiagnosticSnapshot(evaluateWith = evaluate) {
   return evaluateWith(`(() => {
     const visible = (element) => {
@@ -989,12 +1075,12 @@ async function main() {
       return;
     }
     if (process.argv.includes("--verify-sitemap-only")) { await verifySitemapContract(); return; }
-    if (!process.argv.includes("--verify-route-map-only")) {
+    if (!process.argv.includes("--verify-route-map-only") && !process.argv.includes("--verify-contact-only")) {
       await verifyArticleMetadata();
       await verifyArticleSeoContract();
       await verifySectionRoutes();
     }
-    await verifyLegacyRouteMatrix();
+    if (!process.argv.includes("--verify-contact-only")) await verifyLegacyRouteMatrix();
     console.log("Creating Chrome page target.");
     const created = await fetch(
       `http://127.0.0.1:${cdpPort}/json/new?${encodeURIComponent(baseUrl + "/about")}`,
@@ -1029,6 +1115,7 @@ async function main() {
     await cdp("Runtime.enable");
     await cdp("Network.enable");
     await cdp("Log.enable");
+    if (process.argv.includes("--verify-contact-only")) { await verifyContactBrowser(); return; }
     if (process.argv.includes("--verify-route-map-only")) { await verifyLegacyRouteBrowser(); return; }
     if (process.argv.includes("--verify-article-seo-only")) { await verifyCorrectedArticleBrowser(); return; }
     if (process.argv.includes("--verify-article-share-only")) { await verifyArticleShareBrowser(); return; }
