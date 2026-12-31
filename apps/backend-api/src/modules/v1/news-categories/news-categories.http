@@ -52,3 +52,13 @@ Content-Type: application/json
 ### Delete news category
 DELETE {{baseUrl}}/api/v1/admin/news/categories/{{newsCategoryId}}
 Authorization: Bearer {{authToken}}
+
+
+### Public sections (only active, non-deleted; IDs and slugs included)
+GET {{baseUrl}}/api/v1/public/news-categories?page=1&pageSize=20
+
+### Permanent section lookup; URL remains valid after category rename
+GET {{baseUrl}}/api/v1/public/news-categories/health-tips
+
+### Missing, inactive, or deleted section: 404
+GET {{baseUrl}}/api/v1/public/news-categories/retired-section

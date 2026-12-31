@@ -122,7 +122,7 @@ test(
         const { token: disabled } = await fixtureUser([reporter, publisher], "inactive");
         const { token: publisherOnly } = await fixtureUser([publisher]);
         const { token: editorWithDelete } = await fixtureUser([publisher, adminRole]);
-        const category = await prisma.newsCategory.create({ data: { name: `News ${suffix}`, status: true } });
+        const category = await prisma.newsCategory.create({ data: { name: `News ${suffix}`, slug: `news-${suffix}`, status: true } });
         const title = `Synthetic publication ${suffix}`;
         const payload = { title, categoryId: String(category.id), content: "<p>Fixture text</p>",
           author: "Synthetic writer", metaDescription: `ApprovedSummary${suffix}`, thumbnailUrl: "https://example.test/cover.png" };

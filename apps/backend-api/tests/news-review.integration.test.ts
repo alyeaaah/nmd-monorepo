@@ -101,7 +101,7 @@ test("human review promotes only the exact submitted revision", {
   const disabledCookie = await login(disabled.user);
   await prisma.userProfile.update({ where: { userId: disabled.user.id }, data: { isEnabled: false } });
 
-  const category = await prisma.newsCategory.create({ data: { name: `Review ${suffix}` } });
+  const category = await prisma.newsCategory.create({ data: { name: `Review ${suffix}`, slug: `review-${suffix}` } });
   const stories = "/api/v1/admin/news";
   const payload = {
     title: `Review ${suffix}`, author: "Synthetic author", categoryId: String(category.id),
