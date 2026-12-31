@@ -245,6 +245,7 @@ model NewsRevision {
   category           NewsCategory?      @relation(fields: [categoryId], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "fk_news_revision_category")
 
   decision           NewsReviewDecision?
+  publicationEvents  NewsPublicationEvent[]
 
   @@id([newsId, version], map: "pk_news_revisions")
   @@map("news_revisions")
@@ -268,6 +269,42 @@ model NewsReviewDecision {
 
   @@id([newsId, version], map: "pk_news_review_decisions")
   @@map("news_review_decisions")
+}
+
+enum NewsPublicationEventKind {
+  SUBMITTED
+  RETURNED
+  APPROVED
+  CORRECTION
+  WITHDRAWN
+  RELEASED
+  REPUBLISHED
+
+  @@map("news_publication_event_kind")
+}
+
+enum NewsPublicationActorKind {
+  HUMAN_REVIEWER
+  STAFF_ACCOUNT
+  UNKNOWN
+
+  @@map("news_publication_actor_kind")
+}
+
+model NewsPublicationEvent {
+  id          BigInt                   @id @default(autoincrement())
+  newsId      BigInt                   @map("news_id")
+  version     Int
+  kind        NewsPublicationEventKind
+  actorKind   NewsPublicationActorKind @map("actor_kind")
+  actorId     String?                  @map("actor_id") @db.Uuid
+  feedback    String?
+  occurredAt  DateTime                 @map("occurred_at") @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  revision    NewsRevision             @relation(fields: [newsId, version], references: [newsId, version], onDelete: Restrict, onUpdate: NoAction, map: "fk_news_publication_event_revision")
+
+  @@unique([newsId, version, kind], map: "uq_news_publication_event_action")
+  @@index([newsId, occurredAt(sort: Desc), id(sort: Desc)], map: "idx_news_publication_event_history")
+  @@map("news_publication_events")
 }
 
 model Product {

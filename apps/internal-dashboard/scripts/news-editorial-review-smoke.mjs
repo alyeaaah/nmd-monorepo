@@ -297,6 +297,69 @@ try {
   await expectState(id,authB,6,"APPROVED");
   check((await request(readerPath(id))).body.data.title==="Synthetic second public version","new approval replaces public with exact version");
   await queue(authB,0);
+  // Publication history: exact saved revisions, stable pages, and no loss of
+  // unsaved editor state when opening a historic private preview.
+  for(let v=6;v<23;v++){
+    const saved=await request(itemPath(id),"PATCH",{expectedRevisionVersion:v,title:"History correction "+(v+1)},authA);
+    assert.equal(saved.status,200,JSON.stringify(saved.body));
+  }
+  await cdp("Page.bringToFront",{},editor);
+  await edit(editor,id);
+  const historySection=`document.querySelector('[aria-labelledby="news-publication-history-heading"]')`;
+  const timeline=()=>evaluate(editor,`${historySection}?.innerText??""`);
+  await until(async()=>(await timeline()).includes("Correction draft saved"),"actual history loaded");
+  check(await evaluate(editor,`${historySection}.querySelectorAll("ol li").length===20`),"history page shows bounded 20 events");
+  const newest=await evaluate(editor,`${historySection}.querySelector("ol li").innerText`);
+  check(newest.includes("Revision 23")&&newest.includes("Correction draft saved")&&newest.includes("Account ID:"),"latest event names exact revision and account");
+  await keyboardButton(editor,"Older events",historySection);
+  await until(async()=>(await timeline()).includes("Page 2"),"older history page loaded");
+  check((await timeline()).includes("Returned for changes")&&(await timeline()).includes("Please verify and add source attribution."),"older history contains authorized feedback");
+  check(!(await timeline()).includes("Revision 23"),"older page has no duplicate newest event");
+  await field(editor,"Title","Unsaved timeline recovery title");
+  await evaluate(editor,`(()=>{const row=[...${historySection}.querySelectorAll("li")].find(li=>li.innerText.includes("Returned for changes"));const button=row.querySelector("button");button.scrollIntoView({block:"center"});button.focus();})()`);
+  const focusedId=await evaluate(editor,"document.activeElement.id");
+  await key(editor,"Enter",13);
+  await until(()=>has(editor,"Private revision preview"),"history opens private preview");
+  check(await evaluate(editor,'new URL(location.href).searchParams.get("previewVersion")==="2"'),"history link uses exact returned version");
+  await until(()=>has(editor,"Synthetic reporter story"),"exact historic story appears");
+  await screenshot(editor,"history-exact-preview");
+  await keyboardButton(editor,"Return to editor","document.querySelector('[role=dialog]')");
+  await until(async()=>!(await evaluate(editor,'new URL(location.href).searchParams.has("previewVersion")')),"close history preview");
+  check(await title(editor)==="Unsaved timeline recovery title","return keeps unsaved editor title");
+  await until(()=>evaluate(editor,`document.activeElement.id===${JSON.stringify(focusedId)}`),"history preview restores source keyboard focus");
+  check((await timeline()).includes("Page 2"),"history preview preserves pagination");
+  await keyboardButton(editor,"Newer events",historySection);
+  await until(async()=>(await timeline()).includes("Page 1"),"newer history navigation");
+  check((await timeline()).includes("Correction draft saved"),"newer page returns to newest events");
+  await evaluate(editor,`${historySection}.scrollIntoView({block:"start"})`);
+  check(await evaluate(editor,`(()=>{const row=${historySection}.querySelector("li");const r=row.getBoundingClientRect();return parseFloat(getComputedStyle(row.querySelector("h3")).fontSize)<=20&&r.left>=0&&r.right<=innerWidth})()`),"compact history events fit the 390px mobile layout");
+  await screenshot(editor,"history-mobile");
+  const noPrivate=(await request(readerPath(id))).body.data;
+  check(!JSON.stringify(noPrivate).includes("Please verify and add source attribution.")&&!Object.hasOwn(noPrivate,"publicationEvents"),"public API does not reveal staff history");
+  // A separately authenticated editor leaves a genuine review decision,
+  // then that fixed synthetic account is removed from the directory.
+  const legacy=await request("/api/v1/admin/news","POST",{title:"Historical editor test"},authA);
+  const legacyId=legacy.body.data.id;
+  const legacyActorCookies=await login(credentials[2]);
+  assert.equal((await request(itemPath(legacyId)+"/submit","POST",{newsId:legacyId,version:1},authA)).status,200);
+  const legacyFeedback="Synthetic historical actor feedback";
+  assert.equal((await request(itemPath(legacyId)+"/return","POST",{newsId:legacyId,version:1,reason:legacyFeedback},legacyActorCookies.join("; "))).status,200);
+  const retired=await request("/__review51","POST",{retireHistoricalActor:true});
+  assert.equal(retired.status,200);
+  // We deliberately leave the unsaved title after the preview check.
+  // A separate browser navigation should accept its beforeunload prompt.
+  dialogs.set(editor,true);
+  await edit(editor,legacyId);
+  await until(async()=>(await timeline()).includes("Former or unavailable staff account"),"former actor displayed");
+  check((await timeline()).includes(retired.body.actorId)&&(await timeline()).includes(legacyFeedback),"missing actor retains exact ID and authorized feedback");
+  await evaluate(editor,`${historySection}.scrollIntoView({block:"start"})`);
+  await screenshot(editor,"history-missing-actor");
+  const logoutStatus=await evaluate(editor,`fetch(${JSON.stringify(api+"/api/v1/auth/logout")},{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:"{}"}).then(r=>r.status)`);
+  check(logoutStatus===200||logoutStatus===204,"actual history browser session logged out");
+  await navigate(editor,"/login");
+  await cdp("Page.navigate",{url:base+"/dashboard/news/"+legacyId+"/edit"},editor);
+  await until(async()=>!await evaluate(editor,`!!${historySection}`),"history removed with authenticated session loss");
+  check(!await has(editor,legacyFeedback)&&!await has(editor,retired.body.actorId),"signed-out browser does not render former actor or private feedback");
   check(!exceptions.length,"no uncaught browser runtime exceptions");
   console.log("All editorial review browser checks passed.");
 } finally {

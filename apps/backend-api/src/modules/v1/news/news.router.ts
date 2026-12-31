@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
-import { newsPreviewIdParamSchema, newsPreviewVersionParamSchema, newsRevisionTargetSchema, returnNewsRevisionSchema, setHomepageLeadRequestSchema } from "@repo/shared-schema";
+import { newsHistoryQuerySchema, newsPreviewIdParamSchema, newsPreviewVersionParamSchema, newsRevisionTargetSchema, returnNewsRevisionSchema, setHomepageLeadRequestSchema } from "@repo/shared-schema";
 import { readCookie, SESSION_COOKIE, verifySession } from "../auth/session";
 import { requirePermissions } from "../../../middlewares/require-auth";
 import {
@@ -160,6 +160,33 @@ newsRouter.get(
 );
 
 newsRouter.get(
+  "/:id/history",
+  (_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader("Cache-Control", "private, no-store, max-age=0");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive");
+    res.vary("Cookie");
+    res.vary("Authorization");
+    next();
+  },
+  requirePermissions("news.view"),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      if (!req.authContext?.staffEligible) return res.status(403).json({ error: "Staff access required" });
+      const id = newsPreviewIdParamSchema.safeParse(req.params.id);
+      const query = newsHistoryQuerySchema.safeParse(req.query);
+      if (!id.success) return validationError(res, id.error.issues);
+      if (!query.success) return validationError(res, query.error.issues);
+      const history = await newsService.history(id.data, query.data);
+      if (!history) return res.status(404).json({ error: "News not found" });
+      return res.json(history);
+    } catch (err) {
+      return handleNewsError(err, res, next);
+    }
+  },
+);
+
+newsRouter.get(
   "/:id",
   requirePermissions("news.view"),
   async (req: Request, res: Response, next: NextFunction) => {
@@ -256,7 +283,7 @@ newsRouter.delete(
       const news = await findNewsOr404(req.params.id, res);
       if (!news) return;
 
-      const deletedNews = await newsService.softDelete(news, canPublish(req), Number(req.query.expectedRevisionVersion));
+      const deletedNews = await newsService.softDelete(news, canPublish(req), Number(req.query.expectedRevisionVersion), req.authContext?.user.id);
       if (news.publicationStatus === "PUBLISHED") refreshNews(req, res, () => {});
       return res.json({ data: toNewsDto(deletedNews) });
     } catch (err) {

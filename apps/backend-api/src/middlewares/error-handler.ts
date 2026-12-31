@@ -52,15 +52,18 @@ export function errorHandler(
   }
 
   const errorId = randomUUID();
+  // Database error messages/stacks can contain query/input values, including
+  // private editorial review feedback. Keep these requests out of raw logs.
+  const privateEditorial = /^\/api\/v1\/admin\/news(?:\/|$|\?)/.test(req.originalUrl);
   console.error(
     JSON.stringify({
       level: "error",
       errorId,
       method: req.method,
-      path: req.originalUrl,
+      path: privateEditorial ? req.originalUrl.split("?")[0] : req.originalUrl,
       name: err instanceof Error ? err.name : typeof err,
-      message: err instanceof Error ? err.message : String(err),
-      stack: err instanceof Error ? err.stack : undefined,
+      message: privateEditorial ? "Editorial request failed" : err instanceof Error ? err.message : String(err),
+      stack: !privateEditorial && err instanceof Error ? err.stack : undefined,
     }),
   );
   return res.status(500).json({ error: "Internal server error", errorId });

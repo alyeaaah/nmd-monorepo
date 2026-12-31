@@ -13,6 +13,8 @@ import type {
   NewsListQuery,
   NewsReviewSnapshot,
   NewsRevisionPreview,
+  NewsHistoryQuery,
+  NewsHistoryResponse,
   UpdateNewsRequest,
 } from "@repo/shared-schema";
 import {
@@ -367,6 +369,39 @@ export const newsService = {
     return { news: news.map(publicStory).filter((story) => story !== null), total };
   },
 
+  /** The anchor is resolved inside this story and ordering uses the database's
+   * full timestamp precision, not the millisecond precision of a JS Date. */
+  async history(id: string, query: NewsHistoryQuery): Promise<NewsHistoryResponse | null> {
+    return prisma.$transaction(async tx => {
+      const newsId = BigInt(id);
+      if (!await tx.news.findFirst({ where: { id: newsId, deletedAt: null }, select: { id: true } })) return null;
+      const cursor = query.cursor ? BigInt(query.cursor) : undefined;
+      if (cursor !== undefined && !await tx.newsPublicationEvent.findFirst({
+        where: { id: cursor, newsId }, select: { id: true },
+      })) throw new NewsServiceError(400, "Invalid history cursor for this story");
+      const rows = await tx.newsPublicationEvent.findMany({
+        where: { newsId },
+        orderBy: [{ occurredAt: "desc" }, { id: "desc" }],
+        ...(cursor === undefined ? {} : { cursor: { id: cursor }, skip: 1 }),
+        take: query.limit + 1,
+      });
+      const page = rows.slice(0, query.limit);
+      const actorIds = [...new Set(page.flatMap(row => row.actorId ? [row.actorId] : []))];
+      const actors = new Map((await tx.user.findMany({
+        where: { id: { in: actorIds } }, select: { id: true, name: true },
+      })).map(actor => [actor.id, actor.name]));
+      return {
+        data: page.map(row => ({
+          id: String(row.id), version: row.version, kind: row.kind,
+          actorKind: row.actorKind, actorId: row.actorId,
+          actorName: row.actorId ? actors.get(row.actorId) ?? null : null,
+          occurredAt: row.occurredAt.toISOString(), feedback: row.feedback,
+        })),
+        nextCursor: rows.length > query.limit ? String(page[page.length - 1].id) : null,
+      };
+    }, { isolationLevel: "RepeatableRead" });
+  },
+
   /** Exact persisted revision; never falls back to the working/live copy. */
   async previewRevision(id: string, version: number): Promise<NewsRevisionPreview | null> {
     const revision = await prisma.newsRevision.findFirst({
@@ -486,12 +521,17 @@ export const newsService = {
         include: revisionInclude,
       });
       if (withdrawLive) {
+        // The withdrawn revision is the formerly public version, not the
+        // newer working copy created by this withdrawal transaction.
+        if (current.liveRevisionVersion === null) throw new NewsServiceError(409, "No live revision to withdraw");
+        await recordPublicationEvent(tx, news.id, current.liveRevisionVersion, "WITHDRAWN", authorUserId);
         const withdrawn = await tx.news.update({
           where: { id: news.id },
           data: { publicationStatus: "DRAFT", liveRevisionVersion: null },
         });
         return { ...projectRevision(withdrawn, revision, true), liveSnapshot: null };
       }
+      if (current.publishedAt) await recordPublicationEvent(tx, news.id, revision.version, "CORRECTION", authorUserId);
       return projectRevision(current, revision, true);
     });
   },
@@ -522,10 +562,28 @@ export const newsService = {
       }
       if (action === "approve") await assertReviewCandidate(tx, current);
       const status = action === "submit" ? "SUBMITTED" : action === "return" ? "RETURNED" : "APPROVED";
-      if (status !== "SUBMITTED") {
-        await tx.newsReviewDecision.create({
-          data: { newsId: id, version, outcome: status, actorId: auth.user.id, reason: reason ?? null },
+      if (status === "SUBMITTED") {
+        await recordPublicationEvent(tx, id, version, "SUBMITTED", auth.user.id);
+      } else {
+        // Read the wall-clock time after acquiring the story lock. The
+        // transaction's start time can precede an earlier committed transition.
+        const [{ at }] = await tx.$queryRaw<{ at: Date }[]>`SELECT clock_timestamp() AS at`;
+        const decision = await tx.newsReviewDecision.create({
+          data: { newsId: id, version, outcome: status, actorId: auth.user.id, reason: reason ?? null, decidedAt: at },
         });
+        await tx.newsPublicationEvent.create({ data: {
+          newsId: id, version, kind: status, actorKind: "HUMAN_REVIEWER",
+          actorId: decision.actorId, occurredAt: decision.decidedAt, feedback: decision.reason,
+        } });
+        if (status === "APPROVED") {
+          // Immediate release is performed by the approving human, not a
+          // scheduler or a generation requester. Future workers need distinct events.
+          await tx.newsPublicationEvent.create({ data: {
+            newsId: id, version,
+            kind: current.publishedAt && current.publicationStatus === "DRAFT" ? "REPUBLISHED" : "RELEASED",
+            actorKind: "HUMAN_REVIEWER", actorId: decision.actorId, occurredAt: decision.decidedAt,
+          } });
+        }
       }
       const revision = await tx.newsRevision.update({
         where: { newsId_version: { newsId: id, version } },
@@ -547,7 +605,7 @@ export const newsService = {
     });
   },
 
-  async softDelete(news: NewsModel, canPublish = false, expectedVersion?: number): Promise<NewsModel> {
+  async softDelete(news: NewsModel, canPublish = false, expectedVersion?: number, actorId?: string): Promise<NewsModel> {
     if (news.publicationStatus === "PUBLISHED" && !canPublish) {
       throw new NewsServiceError(403, "Publication permission required");
     }
@@ -555,6 +613,9 @@ export const newsService = {
       const current = await lockWorkingStory(tx, news.id, expectedVersion);
       if (current.publicationStatus !== news.publicationStatus) {
         throw new NewsServiceError(409, "Publication changed; reload and retry");
+      }
+      if (current.publicationStatus === "PUBLISHED" && current.liveRevisionVersion !== null) {
+        await recordPublicationEvent(tx, news.id, current.liveRevisionVersion, "WITHDRAWN", actorId);
       }
       const story = await tx.news.update({
         where: { id: news.id },
@@ -565,6 +626,17 @@ export const newsService = {
     });
   },
 };
+
+async function recordPublicationEvent(
+  tx: Prisma.TransactionClient, newsId: bigint, version: number,
+  kind: "SUBMITTED" | "CORRECTION" | "WITHDRAWN", actorId?: string,
+) {
+  const [{ at }] = await tx.$queryRaw<{ at: Date }[]>`SELECT clock_timestamp() AS at`;
+  await tx.newsPublicationEvent.create({ data: {
+    newsId, version, kind, occurredAt: at, actorId: actorId ?? null,
+    actorKind: actorId ? "STAFF_ACCOUNT" : "UNKNOWN",
+  } });
+}
 
 async function assertReviewCandidate(tx: Prisma.TransactionClient, candidate: NewsModel) {
   if (!candidate.title.trim() || !candidate.author?.trim() ||

@@ -18,7 +18,7 @@ const origin = "http://127.0.0.1:4185";
 const id = randomUUID().slice(0, 8);
 const role = await fixtureRole(`review51_${id}`, ["dashboard.view", "news.view", "news.create", "news.update", "news_categories.view"]);
 const publisher = await fixtureRole(`review51_publisher_${id}`, ["dashboard.view", "news.view", "news.create", "news.update", "news_categories.view", "news.publish"]);
-const staff = await Promise.all([fixtureUser([role]), fixtureUser([publisher])]);
+const staff = await Promise.all([fixtureUser([role]), fixtureUser([publisher]), fixtureUser([publisher])]);
 const category = await prisma.newsCategory.create({ data: { name: "Synthetic Review Section", slug: `synthetic-review-${id}`, status: true } });
 const password = "fixture-only-strong-password1";
 const passwordHash = await bcrypt.hash(password, 4);
@@ -41,6 +41,11 @@ const server = createServer(async (req, res) => {
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
     const state = JSON.parse(Buffer.concat(chunks).toString());
+    if (state.retireHistoricalActor === true) {
+      // Fixed synthetic fixture account only; history must keep its actor ID.
+      await prisma.user.delete({ where: { id: staff[2].user.id } });
+      return json(200, { ok: true, actorId: staff[2].user.id });
+    }
     failSave = Boolean(state.failSave); failGet = Boolean(state.failGet); slowGet = Boolean(state.slowGet); failQueue = Boolean(state.failQueue);
     return json(200, {ok:true});
   }

@@ -161,6 +161,42 @@ export const newsRevisionPreviewEndpoint = makeEndpoint({
   response: dataResponseSchema(newsRevisionPreviewSchema),
 });
 
+/** Private audit history: never used by public news DTOs. The cursor is a story-scoped event id. */
+export const newsPublicationEventKindSchema = z.enum([
+  "SUBMITTED", "RETURNED", "APPROVED", "CORRECTION", "WITHDRAWN", "RELEASED", "REPUBLISHED",
+]);
+export const newsHistoryQuerySchema = z.object({
+  cursor: newsPreviewIdParamSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+}).strict();
+export type NewsHistoryQuery = z.infer<typeof newsHistoryQuerySchema>;
+export const newsPublicationEventSchema = z.object({
+  id: newsPreviewIdParamSchema,
+  version: z.number().int().positive(),
+  kind: newsPublicationEventKindSchema,
+  actorKind: z.enum(["HUMAN_REVIEWER", "STAFF_ACCOUNT", "UNKNOWN"]),
+  actorId: z.string().uuid().nullable(),
+  actorName: z.string().nullable(),
+  feedback: z.string().nullable(),
+  occurredAt: isoDateStringSchema,
+});
+export const newsHistoryResponseSchema = z.object({
+  data: z.array(newsPublicationEventSchema),
+  nextCursor: newsPreviewIdParamSchema.nullable(),
+});
+export type NewsHistoryResponse = z.infer<typeof newsHistoryResponseSchema>;
+export const newsHistoryEndpoint = makeEndpoint({
+  method: "get",
+  path: "/api/v1/admin/news/:id/history",
+  alias: "getNewsHistory",
+  parameters: [
+    { name: "id", type: "Path", schema: newsPreviewIdParamSchema },
+    { name: "cursor", type: "Query", schema: newsHistoryQuerySchema.shape.cursor },
+    { name: "limit", type: "Query", schema: newsHistoryQuerySchema.shape.limit },
+  ],
+  response: newsHistoryResponseSchema,
+});
+
 export const newsDtoSchema = z.object({
   id: z.string(),
   revisionVersion: z.number().int().positive().optional(),
@@ -317,6 +353,7 @@ export const newsApi = makeApi([
     response: dataResponseSchema(newsDtoSchema),
   },
   newsRevisionPreviewEndpoint,
+  newsHistoryEndpoint,
 ]);
 
 export const publicNewsApi = makeApi([
