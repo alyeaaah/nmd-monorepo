@@ -1,0 +1,34 @@
+@baseUrl = http://localhost:4000/api/v1
+@trustedOrigin = http://localhost:5173
+@interactiveAdminSession = REPLACE_WITH_LOCAL_TEST_ADMIN_SESSION
+
+### Anonymous read (no-store)
+GET {{baseUrl}}/public/catalog-settings
+
+### Private authoritative setting (interactive administrator)
+GET {{baseUrl}}/admin/catalog-settings
+Cookie: dx_session={{interactiveAdminSession}}
+
+### Enable only after reviewing synthetic inventory
+PUT {{baseUrl}}/admin/catalog-settings
+Content-Type: application/json
+Origin: {{trustedOrigin}}
+Cookie: dx_session={{interactiveAdminSession}}
+
+{"showProducts":true}
+
+### Disable or retry invalidation for persisted off
+PUT {{baseUrl}}/admin/catalog-settings
+Content-Type: application/json
+Origin: {{trustedOrigin}}
+Cookie: dx_session={{interactiveAdminSession}}
+
+{"showProducts":false}
+
+### Invalid non-boolean must return 400
+PUT {{baseUrl}}/admin/catalog-settings
+Content-Type: application/json
+Origin: {{trustedOrigin}}
+Cookie: dx_session={{interactiveAdminSession}}
+
+{"showProducts":"true"}

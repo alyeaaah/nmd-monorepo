@@ -55,3 +55,12 @@ test("newsroom overview is the first accessible staff route, without adding gran
   assert.equal(firstAccessibleDashboardPath(can("nmd_profile.view", "news.view")), "/news");
   assert.equal(firstAccessibleDashboardPath(can("news.publish")), null);
 });
+
+test("catalog settings remain reachable to administrators independent of catalog grants", () => {
+  const paths = (admin: boolean) => visibleDashboardSidebarSections(can("dashboard.view","roles.view","roles.update"), admin)
+    .flatMap(section => section.nodes.flatMap(node => node.type === "leaf" ? [node.path] : node.children.map(child => child.path)));
+  assert.ok(paths(true).includes("/settings"));
+  assert.ok(!paths(false).includes("/settings"));
+  assert.equal(firstAccessibleDashboardPath(can(), true), "/settings");
+  assert.equal(sidebarPathForLocation("/settings"), "/settings");
+});

@@ -28,3 +28,4 @@ export { nmdProfileApi } from "./nmd-profile";
 export { nmdRequestsApi } from "./nmd-requests";
 export { mediaApi } from "./media";
 export { publicContactApi } from "./contact";
+export * from "./catalog-settings";

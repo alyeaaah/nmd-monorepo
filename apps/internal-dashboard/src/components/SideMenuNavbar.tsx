@@ -63,7 +63,7 @@ type SideMenuNavbarProps = {
 export function SideMenuNavbar({ onNavigate }: SideMenuNavbarProps = {}) {
   const location = useLocation();
   const navigate = useNavigate();
-  const { can, awaitsVerification, isLoading, signOut } = useAuthSession();
+  const { can, isAdministrator, awaitsVerification, isLoading, signOut } = useAuthSession();
   const canViewHcpRequests = can("nmd_requests.view");
   const nmdRequestCounter = useHcpRequestCounter(canViewHcpRequests);
   const pendingHcpRequests = nmdRequestCounter.data?.data.pending ?? 0;
@@ -95,6 +95,7 @@ export function SideMenuNavbar({ onNavigate }: SideMenuNavbarProps = {}) {
     ? []
     : visibleDashboardSidebarSections(
         (permission) => can(permission) || awaitsVerification(permission),
+        isAdministrator,
       )
         .map((section) => {
           const children = section.nodes.flatMap((node): MenuItem[] => {
@@ -128,8 +129,8 @@ export function SideMenuNavbar({ onNavigate }: SideMenuNavbarProps = {}) {
                 if (
                   !route ||
                   !(
-                    can(route.permission) ||
-                    awaitsVerification(route.permission)
+                    route.path === "/settings" ? isAdministrator : (can(route.permission) ||
+                    awaitsVerification(route.permission))
                   )
                 )
                   return [];

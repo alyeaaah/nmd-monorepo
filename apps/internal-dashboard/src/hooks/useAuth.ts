@@ -98,6 +98,7 @@ export function useAuthSession() {
 
   return {
     user: currentUser.data ?? null,
+    isAdministrator: currentUser.data?.roles.some(role => role === "admin" || role === "superadmin") ?? false,
     permissions,
     can,
     canAny,

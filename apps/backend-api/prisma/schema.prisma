@@ -494,3 +494,11 @@ model AuthzState {
 
   @@map("authz_state")
 }
+
+/// Site-wide product visibility; the migration creates and constrains singleton id 1.
+model CatalogSettings {
+  id           Int     @id @default(1)
+  showProducts Boolean @default(false) @map("show_products")
+
+  @@map("catalog_settings")
+}

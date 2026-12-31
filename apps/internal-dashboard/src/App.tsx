@@ -91,8 +91,13 @@ function PermissionRoute({
   return <Outlet />;
 }
 
+function AdministratorRoute() {
+  const { isAdministrator } = useAuthSession();
+  return isAdministrator ? <Outlet /> : <ForbiddenPage />;
+}
+
 function DashboardIndexRoute() {
-  const { can, isLoading, status } = useAuthSession();
+  const { can, isAdministrator, isLoading, status } = useAuthSession();
 
   if (isLoading || status === "loading") {
     return (
@@ -102,16 +107,16 @@ function DashboardIndexRoute() {
     );
   }
 
-  const firstPath = firstAccessibleDashboardPath(can);
+  const firstPath = firstAccessibleDashboardPath(can, isAdministrator);
   if (!firstPath) return <NoAccessPage />;
 
   return <Navigate to={firstPath} replace />;
 }
 
 function ForbiddenPage() {
-  const { can } = useAuthSession();
+  const { can, isAdministrator } = useAuthSession();
   const navigate = useNavigate();
-  const firstPath = firstAccessibleDashboardPath(can);
+  const firstPath = firstAccessibleDashboardPath(can, isAdministrator);
 
   return (
     <div style={{ display: "grid", gap: 16 }}>
@@ -167,8 +172,8 @@ function NoAccessPage() {
 
 function DashboardNotFoundPage() {
   const navigate = useNavigate();
-  const { can } = useAuthSession();
-  const firstPath = firstAccessibleDashboardPath(can);
+  const { can, isAdministrator } = useAuthSession();
+  const firstPath = firstAccessibleDashboardPath(can, isAdministrator);
 
   return (
     <NotFoundPage
@@ -199,7 +204,7 @@ export default function App() {
           {dashboardRoutes.map((route) => (
             <Route
               key={route.path}
-              element={<PermissionRoute permissions={[route.permission]} />}
+              element={"adminOnly" in route && route.adminOnly ? <AdministratorRoute /> : <PermissionRoute permissions={[route.permission]} />}
             >
               <Route path={route.path} element={route.element} />
             </Route>
