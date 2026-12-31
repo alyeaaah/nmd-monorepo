@@ -1,3 +1,13 @@
+import sanitizeHtml from "sanitize-html";
+import sharedSchema from "@repo/shared-schema";
+const { boundNewsExcerpt, decodeStoredRichText } = sharedSchema;
+const mockPlainText = value => value ? boundNewsExcerpt(
+  sanitizeHtml(decodeStoredRichText(value), {allowedTags:[],allowedAttributes:{}})
+    .replace(/&(amp|lt|gt);/g, (_, name)=>({amp:"&",lt:"<",gt:">"}[name]))
+) : "";
+function listStory({content, ...row}) {
+  return {...row, excerpt:mockPlainText(row.metaDescription)||mockPlainText(content)};
+}
 import { createServer } from "node:http";
 import { readFileSync, existsSync } from "node:fs";
 
@@ -126,7 +136,14 @@ const accessibleStory = {...richArticle, id:"9901",slug:"synthetic-accessibility
   title:"Synthetic accessibility card",metaDescription:"Synthetic accessible article description.",
   thumbnailAltText:"Synthetic cover showing a news illustration",publishedAt:"2026-12-31T11:00:00.000Z",
   updatedAt:"2026-12-31T11:00:00.000Z"};
-const publicStories = [...stories, ...sectionStories, ...(accessibilityFixture?[accessibleStory]:[])].filter(story => story.publicationStatus === "PUBLISHED" && story.publishedAt && story.deletedAt === null);
+const excerptFixture = process.env.EXCERPT_FIXTURE === "1";
+const excerptLegacy = {...metadataBodyFallback,id:"9971",slug:"synthetic-excerpt75-legacy",title:"Excerpt75 legacy",
+  categoryId:sections[3].id,category:sections[3],metaDescription:null,content:"<p>Legacy readable fallback "+ "x".repeat(2000)+" FULL_BODY_ONLY_LEGACY</p>",
+  publishedAt:"2026-12-31T23:30:00.000Z",createdAt:"2026-12-31T23:30:00.000Z",updatedAt:"2026-12-31T23:30:00.000Z"};
+const excerptSummary={...excerptLegacy,id:"9972",slug:"synthetic-excerpt75-summary",title:"Excerpt75 description",
+  metaDescription:"<p>Visible bounded description.</p>",content:"<p>Full article "+ "y".repeat(2000)+" FULL_BODY_ONLY_SUMMARY</p>",
+  publishedAt:"2026-12-31T23:31:00.000Z",updatedAt:"2026-12-31T23:31:00.000Z"};
+const publicStories = [...stories, ...sectionStories, ...(accessibilityFixture?[accessibleStory]:[]),...(excerptFixture?[excerptLegacy,excerptSummary]:[])].filter(story => story.publicationStatus === "PUBLISHED" && story.publishedAt && story.deletedAt === null);
 const counts = { homepageProductRequests: 0, productRequests: 0, feedRequests: 0, leadRequests: 0, sectionPage2Requests: 0, sitemapNewsRequests:0, sitemapSectionRequests:0, sitemapProductRequests:0 };
 const fixtureProduct = (id, type) => ({
   id, type, categoryId:null, category:null, name:`Synthetic ${type} catalog item`,
@@ -280,7 +297,7 @@ const server = createServer(async (request, response) => {
       }
       const rows=sitemapFixtureNews();
       const total=sitemapMode==="capacity"?10001:rows.length;
-      response.writeHead(200).end(JSON.stringify({data:rows.slice((page-1)*pageSize,page*pageSize),meta:{page,pageSize,total}}));return;
+      response.writeHead(200).end(JSON.stringify({data:rows.slice((page-1)*pageSize,page*pageSize).map(listStory),meta:{page,pageSize,total}}));return;
     }
     const q = params.get("q")?.trim().toLowerCase();
     if(accessibilityFixture && q==="synthetic reader outage") { response.writeHead(503).end(JSON.stringify({message:"synthetic archive outage"}));return; }
@@ -288,7 +305,7 @@ const server = createServer(async (request, response) => {
       (!q || story.title.toLowerCase().includes(q) || story.metaDescription?.toLowerCase().includes(q)))
       .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt) || Number(b.id) - Number(a.id));
     response.writeHead(200).end(JSON.stringify({
-      data: data.slice((page - 1) * pageSize, page * pageSize),
+      data: data.slice((page - 1) * pageSize, page * pageSize).map(listStory),
       meta: { page, pageSize, total: data.length },
     }));
     return;

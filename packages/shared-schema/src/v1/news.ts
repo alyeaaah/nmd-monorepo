@@ -307,6 +307,13 @@ export const newsWithdrawalEndpoint = makeEndpoint({
   }),
 });
 
+/** Maximum UTF-16 code units; keep the last Unicode character intact. */
+export const NEWS_EXCERPT_MAX_LENGTH = 320;
+export function boundNewsExcerpt(text: string): string {
+  const normalized = text.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
+  return normalized.slice(0, NEWS_EXCERPT_MAX_LENGTH).replace(/[\uD800-\uDBFF]$/, "").trimEnd();
+}
+
 export const newsListItemDtoSchema = z.object({
   id: z.string(),
   revisionVersion: z.number().int().positive().optional(),
@@ -315,7 +322,7 @@ export const newsListItemDtoSchema = z.object({
   category: newsCategoryOptionDtoSchema.nullable(),
   title: z.string(),
   author: z.string().nullable(),
-  content: z.string().nullable(),
+  excerpt: z.string().max(NEWS_EXCERPT_MAX_LENGTH),
   thumbnailUrl: z.string().nullable(),
   thumbnailAltText: z.string().nullable().optional(),
   thumbnailCredit: z.string().nullable().optional(),

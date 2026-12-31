@@ -16,7 +16,7 @@ import { plainTextFromRichText, renderableArticleBody } from "@/lib/richText";
 import { IconLogoUrl } from "@repo/ui/assets/icons";
 import { PUBLICATION_LOCALE, SITE_NAME, absoluteUrl, jsonLd, publicImageUrl, socialImageUrl } from "@/lib/seo";
 import { ShareArticleButton } from "./ShareArticleButton";
-import { newsHref } from "@/lib/newsArchive";
+import { newsHref, excerptFromArticle } from "@/lib/newsArchive";
 
 type NewsDetailPageProps = {
   params: { slug: string };
@@ -45,10 +45,6 @@ function formatDate(value: string | null) {
     month: "short",
     year: "numeric",
   }).format(new Date(value));
-}
-
-function excerptFromArticle(article: NewsListItemDto) {
-  return plainTextFromRichText(article.metaDescription) || plainTextFromRichText(article.content).slice(0, 155);
 }
 
 type NewsArticle = NonNullable<Awaited<ReturnType<typeof getPublicNewsArticle>>>;

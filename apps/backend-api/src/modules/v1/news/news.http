@@ -5,7 +5,7 @@
 @newsCategoryId = 1
 @revisionVersion = 1
 
-### List news
+### List news (bounded plain-text excerpt, no content property)
 GET {{baseUrl}}/api/v1/admin/news?page=1&pageSize=20
 Authorization: Bearer {{authToken}}
 
@@ -13,7 +13,10 @@ Authorization: Bearer {{authToken}}
 GET {{baseUrl}}/api/v1/admin/news?q=patient&categoryId={{newsCategoryId}}&publicationStatus=DRAFT&page=1&pageSize=20
 Authorization: Bearer {{authToken}}
 
-### Get news by id
+### Anonymous list — excerpt only, approved live revisions
+GET {{baseUrl}}/api/v1/public/news?page=1&pageSize=20
+
+### Get news by id — full content remains available
 GET {{baseUrl}}/api/v1/admin/news/{{newsId}}
 Authorization: Bearer {{authToken}}
 

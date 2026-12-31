@@ -1,4 +1,5 @@
-import type { NewsListItemDto } from "@repo/shared-schema/v1";
+import type { NewsDto, NewsListItemDto } from "@repo/shared-schema/v1";
+import { boundNewsExcerpt } from "@repo/shared-schema/v1";
 export { newsArticlePath as newsHref } from "@repo/shared-schema/v1";
 import { plainTextFromRichText } from "@/lib/richText";
 
@@ -11,13 +12,14 @@ export function formatDate(value: string | null) {
   }).format(new Date(value));
 }
 
-export function excerptFromArticle(article: NewsListItemDto) {
-  // The CMS meta description is the card excerpt (QA #42); the generic line
-  // is only a fallback for articles saved without one.
-  return (
-    plainTextFromRichText(article.metaDescription) || plainTextFromRichText(article.content) ||
-    `Read the latest update from ${article.category?.name ?? "NMDC Feed"}.`
+export function excerptFromArticle(article: NewsListItemDto | NewsDto) {
+  // Paginated responses contain the persisted bounded excerpt, not body
+  // markup. The existing single lead/detail contract remains full; bound
+  // its fallback locally without altering article detail or SEO rendering.
+  const excerpt = "excerpt" in article ? article.excerpt : boundNewsExcerpt(
+    plainTextFromRichText(article.metaDescription) || plainTextFromRichText(article.content)
   );
+  return excerpt || `Read the latest update from ${article.category?.name ?? "NMDC Feed"}.`;
 }
 
 export function paginationPages(currentPage: number, totalPages: number) {

@@ -1001,6 +1001,27 @@ async function verifyArticleReadingBrowser() {
   check(await evaluate(`[...document.querySelectorAll("#related-articles-title ~ div article a,section[aria-labelledby=related-articles-title] article a")].every(a=>a.getAttribute("href")!=="/news/synthetic-section-story-01")`),"related list excludes current story when it appears in API feed");
 }
 
+async function verifyBoundedExcerptsBrowser() {
+  await setViewport(390,844);
+  await navigate("/news?q=Excerpt75");
+  await waitFor(()=>evaluate('document.querySelector("#news-search-results")?.innerText.includes("Excerpt75 legacy")'),"bounded excerpt cards");
+  check(await evaluate(`(()=>{const cards=[...document.querySelectorAll("#news-search-results article")];const legacy=cards.find(x=>x.querySelector("h3")?.innerText==="Excerpt75 legacy");const described=cards.find(x=>x.querySelector("h3")?.innerText==="Excerpt75 description");return cards.length===2&&legacy.querySelector("p").innerText.startsWith("Legacy readable fallback")&&legacy.querySelector("p").innerText.length<=320&&described.querySelector("p").innerText==="Visible bounded description."&&!document.querySelector("#news-search-results").innerText.includes("FULL_BODY_ONLY");})()`),"actual archive cards show bounded plain excerpt, not full body");
+  await navigate("/section/synthetic-sibling-section");
+  await waitFor(()=>evaluate('document.querySelector("#section-stories")?.innerText.includes("Excerpt75 legacy")'),"bounded section cards");
+  check(await evaluate(`(()=>{const x=[...document.querySelectorAll("#section-stories article")].find(a=>a.querySelector("h3")?.innerText==="Excerpt75 legacy");return x?.querySelector("p")?.innerText.startsWith("Legacy readable fallback")&&!x.innerText.includes("FULL_BODY_ONLY");})()`),"section card uses persisted excerpt");
+  await navigate("/news/synthetic-excerpt75-legacy");
+  await waitFor(()=>evaluate('document.querySelector(".news-detail-content")?.innerText.includes("FULL_BODY_ONLY_LEGACY")'),"full legacy detail body");
+  await waitFor(()=>evaluate('document.querySelector("section[aria-labelledby=related-articles-title]")?.innerText.includes("Excerpt75 description")'),"related description card");
+  check(await evaluate('document.querySelector("section[aria-labelledby=related-articles-title]").innerText.includes("Visible bounded description.")&&!document.querySelector("section[aria-labelledby=related-articles-title]").innerText.includes("FULL_BODY_ONLY_SUMMARY")'),"related cards use excerpt while detail retains full body");
+  await navigate("/news/synthetic-excerpt75-summary");
+  await waitFor(()=>evaluate('document.querySelector(".news-detail-content")?.innerText.includes("FULL_BODY_ONLY_SUMMARY")'),"full description article");
+  check(true,"both full detail bodies remain readable");
+  await navigate("/");
+  await waitFor(()=>evaluate('document.body.innerText.includes("Excerpt75 description")'),"homepage latest bounded card");
+  check(await evaluate('document.body.innerText.includes("Visible bounded description.")&&!document.body.innerText.includes("FULL_BODY_ONLY")'),"homepage card respects excerpt");
+  console.log("Bounded excerpt browser verification complete.");
+}
+
 async function verifyArticleShareBrowser() {
   const button = 'article button[aria-label="Share article"]';
   const canonical = new URL("/news/synthetic-homepage-lead", baseUrl).href;
@@ -1363,6 +1384,7 @@ async function main() {
       }
       return;
     }
+    if (!process.argv.includes("--verify-excerpts-only")) {
     if (process.argv.includes("--verify-sitemap-only")) { await verifySitemapContract(); return; }
     if (!process.argv.includes("--verify-route-map-only") && !process.argv.includes("--verify-contact-only") && !process.argv.includes("--verify-policy-only") && !process.argv.includes("--verify-numeric-slugs-only") && !process.argv.includes("--diagnose-reader-a11y-before") && !process.argv.includes("--verify-reader-a11y")) {
       await verifyArticleMetadata();
@@ -1371,6 +1393,7 @@ async function main() {
     }
     if (!process.argv.includes("--verify-contact-only") && !process.argv.includes("--verify-policy-only") && !process.argv.includes("--verify-numeric-slugs-only") && !process.argv.includes("--diagnose-reader-a11y-before") && !process.argv.includes("--verify-reader-a11y")) await verifyLegacyRouteMatrix();
     console.log("Creating Chrome page target.");
+    }
     const created = await fetch(
       `http://127.0.0.1:${cdpPort}/json/new?${encodeURIComponent(baseUrl + "/about")}`,
       { method: "PUT" },
@@ -1412,6 +1435,7 @@ async function main() {
     if (process.argv.includes("--verify-route-map-only")) { await verifyLegacyRouteBrowser(); return; }
     if (process.argv.includes("--verify-article-seo-only")) { await verifyCorrectedArticleBrowser(); return; }
     if (process.argv.includes("--verify-article-share-only")) { await verifyArticleShareBrowser(); return; }
+    if (process.argv.includes("--verify-excerpts-only")) { await verifyBoundedExcerptsBrowser(); return; }
     if (process.argv.includes("--verify-article-reading-only")) { await verifyArticleReadingBrowser(); return; }
     await setViewport(1440, 900);
     await navigate("/about");

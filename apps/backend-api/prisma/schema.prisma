@@ -237,6 +237,7 @@ model NewsRevision {
   thumbnailPublicId  String?            @map("thumbnail_public_id") @db.VarChar(255)
   content            String?
   metaDescription    String?            @map("meta_description") @db.VarChar(300)
+  excerpt            String?            @db.VarChar(320)
   materialCorrection Boolean           @default(false) @map("material_correction")
   correctionNote     String?            @map("correction_note") @db.VarChar(2000)
   gallery            Json               @default("[]")
