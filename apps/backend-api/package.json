@@ -17,6 +17,7 @@
     "test:integration": "RBAC_TEST_DATABASE=1 tsx --test --test-concurrency=1 tests/rbac.integration.test.ts tests/google-auth.integration.test.ts tests/session-cookie.integration.test.ts tests/auth-cache.integration.test.ts",
     "test:smoke": "tsx scripts/db-smoke.ts",
     "migration:backup": "tsx scripts/backup.ts",
+    "metrics:launch": "node --import tsx scripts/launch-metrics.ts",
     "media:inventory": "node --import tsx scripts/media-inventory.ts",
     "migration:sanitize-rich-text": "tsx scripts/sanitize-rich-text.ts",
     "smoke": "tsx scripts/smoke.ts",

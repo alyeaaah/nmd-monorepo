@@ -541,6 +541,7 @@ model ContactDeliveryAttempt {
   startedAt DateTime @default(now()) @map("started_at") @db.Timestamptz(6)
   finishedAt DateTime? @map("finished_at") @db.Timestamptz(6)
   @@id([submissionId,attemptNumber])
+  @@index([startedAt],map:"idx_contact_delivery_attempt_started")
   @@map("contact_delivery_attempts")
 }
 
@@ -555,6 +556,43 @@ model ContactDeliveryResolution {
   resolvedAt DateTime @default(now()) @map("resolved_at") @db.Timestamptz(6)
   @@index([submissionId,resolvedAt],map:"idx_contact_delivery_resolution")
   @@map("contact_delivery_resolutions")
+}
+
+enum PublicationAttemptOperation {
+  APPROVE
+  LEGACY_PUBLISH
+  LEGACY_CREATE
+  LEGACY_UPDATE
+  @@map("publication_attempt_operation")
+}
+
+enum PublicationAttemptOutcome {
+  SUCCESS
+  VALIDATION
+  DENIED
+  CONFLICT
+  SERVICE
+  @@map("publication_attempt_outcome")
+}
+
+enum PublicationCacheOutcome {
+  REVALIDATED
+  FAILED
+  NOT_CONFIGURED
+  @@map("publication_cache_outcome")
+}
+
+model PublicationAttempt {
+  id String @id @db.Uuid
+  operation PublicationAttemptOperation
+  outcome PublicationAttemptOutcome?
+  httpStatus Int? @map("http_status")
+  cacheOutcome PublicationCacheOutcome? @map("cache_outcome")
+  startedAt DateTime @default(now()) @map("started_at") @db.Timestamptz(6)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(6)
+  @@index([completedAt,outcome],map:"idx_publication_attempt_completed")
+  @@index([startedAt],map:"idx_publication_attempt_started")
+  @@map("publication_attempts")
 }
 
 /// Single-row counter bumped by statement-level triggers on every table that

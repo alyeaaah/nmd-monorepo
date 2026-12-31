@@ -119,10 +119,10 @@ Journals, community Spaces and posts, and the AI assistant remain outside scope.
 
 | Question | Proposed measurement |
 | --- | --- |
-| Can staff publish reliably? | Count successful publication attempts divided by all attempts. Separate validation failures, permission denials, edit conflicts and service errors. |
+| Can staff publish reliably? | Count successful terminal publication attempts divided by all terminal attempts; separate validation, denied, conflict and service outcomes, with pending/unobserved instrumentation separate. See [measurement contract and report](launch-measurement.md). |
 | How quickly do changes reach readers? | Measure time from approval to a fresh anonymous read of the new version or withdrawal. Proposed launch target is 95% within 60 seconds. |
 | Can readers find useful coverage? | Track the share of searches with zero results and the share followed by an article open. Compare lead, section and search referrals without recording raw health queries. |
-| Can readers reach the newsroom? | Compare accepted submissions with delivered notifications and track unresolved delivery failures. |
+| Can readers reach the newsroom? | Compare stored submissions with confirmed SMTP acceptance (not guaranteed inbox arrival), unresolved deliveries and retry outcomes. |
 
 ### Reader feedback delivery
 
