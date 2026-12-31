@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@repo/ui/button";
+
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
 export type PublicGalleryPhoto = {
@@ -65,7 +67,7 @@ function PhotoFrame({ photo, failed, onError }: {
   );
 }
 
-const controlStyle = "min-h-11 min-w-0 rounded border border-[#617186] px-3 py-2 text-sm font-semibold text-[#15314e] hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15314e] aria-disabled:cursor-default aria-disabled:border-slate-300 aria-disabled:text-[#617186] aria-disabled:hover:bg-transparent";
+const controlStyle = "!h-auto min-h-11 !min-w-0 !px-3 !py-2 !text-body-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:cursor-default aria-disabled:opacity-60 aria-disabled:hover:bg-transparent";
 
 export function ArticleGallery({ photos }: { photos: PublicGalleryPhoto[] }) {
   const heading = useId();
@@ -101,11 +103,11 @@ export function ArticleGallery({ photos }: { photos: PublicGalleryPhoto[] }) {
           remains close to the focused control on a narrow screen. */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         {count > 1 ? (
-          <button type="button" className={controlStyle} aria-label="Previous photo" aria-disabled={position === 0} onClick={() => move(-1)}>Previous</button>
+          <Button type="button" variant="outline" size="md" className={controlStyle} aria-label="Previous photo" aria-disabled={position === 0} onClick={() => move(-1)}>Previous</Button>
         ) : null}
         <p role="status" aria-atomic="true" className="m-0 text-sm font-medium text-[#15314e]">Photo {position + 1} of {count}</p>
         {count > 1 ? (
-          <button type="button" className={controlStyle} aria-label="Next photo" aria-disabled={position === count - 1} onClick={() => move(1)}>Next</button>
+          <Button type="button" variant="outline" size="md" className={controlStyle} aria-label="Next photo" aria-disabled={position === count - 1} onClick={() => move(1)}>Next</Button>
         ) : null}
       </div>
       <figure className="m-0 min-w-0 max-w-full">
