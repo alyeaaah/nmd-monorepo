@@ -1,3 +1,4 @@
+import { CategoryRetirementAlert, categoryRetirementConflict } from "./CategoryRetirementAlert";
 import { Button } from "@repo/ui/button";
 import { ArrowLeftOutlined, SaveOutlined } from "@ant-design/icons";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -48,6 +49,7 @@ export function NewsCategoryForm({
   const hydratedCategoryId = useRef<string | null>(null);
   const hydratedCategoryVersion = useRef<string | null>(null);
   const apiError = submitError ? toDashboardApiError(submitError) : null;
+  const conflict = categoryRetirementConflict(submitError);
   const formDisabled = isSubmitting;
 
   useEffect(() => {
@@ -142,7 +144,7 @@ export function NewsCategoryForm({
       }
     >
       <div className="grid gap-6">
-        {apiError ? (
+        {conflict ? <CategoryRetirementAlert conflict={conflict} /> : apiError ? (
           <Alert
             type="error"
             showIcon
@@ -183,6 +185,7 @@ export function NewsCategoryForm({
                 <Form.Item label="Status">
                   <Space>
                     <Switch
+                      aria-label="Category status"
                       checked={field.value}
                       disabled={formDisabled}
                       onChange={(checked) => field.onChange(checked)}

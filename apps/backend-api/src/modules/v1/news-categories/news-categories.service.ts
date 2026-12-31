@@ -1,6 +1,7 @@
 import { runInTransaction } from "../../../config/transaction";
 import { Prisma } from "../../../generated/prisma/client";
 import { prisma } from "../../../config/prisma";
+import { countNewsCategoryReferences } from "./news-category-references";
 import type {
   NewsCategoryDto,
   NewsCategoryListQuery,
@@ -27,14 +28,15 @@ export class NewsCategoryServiceError extends Error {
   constructor(
     public readonly status: number,
     message: string,
+    public readonly retirementConflict?: { code: "CATEGORY_IN_USE"; categoryId: string; referenceCount: number },
   ) {
     super(message);
   }
 }
 
 /** QA #44: names are unique (case-insensitive) among live categories. */
-async function assertNameAvailable(name: string, excludeId?: bigint) {
-  const existing = await prisma.newsCategory.findFirst({
+async function assertNameAvailable(name: string, excludeId?: bigint, db: Pick<Prisma.TransactionClient, "newsCategory"> = prisma) {
+  const existing = await db.newsCategory.findFirst({
     where: {
       deletedAt: null,
       name: { equals: name.trim(), mode: Prisma.QueryMode.insensitive },
@@ -140,6 +142,15 @@ export async function lockNewsCategoryForUpdate(
   return tx.newsCategory.findFirst({ where: { id, deletedAt: null } });
 }
 
+async function assertCategoryCanRetire(tx: Prisma.TransactionClient, id: bigint) {
+  const referenceCount = await countNewsCategoryReferences(tx, id);
+  if (referenceCount > 0) {
+    throw new NewsCategoryServiceError(409,
+      `Section is still referenced by ${referenceCount} ${referenceCount === 1 ? "story" : "stories"}. Reassign the working and live articles before retiring it.`,
+      { code: "CATEGORY_IN_USE", categoryId: id.toString(), referenceCount });
+  }
+}
+
 export const newsCategoriesService = {
   async findPage(
     query: NewsCategoryListQuery = DEFAULT_CATEGORY_LIST_QUERY,
@@ -226,40 +237,33 @@ export const newsCategoriesService = {
     category: NewsCategoryModel,
     input: UpdateNewsCategoryInput,
   ): Promise<NewsCategoryModel> {
-    if (input.name !== undefined) await assertNameAvailable(input.name, category.id);
-    return prisma.newsCategory.update({
-      where: { id: category.id },
-      data: {
-        ...(input.name !== undefined ? { name: input.name } : {}),
-        ...(input.description !== undefined
-          ? { description: input.description }
-          : {}),
-        ...(input.status !== undefined ? { status: input.status } : {}),
-      },
-    });
+    return runInTransaction(async tx => {
+      // ReadCommitted deliberately takes a fresh reference snapshot AFTER
+      // acquiring the category lock, including a save that just committed.
+      const locked = await lockNewsCategoryForUpdate(tx, category.id.toString());
+      if (!locked) throw new NewsCategoryServiceError(404, "News category not found");
+      if (input.status === false) await assertCategoryCanRetire(tx, locked.id);
+      if (input.name !== undefined) await assertNameAvailable(input.name, locked.id, tx);
+      return tx.newsCategory.update({
+        where: { id: locked.id },
+        data: {
+          ...(input.name !== undefined ? { name: input.name } : {}),
+          ...(input.description !== undefined ? { description: input.description } : {}),
+          ...(input.status !== undefined ? { status: input.status } : {}),
+        },
+      });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
   },
 
   async softDelete(category: NewsCategoryModel): Promise<NewsCategoryModel> {
-    return runInTransaction(
-      async (tx) => {
-        const lockedCategory = await lockNewsCategoryForUpdate(
-          tx,
-          newsCategoryId(category.id) ?? "",
-        );
-        if (!lockedCategory) {
-          throw new NewsCategoryServiceError(
-            404,
-            "News category not found",
-          );
-        }
-
-        // Add check for active news items if needed once news entity is added
-        return tx.newsCategory.update({
-          where: { id: category.id },
-          data: { deletedAt: new Date() },
-        });
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-    );
+    return runInTransaction(async tx => {
+      const locked = await lockNewsCategoryForUpdate(tx, category.id.toString());
+      if (!locked) throw new NewsCategoryServiceError(404, "News category not found");
+      await assertCategoryCanRetire(tx, locked.id);
+      return tx.newsCategory.update({
+        where: { id: locked.id },
+        data: { deletedAt: new Date() },
+      });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
   },
 };

@@ -1,3 +1,4 @@
+import { CategoryRetirementAlert, categoryRetirementConflict, type CategoryRetirementConflict } from "./CategoryRetirementAlert";
 import { useConfirm } from "../../components/confirm/ConfirmProvider";
 import { Button } from "@repo/ui/button";
 import { DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
@@ -36,10 +37,12 @@ function NewsCategoryActions({
   onDeleted,
   category,
   returnTo,
+  onConflict,
 }: {
   onDeleted: (category: NewsCategoryDto) => Promise<void>;
   category: NewsCategoryDto;
   returnTo: string;
+  onConflict: (conflict: CategoryRetirementConflict | null) => void;
 }) {
   const confirm = useConfirm();
   const { can } = useAuthSession();
@@ -48,29 +51,26 @@ function NewsCategoryActions({
   const canEdit = can("news_categories.update");
   const canDelete = can("news_categories.delete");
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!canDelete || isDeletingRef.current) return;
-
-    void confirm({
-      intent: "delete",
-      title: `Delete ${category.name}?`,
-      description:
-        "This removes the news category. This action cannot be undone.",
-      confirmText: "Delete",
-      onConfirm: async () => {
-        try {
-          isDeletingRef.current = true;
-          await deleteCategory.mutateAsync(undefined);
-          await onDeleted(category);
-        } catch (error) {
-          const apiError = toDashboardApiError(error);
-          message.error(apiError.message);
-          throw error;
-        } finally {
-          isDeletingRef.current = false;
-        }
-      },
-    });
+    isDeletingRef.current = true;
+    try {
+      if (await confirm({
+        intent: "delete",
+        title: `Delete ${category.name}?`,
+        description: "This removes an unused news category. Stories must be reassigned first.",
+        confirmText: "Delete",
+      }) === null) return;
+      onConflict(null);
+      await deleteCategory.mutateAsync(undefined);
+      await onDeleted(category);
+    } catch (error) {
+      const conflict = categoryRetirementConflict(error);
+      if (conflict) onConflict(conflict);
+      else message.error(toDashboardApiError(error).message);
+    } finally {
+      isDeletingRef.current = false;
+    }
   };
 
   return (
@@ -119,6 +119,7 @@ export function NewsCategoryListPage() {
     [searchParams],
   );
   const [searchValue, setSearchValue] = useState(query.q ?? "");
+  const [retirementConflict, setRetirementConflict] = useState<CategoryRetirementConflict | null>(null);
   const categories = useNewsCategoryList(query);
   const apiError = categories.error
     ? toDashboardApiError(categories.error)
@@ -219,6 +220,7 @@ export function NewsCategoryListPage() {
           onDeleted={handleCategoryDeleted}
           category={category}
           returnTo={returnTo}
+          onConflict={setRetirementConflict}
         />
       ),
     },
@@ -284,6 +286,7 @@ export function NewsCategoryListPage() {
             : `Showing ${rows.length} of ${total} categories`}
         </div>
 
+        {retirementConflict ? <div className="mb-4"><CategoryRetirementAlert conflict={retirementConflict} /></div> : null}
         {categories.isError ? (
           <Alert
             className="mb-4"

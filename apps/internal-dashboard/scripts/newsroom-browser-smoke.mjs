@@ -25,6 +25,11 @@ const now = new Date().toISOString();
 const editor = ["dashboard.view", "news.view", "news.create", "news.update", "news.publish"];
 const reporter = ["dashboard.view", "news.view", "news.create", "news.update"];
 const admin = ["dashboard.view", "cms_staff.view", "roles.view"];
+const categoryEditor = ["dashboard.view","news.view","news.update","news_categories.view","news_categories.update","news_categories.delete"];
+const section = {id:"410",slug:"synthetic-section",name:"Synthetic section",description:null,status:true,createdAt:now,updatedAt:now,deletedAt:null};
+const replacementSection = {id:"411",slug:"replacement-section",name:"Replacement section",description:null,status:true,createdAt:now,updatedAt:now,deletedAt:null};
+let sectionReferences = 2;
+let sectionRetired = false;
 let permissions = editor;
 let roles = ["synthetic_staff"];
 let disabled = false;
@@ -56,7 +61,7 @@ const mock = createServer(async (req,res) => {
   const json = (status, body) => {res.writeHead(status, {
     "Content-Type": "application/json", "Access-Control-Allow-Origin": base,
     "Access-Control-Allow-Credentials": "true", "Access-Control-Allow-Headers": "content-type",
-    "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS"
+    "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS"
   }); res.end(JSON.stringify(body));};
   if (req.method === "OPTIONS") return json(204, null);
   requestLog.push({ method: req.method, path: url.pathname, query: Object.fromEntries(url.searchParams) });
@@ -96,14 +101,34 @@ const mock = createServer(async (req,res) => {
     const items=liveRows().filter(row=>row.title.toLowerCase().includes(term)||row.metaDescription.toLowerCase().includes(term)).sort((a,b)=>Number(b.id)-Number(a.id));
     return json(200,{data:items.slice((page-1)*pageSize,page*pageSize),meta:{page,pageSize,total:items.length}});
   }
-  if (url.pathname === "/api/v1/admin/news/categories/options") return json(200, {data: []});
+  if (url.pathname === "/api/v1/admin/news/categories/options") {
+    return json(200, { data: [section, replacementSection].filter(c=>c.status && !c.deletedAt).map(({id,slug,name,status})=>({id,slug,name,status})) });
+  }
+  if (url.pathname === "/api/v1/admin/news/categories") {
+    if (!permissions.includes("news_categories.view")) return json(403,{error:"Forbidden"});
+    const data=[section,replacementSection].filter(c=>!c.deletedAt);
+    return json(200,{data,meta:{page:1,pageSize:20,total:data.length}});
+  }
+  if (url.pathname === "/api/v1/admin/news/categories/410") {
+    if (req.method==="GET") return json(200,{data:section});
+    if (sectionReferences>0) return json(409,{error:`Section is still referenced by ${sectionReferences} stories.`,code:"CATEGORY_IN_USE",categoryId:section.id,referenceCount:sectionReferences});
+    sectionRetired=true;
+    if(req.method==="DELETE") section.deletedAt=now;
+    else section.status=false;
+    return json(200,{data:section});
+  }
   if (url.pathname === "/api/v1/admin/news") {
     if (!permissions.includes("news.view")) return json(403, { message: "Forbidden" });
     if (hold) await hold;
     const q = url.searchParams;
     if (failReview && q.get("reviewState") === "SUBMITTED") return json(500, { message: "Synthetic partial failure" });
     const page = Number(q.get("page") ?? 1), pageSize = Number(q.get("pageSize") ?? 20);
-    const matches = empty ? [] : fixtures.filter(row =>
+    const categoryFiltered = q.get("categoryId")==="410";
+    const matchedFixtures = categoryFiltered ? [
+      {...fixtures[0],title:"Working draft still in section",categoryId:"410",category:{id:section.id,name:section.name,slug:section.slug,status:section.status}},
+      {...fixtures[12],title:"Public story with moved working revision",categoryId:"411",category:{id:replacementSection.id,name:replacementSection.name,slug:replacementSection.slug,status:replacementSection.status}},
+    ].slice(0,sectionReferences) : fixtures;
+    const matches = empty ? [] : matchedFixtures.filter(row =>
       (!q.has("publicationStatus") || row.publicationStatus === q.get("publicationStatus")) &&
       (!q.has("reviewState") || row.reviewState === q.get("reviewState")) &&
       (!q.has("createdFrom") || row.createdAt >= q.get("createdFrom")));
@@ -144,6 +169,11 @@ const screenshot = async name => writeFile(join(output,name+".png"),Buffer.from(
 async function viewport(width,height) { await cdp("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:false}); }
 async function navigate(path="/dashboard/") { await cdp("Page.navigate",{url:base+path}); }
 async function session(grants, profileRoles=["synthetic_staff"], locked=false,path="/dashboard/") {
+  // Unload the prior authenticated app before resetting the synthetic
+  // cookie; an in-flight /me from the former page can otherwise redirect
+  // the new role fixture to login during navigation.
+  await cdp("Page.navigate",{url:"about:blank"});
+  await until(()=>evaluate('location.href==="about:blank"'),"prior session unloaded");
   permissions=grants;roles=profileRoles;disabled=locked;requestLog=[];
   await cdp("Network.clearBrowserCookies");
   await cdp("Network.setCookie",{name:"dx_signed_in",value:"1",url:base});
@@ -325,7 +355,46 @@ try {
   failLoadLead=false;
   await clickButton("Retry lead");
   await until(async()=>await currentLead()==="Synthetic article 16","lead retry");
-  console.log("Newsroom and homepage lead browser smoke completed.");
+  // Category retirement conflicts show the actual count and a filtered
+  // link even when a published story only references the old live section.
+  await viewport(1400,950);
+  await session(categoryEditor, ["synthetic_staff"],false,"/dashboard/news-categories");
+  await until(()=>has("Synthetic section"),"category list");
+  await evaluate(`document.querySelector('button[aria-label="Delete Synthetic section"]').click()`);
+  await until(()=>has("Delete Synthetic section?"),"category deletion confirm");
+  await clickButton("Delete",true);
+  await until(()=>has("Cannot retire this section: 2 stories still use it."),"deletion conflict");
+  check(!sectionRetired && section.status && !section.deletedAt,"conflict keeps category active");
+  await screenshot("section-delete-conflict");
+  await evaluate(`[...document.querySelectorAll("a")].find(a=>a.textContent.trim()==="View stories using this section").focus()`);
+  check(await evaluate('document.activeElement.textContent.trim()==="View stories using this section"'),"reassignment link keyboard focus");
+  await key("Enter",13);
+  await until(()=>has("Showing 2 of 2 data"),"filtered stories");
+  check(await evaluate('new URLSearchParams(location.search).get("categoryId")==="410"'),"conflict link targets exact category");
+  check(await has("Public story with moved working revision"),"filtered list includes live-only reference");
+  await navigate("/dashboard/news-categories/410/edit");
+  await until(()=>has("Edit Category"),"category edit");
+  await until(()=>evaluate(`document.querySelector('button[role="switch"][aria-label="Category status"]')!==null`),"category status control");
+  await evaluate(`document.querySelector('button[role="switch"][aria-label="Category status"]').click()`);
+  const clickSave=()=>evaluate(`[...document.querySelectorAll("button")].find(b=>b.textContent.trim()==="Save").click()`);
+  await clickSave();
+  await until(()=>has("Cannot retire this section: 2 stories still use it."),"deactivation conflict");
+  await viewport(390,844);
+  check(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'),"retirement conflict mobile no overflow");
+  await screenshot("section-deactivate-conflict-mobile");
+  check(section.status && !section.deletedAt,"failed save didn't change stored category");
+  sectionReferences=0;
+  await clickSave();
+  await until(()=>evaluate('location.pathname==="/dashboard/news-categories"'),"successful category retire");
+  check(sectionRetired && !section.status,"retry succeeds only after reassignment");
+  await viewport(1400,950);
+  await screenshot("section-retired");
+  await evaluate(`document.querySelector('button[aria-label="Delete Synthetic section"]').click()`);
+  await until(()=>has("Delete Synthetic section?"),"empty deletion confirm");
+  await clickButton("Delete",true);
+  await until(()=>evaluate(`!document.querySelector('button[aria-label="Delete Synthetic section"]')`),"empty category deleted");
+  check(!!section.deletedAt,"empty category may be deleted");
+  console.log("Newsroom, homepage lead and category retirement browser smoke completed.");
 } catch (error) {
   try { await screenshot("lead-diagnostic-failure"); console.log(await evaluate('document.body.innerText.slice(0,1800)')); } catch {}
   throw error;
