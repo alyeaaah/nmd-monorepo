@@ -20,7 +20,7 @@ test("explicit human withdrawal guards both versions, clears selected lead and r
   let trackedId:bigint|undefined, failRefresh=false;
   const cache=createServer(async(req,res)=>{
     assert.equal(req.url,"/api/revalidate");
-    assert.equal(req.headers["x-revalidate-secret"],"synthetic-withdrawal-test-secret");
+    assert.equal(req.headers["x-revalidate-secret"],"synthetic-withdrawal-test-secret-fixture-only");
     const chunks=[];for await(const c of req) chunks.push(c);
     assert.deepEqual(JSON.parse(Buffer.concat(chunks).toString()),{tags:["news"]});
     const row=trackedId?await prisma.news.findUniqueOrThrow({where:{id:trackedId}}):null;
@@ -30,7 +30,7 @@ test("explicit human withdrawal guards both versions, clears selected lead and r
   }).listen(0,"127.0.0.1");
   await new Promise<void>(resolve=>cache.once("listening",resolve));
   env.PUBLIC_SITE_URL=`http://127.0.0.1:${(cache.address() as AddressInfo).port}`;
-  env.REVALIDATE_SECRET="synthetic-withdrawal-test-secret";
+  env.REVALIDATE_SECRET="synthetic-withdrawal-test-secret-fixture-only";
   const api=createApp().listen(0,"127.0.0.1");
   await new Promise<void>(resolve=>api.once("listening",resolve));
   t.after(async()=>{api.close();cache.close();env.CORS_ORIGINS.splice(0,env.CORS_ORIGINS.length,...oldOrigins);env.PUBLIC_SITE_URL=oldUrl;env.REVALIDATE_SECRET=oldSecret;await prisma.$disconnect()});
