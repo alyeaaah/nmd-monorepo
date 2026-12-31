@@ -30,19 +30,18 @@ import {
 } from "../../hooks/products";
 import {
   formatCategoryName,
-  formatDosageForm,
-  formatProductType,
+
   productListQueryFromSearch,
-  productTypeColor,
-  productTypeFilterFromTypes,
+
   publicationColor,
   statusColor,
   updateSearchParams,
   type ProductStatusFilter,
-  type ProductTypeFilter,
+
 } from "./productListHelpers";
 import { imageResizerDimension } from "@repo/ui/utils/image";
 import { Button } from "@repo/ui";
+import { catalogVisibilityKey } from "../../lib/catalogVisibilityKey";
 
 const { Paragraph, Text, Title } = Typography;
 
@@ -83,8 +82,10 @@ function ProductActions({
   const confirm = useConfirm();
   const deleteProduct = useDeleteProduct(product.id);
   const isDeletingRef = useRef(false);
-  const canEdit = can("products.update");
-  const canDelete = can("products.delete");
+  const queryClient = useQueryClient();
+  const eligible = product.catalogEligible === true;
+  const canEdit = eligible && can("products.update");
+  const canDelete = eligible && can("products.delete");
 
   const handleDelete = () => {
     if (!canDelete || isDeletingRef.current) return;
@@ -97,6 +98,7 @@ function ProductActions({
         "This removes the product from the catalogue. This action cannot be undone.",
       onConfirm: async () => {
         try {
+          if (queryClient.getQueryData<{ showProducts:boolean }>(catalogVisibilityKey)?.showProducts !== true) throw new Error("Catalog unavailable");
           isDeletingRef.current = true;
           await deleteProduct.mutateAsync(undefined);
           await onDeleted(product);
@@ -141,7 +143,7 @@ export function ProductListPage() {
   const { can } = useAuthSession();
   const returnTo = `${location.pathname}${location.search}`;
   const query = useMemo(
-    () => productListQueryFromSearch(searchParams),
+    () => ({ ...productListQueryFromSearch(searchParams), type: ["internal", "external"] as ("internal"|"external")[] }),
     [searchParams],
   );
   const [searchValue, setSearchValue] = useState(query.q ?? "");
@@ -158,12 +160,10 @@ export function ProductListPage() {
   const isInitialLoading = productList.isLoading && !productList.data;
   const statusFilterValue: ProductStatusFilter =
     query.publicationStatus ?? "all";
-  const typeFilterValue = productTypeFilterFromTypes(query.type);
   const hasFilters = Boolean(
     query.q ||
     query.categoryId ||
-    query.publicationStatus ||
-    typeFilterValue !== "internal",
+    query.publicationStatus,
   );
 
   useEffect(() => {
@@ -190,15 +190,6 @@ export function ProductListPage() {
     setSearchParams(
       updateSearchParams(searchParams, {
         publicationStatus: value === "all" ? undefined : value,
-        page: "1",
-      }),
-    );
-  };
-
-  const setTypeFilter = (value: ProductTypeFilter) => {
-    setSearchParams(
-      updateSearchParams(searchParams, {
-        type: value === "internal" ? undefined : value,
         page: "1",
       }),
     );
@@ -268,20 +259,10 @@ export function ProductListPage() {
           <Space direction="vertical" size={0}>
             <strong>{product.name}</strong>
             <Text className="text-xs" type="secondary">
-              {formatDosageForm(product.dosageForm)}
+              {product.catalogEligible === true ? "General product" : "Historical record · read-only"}
             </Text>
           </Space>
         </Space>
-      ),
-    },
-    {
-      title: "Type",
-      dataIndex: "type",
-      key: "type",
-      render: (_value, product) => (
-        <Tag color={productTypeColor(product.type)}>
-          {formatProductType(product.type)}
-        </Tag>
       ),
     },
     {
@@ -317,9 +298,11 @@ export function ProductListPage() {
     },
   ];
 
-  const emptyDescription = hasFilters
-    ? "No products match the current search or filters."
-    : "No products have been created yet.";
+  const emptyDescription = productList.isError
+    ? "Products could not be loaded."
+    : hasFilters
+      ? "No products match the current search or filters."
+      : "No products have been created yet.";
 
   return (
     <div className="grid gap-5">
@@ -333,17 +316,19 @@ export function ProductListPage() {
       </div>
 
       <Card>
-        <div className="mb-4 flex flex-row items-center justify-between gap-3">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-3 sm:w-9/12">
             <Input.Search
               allowClear
               className="w-[min(100%,320px)]"
               value={searchValue}
+              aria-label="Search products"
               placeholder="Search product name"
               onChange={(event) => setSearchValue(event.target.value)}
               onSearch={(value) => setSearchValue(value)}
             />
             <Select
+              aria-label="Filter publication status"
               className="w-[150px]"
               value={statusFilterValue}
               options={[
@@ -354,20 +339,11 @@ export function ProductListPage() {
               onChange={setStatusFilter}
             />
             <Select
-              aria-label="Filter by type"
-              className="w-[150px]"
-              value={typeFilterValue}
-              options={[
-                { value: "internal", label: "Internal" },
-                { value: "external", label: "External" },
-                { value: "all", label: "All Types" },
-              ]}
-              onChange={setTypeFilter}
-            />
-            <Select
               allowClear
+              aria-label="Filter product category"
               className="w-[200px]"
-              loading={categoryOptions.isLoading}
+              disabled={!can("product_categories.view")}
+              loading={can("product_categories.view") && categoryOptions.isLoading}
               value={query.categoryId ?? "all"}
               options={categoryFilterOptions}
               onChange={(value) =>
@@ -380,14 +356,14 @@ export function ProductListPage() {
               to={`/products/create?returnTo=${encodeURIComponent(returnTo)}`}
             >
               <Button className="!rounded-full" icon={<PlusOutlined />}>
-                Add Data
+                Add product
               </Button>
             </Link>
           ) : null}
         </div>
 
         <div className="mb-3 text-sm text-slate-500">
-          {productList.isFetching && !isInitialLoading
+          {productList.isError ? "Product list unavailable." : productList.isFetching && !isInitialLoading
             ? "Refreshing products..."
             : `Showing ${rows.length} of ${total} products`}
         </div>

@@ -52,3 +52,35 @@ delivered pages or bytes are outside this guarantee.
 **Release gate:** legacy consumer agreement in [the feed inventory](open-product-list.md#consumer-inventory-and-release-decision-pending-maintainer-agreement),
 CMS/product navigation adaptation #63/#65/#66 and integrated #67 remain.
 No authorization for public rollout or live database changes.
+
+## General CMS products (#63)
+
+When enabled, the staff product route allows viewers to read the list and
+requires existing create/update/delete grants for each corresponding action.
+Historical/ineligible records are marked read-only in this general CMS and
+cannot be converted or edited by its form. Create an incomplete general
+draft first, then reopen/save or publish with the current server version.
+Drafts require a name; active publication requires an active category,
+meaningful description and at least one finalized product image. Product
+description uses the server-supported formatting (no inline images, headings
+or tables). Existing image identity and historical fields are preserved;
+new placement pairs carry the actual finalized upload receipt, and a removal
+only changes the product's placement, not stored media. No conversion or
+legacy data migration is performed.
+
+One authenticated dashboard visibility observer reads the **public** setting
+without caching the response; it checks on focus/reconnect and every five
+seconds while foregrounded. Product/category routes and sidebar are hidden
+until visibility is verified, and their reads stop after a hidden/error
+result. The backend #64 gate remains authoritative even during the short
+cross-session detection interval. Site settings and news remain accessible.
+
+An already-open product editor remains mounted when the setting turns off
+or is unreadable: typed values are retained in this tab, controls and
+uploads are paused, and new direct links are unavailable. Re-enabling
+requires a fresh detail read; a newer server version or a 409 leaves the
+editor's values intact and requires explicitly reloading the saved version
+after copying the desired text. The app warns before supported link/menu
+navigation, cancel or full unload of unsaved edits. This is in-tab recovery,
+not a durable offline draft or recovery after closing the browser. Do not
+navigate away while intending to keep unsubmitted image placements.

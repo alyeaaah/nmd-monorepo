@@ -4,6 +4,7 @@ import { ZodiosHooks } from "@zodios/react";
 import { z } from "zod";
 import type { ProductCategoryListQuery } from "@repo/shared-schema";
 import { createAuthenticatedZodiosClient } from "../../lib/apiClient";
+import { useCatalogVisibility } from "../catalog/visibility";
 import { ProductCategoriesApiEndpoints } from "./endpoints";
 
 export const productCategoriesKeys = {
@@ -44,6 +45,7 @@ export function normalizeProductCategoryListQuery(
 export function useProductCategoryList(
   query: Partial<ProductCategoryListQuery> = {},
 ) {
+  const { visible } = useCatalogVisibility();
   const normalizedQuery = useMemo(
     () => normalizeProductCategoryListQuery(query),
     [query.page, query.pageSize, query.q, query.status],
@@ -51,24 +53,26 @@ export function useProductCategoryList(
 
   return ProductCategoriesApiHooks.useListProductCategories(
     { queries: normalizedQuery },
-    { keepPreviousData: false },
+    { keepPreviousData: false, enabled: visible, retry: false },
   );
 }
 
 export function useProductCategoryDetail(id: string | undefined) {
+  const { visible } = useCatalogVisibility();
   const parsedId = id ? productCategoryIdSchema.safeParse(id) : undefined;
   const categoryId = parsedId?.success ? parsedId.data : undefined;
 
   return ProductCategoriesApiHooks.useGetProductCategory(
     { params: { id: categoryId ?? "0" } },
-    { enabled: Boolean(categoryId) },
+    { enabled: Boolean(categoryId) && visible, retry: false },
   );
 }
 
 export function useProductCategoryOptions(pageSize = 100) {
+  const { visible } = useCatalogVisibility();
   return ProductCategoriesApiHooks.useListProductCategoryOptions(
     { queries: { pageSize } },
-    { staleTime: 1000 * 60 * 5 },
+    { staleTime: 0, enabled: visible, retry: false },
   );
 }
 

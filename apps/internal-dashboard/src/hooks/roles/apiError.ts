@@ -6,6 +6,7 @@ export type DashboardApiErrorKind =
   | "unauthorized"
   | "forbidden"
   | "notFound"
+  | "catalogUnavailable"
   | "conflict"
   | "retryable"
   | "schema"
@@ -79,6 +80,10 @@ export function toDashboardApiError(error: unknown): DashboardApiError {
         status,
         message: message ?? "Your session is no longer valid. Please sign in again."
       };
+    }
+
+    if (status === 404 && body?.code === "CATALOG_UNAVAILABLE") {
+      return { kind: "catalogUnavailable", status, message: "The catalog is hidden or unavailable. Your unsaved changes have not been submitted." };
     }
 
     if (status === 404) {

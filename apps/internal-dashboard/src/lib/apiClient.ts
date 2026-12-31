@@ -3,6 +3,7 @@ import { clearSessionHint } from "@repo/ui/auth";
 import { env } from "../config/env";
 import { clearProtectedQueryCaches, queryClient } from "./queryClient";
 import { publicLoginUrl } from "./authRedirect";
+import { catalogVisibilityKey } from "./catalogVisibilityKey";
 
 const authMeQueryKey = ["auth", "me"] as const;
 // A 403 may mean the user's permissions changed: refresh /me (and drop cached
@@ -25,6 +26,11 @@ export function createAuthenticatedZodiosClient<const Api extends ZodiosEndpoint
   client.axios.interceptors.response.use(
     (response) => response,
     (error) => {
+      if (error?.response?.status === 404 && error?.response?.data?.code === "CATALOG_UNAVAILABLE") {
+        // Server decision supersedes a previously visible browser cache.
+        queryClient.setQueryData(catalogVisibilityKey, { showProducts: false });
+        void queryClient.invalidateQueries({ queryKey: catalogVisibilityKey });
+      }
       if (error?.response?.status === 401) {
         clearSessionHint();
         queryClient.clear();
