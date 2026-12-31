@@ -67,3 +67,11 @@ test("catalog settings remain reachable to administrators independent of catalog
   assert.equal(firstAccessibleDashboardPath(can(), true), "/settings");
   assert.equal(sidebarPathForLocation("/settings"), "/settings");
 });
+
+test("public signup review is visible only to administrators", () => {
+  for (const admin of [true,false]) {
+    const paths=visibleDashboardSidebarSections(()=>true,admin).flatMap(section=>section.nodes.flatMap(node=>node.type==="leaf"?[node.path]:node.children.map(child=>child.path)));
+    assert.equal(paths.includes("/public-accounts"),admin);
+  }
+  assert.ok(dashboardRouteItems.some(route=>route.path==="/public-accounts" && "adminOnly" in route && route.adminOnly));
+});

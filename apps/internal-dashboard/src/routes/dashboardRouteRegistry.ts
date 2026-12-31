@@ -58,6 +58,14 @@ export const dashboardRouteItems = [
     adminOnly: true,
   },
   {
+    path: "/public-accounts",
+    label: "Public accounts",
+    title: "Public accounts",
+    permission: "dashboard.view",
+    adminOnly: true,
+    group: "Admin Management",
+  },
+  {
     path: "/users",
     label: "CMS Staff",
     title: "CMS Staff",
@@ -215,6 +223,7 @@ export const dashboardSidebarSections: SidebarSection[] = [
           { type: "leaf", path: "/users" },
           { type: "leaf", path: "/roles" },
           { type: "leaf", path: "/settings" },
+          { type: "leaf", path: "/public-accounts" },
         ],
       },
       {
@@ -247,7 +256,7 @@ function hasWriteAccessForRoute(
   route: DashboardRouteItem,
   canAccess: (permission: PermissionCode) => boolean,
 ) {
-  if (["/overview", "/news", "/users", "/roles", "/settings", "/products"].includes(route.path)) return true;
+  if (["/overview", "/news", "/users", "/roles", "/settings", "/public-accounts", "/products"].includes(route.path)) return true;
   const resource = resourceForPermission(route.permission);
   return (["create", "update", "delete"] as const).some((action) =>
     canAccess(`${resource}.${action}` as PermissionCode),
@@ -281,7 +290,7 @@ export function visibleDashboardSidebarSections(
         return (
           route &&
           (route.group !== "Product Management" || showProducts) &&
-          (route.path === "/settings" ? isAdministrator : canAccess(route.permission)) &&
+          (("adminOnly" in route && route.adminOnly) ? isAdministrator : canAccess(route.permission)) &&
           (!isManagementSection || hasWriteAccessForRoute(route, canAccess))
         );
       });
@@ -302,7 +311,7 @@ export function firstAccessibleDashboardPath(
       const leaves = node.type === "leaf" ? [node] : node.children;
       for (const leaf of leaves) {
         const route = routeByPath.get(leaf.path);
-        if (route && (route.path === "/settings" ? isAdministrator : canAccess(route.permission))) return route.path;
+        if (route && (("adminOnly" in route && route.adminOnly) ? isAdministrator : canAccess(route.permission))) return route.path;
       }
     }
   }

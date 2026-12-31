@@ -33,8 +33,8 @@ The current column describes GitHub main at `d4100c6`. The launch column describ
 
 | Current URL | Audience | Current destination and response | Launch destination and response | Test owner |
 | --- | --- | --- | --- | --- |
-| `/auth/login` | Staff and existing account holders | Sign-in page. Success uses the session cookie and returns to a validated dashboard path or the CMS root. | Keep staff sign-in and return paths, with Google account creation reviewed separately. | Accounts QA |
-| `/auth/register` | Prospective account holder | 307 to `/auth/login?mode=register`, preserving the `next` parameter | Keep both signup entry points. New public identity has zero CMS grants; administrator approval implemented in #70. | Accounts QA |
+| `/auth/login` | Staff and existing account holders | Sign-in page. Success uses the session cookie and returns to a validated dashboard path or the CMS root. | Keep staff sign-in and return paths. Public signup by password or verified Google has a separate approval status and never grants staff permissions. | Accounts QA |
+| `/auth/register` | Prospective account holder | 307 to `/auth/login?mode=register`, preserving the `next` parameter | Keep both signup entry points. New public identity has zero CMS grants and starts pending; only an administrator can approve after email verification. | Accounts QA |
 | `/auth/verify-email` | Account holder with verification link | Token verification result and link to sign in | Preserve verification for supported accounts. Invalid or expired links show an actionable error. | Accounts QA |
 | `/auth/forgot-password` | Account holder | Recovery request page. Email points to reset page. | Keep staff recovery entry and delivery. | Accounts QA |
 | `/auth/reset-password` | Account holder with recovery link | Validate and redeem token. Success links to sign in. Invalid links show an error. | Keep the same staff flow, including invalid, expired and used links. | Accounts QA |
@@ -63,6 +63,7 @@ All URLs below are on the portal origin under `/dashboard`. Protected routes sen
 | `/dashboard/product-categories` | Catalog staff | Product category list | Available with grants when enabled, blocked when hidden. | Catalog QA |
 | `/dashboard/product-categories/create` | Catalog staff | Create product category form | Available with grants when enabled, blocked when hidden. | Catalog QA |
 | `/dashboard/product-categories/:id/edit` | Catalog staff | Edit product category form | Available with grants when enabled, blocked when hidden. | Catalog QA |
+| `/dashboard/public-accounts` | Interactive CMS administrators | Review pending, approved, and rejected public signup requests; decision history records actor and time. | Public account approval only, no staff grants. | Accounts QA |
 | `/dashboard/users` | Staff administrators | CMS staff list | Same URL. Disabled staff lose access. | Accounts QA |
 | `/dashboard/users/create` | Staff administrators | Invite staff form | Same URL, with acceptance through `/auth/accept-invitation`. | Accounts QA |
 | `/dashboard/users/:id/edit` | Staff administrators | Staff management form | Same URL. Preserve identities and staff onboarding through NMD retirement. | Accounts QA |
@@ -82,7 +83,9 @@ Routes in this table start with `/api/v1`. For mounted groups the path names the
 
 | Current path | Audience | Current destination and response | Launch destination and response | Test owner |
 | --- | --- | --- | --- | --- |
-| `/auth` | Account holders and invitees | Sign-in, session, logout, registration, verification, recovery, Google auth and staff invitation endpoints | Keep staff authentication, invitation validation and acceptance, and password recovery contracts. Review public registration and Google-created accounts separately. | Accounts QA |
+| `/auth` | Account holders and invitees | Sign-in, session, logout, registration, verification, recovery, Google auth and staff invitation endpoints | Keep staff authentication, invitation validation and acceptance, and password recovery contracts. Both public enrollment paths require separate approval; pending/rejected sessions expose status only. | Accounts QA |
+| `/auth/public-account` | Approved and verified public account | Private own-account details | 403 for pending, rejected or unreviewed identities; 401 for missing session. | Accounts QA |
+| `/admin/public-accounts` | Interactive administrators | Signup review queue and terminal approve/reject decision | Actor/time audit, verified approval, idempotency and no staff grants. | Accounts QA |
 | `/permissions` | Authorized staff | Permission catalog | Keep mount with newsroom grants. | Accounts QA |
 | `/roles` | Role administrators | Role management | Keep mount with separate publishing and catalog grants. | Accounts QA |
 | `/users` | Staff administrators | Staff management | Keep staff and invitation operations. | Accounts QA |

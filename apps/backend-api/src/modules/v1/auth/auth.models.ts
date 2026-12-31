@@ -34,5 +34,6 @@ export function toAuthUser(
     pendingVerificationPermissions: access.pendingVerificationPermissions,
     nmdVerificationStatus: access.nmdVerificationStatus,
     emailVerifiedAt: user.emailVerifiedAt?.toISOString() ?? null,
+    publicAccountStatus: user.publicAccountStatus,
   };
 }

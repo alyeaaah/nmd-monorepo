@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { adminCatalogSettingsRouter, publicCatalogSettingsRouter } from "./catalog-settings/catalog-settings.router";
+import { adminPublicAccountsRouter, publicAccountRouter } from "./public-accounts/public-accounts.router";
 import { authRouter } from "./auth/auth.router";
 import { mediaRouter } from "./media/media.router";
 import { permissionsRouter } from "./permissions/permissions.router";
@@ -25,6 +26,8 @@ import {
 export const v1Router = Router();
 
 v1Router.use("/auth", authRouter);
+v1Router.use("/auth/public-account", publicAccountRouter);
+v1Router.use("/admin/public-accounts", adminPublicAccountsRouter);
 v1Router.use("/public/catalog-settings", publicCatalogSettingsRouter);
 v1Router.use("/admin/catalog-settings", adminCatalogSettingsRouter);
 v1Router.use("/permissions", permissionsRouter);

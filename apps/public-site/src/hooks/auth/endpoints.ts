@@ -1,6 +1,6 @@
 import { makeEndpoint, parametersBuilder } from "@zodios/core";
 import { z } from "zod";
-import { dataResponseSchema } from "@repo/shared-schema";
+import { dataResponseSchema, publicAccountDetailsSchema } from "@repo/shared-schema";
 import {
   authResponseDtoSchema,
   authMessageResponseDtoSchema,
@@ -105,6 +105,11 @@ const MeApi = makeEndpoint({
   response: dataResponseSchema(authUserDtoSchema),
 });
 
+const PublicAccountApi = makeEndpoint({
+  alias: "getPublicAccount", method: "get", path: "/api/v1/auth/public-account",
+  response: dataResponseSchema(publicAccountDetailsSchema),
+});
+
 export const endpoints = {
   RegisterApi,
   LoginApi,
@@ -117,6 +122,7 @@ export const endpoints = {
   GoogleAuthApi,
   LogoutApi,
   MeApi,
+  PublicAccountApi,
 };
 
 export const AuthApiEndpoints = [
@@ -131,6 +137,7 @@ export const AuthApiEndpoints = [
   endpoints.GoogleAuthApi,
   endpoints.LogoutApi,
   endpoints.MeApi,
+  endpoints.PublicAccountApi,
 ] satisfies [
   typeof endpoints.RegisterApi,
   typeof endpoints.LoginApi,
@@ -143,4 +150,5 @@ export const AuthApiEndpoints = [
   typeof endpoints.GoogleAuthApi,
   typeof endpoints.LogoutApi,
   typeof endpoints.MeApi,
+  typeof endpoints.PublicAccountApi,
 ];
