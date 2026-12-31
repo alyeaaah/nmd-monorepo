@@ -31,11 +31,19 @@ function localRequestPath(value) {
   }
 }
 
-function sanitizedMessage(value) {
+function sanitizedMessage(value, limit = 300) {
   return String(value ?? "")
     .replace(/https?:\/\/[^\s"'<>]+/gi, "[url]")
     .replace(/\b(authorization|cookie|token|secret|api[_-]?key)\b\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]")
-    .slice(0, 300);
+    .slice(0, limit);
+}
+
+function callFrames(stackTrace) {
+  return (stackTrace?.callFrames ?? []).slice(0, 5).map((frame) => ({
+    functionName: sanitizedMessage(frame.functionName, 80),
+    path: localRequestPath(frame.url) ?? "[non-local script]",
+    line: frame.lineNumber ?? null,
+  }));
 }
 
 function recordCdpEvent(message) {
@@ -61,9 +69,17 @@ function recordCdpEvent(message) {
     const details = message.params.exceptionDetails ?? {};
     boundedPush(pageExceptions, {
       source: "runtime",
-      message: sanitizedMessage(details.text ?? details.exception?.description),
+      message: sanitizedMessage(details.exception?.description ?? details.text, 900),
       url: localRequestPath(details.url) ?? "[non-local script]",
       line: details.lineNumber ?? null,
+      frames: callFrames(details.stackTrace),
+    }, 30);
+  } else if (message.method === "Runtime.consoleAPICalled" && ["error", "assert"].includes(message.params.type)) {
+    boundedPush(pageExceptions, {
+      source: "console-api",
+      message: (message.params.args ?? []).slice(0, 4).map((arg) =>
+        sanitizedMessage(arg.description ?? arg.value ?? arg.preview?.description ?? arg.type, 700)).join(" | ").slice(0, 1200),
+      frames: callFrames(message.params.stackTrace),
     }, 30);
   } else if (message.method === "Log.entryAdded" && message.params.entry?.level === "error") {
     const entry = message.params.entry;
@@ -182,15 +198,15 @@ async function articleDiagnosticSnapshot() {
   })()`);
 }
 
-async function diagnoseArticleNavigationFailure(label, path, networkStart, exceptionStart, originalError) {
+async function diagnoseArticleNavigationFailure(label, path, originalError) {
   console.error(`ISSUE6_ARTICLE_NAV_FAILURE ${JSON.stringify({ label, expectedPath: path })}`);
   try {
     console.error(`ISSUE6_ARTICLE_DOM ${JSON.stringify(await articleDiagnosticSnapshot())}`);
   } catch (diagnosticError) {
     console.error(`ISSUE6_ARTICLE_DOM_ERROR ${sanitizedMessage(diagnosticError.message)}`);
   }
-  console.error(`ISSUE6_ARTICLE_NETWORK ${JSON.stringify(networkDiagnostics.slice(networkStart).slice(-50))}`);
-  console.error(`ISSUE6_PAGE_EXCEPTIONS ${JSON.stringify(pageExceptions.slice(exceptionStart).slice(-20))}`);
+  console.error(`ISSUE6_ARTICLE_NETWORK ${JSON.stringify(networkDiagnostics.slice(-50))}`);
+  console.error(`ISSUE6_PAGE_EXCEPTIONS ${JSON.stringify(pageExceptions.slice(-20))}`);
   try {
     const failureScreenshot = `issue-6-home-${label}-failure`;
     await screenshot(failureScreenshot);
@@ -353,14 +369,15 @@ async function main() {
     check(!homepage.horizontalOverflow, "desktop homepage has no horizontal overflow");
     await screenshot("issue-6-home-desktop");
 
-    const leadNetworkStart = networkDiagnostics.length;
-    const leadExceptionStart = pageExceptions.length;
+    networkDiagnostics.length = 0;
+    pageExceptions.length = 0;
+    requestsById.clear();
     try {
       await evaluate('document.querySelector(\'#lead-story-title a\').click()');
       await waitFor(async () => (await evaluate("location.pathname")) === "/news/synthetic-homepage-lead", "lead link to open an existing article route");
       await waitFor(async () => await evaluate('document.querySelector("main h1")?.innerText.trim() === "Synthetic homepage lead"'), "lead article content to finish rendering after client navigation");
     } catch (error) {
-      await diagnoseArticleNavigationFailure("lead", "/news/synthetic-homepage-lead", leadNetworkStart, leadExceptionStart, error);
+      await diagnoseArticleNavigationFailure("lead", "/news/synthetic-homepage-lead", error);
     }
     const leadArticleDom = await evaluate(`(() => {
       const main = document.querySelector('main');
@@ -371,14 +388,15 @@ async function main() {
     check(await evaluate('document.querySelector("main h1")?.innerText.trim()') === "Synthetic homepage lead", "lead destination renders the expected article");
 
     await navigate("/");
-    const latestNetworkStart = networkDiagnostics.length;
-    const latestExceptionStart = pageExceptions.length;
+    networkDiagnostics.length = 0;
+    pageExceptions.length = 0;
+    requestsById.clear();
     try {
       await evaluate('document.querySelectorAll(\'#news article a[href^="/news/"]\')[1].click()');
       await waitFor(async () => (await evaluate("location.pathname")) === "/news/synthetic-latest-three", "latest link to open an existing article route");
       await waitFor(async () => await evaluate('document.querySelector("main h1")?.innerText.trim() === "Synthetic latest story three"'), "latest article content to finish rendering after client navigation");
     } catch (error) {
-      await diagnoseArticleNavigationFailure("latest", "/news/synthetic-latest-three", latestNetworkStart, latestExceptionStart, error);
+      await diagnoseArticleNavigationFailure("latest", "/news/synthetic-latest-three", error);
     }
     const latestArticleDom = await evaluate(`(() => {
       const main = document.querySelector('main');
@@ -414,7 +432,18 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+if (process.argv.includes("--self-test-diagnostics")) {
+  assert.equal(localRequestPath("http://127.0.0.1:5173/news/example?token=private"), "/news/example");
+  assert.equal(localRequestPath("https://example.com/news/example"), null);
+  assert.equal(sanitizedMessage("token=private https://example.com/private"), "token=[redacted] [url]");
+  const values = [];
+  for (let index = 0; index < 110; index += 1) boundedPush(values, index);
+  assert.equal(values.length, 100);
+  assert.equal(values[0], 10);
+  console.log("Diagnostic sanitizer and bounded buffer self-test passed.");
+} else {
+  main().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
+}
