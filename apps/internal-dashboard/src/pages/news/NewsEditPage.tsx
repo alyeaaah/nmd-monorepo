@@ -80,6 +80,7 @@ export function NewsEditPage() {
         type="error"
         showIcon
         message={apiError?.message ?? "Unable to load this news item."}
+        action={<Button variant="outline" onClick={() => void news.refetch()}>Retry</Button>}
       />
     );
   }
@@ -159,7 +160,10 @@ export function NewsEditPage() {
           try {
             const response = await review.mutateAsync({ action, version, reason });
             queryClient.setQueryData(newsKeys.detail(id), response);
-            void refreshAfterNewsMutation(queryClient, { newsId: id });
+            message.success(action === "submit" ? "Submitted for review." : action === "return" ? "Returned for changes." : "Revision approved and published.");
+            await refreshAfterNewsMutation(queryClient, { newsId: id }).catch(() => {
+              message.warning("Review saved. Refresh the newsroom to see the latest queue.");
+            });
           } catch (error) {
             if (toDashboardApiError(error).kind === "conflict") setConflictId(id);
             // The form displays the mutation error.

@@ -1,0 +1,29 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { newsReviewSnapshotSchema, type NewsDto, type NewsReviewSnapshot } from "@repo/shared-schema";
+import { compareReviewSnapshots, snapshotFromNews } from "../src/pages/news/newsReviewSnapshot";
+
+const snapshot: NewsReviewSnapshot = {
+  version: 1, title: "Approved story", author: "Writer", category: { id: "42", name: "News" },
+  thumbnailUrl: "https://example.test/cover.png", thumbnailAltText: "Cover",
+  content: encodeURIComponent("<p>50% article</p>"), metaDescription: "Before", gallery: [],
+};
+test("compares specific approved and submitted fields without treating encoded representation as a change", () => {
+  const after = { ...snapshot, version: 2, title: "Submitted story", content: "<p>50% article</p>", metaDescription: "After" };
+  const diff = compareReviewSnapshots(snapshot, after);
+  assert.deepEqual(diff.map(f => f.key), ["title", "metaDescription"]);
+  assert.equal(diff[0].before, "Approved story");
+  assert.equal(diff[0].after, "Submitted story");
+  assert.equal(compareReviewSnapshots(snapshot, { ...after, content: "<p><strong>50%</strong> article</p>" }).find(f=>f.key==="content")?.after, "<p><strong>50%</strong> article</p>");
+});
+test("projects only the actual saved revision and includes full gallery and metadata", () => {
+  const news = { ...snapshot, revisionVersion: 3, title: "Saved article", gallery: [
+    {url:"https://example.test/gallery.png", altText:"Gallery", caption:"Caption", credit:"Credit"}
+  ] } as unknown as NewsDto;
+  const actual = snapshotFromNews(news);
+  assert.ok(actual && newsReviewSnapshotSchema.safeParse(actual).success);
+  assert.equal(actual.version, 3);
+  assert.equal(actual.title, news.title);
+  assert.deepEqual(actual.gallery, news.gallery);
+  assert.equal(snapshotFromNews({...news,revisionVersion:undefined}),null);
+});

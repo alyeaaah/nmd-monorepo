@@ -11,6 +11,7 @@ import type {
   NewsDto,
   NewsListItemDto,
   NewsListQuery,
+  NewsReviewSnapshot,
   UpdateNewsRequest,
 } from "@repo/shared-schema";
 import {
@@ -27,6 +28,7 @@ const staffInclude = {
   revisions: { orderBy: { version: "desc" }, take: 1, include: revisionInclude },
 } satisfies Prisma.NewsInclude;
 const publicInclude = { liveRevision: { include: revisionInclude } } satisfies Prisma.NewsInclude;
+const staffDetailInclude = { ...staffInclude, ...publicInclude } satisfies Prisma.NewsInclude;
 
 export type NewsModel = Prisma.NewsGetPayload<object> & {
   category: Revision["category"];
@@ -35,6 +37,7 @@ export type NewsModel = Prisma.NewsGetPayload<object> & {
   thumbnailAltText: string | null;
   reviewState?: NewsReviewState;
   reviewReason?: string | null;
+  liveSnapshot?: NewsReviewSnapshot | null;
 };
 export type NewsListRow = NewsModel;
 
@@ -56,10 +59,30 @@ function projectRevision(story: Prisma.NewsGetPayload<object>, revision: Revisio
   };
 }
 
-function workingStory(story: Prisma.NewsGetPayload<{ include: typeof staffInclude }>): NewsModel {
+function reviewSnapshot(revision: Revision): NewsReviewSnapshot {
+  return {
+    version: revision.version,
+    title: revision.title,
+    author: revision.author,
+    category: revision.category ? { id: String(revision.category.id), name: revision.category.name } : null,
+    thumbnailUrl: revision.thumbnailUrl,
+    thumbnailAltText: revision.thumbnailAltText,
+    content: revision.content,
+    metaDescription: revision.metaDescription,
+    gallery: newsGallerySchema.safeParse(revision.gallery).data ?? [],
+  };
+}
+
+function workingStory(story: Prisma.NewsGetPayload<{ include: typeof staffInclude }> & { liveRevision?: Revision | null }): NewsModel {
   const revision = story.revisions[0];
   if (!revision) throw new NewsServiceError(409, "News has no working revision");
-  return projectRevision(story, revision, true);
+  const result = projectRevision(story, revision, true);
+  // Only detail/locked mutation reads opt into the approved live snapshot.
+  // Never expose private working metadata via publicStory or list projections.
+  if ("liveRevision" in story) {
+    result.liveSnapshot = story.publicationStatus === "PUBLISHED" && story.liveRevision?.status === "APPROVED" ? reviewSnapshot(story.liveRevision) : null;
+  }
+  return result;
 }
 
 function publicStory(story: Prisma.NewsGetPayload<{ include: typeof publicInclude }>): NewsModel | null {
@@ -171,7 +194,7 @@ function newsOrderBy(query: NewsListQuery) {
 
 async function lockWorkingStory(tx: Prisma.TransactionClient, id: bigint, version?: number) {
   await tx.$queryRaw`SELECT id FROM public.news WHERE id = ${id} FOR UPDATE`;
-  const story = await tx.news.findFirst({ where: { id, deletedAt: null }, include: staffInclude });
+  const story = await tx.news.findFirst({ where: { id, deletedAt: null }, include: staffDetailInclude });
   if (!story || version === undefined || story.revisions[0]?.version !== version) {
     throw new NewsServiceError(409, "News changed; reload the working revision and retry");
   }
@@ -181,7 +204,7 @@ async function lockWorkingStory(tx: Prisma.TransactionClient, id: bigint, versio
 export function toNewsDto(news: NewsModel): NewsDto {
   return {
     id: newsId(news.id) ?? "",
-    ...(news.revisionVersion !== undefined ? { revisionVersion: news.revisionVersion } : {}),
+    ...(news.revisionVersion !== undefined ? { revisionVersion: news.revisionVersion, ...(news.liveSnapshot !== undefined ? { liveSnapshot: news.liveSnapshot } : {}) } : {}),
     categoryId: newsCategoryId(news.categoryId),
     category: news.category ? toNewsCategoryDto(news.category) : null,
     title: news.title,
@@ -346,7 +369,7 @@ export const newsService = {
   async findById(id: string): Promise<NewsModel | null> {
     const story = await prisma.news.findFirst({
       where: { id: parseNewsCategoryId(id), deletedAt: null },
-      include: staffInclude,
+      include: staffDetailInclude,
     });
     return story ? workingStory(story) : null;
   },
@@ -448,7 +471,7 @@ export const newsService = {
           where: { id: news.id },
           data: { publicationStatus: "DRAFT", liveRevisionVersion: null },
         });
-        return projectRevision(withdrawn, revision, true);
+        return { ...projectRevision(withdrawn, revision, true), liveSnapshot: null };
       }
       return projectRevision(current, revision, true);
     });
@@ -499,7 +522,7 @@ export const newsService = {
             publishedAt: current.publishedAt ?? new Date(),
           },
         });
-        return projectRevision(story, revision, true);
+        return { ...projectRevision(story, revision, true), liveSnapshot: reviewSnapshot(revision) };
       }
       return projectRevision(current, revision, true);
     });

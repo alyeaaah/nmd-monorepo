@@ -37,6 +37,7 @@ import {
   type NewsStatusFilter,
 } from "./newsListHelpers";
 import { imageResizerDimension } from "@repo/ui";
+import { newsReviewLabel } from "./newsReviewSnapshot";
 
 const { Paragraph, Text, Title } = Typography;
 
@@ -113,15 +114,10 @@ function NewsActions({
       {canEdit ? (
         <Link
           to={`/news/${news.id}/edit?returnTo=${encodeURIComponent(returnTo)}`}
-          aria-label={`Edit ${news.title}`}
+          aria-label={`${news.reviewState === "SUBMITTED" && can("news.publish") ? "Review" : "Edit"} ${news.title}`}
+          className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-brand-500 text-white hover:bg-brand-600 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
         >
-          <Button
-            variant="primary"
-            size="sm"
-            shape="circle"
-            className="font-sans !font-semibold text-body-sm disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
-            icon={<EditOutlined />}
-          />
+          <EditOutlined aria-hidden="true" />
         </Link>
       ) : null}
       {canDelete ? (
@@ -282,13 +278,16 @@ export function NewsListPage() {
       render: (author: string | null) => author ?? "-",
     },
     {
-      title: "Status",
+      title: "Status / review",
       dataIndex: "publicationStatus",
       key: "publicationStatus",
-      render: (status: "DRAFT" | "PUBLISHED") => (
-        <Tag color={publicationColor(status)}>
-          {status === "PUBLISHED" ? "Published" : "Draft"}
-        </Tag>
+      render: (status: "DRAFT" | "PUBLISHED", news) => (
+        <div className="grid gap-1">
+          <span><Tag color={publicationColor(status)}>{status === "PUBLISHED" ? "Published" : "Not public"}</Tag></span>
+          {news.reviewState ? <span className="text-xs break-words" aria-label="Review status">
+            {newsReviewLabel[news.reviewState]}{news.revisionVersion ? ` · r${news.revisionVersion}` : ""}
+          </span> : null}
+        </div>
       ),
     },
     {
@@ -393,7 +392,7 @@ export function NewsListPage() {
                 { value: "all", label: "All review states" },
                 ...newsReviewStateSchema.options.map((state) => ({
                   value: state,
-                  label: `${state.toLowerCase()} (${newsList.data?.meta.reviewCounts?.[state] ?? 0})`,
+                  label: `${newsReviewLabel[state]} (${newsList.data?.meta.reviewCounts?.[state] ?? 0})`,
                 })),
               ]}
             />

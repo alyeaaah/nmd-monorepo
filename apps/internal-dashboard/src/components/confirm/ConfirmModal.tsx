@@ -21,6 +21,8 @@ export type ConfirmOptions = {
   description?: ReactNode;
   confirmText?: string;
   cancelText?: string;
+  /** Use cancel for irreversible decisions that must not be preselected. */
+  initialFocus?: "confirm" | "cancel";
   /** Override the intent's colour (true = red confirm button). */
   danger?: boolean;
   /**
@@ -69,6 +71,7 @@ export function ConfirmModal({
   description,
   confirmText,
   cancelText = "Cancel",
+  initialFocus = "confirm",
   danger,
   reason,
   onConfirm,
@@ -219,13 +222,14 @@ export function ConfirmModal({
         ) : null}
       </div>
 
-      <div className="flex justify-end gap-2.5 px-5 py-3.5">
+      <div className="flex flex-wrap justify-end gap-2.5 px-5 py-3.5">
         <Button
           variant="outline"
           size="sm"
           shape="round"
           type="button"
           onClick={onCancel}
+          autoFocus={!reasonConfig && initialFocus === "cancel"}
           disabled={loading}
           className="h-8 min-w-[92px] border-brand-500 px-5 font-sans text-caption text-brand-500 hover:border-brand-600 hover:bg-brand-50 hover:text-brand-600"
         >
@@ -236,7 +240,7 @@ export function ConfirmModal({
           size="sm"
           shape="round"
           type="button"
-          autoFocus={!reasonConfig}
+          autoFocus={!reasonConfig && initialFocus === "confirm"}
           aria-busy={loading}
           loading={loading}
           data-danger={isDanger || undefined}

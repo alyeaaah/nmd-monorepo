@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "@repo/ui";
 import { NewsApiHooks } from "../../hooks/news";
+import { newsReviewLabel } from "../news/newsReviewSnapshot";
 import { HomepageLeadPanel } from "./HomepageLeadPanel";
 import { useAuthSession } from "../../hooks/useAuth";
 import {
@@ -17,9 +18,10 @@ import {
   type NewsroomQueue,
 } from "./dashboardOverviewHelpers";
 
-function NewsroomQueueCard({ queue, createdFrom }: {
+function NewsroomQueueCard({ queue, createdFrom, canEdit }: {
   queue: NewsroomQueue;
   createdFrom?: string;
+  canEdit: boolean;
 }) {
   const list = NewsApiHooks.useListNews({ queries: queuePreviewQuery(queue, createdFrom) });
   const rows = list.data?.data ?? [];
@@ -60,7 +62,11 @@ function NewsroomQueueCard({ queue, createdFrom }: {
               <ul className="m-0 grid list-none gap-3 p-0">
                 {rows.map((news) => (
                   <li key={news.id} className="rounded-lg border border-slate-200 px-4 py-3">
-                    <p className="m-0 break-words font-semibold text-brand-500">{news.title}</p>
+                    {canEdit ? <Link className="block break-words font-semibold text-brand-500 underline"
+                      to={`/news/${news.id}/edit?returnTo=${encodeURIComponent(queueListPath(queue, createdFrom))}`}
+                      aria-label={`${queue.key === "review" ? "Review" : "Edit"} ${news.title}`}>{news.title}</Link>
+                      : <p className="m-0 break-words font-semibold text-brand-500">{news.title}</p>}
+                    {news.reviewState ? <p className="m-0 text-sm">{newsReviewLabel[news.reviewState]}{news.revisionVersion ? ` · r${news.revisionVersion}` : ""}</p> : null}
                     <p className="m-0 break-words text-body-sm text-gray-secondaryText">
                       {news.category?.name ?? "Uncategorized"}
                     </p>
@@ -121,7 +127,7 @@ export function DashboardOverviewPage() {
       {can("news.view") ? <HomepageLeadPanel canPublish={can("news.publish")} /> : null}
       {queues.length ? (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-          {queues.map((queue) => <NewsroomQueueCard key={queue.key} queue={queue} createdFrom={createdFrom} />)}
+          {queues.map((queue) => <NewsroomQueueCard key={queue.key} queue={queue} createdFrom={createdFrom} canEdit={can("news.update")} />)}
         </div>
       ) : (
         <Alert type="info" showIcon message="No newsroom queues available to your role." />
