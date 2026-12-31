@@ -211,6 +211,9 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
                 <img alt={imageAlt}
                   className="block h-auto max-h-[520px] w-full max-w-full object-contain"
                   src={cover} />
+                {article.thumbnailCredit?.trim() ? (
+                  <figcaption className="mt-2 break-words [overflow-wrap:anywhere] text-sm leading-relaxed text-[#617186] !animate-none">Credit: {article.thumbnailCredit.trim()}</figcaption>
+                ) : null}
               </figure>
             ) : null}
 

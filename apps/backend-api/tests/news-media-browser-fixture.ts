@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { createApp } from "../src/app";
+import { env } from "../src/config/env";
 import { prisma } from "../src/config/prisma";
 import { fixtureRole, fixtureUser } from "./rbac.fixtures";
 import { storageAdapter } from "../src/modules/v1/media/storage-adapter";
@@ -14,12 +15,30 @@ async function main() {
   assert.equal(process.env.NODE_ENV,"test");
   assert.equal(process.env.RBAC_TEST_DATABASE,"1");
   assert.equal(db.hostname,"127.0.0.1");
-  assert.match(db.pathname,/^\/media12_[a-z0-9_]+$/);
+  assert.match(db.pathname,/^\/(media12|cover13)_[a-z0-9_]+$/);
+  const coverScenario=db.pathname.startsWith("/cover13_");
   const origin="http://127.0.0.1:4185", base="http://127.0.0.1:8185";
   const suffix=randomUUID().slice(0,8);
   const writerRole=await fixtureRole("media12_writer_"+suffix,["dashboard.view","news.view","news.create","news.update","news.upload","news_categories.view"]);
   const noUploadRole=await fixtureRole("media12_no_upload_"+suffix,["dashboard.view","news.view","news.create","news.update","news_categories.view"]);
   const staff=await Promise.all([fixtureUser([writerRole]), fixtureUser([noUploadRole])]);
+  let categoryId: string | null=null, legacyId: string | null=null, legacySlug: string | null=null;
+  if (coverScenario) {
+    const publisherRole=await fixtureRole("cover13_publisher_"+suffix,["dashboard.view","news.view","news.update","news.publish","news_categories.view"]);
+    staff.push(await fixtureUser([publisherRole]));
+    const category=await prisma.newsCategory.create({data:{name:"Synthetic cover section",slug:"cover-section-"+suffix,status:true}});
+    categoryId=String(category.id);
+    const legacy=await prisma.news.create({data:{
+      title:"Legacy cover fixture",slug:"legacy-cover-"+suffix,publicationStatus:"PUBLISHED",publishedAt:new Date("2026-01-01T00:00:00Z"),
+      revisions:{create:{version:1,status:"APPROVED",title:"Legacy cover fixture",categoryId:category.id,
+        author:"Fixture reporter",thumbnailUrl:"https://assets.fixture.invalid/legacy.png",thumbnailPublicId:"legacy",
+        thumbnailAltText:null,thumbnailCredit:null,content:"<p>Legacy article body preserved</p>",metaDescription:"Legacy summary"}},
+    }});
+    await prisma.news.update({where:{id:legacy.id},data:{liveRevisionVersion:1}});
+    legacyId=String(legacy.id);legacySlug=legacy.slug;
+    env.PUBLIC_SITE_URL="http://127.0.0.1:5173";
+    env.REVALIDATE_SECRET="synthetic-cover-attribution-only-secret";
+  }
   const password="fixture-only-strong-password1", passwordHash=await bcrypt.hash(password,4);
   await Promise.all(staff.map(({user})=>prisma.user.update({where:{id:user.id},data:{passwordHash,emailVerifiedAt:new Date()}})));
   const credentials=staff.map(({user})=>({email:user.email,password}));
@@ -45,7 +64,7 @@ async function main() {
         "Access-Control-Allow-Credentials":"true","Access-Control-Allow-Headers":"content-type","Access-Control-Allow-Methods":"GET,POST,OPTIONS"});
       res.end(JSON.stringify(data));
     };
-    if(path==="/__media12"&&req.method==="GET")return json(200,{credentials,signCount,destroyCount,stored:[...stored.keys()]});
+    if(path==="/__media12"&&req.method==="GET")return json(200,{credentials,categoryId,legacyId,legacySlug,signCount,destroyCount,stored:[...stored.keys()]});
     if(path==="/__media12"&&req.method==="POST"){
       const chunks=[];for await(const chunk of req)chunks.push(chunk);
       corrupt=Boolean(JSON.parse(Buffer.concat(chunks).toString()).corrupt);return json(200,{ok:true});

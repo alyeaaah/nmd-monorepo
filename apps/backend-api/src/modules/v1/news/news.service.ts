@@ -3,7 +3,7 @@ import { runInTransaction } from "../../../config/transaction";
 import { sanitizeRichText, sanitizeStoredRichText, htmlToPlainText } from "../../../lib/rich-text";
 import { Prisma } from "../../../generated/prisma/client";
 import { prisma } from "../../../config/prisma";
-import { decodeStoredRichText, newsGallerySchema, type NewsReviewState } from "@repo/shared-schema";
+import { decodeStoredRichText, isMeaningfulCoverAltText, newsGallerySchema, type NewsReviewState } from "@repo/shared-schema";
 import { resolveAuthContextForUserId } from "../../../middlewares/require-auth";
 import type { SessionClaims } from "../auth/session";
 import type {
@@ -40,6 +40,7 @@ export type NewsModel = Prisma.NewsGetPayload<object> & {
   revisionVersion?: number;
   gallery: Prisma.JsonValue;
   thumbnailAltText: string | null;
+  thumbnailCredit: string | null;
   reviewState?: NewsReviewState;
   reviewReason?: string | null;
   materialCorrection?: boolean;
@@ -63,6 +64,7 @@ function projectRevision(story: Prisma.NewsGetPayload<object>, revision: Revisio
     updatedAt: revision.updatedAt,
     gallery: revision.gallery,
     thumbnailAltText: revision.thumbnailAltText,
+    thumbnailCredit: revision.thumbnailCredit,
     materialCorrection: revision.materialCorrection,
     correctionNote: revision.correctionNote,
     ...(staff ? { revisionVersion: revision.version, reviewState: revision.status, reviewReason: revision.decision?.reason } : {}),
@@ -77,6 +79,7 @@ function reviewSnapshot(revision: Revision): NewsReviewSnapshot {
     category: revision.category ? { id: String(revision.category.id), name: revision.category.name } : null,
     thumbnailUrl: revision.thumbnailUrl,
     thumbnailAltText: revision.thumbnailAltText,
+    thumbnailCredit: revision.thumbnailCredit,
     content: revision.content,
     metaDescription: revision.metaDescription,
     materialCorrection: revision.materialCorrection,
@@ -223,6 +226,7 @@ export function toNewsDto(news: NewsModel): NewsDto {
     author: news.author ?? null,
     thumbnailUrl: news.thumbnailUrl ?? null,
     thumbnailAltText: news.thumbnailAltText,
+    thumbnailCredit: news.thumbnailCredit,
     gallery: newsGallerySchema.safeParse(news.gallery).data ?? [],
     ...(news.reviewState ? { reviewState: news.reviewState, reviewReason: news.reviewReason } : {}),
     thumbnailPublicId: news.thumbnailPublicId ?? null,
@@ -251,6 +255,8 @@ export function toNewsListItemDto(news: NewsListRow): NewsListItemDto {
     author: news.author ?? null,
     content: news.content ?? null,
     thumbnailUrl: news.thumbnailUrl ?? null,
+    thumbnailAltText: news.thumbnailAltText,
+    thumbnailCredit: news.thumbnailCredit,
     metaDescription: news.metaDescription ?? null,
     slug: news.slug ?? null,
     publicationStatus: news.publicationStatus,
@@ -475,7 +481,7 @@ export const newsService = {
             slug,
             revisions: { create: {
               ...content, version: 1, authorUserId, categoryId: category,
-              thumbnailAltText: input.thumbnailAltText, gallery: input.gallery ?? [],
+              thumbnailAltText: input.thumbnailAltText ?? null, thumbnailCredit: input.thumbnailCredit ?? null, gallery: input.gallery ?? [],
             } },
           },
           include: staffInclude,
@@ -514,18 +520,24 @@ export const newsService = {
       // An edit that retains the current category must also acquire the
       // lock; no new working revision may reference a retired section.
       await assertCategoryAssignable(tx, effectiveCategory === null ? null : String(effectiveCategory));
+      const thumbnailUrl = input.thumbnailUrl === undefined ? current.thumbnailUrl : input.thumbnailUrl;
+      const urlChanged = thumbnailUrl !== current.thumbnailUrl;
+      const thumbnailPublicId = thumbnailUrl === null ? null :
+        input.thumbnailPublicId === undefined ? (urlChanged ? null : current.thumbnailPublicId) : input.thumbnailPublicId;
+      const coverChanged = urlChanged || thumbnailPublicId !== current.thumbnailPublicId;
       const revision = await tx.newsRevision.create({
         data: {
           newsId: news.id,
           version: current.revisionVersion! + 1,
           gallery: input.gallery ?? (Array.isArray(current.gallery) ? current.gallery : []),
-          thumbnailAltText: input.thumbnailAltText === undefined ? current.thumbnailAltText : input.thumbnailAltText,
+          thumbnailAltText: input.thumbnailAltText === undefined ? (coverChanged ? null : current.thumbnailAltText) : input.thumbnailAltText,
+          thumbnailCredit: input.thumbnailCredit === undefined ? (coverChanged ? null : current.thumbnailCredit) : input.thumbnailCredit,
           authorUserId,
           categoryId: effectiveCategory,
           title: input.title ?? current.title,
           author: input.author === undefined ? current.author : input.author,
-          thumbnailUrl: input.thumbnailUrl === undefined ? current.thumbnailUrl : input.thumbnailUrl,
-          thumbnailPublicId: input.thumbnailPublicId === undefined ? current.thumbnailPublicId : input.thumbnailPublicId,
+          thumbnailUrl,
+          thumbnailPublicId,
           content: input.content === undefined ? current.content : sanitizeStoredRichText(input.content),
           metaDescription: input.metaDescription === undefined ? current.metaDescription : input.metaDescription,
           materialCorrection, correctionNote,
@@ -563,6 +575,7 @@ export const newsService = {
           newsId: id, version: target.expectedRevisionVersion + 1, authorUserId: auth.user.id,
           title: current.title, author: current.author, categoryId: current.categoryId,
           thumbnailUrl: current.thumbnailUrl, thumbnailAltText: current.thumbnailAltText,
+          thumbnailCredit: current.thumbnailCredit,
           thumbnailPublicId: current.thumbnailPublicId, content: current.content,
           metaDescription: current.metaDescription,
           gallery: Array.isArray(current.gallery) ? current.gallery : [],
@@ -609,6 +622,10 @@ export const newsService = {
       }
       if (action !== "return" && current.materialCorrection && (!current.publishedAt || !current.correctionNote?.trim())) {
         throw new NewsServiceError(400, "A material correction requires a public correction note on a previously published story");
+      }
+      if (action !== "return" && (!current.thumbnailUrl?.startsWith("https://") ||
+          !URL.canParse(current.thumbnailUrl) || !isMeaningfulCoverAltText(current.thumbnailAltText))) {
+        throw new NewsServiceError(400, "Publication requires an HTTPS cover with meaningful alt text");
       }
       if (action === "approve") await assertReviewCandidate(tx, current);
       let releaseAt: Date | undefined;
@@ -728,7 +745,7 @@ async function recordPublicationEvent(
 
 async function assertReviewCandidate(tx: Prisma.TransactionClient, candidate: NewsModel) {
   if (!candidate.title.trim() || !candidate.author?.trim() ||
-      !candidate.thumbnailAltText?.trim() || !candidate.thumbnailUrl?.startsWith("https://") ||
+      !isMeaningfulCoverAltText(candidate.thumbnailAltText) || !candidate.thumbnailUrl?.startsWith("https://") ||
       !URL.canParse(candidate.thumbnailUrl) || !candidate.categoryId) {
     throw new NewsServiceError(400, "Publication requires a title, byline, active category and HTTPS cover with alt text");
   }

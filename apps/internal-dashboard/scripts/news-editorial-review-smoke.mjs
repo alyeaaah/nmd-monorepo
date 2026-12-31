@@ -338,7 +338,7 @@ try {
   check(!JSON.stringify(noPrivate).includes("Please verify and add source attribution.")&&!Object.hasOwn(noPrivate,"publicationEvents"),"public API does not reveal staff history");
   // A separately authenticated editor leaves a genuine review decision,
   // then that fixed synthetic account is removed from the directory.
-  const legacy=await request("/api/v1/admin/news","POST",{title:"Historical editor test"},authA);
+  const legacy=await request("/api/v1/admin/news","POST",{title:"Historical editor test",thumbnailUrl:"https://example.test/fixture.jpg",thumbnailAltText:"Synthetic cover"},authA);
   const legacyId=legacy.body.data.id;
   const legacyActorCookies=await login(credentials[2]);
   assert.equal((await request(itemPath(legacyId)+"/submit","POST",{newsId:legacyId,version:1},authA)).status,200);

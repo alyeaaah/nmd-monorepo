@@ -50,13 +50,22 @@ export const newsListQuerySchema = z.object({
   sortOrder: z.enum(["asc", "desc"]).default("desc"),
 });
 
+/** A descriptive alt cannot be blank or punctuation-only. Editors still
+ * review whether its wording accurately describes the selected image. */
+export function isMeaningfulCoverAltText(value: string | null | undefined): boolean {
+  return typeof value === "string" && /[\p{L}\p{N}]/u.test(value.trim());
+}
+
+const optionalCoverText = z.string().trim().max(300).transform(value => value || null).nullable().optional();
+
 const newsBasePayloadSchema = z.object({
   categoryId: newsCategoryIdParamSchema.nullable().optional(),
   title: z.string().trim().min(1).max(255),
   author: z.string().trim().min(1).max(120).nullable().optional(),
   thumbnailUrl: z.string().trim().min(1).nullable().optional(),
   thumbnailPublicId: z.string().trim().min(1).nullable().optional(),
-  thumbnailAltText: z.string().trim().min(1).max(300).nullable().optional(),
+  thumbnailAltText: optionalCoverText,
+  thumbnailCredit: optionalCoverText,
   gallery: newsGallerySchema.optional(),
   content: z.string().trim().min(1).nullable().optional(),
   metaDescription: z.string().trim().min(1).max(300).nullable().optional(),
@@ -126,6 +135,8 @@ export const publishNewsRequestSchema = newsBasePayloadSchema
     thumbnailUrl: z.string().trim().min(1),
     content: z.string().trim().min(1),
     thumbnailPublicId: z.string().trim().min(1).nullable().optional(),
+    thumbnailAltText: z.string().trim().max(300).refine(isMeaningfulCoverAltText, "Cover image alt text is required to publish."),
+    thumbnailCredit: optionalCoverText,
     expectedUpdatedAt: isoDateStringSchema.optional(),
   });
 
@@ -137,6 +148,7 @@ export const newsReviewSnapshotSchema = z.object({
   category: z.object({ id: z.string(), name: z.string() }).nullable(),
   thumbnailUrl: z.string().nullable(),
   thumbnailAltText: z.string().nullable(),
+  thumbnailCredit: z.string().nullable().optional(),
   content: z.string().nullable(),
   metaDescription: z.string().nullable(),
   // Optional for compatibility with pre-correction snapshots; new responses always project these.
@@ -224,6 +236,7 @@ export const newsDtoSchema = z.object({
   author: z.string().nullable(),
   thumbnailUrl: z.string().nullable(),
   thumbnailAltText: z.string().nullable().optional(),
+  thumbnailCredit: z.string().nullable().optional(),
   gallery: newsGallerySchema.optional(),
   thumbnailPublicId: z.string().nullable(),
   content: z.string().nullable(),
@@ -278,6 +291,8 @@ export const newsListItemDtoSchema = z.object({
   author: z.string().nullable(),
   content: z.string().nullable(),
   thumbnailUrl: z.string().nullable(),
+  thumbnailAltText: z.string().nullable().optional(),
+  thumbnailCredit: z.string().nullable().optional(),
   metaDescription: z.string().nullable(),
   slug: z.string().nullable(),
   publicationStatus: publicationStatusSchema,

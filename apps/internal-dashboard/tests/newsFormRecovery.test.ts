@@ -68,3 +68,19 @@ test("material correction can save a private draft but requires a separate publi
   assert.equal(returned.materialCorrection,true);
   assert.equal(returned.correctionNote,"Prior public correction");
 });
+
+test("cover credit and alt reopen, clear, and serialize with the exact draft", () => {
+  const stored = { ...fixture("<p>Body</p>"), thumbnailUrl:"https://example.test/cover.png", thumbnailAltText:"Reporter interviewing a source", thumbnailCredit:"Photographer A" };
+  const values = valuesFromNews(stored);
+  assert.equal(values.thumbnailAltText, stored.thumbnailAltText);
+  assert.equal(values.thumbnailCredit, stored.thumbnailCredit);
+  assert.equal(valuesFromNews(fixture("<p>Legacy body</p>")).thumbnailCredit,null);
+  const cleared = newsFormSchema.parse({...values,thumbnailCredit:"   ",thumbnailAltText:"\t"});
+  const payload = toUpdateNewsRequest(cleared,{expectedRevisionVersion:4});
+  assert.equal(payload.thumbnailCredit,null);
+  assert.equal(payload.thumbnailAltText,null);
+  assert.equal(JSON.parse(serializeUnsavedNews(values)).thumbnailCredit,"Photographer A");
+  const ready = {...values,categoryId:"1",author:"Reporter",thumbnailAltText:"---"};
+  assert.ok(assessPublishReadiness(ready).issues.some(i=>i.path[0]==="thumbnailAltText"));
+  assert.ok(assessPublishReadiness({...ready,thumbnailAltText:"Warga berdiskusi",thumbnailCredit:null}).ready);
+});

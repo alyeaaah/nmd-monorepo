@@ -60,7 +60,7 @@ test("explicit human withdrawal guards both versions, clears selected lead and r
   const category=await prisma.newsCategory.create({data:{name:"Withdrawal "+suffix,slug:"withdrawal-"+suffix}});
   const stories="/api/v1/admin/news", pub="/api/v1/public/news";
   const title="Withdrawal control "+suffix, summary="Withdrawal public summary "+suffix;
-  const created=await request(stories,"POST",{title,author:"Synthetic author",categoryId:String(category.id),thumbnailUrl:"https://example.test/photo.jpg",thumbnailAltText:"Synthetic photo",content:"<p>Original published body</p>",metaDescription:summary},reporter);
+  const created=await request(stories,"POST",{title,author:"Synthetic author",categoryId:String(category.id),thumbnailUrl:"https://example.test/photo.jpg",thumbnailAltText:"Synthetic photo",thumbnailCredit:"Original photo credit",content:"<p>Original published body</p>",metaDescription:summary},reporter);
   assert.equal(created.status,201,JSON.stringify(created.body));
   const id=created.body.data.id as string,path=stories+"/"+id;
   trackedId=BigInt(id);
@@ -74,7 +74,7 @@ test("explicit human withdrawal guards both versions, clears selected lead and r
   await waitRefresh(2,1,id);
   assert.equal((await request(pub+"/lead")).body.data.id,id);
   const correctionNote="Proposed material correction "+suffix;
-  const pending=await request(path,"PATCH",{expectedRevisionVersion:1,title:"Pending "+suffix,content:"<p>Saved working draft</p>",metaDescription:"Pending summary",materialCorrection:true,correctionNote},reporter);
+  const pending=await request(path,"PATCH",{expectedRevisionVersion:1,title:"Pending "+suffix,content:"<p>Saved working draft</p>",metaDescription:"Pending summary",thumbnailAltText:"Pending cover description",thumbnailCredit:"Pending photo credit",materialCorrection:true,correctionNote},reporter);
   assert.equal(pending.status,200);assert.equal(pending.body.data.revisionVersion,2);assert.equal(pending.body.data.publicationStatus,"PUBLISHED");
   assert.equal((await review("submit",2,reporter)).status,200);
   const revisionsBefore=await prisma.newsRevision.findMany({where:{newsId:BigInt(id)},orderBy:{version:"asc"}});
@@ -111,6 +111,8 @@ test("explicit human withdrawal guards both versions, clears selected lead and r
   assert.equal(draft.id,id);assert.equal(draft.slug,initial.slug);assert.equal(draft.publishedAt,initial.publishedAt);
   assert.equal(draft.content,"<p>Saved working draft</p>");assert.equal(draft.correctionNote,correctionNote);assert.equal(draft.materialCorrection,true);
   assert.equal(draft.liveSnapshot,null);
+  assert.equal(draft.thumbnailCredit,"Pending photo credit");assert.equal(draft.thumbnailAltText,"Pending cover description");
+  assert.equal(initial.thumbnailCredit,"Original photo credit");
   const revisionsAfter=await prisma.newsRevision.findMany({where:{newsId:BigInt(id)},orderBy:{version:"asc"}});
   assert.deepEqual(revisionsAfter.slice(0,2),revisionsBefore);assert.equal(revisionsAfter.length,3);
   const withdraws=await prisma.newsPublicationEvent.findMany({where:{newsId:BigInt(id),kind:"WITHDRAWN"}});
@@ -130,6 +132,7 @@ test("explicit human withdrawal guards both versions, clears selected lead and r
   assert.equal((await review("approve",3)).status,200);await waitRefresh(4,3,null);
   const republished=(await request(slugPath)).body.data;
   assert.equal(republished.id,id);assert.equal(republished.slug,initial.slug);assert.equal(republished.publishedAt,initial.publishedAt);
+  assert.equal(republished.thumbnailCredit,draft.thumbnailCredit);assert.equal(republished.thumbnailAltText,draft.thumbnailAltText);
   assert.equal(republished.content,draft.content);assert.equal(republished.correctionNote,correctionNote);
   assert.deepEqual(republished.publishedCorrections,[{note:correctionNote,publishedAt:republished.updatedAt}]);
   assert.equal((await request(pub+"/lead")).body.data,null);
