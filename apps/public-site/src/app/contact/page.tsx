@@ -6,6 +6,8 @@ import {
 } from "@ant-design/icons";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
+import { normalizeContactArticleUrl } from "@repo/shared-schema";
+import { clientEnv } from "@/config/env";
 import { ContactForm } from "./_components/ContactForm";
 
 export const metadata: Metadata = {
@@ -34,7 +36,11 @@ const h1 = "text-heading-2 font-bold text-white";
 const h2 = "text-heading-3 font-semibold text-brand-500";
 const paragraph = "text-body-md text-gray-darkCharcoal";
 
-export default function ContactPage() {
+export default function ContactPage({ searchParams }: { searchParams: Record<string, string | string[] | undefined> }) {
+  const correction = searchParams.topic === "correction";
+  const articleUrl = correction && typeof searchParams.articleUrl === "string"
+    ? normalizeContactArticleUrl(searchParams.articleUrl, clientEnv.PUBLIC_URL)
+    : null;
   return (
     <div className="overflow-hidden bg-[#f4f8fb]">
       <section data-motion="left" className="bg-[#061f35] text-white">
@@ -85,7 +91,7 @@ export default function ContactPage() {
                 use the NMD Access page.
               </p>
             </div>
-            <ContactForm />
+            <ContactForm initialTopic={correction ? "correction" : undefined} initialArticleUrl={articleUrl} />
           </div>
         </LayoutWrapper>
       </section>
