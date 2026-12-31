@@ -734,6 +734,118 @@ async function verifyArticleShareBrowser() {
   await screenshot("issue-11-share-desktop");
 }
 
+async function verifyLegacyRouteMatrix() {
+  const enabled = process.env.NEXT_PUBLIC_TEST_SHOW_PRODUCTS === "1";
+  const request = path => fetch(baseUrl + path, { redirect:"manual", signal:AbortSignal.timeout(55000) });
+  const response = async (path,status) => {
+    const res=await request(path);
+    check(res.status===status, `${path} returns HTTP ${status}`);
+    check(!res.headers.has("location"), `${path} has no unexpected redirect`);
+    return res.text();
+  };
+  const canonical = html => html.match(/<link\b[^>]*rel="canonical"[^>]*href="([^"]+)"/)?.[1];
+  for (const [oldPath,target,status,headline] of [
+    ["/our-impact","/about",308,"About NMDC Feed"],
+    ["/science-quality","/about/editorial",308,"Editorial standards"],
+    ["/about/dexa-nigeria","/about",307,"About NMDC Feed"],
+    ["/about/dexa-international","/about/editorial",307,"Editorial standards"],
+  ]) {
+    const res=await request(oldPath);
+    const location=res.headers.get("location");
+    check(res.status===status && location && new URL(location,baseUrl).href===baseUrl+target,`${oldPath} direct ${status} to ${target}`);
+    const html=await response(target,200);
+    check(html.includes(headline)&&canonical(html)===baseUrl+target,`${oldPath} ends at canonical destination without redirect loop`);
+  }
+  const about=await response("/about",200);
+  const editorial=await response("/about/editorial",200);
+  check(about.includes("Reader feedback")&&about.includes("make published information accessible"),"purpose content consolidated on About");
+  check(editorial.includes("Responsible information")&&editorial.includes("Corrections and feedback"),"standards and safe legacy information consolidated on Editorial");
+  const oldLink=/(?:href="\/our-impact"|href="\/science-quality(?:[#?"]))/;
+  check(!oldLink.test(about)&&!oldLink.test(editorial),"destination navigation/footer omit obsolete links");
+  const nmd=await response("/nmd-access",200);
+  check(nmd.includes("Professional access on NMDC Feed")&&nmd.includes("/auth/login?next=/"),"undecided NMD access and sign-in remain available");
+  const registerPath="/auth/register?next="+encodeURIComponent("/dashboard/news?page=2");
+  const registration=await request(registerPath);
+  const location=registration.headers.get("location");
+  const target=new URL(location??"/",baseUrl);
+  check(registration.status===307&&target.pathname==="/auth/login"&&target.searchParams.get("mode")==="register"&&target.searchParams.get("next")==="/dashboard/news?page=2","legacy registration keeps mode and exact dashboard return path");
+  await response(target.pathname+target.search,200);
+  for (const path of ["/auth/login?next=%2Fdashboard%2Fnews","/auth/forgot-password","/auth/verify-email?token=synthetic-invalid","/auth/reset-password?token=synthetic-invalid","/auth/accept-invitation?token=synthetic-invalid"]) {
+    await response(path,200);
+  }
+  await response("/synthetic-no-replacement-route",404); // no unapproved retirement
+
+  const list=await response("/products",enabled?200:404);
+  const detail=await response("/products/9701",enabled?200:404);
+  const external=await response("/products/9702",enabled?200:404);
+  await response("/products/999999",404);
+  const sitemap=await response("/sitemap.xml",200);
+  const locs=[...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>new URL(m[1]).pathname);
+  check(!locs.some(p=>["/our-impact","/science-quality","/about/dexa-nigeria","/about/dexa-international"].includes(p)),"XML excludes redirected aliases");
+  check(locs.includes("/about")&&locs.includes("/about/editorial"),"XML retains approved destinations");
+  if (enabled) {
+    check(list.includes("Synthetic internal catalog item")&&detail.includes("Synthetic internal catalog item")&&external.includes("Synthetic external catalog item"),"both enabled bookmarked product types render fixture content");
+    check(canonical(detail)===baseUrl+"/products/9701"&&canonical(external)===baseUrl+"/products/9702","enabled product detail canonicals remain own URLs");
+    check(!oldLink.test(detail)&&!oldLink.test(external)&&external.includes('href="/products"'),"external product breadcrumb and Back to Products no longer link retired page or fragment");
+    check(locs.includes("/products")&&locs.includes("/products/9701")&&locs.includes("/products/9702"),"enabled catalog routes appear in XML");
+  } else {
+    check(![list,detail,external].some(html=>html.includes("Synthetic internal catalog item")||html.includes("Synthetic external catalog item")),"hidden bookmarked product pages do not leak fixture contents");
+    check(!locs.some(p=>p.startsWith("/products")),"hidden catalog absent from XML");
+    const stats=await (await fetch(apiOrigin+"/__smoke-stats")).json();
+    check(stats.productRequests===0,"hidden listing, detail, static generation and XML made zero catalog API requests");
+  }
+}
+
+async function verifyLegacyRouteBrowser() {
+  const enabled=process.env.NEXT_PUBLIC_TEST_SHOW_PRODUCTS === "1";
+  await setViewport(1440,900);
+  await navigate("/our-impact");
+  await waitFor(()=>evaluate('location.pathname==="/about"&&document.querySelector("main h1")?.textContent.includes("About NMDC Feed")'),"legacy About terminal document");
+  check(await evaluate(`document.querySelector('link[rel=canonical]').href===${JSON.stringify(baseUrl+"/about")}`),"browser follows permanent About redirect");
+  await navigate("/science-quality");
+  await waitFor(()=>evaluate('location.pathname==="/about/editorial"&&document.querySelector("main h1")?.textContent.includes("Editorial standards")'),"legacy Editorial terminal document");
+  check(await evaluate(`document.querySelector('link[rel=canonical]').href===${JSON.stringify(baseUrl+"/about/editorial")}`),"browser follows permanent Editorial redirect");
+  await screenshot("issue-18-editorial-desktop");
+  await setViewport(360,800);
+  await delay(250);
+  check(await evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'),"Editorial route fits 360px viewport");
+  await evaluate('document.activeElement?.blur()');
+  let feedback=false;
+  for(let i=0;i<30&&!feedback;i++){await key("Tab",9);feedback=await evaluate(`document.activeElement?.textContent.trim()==="Contact the team"`);}
+  check(feedback,"keyboard reaches Editorial contact action");
+  await screenshot("issue-18-editorial-mobile");
+  await navigate("/auth/verify-email");
+  await waitFor(()=>evaluate('document.body.innerText.includes("This verification link is invalid.")'),"verification error");
+  check(await evaluate(`[...document.querySelectorAll('main a[href="/auth/login"]')].some(a=>a.textContent.trim().toLowerCase()==="continue to sign in")`),"invalid verification has terminal staff sign-in link");
+  await navigate("/auth/reset-password?token=synthetic-invalid");
+  await waitFor(()=>evaluate('document.body.innerText.includes("This password reset link is invalid or has expired.")'),"password reset error");
+  check(await evaluate('location.search.includes("synthetic-invalid")'),"invalid reset token remains on recovery route with actionable error");
+  await navigate("/auth/accept-invitation?token=synthetic-invalid");
+  await waitFor(()=>evaluate('document.body.innerText.includes("This invitation link is invalid or has expired.")'),"invitation error");
+  check(await evaluate(`[...document.querySelectorAll('main a[href="/auth/login"]')].some(a=>a.textContent.trim().toLowerCase()==="go to sign in")`),"invalid staff invitation has terminal sign-in action");
+  await screenshot("issue-18-invitation-mobile");
+  await navigate("/");
+  // Check visible drawer and desktop separately, not a hidden nav DOM.
+  await evaluate(`document.querySelector('button[aria-controls="mobile-primary-navigation"]').click()`);
+  await waitFor(()=>evaluate('!!document.querySelector("#mobile-primary-navigation")'),"mobile navigation open");
+  check(await evaluate('Array.from(document.querySelectorAll("#mobile-primary-navigation a")).some(a=>new URL(a.href).pathname==="/products")')===enabled,"catalog mobile navigation follows route state");
+  check(await evaluate('Array.from(document.querySelectorAll("footer a")).some(a=>new URL(a.href).pathname==="/products")')===enabled,"catalog footer follows route state");
+  await key("Escape",27);
+  await setViewport(1440,900);
+  await delay(200);
+  check(await evaluate(`Array.from(document.querySelectorAll('header nav[aria-label="Primary navigation"] a')).some(a=>new URL(a.href).pathname==="/products")`)===enabled,"catalog desktop navigation follows route state");
+  if (enabled) {
+    await navigate("/products/9702");
+    await waitFor(()=>evaluate('document.querySelector("h1")?.innerText==="Synthetic external catalog item"'),"enabled external product");
+    check(await evaluate('!Array.from(document.querySelectorAll("a")).some(a=>a.getAttribute("href")?.startsWith("/science-quality"))'),"rendered external detail has no obsolete target");
+    await screenshot("issue-18-catalog-on");
+  } else {
+    await navigate("/products/9701");
+    check(await evaluate('!document.body.innerText.includes("Synthetic internal catalog item")'),"hidden product browser route shows no fixture data");
+    await screenshot("issue-18-catalog-off");
+  }
+}
+
 async function main() {
   app = spawn("pnpm", diagnosticDev ? ["--filter", "public-site", "exec", "next", "dev", "-p", "5175"] : ["--filter", "public-site", "start"], {
     stdio: ["ignore", "inherit", "inherit"],
@@ -768,9 +880,12 @@ async function main() {
       }
       return;
     }
-    await verifyArticleMetadata();
-    await verifyArticleSeoContract();
-    await verifySectionRoutes();
+    if (!process.argv.includes("--verify-route-map-only")) {
+      await verifyArticleMetadata();
+      await verifyArticleSeoContract();
+      await verifySectionRoutes();
+    }
+    await verifyLegacyRouteMatrix();
     console.log("Creating Chrome page target.");
     const created = await fetch(
       `http://127.0.0.1:${cdpPort}/json/new?${encodeURIComponent(baseUrl + "/about")}`,
@@ -805,6 +920,7 @@ async function main() {
     await cdp("Runtime.enable");
     await cdp("Network.enable");
     await cdp("Log.enable");
+    if (process.argv.includes("--verify-route-map-only")) { await verifyLegacyRouteBrowser(); return; }
     if (process.argv.includes("--verify-article-seo-only")) { await verifyCorrectedArticleBrowser(); return; }
     if (process.argv.includes("--verify-article-share-only")) { await verifyArticleShareBrowser(); return; }
     if (process.argv.includes("--verify-article-reading-only")) { await verifyArticleReadingBrowser(); return; }
@@ -960,6 +1076,7 @@ async function main() {
     await verifyArticleReadingBrowser();
     await verifyArticleShareBrowser();
     await verifyCorrectedArticleBrowser();
+    await verifyLegacyRouteBrowser();
     console.log("Browser smoke completed using local Chrome and synthetic local API responses.");
   } finally {
     if (socket?.readyState === WebSocket.OPEN) socket.close();

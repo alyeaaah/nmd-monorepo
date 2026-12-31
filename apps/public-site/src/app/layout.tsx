@@ -7,6 +7,7 @@ import { SiteNavbar } from "@/components/SiteNavbar";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { NavigationProgress } from "@/components/NavigationProgress";
 import { SITE_NAME, SITE_URL } from "@/lib/seo";
+import { SHOW_PRODUCTS } from "@/lib/catalogVisibility";
 
 // Poppins is the body font: the only family preloaded. Inter, Manrope and
 // Raleway are variable fonts, so one file each covers every weight instead of
@@ -72,7 +73,7 @@ export default function RootLayout({
       <body style={{ fontFamily: "var(--font-poppins), sans-serif" }}>
         <Providers>
           <NavigationProgress />
-          <SiteNavbar />
+          <SiteNavbar showProducts={SHOW_PRODUCTS} />
           <ScrollReveal />
           <main>{children}</main>
         </Providers>

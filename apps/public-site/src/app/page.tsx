@@ -4,6 +4,7 @@ import { getPublicHomepageLead, getPublicNewsPage, getPublicProductsPage } from 
 import { dosageFormCardProps } from "@/utils/product";
 import { loadHomepageNews, loadOptionalProducts } from "@/lib/homepage";
 import type { ProductCardProps } from "@repo/ui";
+import { SHOW_PRODUCTS } from "@/lib/catalogVisibility";
 
 function productSlug(product: Pick<ProductListItemDto, "name">) {
   return product.name
@@ -28,10 +29,6 @@ async function getHomepageProducts(): Promise<ProductCardProps[]> {
 }
 
 export const revalidate = 3600;
-
-// The PRD sets the first Show products value to off. Issue #62 will replace
-// this default with the persisted setting; hidden catalogs must not be queried.
-const SHOW_PRODUCTS = false;
 
 export default async function HomePage() {
   const [products, news] = await Promise.all([

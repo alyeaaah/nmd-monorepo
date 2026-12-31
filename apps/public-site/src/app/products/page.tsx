@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { SHOW_PRODUCTS } from "@/lib/catalogVisibility";
 import { listIdParam, listSearchParam, SEARCH_MAX_LENGTH } from "@/lib/listParams";
 import Link from "next/link";
 import type {
@@ -18,10 +20,9 @@ import { getPublicProductCategories, getPublicProductsPage } from "@/lib/publicA
 import { IMAGES } from "@/utils/constants";
 import { dosageFormCardProps, productHref } from "@/utils/product";
 
-export const metadata: Metadata = {
-  title: "Products | NMDC Feed",
-  description: "Explore published product information on NMDC Feed."
-};
+export const metadata: Metadata = SHOW_PRODUCTS
+  ? { title: "Products | NMDC Feed", description: "Explore published product information on NMDC Feed.", alternates: { canonical: "/products" } }
+  : { title: "Product catalog unavailable | NMDC Feed", robots: { index: false, follow: false } };
 
 const primaryPill = "ds-btn ds-btn-md ds-btn-primary max-md:w-full";
 const secondaryPill = "ds-btn ds-btn-md ds-btn-white max-md:w-full";
@@ -62,6 +63,7 @@ function paginationPages(currentPage: number, totalPages: number) {
 export default async function ProductsPage({
   searchParams,
 }: ProductsPageProps) {
+  if (!SHOW_PRODUCTS) notFound();
   const q = listSearchParam(searchParams?.q);
   const categoryId = listIdParam(searchParams?.categoryId);
   const page = normalizedPage(searchParams?.page);

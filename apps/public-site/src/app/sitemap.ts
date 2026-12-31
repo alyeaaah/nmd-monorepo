@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getPublicNewsPage, getPublicProductsPage } from "@/lib/publicApi";
 import { absoluteUrl } from "@/lib/seo";
+import { SHOW_PRODUCTS } from "@/lib/catalogVisibility";
 
 // The API fetches are tagged, so publishing news or products refreshes this too.
 export const revalidate = 3600;
@@ -9,9 +10,7 @@ const STATIC_PATHS = [
   "/",
   "/about",
   "/about/editorial",
-  "/products",
-  "/science-quality",
-  "/our-impact",
+  ...(SHOW_PRODUCTS ? ["/products"] : []),
   "/news",
   "/contact",
   "/nmd-access",
@@ -80,7 +79,7 @@ async function orEmpty(load: () => Promise<MetadataRoute.Sitemap>, what: string)
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [news, products] = await Promise.all([
     orEmpty(newsEntries, "news"),
-    orEmpty(productEntries, "products"),
+    SHOW_PRODUCTS ? orEmpty(productEntries, "products") : Promise.resolve([]),
   ]);
   return [
     ...STATIC_PATHS.map((path) => ({
