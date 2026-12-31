@@ -6,6 +6,7 @@ const chromePath = process.env.CHROME_BIN || "/usr/bin/google-chrome-stable";
 const diagnosticDev = process.argv.includes("--diagnostic-dev");
 const baseUrl = diagnosticDev ? "http://127.0.0.1:5175" : "http://127.0.0.1:5173";
 const apiOrigin = "http://127.0.0.1:8081";
+const fixtureRevalidateSecret = "local-only-synthetic-revalidation-secret";
 const cdpPort = diagnosticDev ? 9223 : 9222;
 const outputDir = process.env.RUNNER_TEMP ?? "/tmp";
 const localOrigins = new Set([new URL(baseUrl).origin, apiOrigin]);
@@ -360,6 +361,94 @@ async function verifyArticleMetadata() {
   check([...imageHead.matchAll(/<meta\b[^>]*>/gi)].some(([tag]) => tag.includes('name="twitter:image"') && tag.includes(`content="${expectedSocial}"`)), "article thumbnail preserves Twitter image metadata");
 }
 
+// Inspect complete real SSR documents, not just isolated metadata helpers.
+async function verifyArticleSeoContract() {
+  const decode = value => value.replace(/&(amp|lt|gt|quot|#x27|#39);/g, (_all, entity) =>
+    ({ amp:"&", lt:"<", gt:">", quot:'"', "#x27":"'", "#39":"'" })[entity]);
+  const source = async (path, expectedStatus = 200) => {
+    const response = await fetch(baseUrl + path, { signal: AbortSignal.timeout(55000) });
+    assert.equal(response.status, expectedStatus, path);
+    return response.text();
+  };
+  const parse = html => {
+    const head = html.match(/<head(?:\s[^>]*)?>[\s\S]*?<\/head>/i)?.[0] ?? "";
+    const tags = [...head.matchAll(/<(?:meta|link)\b[^>]*>/gi)].map(([tag]) => {
+      return Object.fromEntries([...tag.matchAll(/([\w:-]+)="([^"]*)"/g)].map(([, name, value]) => [name,decode(value)]));
+    });
+    const values = name => tags.filter(tag => (tag.property ?? tag.name) === name).map(tag => tag.content);
+    const scripts = [...html.matchAll(/<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)];
+    return { tags, values, scripts, article: scripts.map(match=>JSON.parse(match[1])).find(value=>value["@type"]==="NewsArticle") };
+  };
+  const canonical = baseUrl + "/news/synthetic-metadata-correction";
+  const paths = ["/news/synthetic-metadata-correction?preview=false", "/news/9601?utm_source=fixture"];
+  const title = 'Reviewed correction: "A & B" <C> </script>';
+  const description = 'Corrected "A & B" <C> </script>';
+  const published = "2026-12-20T09:00:00.000Z";
+  const corrected = "2026-12-31T10:00:00.000Z";
+  const cover = apiOrigin + "/fixtures/article-cover.svg";
+  const validate = (html, expectedTitle, expectedDescription, expectedDate, expectedImage) => {
+    const p = parse(html);
+    const canonicalTags = p.tags.filter(t=>t.rel==="canonical");
+    check(canonicalTags.length === 1 && canonicalTags[0].href === canonical, "single absolute slug canonical");
+    check(p.values("og:url").length === 1 && p.values("og:url")[0] === canonical && p.article?.url === canonical && p.article.mainEntityOfPage === canonical, "Open Graph and NewsArticle use identical canonical");
+    check(p.values("og:title")[0]===expectedTitle && p.values("twitter:title")[0]===expectedTitle && p.article?.headline===expectedTitle, "social headline and JSON-LD match approved headline");
+    check(p.values("description")[0]===expectedDescription && p.values("og:description")[0]===expectedDescription && p.values("twitter:description")[0]===expectedDescription && p.article?.description===expectedDescription, "plain-text descriptions match all metadata, without double encoding");
+    check(p.article.datePublished===published && p.values("article:published_time")[0]===published && p.article.dateModified===expectedDate && p.values("article:modified_time")[0]===expectedDate, "first publication and live modification dates agree");
+    check(p.values("og:image").length===1 && p.values("og:image")[0]===expectedImage && p.values("twitter:image")[0]===expectedImage && p.article.image?.[0]===expectedImage, "approved cover agrees in Open Graph, Twitter and JSON-LD");
+    check(p.article.publisher.name==="NMDC Feed" && p.article.publisher.url===baseUrl+"/" && p.article.publisher.logo.url.startsWith(baseUrl+"/"), "publisher uses verified brand and configured origin");
+    check(p.scripts.length===1 && !p.scripts[0][1].includes("<") && !html.includes('window.metadataAttack=true'), "single parseable JSON-LD with script-breaking characters escaped and hidden script excluded");
+    check(!p.values("og:locale").includes("en_NG") && !p.values("og:locale").length, "unconfirmed publication locale omitted, not inherited Nigeria locale");
+  };
+  validate(await source(paths[0]), "Synthetic original approved headline", "Original approved description.", published, apiOrigin+"/fixtures/upload/c_fill,w_1200/v1/cover.png");
+  // Approve only the synthetic fixture, then exercise the actual production
+  // Next route's cache invalidation (never a live database or hosted API).
+  check((await fetch(apiOrigin+"/__smoke-metadata-correction",{method:"POST"})).ok,"synthetic correction approved");
+  const revalidation = await fetch(baseUrl+"/api/revalidate", {
+    method:"POST", headers:{"content-type":"application/json","x-revalidate-secret":fixtureRevalidateSecret},
+    body:JSON.stringify({tags:["news"],paths:["/news/synthetic-metadata-correction","/news/9601"]}),
+  });
+  check(revalidation.ok,"actual Next revalidation accepted the synthetic news update");
+  for (const path of paths) {
+    await waitFor(async()=>parse(await source(path)).article?.headline===title, "corrected approved metadata at "+path);
+    const html = await source(path);
+    validate(html, title, description, corrected, cover);
+    check(!html.includes("Original approved description."),"stale approved description no longer appears after correction");
+  }
+  const empty = parse(await source("/news/synthetic-metadata-empty"));
+  check(empty.values("description")[0]==="Read the latest published news and insights on NMDC Feed.","empty summary and body use neutral nonempty description");
+  check(!empty.values("og:image").length && !empty.values("twitter:image").length && !empty.article.image && !empty.tags.some(t=>t.rel==="assets"),"invalid image scheme omitted from all previews and asset links");
+  check(empty.values("twitter:card")[0]==="summary" && !empty.article.author && !empty.values("author").length,"no fabricated author or large-image preview");
+  const body = parse(await source("/news/synthetic-metadata-body-fallback"));
+  check(body.values("description")[0]==="Fallback & wisdom." && body.article.description==="Fallback & wisdom.","clean body excerpt is safe fallback with literal ampersand");
+  for (const path of ["/news/synthetic-missing-article","/news/synthetic-private-api-row","/news/synthetic-section-story-14"]) {
+    const html = await source(path,404);
+    const p = parse(html);
+    check(!p.article && !p.tags.some(t=>t.rel==="canonical") && !p.values("og:url").length && !p.values("og:image").length && !html.includes("PRIVATE DRAFT METADATA SENTINEL") && !html.includes("PRIVATE DRAFT DESCRIPTION SENTINEL"),"missing/private/deleted article exposes no article metadata: "+path);
+    check(p.values("robots").some(v=>v.includes("noindex")),"missing/private/deleted route is noindex: "+path);
+  }
+}
+
+async function verifyCorrectedArticleBrowser() {
+  const title = 'Reviewed correction: "A & B" <C> </script>';
+  const description = 'Corrected "A & B" <C> </script>';
+  await setViewport(1440,900);
+  await navigate("/news/9601?preview=true");
+  await waitFor(()=>evaluate(`document.querySelector("#article-headline")?.innerText===${JSON.stringify(title)}`),"corrected headline visible");
+  check(await evaluate(`document.querySelector("article header p")?.innerText===${JSON.stringify(description)} && !window.metadataAttack`),"visible correction description matches decoded metadata, no script execution");
+  check(await evaluate(`document.querySelector('meta[property="og:title"]').content===document.querySelector("#article-headline").innerText && document.querySelector('meta[name="description"]').content===document.querySelector("article header p").innerText`),"actual browser title/description equal rendered live metadata");
+  check(await evaluate(`[...document.querySelectorAll("article header time")].map(t=>t.dateTime).join("|")==="2026-12-20T09:00:00.000Z|2026-12-31T10:00:00.000Z"`),"visible first publication and correction modification match metadata");
+  await waitFor(()=>evaluate('document.querySelector("article figure img")?.naturalWidth===960'),"approved correction cover loaded");
+  await screenshot("issue-17-corrected-desktop");
+  await setViewport(360,800);
+  await delay(250);
+  check(await evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'),"corrected headlines and descriptions fit mobile width");
+  await evaluate(`document.querySelector('nav[aria-label=Breadcrumb] a[href="/news"]').focus()`);
+  let focused=false;
+  for(let i=0;i<8&&!focused;i++){await key("Tab",9);focused=await evaluate('document.activeElement===document.querySelector("article button[aria-label=\\"Share article\\"]")');}
+  check(focused,"keyboard reaches share on corrected article");
+  await screenshot("issue-17-corrected-mobile");
+}
+
 const sectionPath = "/section/synthetic-section";
 const sectionCardHrefs = (first, last) => Array.from({ length: last - first + 1 }, (_, i) => `/news/synthetic-section-story-${String(first + i).padStart(2, "0")}`);
 
@@ -543,10 +632,112 @@ async function verifyArticleReadingBrowser() {
   check(await evaluate(`[...document.querySelectorAll("#related-articles-title ~ div article a,section[aria-labelledby=related-articles-title] article a")].every(a=>a.getAttribute("href")!=="/news/synthetic-section-story-01")`),"related list excludes current story when it appears in API feed");
 }
 
+async function verifyArticleShareBrowser() {
+  const button = 'article button[aria-label="Share article"]';
+  const canonical = new URL("/news/synthetic-homepage-lead", baseUrl).href;
+  const expectPayload = { title: "Synthetic homepage lead", url: canonical };
+  const status = 'article [role="status"]';
+  const field = 'article input[readonly]';
+  const ready = async () => {
+    await waitFor(() => evaluate(`Boolean(document.querySelector('${button}')) && document.querySelector("#article-headline")?.innerText === "Synthetic homepage lead"`), "article share control");
+  };
+  const stub = async (share, copy) => evaluate(`(() => {
+    window.shareCalls = []; window.copyCalls = [];
+    Object.defineProperty(navigator, "share", { configurable: true, value: ${share} });
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: ${copy} });
+  })()`);
+  const native = 'async payload => { window.shareCalls.push(payload); }';
+  const clipboard = '{ writeText: async url => { window.copyCalls.push(url); } }';
+  // Chromium activates native buttons on Enter's keypress; CDP must supply text as well.
+  const pressEnter = async () => {
+    await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r", unmodifiedText: "\r" });
+    await cdp("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+  };
+  const activate = async () => {
+    await evaluate(`document.querySelector('${button}').focus()`);
+    await pressEnter();
+  };
+  const settled = () => waitFor(() => evaluate(`document.querySelector('${button}')?.getAttribute("aria-busy")==="false"`), "share action settled");
+
+  await setViewport(1440, 900);
+  await navigate("/news/8101?utm_source=synthetic-preview&preview=true");
+  await ready();
+  check(await evaluate('document.querySelector("link[rel=canonical]").href') === canonical, "historic ID resolves to slug canonical metadata");
+  await stub('payload => { window.shareCalls.push(payload); return new Promise(resolve => { window.finishShare = resolve; }); }', clipboard);
+  await evaluate('document.querySelector("nav[aria-label=Breadcrumb] a[href=\'/news\']").focus()');
+  let focused = false;
+  for (let i = 0; i < 8 && !focused; i++) {
+    await key("Tab", 9);
+    focused = await evaluate(`document.activeElement === document.querySelector('${button}')`);
+  }
+  check(focused, "Tab reaches labelled share button");
+  await pressEnter();
+  await waitFor(() => evaluate("window.shareCalls.length===1"), "native share invoked via keyboard");
+  check(JSON.stringify(await evaluate("window.shareCalls[0]")) === JSON.stringify(expectPayload), "native share receives title and server canonical URL without query");
+  check(await evaluate(`document.querySelector('${button}').getAttribute("aria-busy")==="true"`), "pending share announces busy state");
+  await pressEnter();
+  check(await evaluate("window.shareCalls.length===1"), "duplicate activation while native share pending is ignored");
+  await evaluate("window.finishShare()");
+  await settled();
+  check(await evaluate(`window.copyCalls.length===0 && !document.querySelector('${status}').textContent && !document.querySelector('${field}')`), "successful native share does not claim copy or fallback");
+
+  await navigate("/news/synthetic-homepage-lead?utm_medium=preview");
+  await ready();
+  await stub('async payload => { window.shareCalls.push(payload); throw new DOMException("Cancelled","AbortError"); }', clipboard);
+  await activate();
+  await waitFor(() => evaluate("window.shareCalls.length===1"), "cancelled share invoked");
+  await settled();
+  check(await evaluate(`window.copyCalls.length===0 && !document.querySelector('${status}').textContent && !document.querySelector('${field}')`), "native cancellation is silent and does not copy");
+  await stub('async payload => { window.shareCalls.push(payload); throw new Error("Unavailable"); }', clipboard);
+  await activate();
+  await waitFor(() => evaluate("window.copyCalls.length===1"), "failed native share falls back to clipboard");
+  await settled();
+  check(await evaluate("window.copyCalls[0]") === canonical, "non-cancellation error copies only the canonical URL");
+  check(await evaluate(`document.querySelector('${status}').textContent`) === "Article link copied.", "copy success announced in status live region");
+
+  // A different loopback origin simulates a preview deployment without touching a real site.
+  const preview = new URL(baseUrl); preview.hostname = "localhost";
+  await cdp("Page.navigate", { url: `${preview.origin}/news/synthetic-homepage-lead?preview=true` });
+  await waitFor(() => evaluate(`location.origin === ${JSON.stringify(preview.origin)} && document.readyState === "complete"`), "alternate preview origin");
+  await ready();
+  await stub("undefined", clipboard);
+  await activate();
+  await waitFor(() => evaluate("window.copyCalls.length===1"), "unsupported share uses clipboard");
+  await settled();
+  check(await evaluate("window.copyCalls[0]") === canonical, "alternate preview host never appears in shared URL");
+  check(await evaluate(`document.querySelector('${status}').textContent`) === "Article link copied.", "clipboard-only share announces successful copy");
+
+  await setViewport(360, 800);
+  await stub("undefined", '{ writeText: async url => { window.copyCalls.push(url); throw new DOMException("Denied","NotAllowedError"); } }');
+  await activate();
+  await waitFor(() => evaluate(`!!document.querySelector('${field}')`), "manual fallback displayed");
+  await settled();
+  check(await evaluate(`document.querySelector('${field}').value`) === canonical, "denied clipboard reveals exact canonical link");
+  check(await evaluate(`document.querySelector('${status}').textContent`) === "Copy the link manually below.", "manual instructions announced without false copy success");
+  await key("Tab",9);
+  check(await evaluate(`document.activeElement===document.querySelector('${field}') && document.activeElement.selectionStart===0 && document.activeElement.selectionEnd===document.activeElement.value.length`), "Tab reaches and selects readonly fallback URL");
+  check(await evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'), "manual link and share control fit at 360px");
+  await screenshot("issue-11-manual-mobile");
+
+  await stub("undefined", "undefined");
+  await activate();
+  await waitFor(() => evaluate(`!!document.querySelector('${field}')`), "missing clipboard also provides manual link");
+  await settled();
+  check(await evaluate(`document.querySelector('${field}').value`) === canonical, "missing clipboard API handled safely");
+  await stub(native, clipboard);
+  await activate();
+  await waitFor(() => evaluate("window.shareCalls.length===1"), "share works after manual fallback");
+  await settled();
+  check(await evaluate(`!document.querySelector('${field}') && !document.querySelector('${status}').textContent`), "subsequent native share clears stale fallback and status");
+  check(JSON.stringify(await evaluate("window.shareCalls[0]")) === JSON.stringify(expectPayload), "slug and historic ID share the identical canonical payload");
+  await setViewport(1440,900);
+  await screenshot("issue-11-share-desktop");
+}
+
 async function main() {
   app = spawn("pnpm", diagnosticDev ? ["--filter", "public-site", "exec", "next", "dev", "-p", "5175"] : ["--filter", "public-site", "start"], {
     stdio: ["ignore", "inherit", "inherit"],
-    env: diagnosticDev ? { ...process.env, NEXT_PUBLIC_PUBLIC_URL: baseUrl } : process.env,
+    env: { ...process.env, REVALIDATE_SECRET: fixtureRevalidateSecret, ...(diagnosticDev ? { NEXT_PUBLIC_PUBLIC_URL: baseUrl } : {}) },
     detached: true,
   });
   chrome = spawn(chromePath, [
@@ -578,6 +769,7 @@ async function main() {
       return;
     }
     await verifyArticleMetadata();
+    await verifyArticleSeoContract();
     await verifySectionRoutes();
     console.log("Creating Chrome page target.");
     const created = await fetch(
@@ -613,6 +805,8 @@ async function main() {
     await cdp("Runtime.enable");
     await cdp("Network.enable");
     await cdp("Log.enable");
+    if (process.argv.includes("--verify-article-seo-only")) { await verifyCorrectedArticleBrowser(); return; }
+    if (process.argv.includes("--verify-article-share-only")) { await verifyArticleShareBrowser(); return; }
     if (process.argv.includes("--verify-article-reading-only")) { await verifyArticleReadingBrowser(); return; }
     await setViewport(1440, 900);
     await navigate("/about");
@@ -764,6 +958,8 @@ async function main() {
     check(sectionStats.sectionPage2Requests > 0, "page 2 queried the section category ID in the backend fixture");
     await verifyNewsSearchBrowser();
     await verifyArticleReadingBrowser();
+    await verifyArticleShareBrowser();
+    await verifyCorrectedArticleBrowser();
     console.log("Browser smoke completed using local Chrome and synthetic local API responses.");
   } finally {
     if (socket?.readyState === WebSocket.OPEN) socket.close();

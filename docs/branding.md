@@ -13,6 +13,15 @@ continue to work.
 
 - Configure the real public/API/dashboard URLs via the existing environment
   variables; do not point the new portal at an old deployment by accident.
+  Set `NEXT_PUBLIC_PUBLIC_URL` to the approved canonical public origin in
+  production and previews. Article canonicals, Open Graph and reader share
+  links use this configured origin, never the incoming request host.
+- Confirm the editorial publication locale before setting optional
+  `NMDC_PUBLICATION_LOCALE` (Open Graph language_TERRITORY, for example
+  `id_ID` only if approved). No inherited Nigeria locale is emitted by
+  default; the English interface keeps its existing HTML language until
+  localization is implemented. Confirm domain and legal publisher separately;
+  the public schema identifies the NMDC Feed brand, not a fabricated company.
 - Confirm the SMTP sender name and the recipient for contact enquiries in the
   actual deployment configuration. The example files and default email
   templates use the NMDC Feed brand, but existing environment values override
