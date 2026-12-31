@@ -56,12 +56,14 @@ import {
   validateImageFile,
   type UploadImageError,
 } from "../hooks/media";
+import { MediaPicker } from "./media/MediaPicker";
 import { FileUploadDropzone } from "./upload/FileUploadDropzone";
 
 type RichTextEditorProps = {
   value?: string | null;
   disabled?: boolean;
   imageUploadDisabled?: boolean;
+  enableMediaPicker?: boolean;
   uploadImage?: typeof uploadProductImage;
   placeholder?: string;
   ariaLabel?: string;
@@ -151,6 +153,7 @@ function RichTextEditorComponent(
     value,
     disabled = false,
     imageUploadDisabled = false,
+    enableMediaPicker = false,
     uploadImage = uploadProductImage,
     placeholder = "Write content here",
     ariaLabel,
@@ -172,6 +175,7 @@ function RichTextEditorComponent(
   const [linkModalOpen, setLinkModalOpen] = useState(false);
   const [tableModalOpen, setTableModalOpen] = useState(false);
   const [imageModalOpen, setImageModalOpen] = useState(false);
+  const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
   const [pendingImageUpload, setPendingImageUpload] =
     useState<PendingImageUpload | null>(null);
 
@@ -194,7 +198,7 @@ function RichTextEditorComponent(
   const saveSelection = useCallback(() => {
     const quill = getQuill();
     if (!quill) return;
-    savedSelectionRef.current = quill.getSelection() ?? {
+    savedSelectionRef.current = quill.getSelection() ?? savedSelectionRef.current ?? {
       index: quill.getLength(),
       length: 0,
     };
@@ -349,7 +353,7 @@ function RichTextEditorComponent(
   }, [emitHtml, getQuill, linkForm, restoreSelection]);
 
   const insertImageAtSavedSelection = useCallback(
-    (url: string) => {
+    (url: string, altText?: string) => {
       const quill = getQuill();
       const selection =
         restoreSelection() ??
@@ -358,6 +362,7 @@ function RichTextEditorComponent(
 
       quill.deleteText(selection.index, selection.length);
       quill.insertEmbed(selection.index, "image", url, "user");
+      if (altText) quill.formatText(selection.index, 1, "alt", altText, "user");
       quill.setSelection(selection.index + 1, 0);
       emitHtml();
     },
@@ -612,6 +617,19 @@ function RichTextEditorComponent(
           disabled={disabled || imageUploadDisabled}
           onClick={openImageModal}
         />
+        {enableMediaPicker && <ToolbarButton label="Choose existing inline image" icon={<PictureOutlined />}
+          disabled={disabled} onClick={() => {
+            // Toolbar click should retain the most recent editor selection.
+            saveSelection();
+            setMediaPickerOpen(true);
+          }} />}
+        {enableMediaPicker && <MediaPicker open={mediaPickerOpen} placement="inline"
+          onCancel={() => setMediaPickerOpen(false)}
+          onSelect={({ asset, altText }) => {
+            if (disabled) return;
+            setMediaPickerOpen(false);
+            insertImageAtSavedSelection(asset.url, altText);
+          }} />}
         <Dropdown
           menu={{
             items: tableItems,

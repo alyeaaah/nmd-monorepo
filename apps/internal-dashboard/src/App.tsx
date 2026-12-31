@@ -199,7 +199,7 @@ export default function App() {
           {dashboardRoutes.map((route) => (
             <Route
               key={route.path}
-              element={<PermissionRoute permissions={[route.permission]} />}
+              element={<PermissionRoute permissions={route.path === "/media" ? ["news.view", route.permission] : [route.permission]} />}
             >
               <Route path={route.path} element={route.element} />
             </Route>

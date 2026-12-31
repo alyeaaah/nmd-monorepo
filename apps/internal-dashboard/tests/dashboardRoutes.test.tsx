@@ -55,3 +55,12 @@ test("newsroom overview is the first accessible staff route, without adding gran
   assert.equal(firstAccessibleDashboardPath(can("nmd_profile.view", "news.view")), "/news");
   assert.equal(firstAccessibleDashboardPath(can("news.publish")), null);
 });
+
+test("media library requires both editorial news and asset view, including read-only users", () => {
+  const paths = (...permissions: PermissionCode[]) => visibleDashboardSidebarSections(can(...permissions))
+    .flatMap(section => section.nodes.flatMap(node => node.type === "leaf" ? [node.path] : node.children.map(child => child.path)));
+  assert.ok(!paths("news.view").includes("/media"));
+  assert.ok(!paths("media_assets.view").includes("/media"));
+  assert.ok(paths("news.view", "media_assets.view").includes("/media"));
+  assert.ok(paths("news.view", "media_assets.view", "media_assets.update").includes("/media"));
+});

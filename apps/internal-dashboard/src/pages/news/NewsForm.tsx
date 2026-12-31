@@ -21,6 +21,7 @@ import type { NewsCategoryOptionDto, NewsDto, WithdrawNewsRequest } from "@repo/
 import { ConfirmModal } from "../../components/confirm/ConfirmModal";
 import { NewsReviewSnapshotPanel } from "./NewsReviewSnapshotPanel";
 import { newsReviewLabel } from "./newsReviewSnapshot";
+import { MediaPicker } from "../../components/media/MediaPicker";
 import { RichTextEditor } from "../../components/RichTextEditor";
 import { FileUploadDropzone } from "../../components/upload/FileUploadDropzone";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
@@ -108,6 +109,8 @@ export function NewsForm({
 }: NewsFormProps) {
   const { can } = useAuthSession();
   const canUpload = can("news.upload");
+  const canPickMedia = can("news.view") && can("media_assets.view");
+  const [coverPickerOpen, setCoverPickerOpen] = useState(false);
   const categoryOptions = useNewsCategoryOptions(100);
   const form = useForm<NewsFormValues>({
     resolver: zodResolver(newsFormSchema),
@@ -724,6 +727,17 @@ export function NewsForm({
                       }}
                     />
                   )}
+                  {canPickMedia && !pendingUpload && <Button variant="outline" type="button" disabled={formDisabled}
+                    onClick={() => setCoverPickerOpen(true)}>Choose existing cover image</Button>}
+                  <MediaPicker open={coverPickerOpen && canPickMedia} placement="cover" onCancel={() => setCoverPickerOpen(false)}
+                    onSelect={({ asset, altText, credit }) => {
+                      if (formDisabled || !canPickMedia || pendingUploadRef.current) return;
+                      setValue("thumbnailUrl", asset.url, { shouldDirty: true, shouldValidate: true });
+                      setValue("thumbnailPublicId", asset.publicId, { shouldDirty: true, shouldValidate: true });
+                      setValue("thumbnailAltText", altText || null, { shouldDirty: true, shouldValidate: true });
+                      setValue("thumbnailCredit", credit, { shouldDirty: true, shouldValidate: true });
+                      setCoverPickerOpen(false);
+                    }} />
                   {field.value && !pendingUpload && canUpload ? (
                     <div className="mt-3">
                       <FileUploadDropzone compact accept="image/png,image/jpeg"
@@ -885,6 +899,7 @@ export function NewsForm({
                 >
                   <RichTextEditor
                     uploadImage={uploadNewsImage}
+                    enableMediaPicker={canPickMedia}
                     imageUploadDisabled={!canUpload}
                     value={field.value}
                     ariaLabel="News content"
