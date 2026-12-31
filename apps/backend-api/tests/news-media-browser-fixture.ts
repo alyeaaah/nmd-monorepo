@@ -46,6 +46,10 @@ async function main() {
     const mediaOnly=await fixtureRole("media56_media_only_"+suffix,["media_assets.view"]);
     staff.push(await fixtureUser([librarian]),await fixtureUser([picker]),await fixtureUser([mediaOnly]));
   }
+  if(db.pathname.startsWith("/media56_gallery61_")) {
+    const category=await prisma.newsCategory.create({data:{name:"Synthetic gallery section",slug:"gallery61-"+suffix,status:true}});
+    categoryId=String(category.id);
+  }
   const password="fixture-only-strong-password1", passwordHash=await bcrypt.hash(password,4);
   await Promise.all(staff.map(({user})=>prisma.user.update({where:{id:user.id},data:{passwordHash,emailVerifiedAt:new Date()}})));
   const credentials=staff.map(({user})=>({email:user.email,password}));

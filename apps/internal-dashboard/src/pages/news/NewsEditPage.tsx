@@ -146,7 +146,7 @@ export function NewsEditPage() {
 
     try {
       const response = await updateNews.mutateAsync(
-        toUpdateNewsRequest(values, { expectedRevisionVersion }),
+        toUpdateNewsRequest(values, { expectedRevisionVersion, originalGallery: newsData.gallery }),
       );
       queryClient.setQueryData(newsKeys.detail(id), response);
       message.success("Draft saved.");
