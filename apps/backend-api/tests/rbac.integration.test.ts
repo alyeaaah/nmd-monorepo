@@ -195,7 +195,7 @@ test(
         assert.equal((await request(`${publicPath}/${created.body.data.id}`)).status, 404);
         assert.equal((await request(livePath, editor, "PATCH", {
           publicationStatus: "DRAFT", expectedRevisionVersion: 1,
-        })).status, 409);
+        })).status, 403);
         assert.equal((await request(`${livePath}?expectedRevisionVersion=1`, editorWithDelete, "DELETE")).status, 409);
         const stillLive = await prisma.news.findUniqueOrThrow({ where: { id: live.id } });
         assert.equal(stillLive.liveRevisionVersion, 1);
@@ -208,16 +208,15 @@ test(
         assert.equal((await request(livePath, editor, "PATCH", {
           publicationStatus: "DRAFT", expectedRevisionVersion: 2, author: null,
         })).status, 403);
-        const withdrawn = await request(livePath, editor, "PATCH", { publicationStatus: "DRAFT", expectedRevisionVersion: 2 });
-        assert.equal(withdrawn.status, 200);
-        assert.equal(withdrawn.body.data.publicationStatus, "DRAFT");
-        assert.equal(withdrawn.body.data.revisionVersion, 3);
+        assert.equal((await request(livePath, editor, "PATCH", { publicationStatus: "DRAFT", expectedRevisionVersion: 2 })).status, 403);
+        const target = { newsId: String(live.id), expectedRevisionVersion: 2, expectedLiveRevisionVersion: 1 };
+        // Even a publishing editor's bearer token cannot record a human withdrawal.
+        assert.equal((await request(livePath+"/withdraw", editor, "POST", target)).status, 403);
+        assert.equal((await request(livePath+"/withdraw", reporterToken, "POST", target)).status, 403);
         assert.equal((await request(livePath, reporterToken, "PATCH", {
-          title: "Stale correction", expectedRevisionVersion: 2,
+          title: "Stale correction", expectedRevisionVersion: 1,
         })).status, 409);
-        assert.equal(withdrawn.body.data.content, `<p>${keyword}</p>`);
-        assert.equal(withdrawn.body.data.publishedAt, live.publishedAt!.toISOString());
-        assert.equal((await request(`${publicPath}/${live.id}`)).status, 404);
+        assert.deepEqual(await readPublic(), publicBefore);
         const deletable = await prisma.news.create({ data: {
           ...payload, categoryId: category.id, publicationStatus: "PUBLISHED", publishedAt: new Date(),
         } });

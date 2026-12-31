@@ -165,7 +165,10 @@ try {
       else safeEventCall(cdp("Fetch.failRequest",{requestId:msg.params.requestId,errorReason:"BlockedByClient"},msg.sessionId));
     }
     if(msg.method==="Network.requestWillBeSent") browserRequests.push({session:msg.sessionId,url:msg.params.request.url,headers:msg.params.request.headers});
-    if(msg.method==="Page.javascriptDialogOpening") safeEventCall(cdp("Page.handleJavaScriptDialog",{accept:false},msg.sessionId));
+    if(msg.method==="Page.javascriptDialogOpening"){
+      const accept=dialogs.get(msg.sessionId)??false;dialogs.delete(msg.sessionId);
+      safeEventCall(cdp("Page.handleJavaScriptDialog",{accept},msg.sessionId));
+    }
     if(msg.method==="Runtime.exceptionThrown") exceptions.push(msg.params.exceptionDetails?.exception?.description??msg.params.exceptionDetails?.text);
     const p=pending.get(msg.id);if(!p)return;pending.delete(msg.id);clearTimeout(p.timer);if(msg.error)p.reject(Error(msg.error.message));else p.resolve(msg.result);
   });
@@ -423,6 +426,143 @@ try {
   check(sitemapCorrected.includes(publicSlug),"sitemap uses original slug and updated date");
   await until(()=>evaluate(editor,`!document.querySelector(${JSON.stringify(checkbox)})?.checked`),"next proposal resets previously approved marker");
   check(await evaluate(editor,`!document.querySelector('textarea[aria-label="Public correction note"]')`),"approved note is not copied as a new material correction");
+  // Issue #54: explicit version-pinned withdrawal, including real public caches
+  // and an existing selected homepage lead. A newer submitted working copy
+  // must survive withdrawal as a new recoverable draft with its note intact.
+  const otherPublished=await request("/api/v1/admin/news","POST",{title:"Newer live control "+unique,author:"Synthetic editor",categoryId,
+    thumbnailUrl:assetHost+"public.svg",thumbnailAltText:"Control cover",content:"<p>Other public article</p>",metaDescription:"Other public article summary"},publisherAuth);
+  assert.equal(otherPublished.status,201,JSON.stringify(otherPublished.body));
+  const otherId=otherPublished.body.data.id;
+  const beforeLead=(await state()).forwardedRevalidations;
+  assert.equal((await request(storyPath(otherId)+"/submit","POST",{newsId:otherId,version:1},publisherAuth)).status,200);
+  assert.equal((await request(storyPath(otherId)+"/approve","POST",{newsId:otherId,version:1},publisherAuth)).status,200);
+  await until(async()=>(await state()).forwardedRevalidations===beforeLead+1,"other live control cached");
+  assert.equal((await request("/api/v1/admin/news/lead","POST",{newsId:publicId},publisherAuth)).status,200);
+  await until(async()=>(await state()).forwardedRevalidations===beforeLead+2,"selected homepage lead cache revalidated");
+  const selected=(await request("/api/v1/public/news/lead")).body.data;
+  check(selected.id===publicId,"explicit homepage lead is the corrected story");
+  const urlId=publicBase+"/news/"+publicId;
+  const warmPages=await Promise.all([fetch(readerUrl),fetch(urlId),fetch(publicBase),fetch(publicBase+"/sitemap.xml")]);
+  const warmHtml=await Promise.all(warmPages.map(r=>r.text()));
+  check(warmPages.every(r=>r.ok)&&warmHtml[0].includes(newTitle)&&warmHtml[1].includes(newTitle)&&warmHtml[2].includes(newTitle)&&warmHtml[3].includes(publicSlug),"both actual reader routes, home and sitemap contain selected live story before withdrawal");
+  const pendingTitle="Saved withdrawal working title "+unique, pendingNote="Pending republication note "+unique;
+  const pendingVersion=await request(storyPath(publicId),"PATCH",{expectedRevisionVersion:5,title:pendingTitle,content:"<p>Saved recoverable working content</p>",
+    metaDescription:"Saved republication summary",materialCorrection:true,correctionNote:pendingNote},writerAuth);
+  assert.equal(pendingVersion.status,200,JSON.stringify(pendingVersion.body));
+  assert.equal((await request(storyPath(publicId)+"/submit","POST",{newsId:publicId,version:6},writerAuth)).status,200);
+  const withdrawalRequest={newsId:publicId,expectedRevisionVersion:6,expectedLiveRevisionVersion:5};
+  const withdrawPath=storyPath(publicId)+"/withdraw";
+  const beforeWithdraw=(await state()).revalidations;
+  await cdp("Page.bringToFront",{},writer);await edit(writer,publicId);
+  check(!await evaluate(writer,`!!${button("Withdraw")}`),"reporter cannot see withdrawal button");
+  check((await request(withdrawPath,"POST",withdrawalRequest,writerAuth)).status===403,"direct reporter withdrawal denied");
+  for(const bad of [{...withdrawalRequest,expectedRevisionVersion:5},{...withdrawalRequest,expectedLiveRevisionVersion:4}]){
+    check((await request(withdrawPath,"POST",bad,publisherAuth)).status===409,"stale exact version rejected by backend");
+  }
+  check((await request(storyPath(publicId),"PATCH",{expectedRevisionVersion:6,publicationStatus:"DRAFT"},publisherAuth)).status===403,"legacy draft status cannot withdraw live content");
+  await cdp("Page.bringToFront",{},editor);await edit(editor,publicId);
+  await until(()=>enabled(editor,"Withdraw"),"editor withdrawal action enabled");
+  await field(editor,"Title","Unsaved unrelated edit");
+  check(!await enabled(editor,"Withdraw")&&await has(editor,"Save or discard your unsaved edits before withdrawing"),"withdrawal does not discard unsaved editor changes");
+  // Deliberately discard the test-only unsaved edit and reopen the persisted
+  // working revision. Reverting the text alone need not clear all form dirtiness.
+  dialogs.set(editor,true);
+  await edit(editor,publicId);
+  await until(()=>enabled(editor,"Withdraw"),"reopened saved working revision");
+  const requestsBefore=browserRequests.filter(x=>x.session===editor&&x.url.endsWith("/withdraw")).length;
+  await click(editor,"Withdraw");
+  await until(()=>has(editor,"Withdraw public copy"),"explicit withdrawal confirmation");
+  await sleep(350);
+  const dialogCopy=await evaluate(editor,'document.querySelector("[role=alertdialog]").innerText');
+  check(dialogCopy.includes(newTitle)&&dialogCopy.includes("live revision 5")&&dialogCopy.includes("working revision 6"),"confirmation pins exact public title/live version and recoverable working revision");
+  check(await evaluate(editor,'document.activeElement?.textContent.trim()!=="Withdraw public copy"'),"withdrawal confirmation does not preselect destructive action");
+  await screenshot(editor,"withdraw-confirm-mobile");
+  await evaluate(editor,`[...document.querySelectorAll('[role="alertdialog"] button')].find(b=>b.textContent.trim()==="Keep published").focus()`);
+  await key(editor,"Enter",13);
+  await until(()=>evaluate(editor,'!document.querySelector("[role=alertdialog]")'),"cancel withdrawal confirmation");
+  check(browserRequests.filter(x=>x.session===editor&&x.url.endsWith("/withdraw")).length===requestsBefore,"cancel sends no withdrawal API request");
+  check((await state()).revalidations===beforeWithdraw&&(await request("/api/v1/public/news/"+publicId)).status===200,"cancel and rejected actions leave story public, no cache invalidation");
+  await click(editor,"Withdraw");
+  await until(()=>has(editor,"Withdraw public copy"),"reopen withdrawal confirmation");
+  await evaluate(editor,`[...document.querySelectorAll('[role="alertdialog"] button')].find(b=>b.textContent.trim()==="Withdraw public copy").focus()`);
+  await key(editor,"Enter",13);
+  await waitVersion(7,"DRAFT");
+  await until(async()=>(await state()).forwardedRevalidations===beforeLead+3,"actual Next withdrawal revalidation received");
+  const draftAfter=(await request(storyPath(publicId),"GET",undefined,publisherAuth)).body.data;
+  check(draftAfter.title===pendingTitle&&draftAfter.correctionNote===pendingNote&&draftAfter.content.includes("Saved recoverable working content")&&draftAfter.liveSnapshot===null,"withdraw copies saved working revision into a recoverable private draft without discarding proposed correction");
+  const publicReads=await Promise.all([
+    request("/api/v1/public/news/"+publicId),
+    request("/api/v1/public/news/slug/"+publicSlug),
+    request("/api/v1/public/news?q="+encodeURIComponent(newSummary)),
+    request("/api/v1/public/news?categoryId="+categoryId),
+    request("/api/v1/public/news/lead"),
+    request("/api/v1/admin/news/lead","GET",undefined,publisherAuth),
+  ]);
+  check(publicReads[0].status===404&&publicReads[1].status===404&&publicReads[2].body.meta.total===0&&
+        !publicReads[3].body.data.some(x=>x.id===publicId)&&publicReads[4].body.data===null&&publicReads[5].body.data===null,"API ID and slug 404, search/category exclude and both lead reads clear");
+  let coldPages;
+  await until(async()=>{
+    coldPages=await Promise.all([fetch(readerUrl),fetch(urlId)]);
+    return coldPages.every(r=>r.status===404);
+  },"cached Next ID and slug routes now both 404",60000);
+  check(coldPages.every(r=>r.status===404),"actual cached reader URLs are both withdrawn");
+  const routes=[publicBase,publicBase+"/news?q="+encodeURIComponent(newSummary),publicBase+"/section/"+approved.category.slug,publicBase+"/sitemap.xml"];
+  let withoutHtml;
+  await until(async()=>{
+    withoutHtml=await Promise.all(routes.map(async url=>(await fetch(url)).text()));
+    return withoutHtml.every(html=>!html.includes(publicSlug)&&!html.includes(newTitle)&&!html.includes(note));
+  },"home search section sitemap clear withdrawn story",60000);
+  check(withoutHtml.every(html=>!html.includes(publicSlug)&&!html.includes(newTitle)),"actual homepage, search, section and sitemap exclude withdrawn article");
+  await cdp("Page.navigate",{url:readerUrl},reader);
+  await until(()=>has(reader,"Page not found"),"withdrawn reader not-found page");
+  await screenshot(reader,"withdrawn-reader-404-mobile");
+  const withdrawnHistory=(await request(storyPath(publicId)+"/history","GET",undefined,publisherAuth)).body.data;
+  check(withdrawnHistory.filter(x=>x.kind==="WITHDRAWN").length===1&&withdrawnHistory.find(x=>x.kind==="WITHDRAWN").version===5,"one immutable audit event references actual former live version");
+  await cdp("Page.bringToFront",{},writer);await edit(writer,publicId);
+  check(await title(writer)===pendingTitle&&await evaluate(writer,`document.querySelector('textarea[aria-label="Public correction note"]').value===${JSON.stringify(pendingNote)}`),"reporter can recover saved proposal after withdrawal");
+  check(await has(writer,"Revision 7 · Draft"),"withdrawal requires a new reviewed version");
+  await click(writer,"Submit for review");await waitVersion(7,"SUBMITTED");
+  await cdp("Page.bringToFront",{},editor);await edit(editor,publicId);
+  await click(editor,"Approve and publish");
+  await until(()=>has(editor,"Approve and publish now"),"controlled human republication confirmation");
+  await evaluate(editor,`[...document.querySelectorAll('[role="alertdialog"] button')].find(b=>b.textContent.trim()==="Approve and publish now").click()`);
+  await waitVersion(7,"APPROVED");
+  await until(async()=>(await state()).forwardedRevalidations===beforeLead+4,"republish invalidates actual Next cache");
+  const republished=(await request("/api/v1/public/news/"+publicId)).body.data;
+  check(republished.id===initial.id&&republished.slug===initial.slug&&republished.publishedAt===initial.publishedAt&&republished.title===pendingTitle,"controlled republication preserves identity, slug, first date and exact reviewed working title");
+  check(republished.publishedCorrections.length===2&&republished.publishedCorrections[0].note===pendingNote&&republished.publishedCorrections[1].note===note,"prior public correction remains and new release has its own note");
+  check((await request("/api/v1/public/news/lead")).body.data===null,"former selected lead does not automatically resurrect");
+  const republishedHistory=(await request(storyPath(publicId)+"/history","GET",undefined,publisherAuth)).body.data;
+  check(republishedHistory.filter(x=>x.kind==="REPUBLISHED").length===1&&republishedHistory.find(x=>x.kind==="REPUBLISHED").version===7,"one immutable republication event references exact reviewed version");
+  const listAfter=(await request("/api/v1/public/news?categoryId="+categoryId)).body.data;
+  check(listAfter.filter(x=>x.id===publicId).length===1,"public list has no duplicate article after republication");
+  await until(async()=>{const r=await fetch(readerUrl);return r.ok&&(await r.text()).includes(pendingTitle)},"original Next slug resolves corrected republication",60000);
+  await until(async()=>{const r=await fetch(urlId);return r.ok&&(await r.text()).includes(pendingTitle)},"legacy numeric route resolves same republication",60000);
+  await until(async()=>(await(await fetch(publicBase+"/sitemap.xml")).text()).includes(publicSlug),"sitemap restored original canonical slug",60000);
+  check(true,"same Next routes and sitemap recover after explicit republication");
+  await cdp("Page.navigate",{url:readerUrl},reader);
+  await until(()=>has(reader,pendingTitle),"republished reader displays exact reviewed title");
+  await evaluate(reader,`document.querySelector('[aria-labelledby="article-corrections"]').scrollIntoView({block:"center",behavior:"instant"})`);
+  await sleep(900);
+  await screenshot(reader,"republished-reader-mobile");
+  // Operational failure rehearsal: commit one new withdrawal, deliberately
+  // fail its cache purge and observe the separate response. Then recover
+  // through the actual authenticated local Next operator revalidate route.
+  const beforeFailure=await state();
+  const warmAgain=await Promise.all([fetch(readerUrl),fetch(urlId)]);
+  check(warmAgain.every(r=>r.ok),"republished routes warm before failed-purge rehearsal");
+  await request("/__preview50","POST",{failNextRevalidation:true});
+  const failed=await request(withdrawPath,"POST",{newsId:publicId,expectedRevisionVersion:7,expectedLiveRevisionVersion:7},publisherAuth);
+  check(failed.status===200&&failed.body.publicCacheRefresh==="failed"&&failed.body.data.publicationStatus==="DRAFT","purge failure reported separately from committed withdrawal");
+  check((await request("/api/v1/public/news/"+publicId)).status===404&&(await state()).forwardedRevalidations===beforeFailure.forwardedRevalidations,"origin hides story even though public server purge failed");
+  const possiblyStale=await fetch(readerUrl);
+  console.log("Cache response after synthetic failed withdrawal purge:",possiblyStale.status,possiblyStale.headers.get("x-nextjs-cache")??"not advertised");
+  const recovered=await fetch(publicBase+"/api/revalidate",{method:"POST",headers:{"Content-Type":"application/json","x-revalidate-secret":"synthetic-preview-revalidation-secret-53-only"},body:JSON.stringify({tags:["news"]})});
+  assert.equal(recovered.status,200,await recovered.text());
+  await until(async()=>{const r=await Promise.all([fetch(readerUrl),fetch(urlId)]);return r.every(x=>x.status===404)},"actual operator purge recovers failed withdrawal");
+  check(true,"authorized local operator purge recovers cached reader ID and slug to 404");
+  const afterFailureHistory=(await request(storyPath(publicId)+"/history","GET",undefined,publisherAuth)).body.data;
+  check(afterFailureHistory.filter(x=>x.kind==="WITHDRAWN"&&x.version===7).length===1,"purge recovery needs no repeat withdrawal or duplicate audit event");
   check(!exceptions.length,"no uncaught browser runtime errors");
   console.log("All private revision preview browser/API/public isolation checks passed.");
 } finally {

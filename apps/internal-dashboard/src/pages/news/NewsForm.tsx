@@ -17,7 +17,7 @@ import {
 } from "antd";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import type { NewsCategoryOptionDto, NewsDto } from "@repo/shared-schema/v1";
+import type { NewsCategoryOptionDto, NewsDto, WithdrawNewsRequest } from "@repo/shared-schema/v1";
 import { ConfirmModal } from "../../components/confirm/ConfirmModal";
 import { NewsReviewSnapshotPanel } from "./NewsReviewSnapshotPanel";
 import { newsReviewLabel } from "./newsReviewSnapshot";
@@ -40,7 +40,7 @@ import {
   type NewsFormValues,
 } from "./newsFormSchema";
 
-export type NewsSubmitIntent = "draft" | "withdraw" | "publish";
+export type NewsSubmitIntent = "draft" | "publish";
 
 export type NewsReviewAction = "submit" | "return" | "approve";
 
@@ -53,6 +53,7 @@ type NewsFormProps = {
   isSubmitting: boolean;
   isPublishing?: boolean;
   canWithdraw?: boolean;
+  onWithdraw?: (target: WithdrawNewsRequest) => Promise<void>;
   submitError?: unknown;
   versionConflict?: boolean;
   refreshError?: string;
@@ -92,6 +93,7 @@ export function NewsForm({
   initialNews,
   isSubmitting,
   canWithdraw = false,
+  onWithdraw,
   canReview = false,
   onReview,
   submitError,
@@ -120,6 +122,7 @@ export function NewsForm({
   const [reloadError, setReloadError] = useState<string | null>(null);
   const [returnReason, setReturnReason] = useState("");
   const [displayedNews, setDisplayedNews] = useState(initialNews);
+  const [withdrawalTarget, setWithdrawalTarget] = useState<(WithdrawNewsRequest & { title: string }) | null>(null);
   const [approvalTarget, setApprovalTarget] = useState<{ id: string; version: number; title: string } | null>(null);
   const workingVersion = useRef(initialNews?.revisionVersion);
   const displayedReviewState = useRef(initialNews?.reviewState);
@@ -321,17 +324,27 @@ export function NewsForm({
     void onReview(action, displayedNews.revisionVersion, action === "return" ? returnReason.trim() : undefined);
   };
 
-  const confirmUnpublish = () => {
-    if (
-      mode === "edit" &&
-      initialNews?.publicationStatus === "PUBLISHED" &&
-      !window.confirm(
-        "This news item is currently published. Withdraw the public copy? Your unsaved edits will not be applied.",
-      )
-    ) {
-      return false;
-    }
-    return true;
+  const withdrawalUnavailable = !canWithdraw || !onWithdraw || reloading ||
+    needsRecovery || Boolean(refreshError) || formState.isDirty || Boolean(pendingUpload) ||
+    initialNews?.publicationStatus !== "PUBLISHED" || !initialNews?.liveSnapshot ||
+    !initialNews.revisionVersion || workingVersion.current !== initialNews.revisionVersion;
+  const withdrawalDisabled = withdrawalUnavailable || isSubmitting;
+  const withdrawalCurrent = Boolean(withdrawalTarget && !withdrawalUnavailable &&
+    initialNews?.id === withdrawalTarget.newsId &&
+    initialNews.revisionVersion === withdrawalTarget.expectedRevisionVersion &&
+    initialNews.liveSnapshot?.version === withdrawalTarget.expectedLiveRevisionVersion);
+  useEffect(() => {
+    if (withdrawalTarget && !withdrawalCurrent && !isSubmitting) setWithdrawalTarget(null);
+  }, [withdrawalTarget, withdrawalCurrent, isSubmitting]);
+
+  const requestWithdrawal = () => {
+    if (withdrawalDisabled || !initialNews?.liveSnapshot || !initialNews.revisionVersion) return;
+    setWithdrawalTarget({
+      newsId: initialNews.id,
+      expectedRevisionVersion: initialNews.revisionVersion,
+      expectedLiveRevisionVersion: initialNews.liveSnapshot.version,
+      title: initialNews.liveSnapshot.title,
+    });
   };
 
   const submit = async (intent: NewsSubmitIntent) => {
@@ -339,7 +352,6 @@ export function NewsForm({
     submitLock.current = true;
     try {
       await handleSubmit(async (values) => {
-        if (intent === "withdraw" && !confirmUnpublish()) return;
         setPublishAttempted(false);
         await onSubmit(values, intent, workingVersion.current);
       })();
@@ -480,22 +492,38 @@ export function NewsForm({
           >
             Save As Draft
           </Button>
-          {initialNews?.publicationStatus === "PUBLISHED" && canWithdraw ? (
-            <Button
-              variant="outline"
-              disabled={isSubmitting || needsRecovery || reloading}
-              onClick={() => {
-                if (confirmUnpublish()) {
-                  void Promise.resolve(onSubmit(valuesFromNews(initialNews), "withdraw", workingVersion.current))
-                    .catch(() => { /* The form displays the mutation error. */ });
-                }
-              }}
-            >
+          {initialNews?.publicationStatus === "PUBLISHED" && canWithdraw && onWithdraw ? (
+            <Button id="news-withdraw-live" variant="outline"
+              disabled={withdrawalDisabled}
+              onClick={requestWithdrawal}>
               Withdraw
             </Button>
           ) : null}
         </div>
       </div>
+
+      {initialNews?.publicationStatus === "PUBLISHED" && canWithdraw && (formState.isDirty || pendingUpload) ? (
+        <p role="status" className="m-0 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">Save or discard your unsaved edits before withdrawing. Saving a draft never removes the public copy.</p>
+      ) : null}
+      {withdrawalTarget ? <ConfirmModal
+        open={withdrawalCurrent}
+        intent="default" danger
+        title={`Withdraw “${withdrawalTarget.title}” (live revision ${withdrawalTarget.expectedLiveRevisionVersion})?`}
+        description={`This removes the public story and its homepage lead placement. Saved working revision ${withdrawalTarget.expectedRevisionVersion} and all earlier versions remain recoverable. Republication requires a new submitted revision and human approval.`}
+        confirmText="Withdraw public copy"
+        cancelText="Keep published"
+        initialFocus="cancel"
+        onCancel={() => setWithdrawalTarget(null)}
+        onConfirmed={() => setWithdrawalTarget(null)}
+        onConfirm={async () => {
+          if (!withdrawalCurrent || !onWithdraw || isSubmitting) throw new Error("Publication changed. Reload it before withdrawing.");
+          await onWithdraw({
+            newsId: withdrawalTarget.newsId,
+            expectedRevisionVersion: withdrawalTarget.expectedRevisionVersion,
+            expectedLiveRevisionVersion: withdrawalTarget.expectedLiveRevisionVersion,
+          });
+        }}
+      /> : null}
 
       {displayedNews?.reviewState && onReview ? (
         <section aria-label="Editorial review" className="grid min-w-0 gap-3 rounded-lg bg-white p-5">

@@ -28,7 +28,7 @@ async function main() {
   env.PUBLIC_SITE_URL = "http://127.0.0.1:8185";
   env.REVALIDATE_SECRET = "synthetic-preview-revalidation-secret-53-only";
   const app=createApp();
-  let revalidations=0, forwardedRevalidations=0, previews=0, failPreview=false, forwardRevalidation=false;
+  let revalidations=0, forwardedRevalidations=0, previews=0, failPreview=false, forwardRevalidation=false, failNextRevalidation=false;
   const server=createServer(async(req,res)=>{
     const path=new URL(req.url??"/","http://127.0.0.1:8185").pathname;
     const json=(status:number,data:unknown)=>{
@@ -41,6 +41,7 @@ async function main() {
       const command=JSON.parse(Buffer.concat(chunks).toString());
       failPreview=Boolean(command.failPreview);
       if (command.enableRealRevalidation === true) forwardRevalidation=true;
+      if (command.failNextRevalidation === true) failNextRevalidation=true;
       return json(200,{ok:true});
     }
     if(path==="/api/revalidate"&&req.method==="POST") {
@@ -49,6 +50,10 @@ async function main() {
       const chunks=[];for await(const chunk of req) chunks.push(chunk);
       const payload=JSON.parse(Buffer.concat(chunks).toString());
       assert.deepEqual(payload,{tags:["news"]});
+      if (failNextRevalidation) {
+        failNextRevalidation=false;
+        return json(503,{error:"Synthetic public cache purge failure"});
+      }
       if (forwardRevalidation) {
         // The actual local Next instance, same production revalidate route;
         // never follow an external provider URL.

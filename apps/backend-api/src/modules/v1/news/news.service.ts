@@ -17,6 +17,7 @@ import type {
   NewsHistoryResponse,
   PublishedCorrection,
   UpdateNewsRequest,
+  WithdrawNewsRequest,
 } from "@repo/shared-schema";
 import {
   lockNewsCategoryForUpdate,
@@ -487,24 +488,17 @@ export const newsService = {
     );
   },
 
-  async update(news: NewsModel, input: UpdateNewsRequest, canPublish = false, authorUserId?: string): Promise<NewsModel> {
-    if (input.publicationStatus === "PUBLISHED") {
-      throw new NewsServiceError(403, "Publication requires human review");
-    }
-    const withdrawal = input.publicationStatus === "DRAFT";
-    if (withdrawal && news.publicationStatus === "PUBLISHED" && !canPublish) {
-      throw new NewsServiceError(403, "Publication permission required");
+  async update(news: NewsModel, input: UpdateNewsRequest, authorUserId?: string): Promise<NewsModel> {
+    // Never interpret a legacy draft-save field as permission to alter the
+    // live story. Explicit human review/withdraw endpoints own visibility.
+    if (input.publicationStatus !== undefined) {
+      throw new NewsServiceError(403, input.publicationStatus === "PUBLISHED"
+        ? "Publication requires human review" : "Use the explicit withdrawal action; draft saves do not change publication status");
     }
     return runInTransaction(async (tx) => {
       const current = await lockWorkingStory(tx, news.id, input.expectedRevisionVersion);
       if (current.publicationStatus !== news.publicationStatus) {
         throw new NewsServiceError(409, "Publication changed; reload and retry");
-      }
-      const withdrawLive = withdrawal && current.publicationStatus === "PUBLISHED";
-      if (withdrawLive) {
-        if (Object.keys(input).some(key => !["publicationStatus", "expectedRevisionVersion"].includes(key))) {
-          throw new NewsServiceError(403, "Withdraw without editing public content");
-        }
       }
       // A new proposal after approval starts with a clean correction marker.
       // While editing/resubmitting a private proposal, retain its flag and note
@@ -521,8 +515,7 @@ export const newsService = {
       const effectiveCategory = input.categoryId === undefined ? current.categoryId : categoryId(input.categoryId);
       // An edit that retains the current category must also acquire the
       // lock; no new working revision may reference a retired section.
-      // Withdrawal removes public visibility and may proceed unchanged.
-      if (!withdrawLive) await assertCategoryAssignable(tx, effectiveCategory === null ? null : String(effectiveCategory));
+      await assertCategoryAssignable(tx, effectiveCategory === null ? null : String(effectiveCategory));
       const revision = await tx.newsRevision.create({
         data: {
           newsId: news.id,
@@ -541,20 +534,55 @@ export const newsService = {
         },
         include: revisionInclude,
       });
-      if (withdrawLive) {
-        // The withdrawn revision is the formerly public version, not the
-        // newer working copy created by this withdrawal transaction.
-        if (current.liveRevisionVersion === null) throw new NewsServiceError(409, "No live revision to withdraw");
-        await recordPublicationEvent(tx, news.id, current.liveRevisionVersion, "WITHDRAWN", authorUserId);
-        const withdrawn = await tx.news.update({
-          where: { id: news.id },
-          data: { publicationStatus: "DRAFT", liveRevisionVersion: null },
-        });
-        return { ...projectRevision(withdrawn, revision, true), liveSnapshot: null };
-      }
       if (current.publishedAt) await recordPublicationEvent(tx, news.id, revision.version, "CORRECTION", authorUserId);
       return projectRevision(current, revision, true);
     });
+  },
+
+  async withdraw(id: bigint, target: WithdrawNewsRequest, session: SessionClaims): Promise<NewsModel> {
+    if (BigInt(target.newsId) !== id) throw new NewsServiceError(409, "Withdrawal belongs to a different story");
+    return runInTransaction(async tx => {
+      const current = await lockWorkingStory(tx, id, target.expectedRevisionVersion);
+      if (current.publicationStatus !== "PUBLISHED" || current.liveRevisionVersion !== target.expectedLiveRevisionVersion ||
+          current.liveSnapshot?.version !== target.expectedLiveRevisionVersion) {
+        throw new NewsServiceError(409, "The live revision changed or is no longer public; reload and retry");
+      }
+      // Same lock ordering as lead selection and review. Recheck grants and
+      // token epoch in the transaction, not only cached request middleware.
+      await tx.$queryRaw`SELECT epoch FROM public.authz_state WHERE id = 1 FOR SHARE`;
+      const auth = await resolveAuthContextForUserId(session.userId, tx);
+      if (!session.interactive || !auth?.staffEligible || auth.user.tokenVersion !== session.ver ||
+          !["credentials", "google"].includes(auth.user.authProvider) ||
+          !auth.permissions.includes("news.update") || !auth.permissions.includes("news.publish")) {
+        throw new NewsServiceError(403, "An eligible human publishing editor is required");
+      }
+      const preserveProposal = current.reviewState !== "APPROVED";
+      // Copy the latest saved WORKING revision, not the old public body.
+      // A new private DRAFT version invalidates previously queued approvals
+      // and preserves all prior versions and reviewer feedback in history.
+      const draft = await tx.newsRevision.create({
+        data: {
+          newsId: id, version: target.expectedRevisionVersion + 1, authorUserId: auth.user.id,
+          title: current.title, author: current.author, categoryId: current.categoryId,
+          thumbnailUrl: current.thumbnailUrl, thumbnailAltText: current.thumbnailAltText,
+          thumbnailPublicId: current.thumbnailPublicId, content: current.content,
+          metaDescription: current.metaDescription,
+          gallery: Array.isArray(current.gallery) ? current.gallery : [],
+          materialCorrection: preserveProposal && current.materialCorrection === true,
+          correctionNote: preserveProposal && current.materialCorrection ? current.correctionNote ?? null : null,
+        },
+        include: revisionInclude,
+      });
+      await recordPublicationEvent(tx, id, target.expectedLiveRevisionVersion, "WITHDRAWN", auth.user.id);
+      const withdrawn = await tx.news.update({
+        where: { id },
+        data: { publicationStatus: "DRAFT", liveRevisionVersion: null },
+      });
+      // Do not silently restore this explicit placement on republication.
+      // Delete only this story's selection, never a competing current lead.
+      await tx.homepageLead.deleteMany({ where: { newsId: id } });
+      return { ...projectRevision(withdrawn, draft, true), liveSnapshot: null };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   },
 
   async review(
@@ -644,6 +672,7 @@ export const newsService = {
       }
       if (current.publicationStatus === "PUBLISHED" && current.liveRevisionVersion !== null) {
         await recordPublicationEvent(tx, news.id, current.liveRevisionVersion, "WITHDRAWN", actorId);
+        await tx.homepageLead.deleteMany({ where: { newsId: news.id } });
       }
       const story = await tx.news.update({
         where: { id: news.id },

@@ -1,4 +1,5 @@
 import { Button } from "@repo/ui/button";
+import type { WithdrawNewsRequest } from "@repo/shared-schema";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Alert, Spin, Typography, message } from "antd";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -14,6 +15,7 @@ import { toDashboardApiError } from "../../hooks/roles/apiError";
 import {
   newsKeys,
   NewsApiClient,
+  NewsWithdrawalApiClient,
   refreshAfterNewsMutation,
   useNewsDetail,
   useUpdateNews,
@@ -50,6 +52,10 @@ export function NewsEditPage() {
   const queryClient = useQueryClient();
   const news = useNewsDetail(id);
   const updateNews = useUpdateNews(id ?? "0");
+  const withdrawal = useMutation(async (target: WithdrawNewsRequest) => {
+    if (!id || target.newsId !== id) throw new Error("Missing or mismatched news ID");
+    return NewsWithdrawalApiClient.withdrawNews(target, { params: { id } });
+  });
   const review = useMutation(async (input: { action: NewsReviewAction; version: number; reason?: string }) => {
     if (!id) throw new Error("Missing news ID");
     const target = { newsId: id, version: input.version };
@@ -140,12 +146,10 @@ export function NewsEditPage() {
 
     try {
       const response = await updateNews.mutateAsync(
-        intent === "withdraw"
-          ? { publicationStatus: "DRAFT", expectedRevisionVersion }
-          : toUpdateNewsRequest(values, { expectedRevisionVersion }),
+        toUpdateNewsRequest(values, { expectedRevisionVersion }),
       );
       queryClient.setQueryData(newsKeys.detail(id), response);
-      message.success(intent === "withdraw" ? "Public copy withdrawn." : "Draft saved.");
+      message.success("Draft saved.");
       void refreshAfterNewsMutation(queryClient, { newsId: id }).catch(() => {
         message.warning(
           "News saved. Refresh if the changes are not visible yet.",
@@ -185,10 +189,11 @@ export function NewsEditPage() {
           if (latest.isError || !latest.data) throw latest.error ?? new Error("Unable to load the latest revision.");
           updateNews.reset();
           review.reset();
+          withdrawal.reset();
           setConflictId(null);
           return latest.data.data;
         }}
-        isSubmitting={updateNews.isLoading || review.isLoading}
+        isSubmitting={updateNews.isLoading || review.isLoading || withdrawal.isLoading}
         canReview={can("news.publish")}
         onReview={async (action, version, reason) => {
           if (isSubmittingRef.current) return;
@@ -207,8 +212,35 @@ export function NewsEditPage() {
             isSubmittingRef.current = false;
           }
         }}
-        canWithdraw={can("news.publish")}
-        submitError={review.error ?? updateNews.error}
+        canWithdraw={can("news.publish") && can("news.update")}
+        onWithdraw={async (target) => {
+          if (isSubmittingRef.current) return;
+          isSubmittingRef.current = true;
+          try {
+            const response = await withdrawal.mutateAsync(target);
+            queryClient.setQueryData(newsKeys.detail(id), response);
+            if (response.publicCacheRefresh === "revalidated") {
+              message.success("Public copy withdrawn. Saved revisions remain recoverable.");
+            } else {
+              message.warning(
+                response.publicCacheRefresh === "not_configured"
+                  ? "Withdrawn in the database, but public cache refresh is not configured. Cached pages may still be visible; contact the operator."
+                  : "Withdrawn in the database, but public cache refresh failed. Cached pages may still be visible until the operator retries the purge.",
+                8,
+              );
+            }
+            await refreshAfterNewsMutation(queryClient, { newsId: id }).catch(() => {
+              message.warning("Withdrawn. Refresh the newsroom if needed.");
+            });
+            goBack();
+          } catch (error) {
+            if (toDashboardApiError(error).kind === "conflict") setConflictId(id);
+            throw error;
+          } finally {
+            isSubmittingRef.current = false;
+          }
+        }}
+        submitError={withdrawal.error ?? review.error ?? updateNews.error}
         onBack={goBack}
         onCancel={goBack}
         onSubmit={handleSubmit}
