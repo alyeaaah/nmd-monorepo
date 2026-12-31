@@ -10,6 +10,8 @@ export const NewsApiHooks = new ZodiosHooks("news", NewsApiClient);
 
 export const newsKeys = {
   all: [{ api: "news" }] as const,
+  lead: () => NewsApiHooks.getKeyByAlias("getHomepageLead"),
+  candidates: () => NewsApiHooks.getKeyByAlias("listLeadCandidates"),
   lists: () => NewsApiHooks.getKeyByAlias("listNews"),
   list: (query: NewsListQuery) =>
     NewsApiHooks.getKeyByAlias("listNews", { queries: query }),
@@ -114,5 +116,5 @@ export async function refreshAfterNewsMutation(
     }
   }
 
-  await refreshNewsLists(queryClient);
+  await Promise.all([refreshNewsLists(queryClient), queryClient.invalidateQueries({ queryKey: newsKeys.lead() }), queryClient.invalidateQueries({ queryKey: newsKeys.candidates() })]);
 }

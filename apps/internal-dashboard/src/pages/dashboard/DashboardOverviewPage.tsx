@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "@repo/ui";
 import { NewsApiHooks } from "../../hooks/news";
+import { HomepageLeadPanel } from "./HomepageLeadPanel";
 import { useAuthSession } from "../../hooks/useAuth";
 import {
   DEFAULT_DASHBOARD_RANGE,
@@ -79,7 +80,7 @@ function NewsroomQueueCard({ queue, createdFrom }: {
   );
 }
 
-/** Read-only previews; the linked news list owns all editorial actions. */
+/** Newsroom landing with editorial placement and read-only work queues. */
 export function DashboardOverviewPage() {
   const { can } = useAuthSession();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -117,6 +118,7 @@ export function DashboardOverviewPage() {
           </label>
         )}
       </div>
+      {can("news.view") ? <HomepageLeadPanel canPublish={can("news.publish")} /> : null}
       {queues.length ? (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
           {queues.map((queue) => <NewsroomQueueCard key={queue.key} queue={queue} createdFrom={createdFrom} />)}
