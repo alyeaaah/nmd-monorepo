@@ -16,8 +16,6 @@ import { publicContactRouter } from "./public/contact.router";
 import { openProductsRouter } from "./open/products.router";
 import { rolesRouter } from "./roles/roles.router";
 import { hardDeleteUsersRouter, usersRouter } from "./users/users.router";
-import { nmdProfileRouter } from "./nmd/profile.router";
-import { nmdRequestsRouter } from "./nmd-requests/nmd-requests.router";
 
 import {
   PUBLIC_CACHE_TAGS,
@@ -55,9 +53,7 @@ v1Router.use(
   revalidatePublicOnWrite(PUBLIC_CACHE_TAGS.products),
   productsRouter,
 );
-v1Router.use("/admin/nmd-requests", nmdRequestsRouter);
 v1Router.use("/admin/media", mediaRouter);
-v1Router.use("/nmd/profile", nmdProfileRouter);
 v1Router.use("/public/product-categories", publicProductCategoriesRouter);
 v1Router.use("/public/products", publicProductsRouter);
 v1Router.use("/public/news-categories", publicNewsCategoriesRouter);

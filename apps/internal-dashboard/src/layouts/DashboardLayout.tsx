@@ -8,10 +8,9 @@ import {
   useLocation,
   useNavigate,
 } from "react-router-dom";
-import { SiteFooter, TopNavbar, buildDefaultTopNavItems } from "@repo/ui";
+import { TopNavbar, buildDefaultTopNavItems } from "@repo/ui";
 import {
   ViteIconLogo,
-  ViteIconLogoUrl,
 } from "@repo/ui/assets/icons-vite";
 import { SideMenuNavbar } from "../components/SideMenuNavbar";
 import { useQueryClient } from "@tanstack/react-query";
@@ -34,7 +33,7 @@ export function DashboardLayout() {
       } });
     }
   }, [catalog.visible, queryClient]);
-  const { user, can } = useAuthSession();
+  const { user, permissions } = useAuthSession();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -70,13 +69,14 @@ export function DashboardLayout() {
         )}
         user={
           user
-            ? { name: user.name, avatarUrl: user.avatarUrl ?? undefined }
+            ? { name: user.name, avatarUrl: user.avatarUrl ?? undefined, staffAccess: permissions.length > 0 }
             : undefined
         }
         onSignIn={() => {
           window.location.href = publicLoginUrl();
         }}
         onPortalClick={() => {
+          if (!permissions.length) { window.location.href = publicLoginUrl(); return; }
           // DASHBOARD_URL may be a bare origin (single-origin deploy behind the
           // public site): always land on the app root under its /dashboard/ base.
           window.location.href = new URL(
@@ -118,13 +118,7 @@ export function DashboardLayout() {
       >
         <SideMenuNavbar onNavigate={() => setMobileMenuOpen(false)} />
       </Drawer>
-      {user?.roles.includes("nmd_access") ? (
-        <SiteFooter
-          logoSrc={ViteIconLogoUrl}
-          baseUrl={new URL(env.PUBLIC_URL).origin}
-          showProducts={catalog.visible}
-        />
-      ) : null}
+
     </Layout>
   );
 }

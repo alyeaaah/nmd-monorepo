@@ -248,3 +248,13 @@ export type PermissionCatalogueItem = z.infer<
  * Eligible staff are unaffected.
  */
 export const nmdVerificationGatedPermissions = [] as const satisfies readonly PermissionCode[];
+
+/** Historical professional grants remain readable but cannot authorize or be assigned. */
+export const retiredNmdRoleName = "nmd_access";
+export const retiredNmdPermissionCodes = [
+  "nmd_requests.view", "nmd_requests.update", "nmd_dashboard.view",
+  "nmd_profile.view", "nmd_profile.update",
+] as const satisfies readonly PermissionCode[];
+export function isRetiredNmdPermission(code: string): boolean {
+  return (retiredNmdPermissionCodes as readonly string[]).includes(code);
+}

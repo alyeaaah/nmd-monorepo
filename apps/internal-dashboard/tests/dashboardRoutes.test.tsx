@@ -38,15 +38,15 @@ test("catalog sidebar is fail-closed and viewers can see the read-only list only
   assert.deepEqual(flatten(visibleDashboardSidebarSections(can("news.view","products.view"), false, false)), ["/news"]);
 });
 
-test("NMD access retains profile and overview only", () => {
-  const sections = visibleDashboardSidebarSections(can("nmd_dashboard.view", "nmd_profile.view"));
-  assert.equal(sections[0]?.title, "NMD Access");
-  assert.deepEqual(sections[0]?.nodes.map((node) => node.type === "leaf" ? node.path : null), ["/nmd/overview", "/nmd/profile"]);
+test("legacy NMD permissions cannot reveal retired routes or sidebar items", () => {
+  assert.deepEqual(visibleDashboardSidebarSections(can("nmd_dashboard.view", "nmd_profile.view","nmd_requests.view")), []);
+  assert.ok(!dashboardRouteItems.some(route => /^\/nmd/.test(route.path)));
+  assert.ok(!dashboardChildRouteItems.some(route => /^\/nmd/.test(route.path)));
 });
 
 test("default navigation follows visible sidebar order", () => {
   assert.equal(firstAccessibleDashboardPath(can()), null);
-  assert.equal(firstAccessibleDashboardPath(can("nmd_dashboard.view", "nmd_profile.view")), "/nmd/overview");
+  assert.equal(firstAccessibleDashboardPath(can("nmd_dashboard.view", "nmd_profile.view")), null);
 });
 
 test("newsroom overview is the first accessible staff route, without adding grants", () => {

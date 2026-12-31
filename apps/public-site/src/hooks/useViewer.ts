@@ -2,15 +2,16 @@
 
 import { useEffect, useState } from "react";
 import { z } from "zod";
+import { isRetiredNmdPermission } from "@repo/shared-schema/v1/permissions";
 import { hasSessionHint } from "@repo/ui/auth";
 import { clientEnv } from "@/config/env";
 
-export type Viewer = { name: string; avatarUrl?: string };
+export type Viewer = { name: string; avatarUrl?: string; staffAccess: boolean };
 
 // Minimal projection of authUserDtoSchema: importing the full DTO would pull
 // the permission catalogue into every public page's bundle.
 const meResponseSchema = z.object({
-  data: z.object({ name: z.string(), avatarUrl: z.string().nullable() }),
+  data: z.object({ name: z.string(), avatarUrl: z.string().nullable(), permissions: z.array(z.string()).default([]) }),
 });
 
 /**
@@ -37,6 +38,7 @@ export function useViewer(): Viewer | null {
           setViewer({
             name: parsed.data.data.name,
             avatarUrl: parsed.data.data.avatarUrl ?? undefined,
+            staffAccess: parsed.data.data.permissions.some(code => !isRetiredNmdPermission(code)),
           });
         }
       })

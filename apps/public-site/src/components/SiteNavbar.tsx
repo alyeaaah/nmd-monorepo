@@ -44,12 +44,13 @@ export function SiteNavbar({ showProducts = false }: { showProducts?: boolean })
       }}
       onSignIn={() => {
         startNavigationProgress();
-        router.push("/nmd-access");
+        router.push("/auth/login");
       }}
       onPortalClick={() => {
         // Always the /dashboard/ root, whether DASHBOARD_URL is an origin
         // (single-origin deploy, local dev) or already includes the path.
-        window.location.href = dashboardUrlForReturnPath(null, clientEnv.DASHBOARD_URL);
+        if (viewer?.staffAccess) window.location.href = dashboardUrlForReturnPath(null, clientEnv.DASHBOARD_URL);
+        else router.push("/auth/login");
       }}
       user={viewer ?? undefined}
       renderContentWrapper={(children) => (

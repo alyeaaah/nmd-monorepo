@@ -12,7 +12,7 @@ import { newsHref } from "@/lib/newsArchive";
 export const revalidate = 0;
 
 const STATIC_PATHS = [
-  "/", "/about", "/about/editorial", "/news", "/contact", "/nmd-access",
+  "/", "/about", "/about/editorial", "/news", "/contact",
   "/privacy-notice", "/cookie-notice", "/terms-of-use", "/accessibility",
 ];
 

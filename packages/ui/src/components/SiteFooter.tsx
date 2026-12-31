@@ -7,7 +7,7 @@ export type SiteFooterProps = {
 };
 
 const columns = (showProducts: boolean) => [
-  { title: "Discover", links: [["Home", "/"], ["News & Insights", "/news"], ...(showProducts ? [["Products", "/products"]] : []), ["NMD Access", "/nmd-access"]] },
+  { title: "Discover", links: [["Home", "/"], ["News & Insights", "/news"], ...(showProducts ? [["Products", "/products"]] : [])] },
   { title: "About", links: [["About NMDC Feed", "/about"], ["Editorial Standards", "/about/editorial"], ["Contact", "/contact"], ["Staff sign in", "/auth/login"]] },
   { title: "Legal", links: [["Privacy Notice", "/privacy-notice"], ["Cookie Notice", "/cookie-notice"], ["Terms and Conditions", "/terms-of-use"], ["Accessibility", "/accessibility"]] },
 ];

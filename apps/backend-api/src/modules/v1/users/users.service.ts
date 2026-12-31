@@ -11,13 +11,12 @@ import type {
   StaffUserDto,
   UpdateStaffRequest,
 } from "@repo/shared-schema";
-import { permissionCodeSchema } from "@repo/shared-schema";
+import { permissionCodeSchema, isRetiredNmdPermission, retiredNmdRoleName } from "@repo/shared-schema";
 import type { AuthContext } from "../../../middlewares/require-auth";
 import { env } from "../../../config/env";
 import { sendStaffInvitationEmail } from "../notifications/email.service";
 import {
   ADMIN_ROLE_NAME,
-  DEFAULT_ROLE_NAME,
   SUPER_ADMIN_ROLE_NAME,
 } from "../roles/roles.service";
 import {
@@ -78,6 +77,7 @@ function hashOpaqueToken(token: string) {
 /** Role(s) named in the invitation: "Admin", or "Admin & Content Editor". */
 function invitationRoleLabel(user: UserWithAuth) {
   return userRoles(user)
+    .filter(role => role.name !== retiredNmdRoleName)
     .map((role) => role.label)
     .join(" & ");
 }
@@ -154,10 +154,10 @@ function isAdminActor(actor: Pick<AuthContext, "roleNames">) {
 function effectiveRolePermissions(roles: RoleWithPermissions[]): PermissionCode[] {
   const permissions = new Set<PermissionCode>();
 
-  for (const role of roles.filter((item) => item.isActive)) {
+  for (const role of roles.filter((item) => item.isActive && item.name !== retiredNmdRoleName)) {
     for (const grant of role.rolePermissions ?? []) {
       const parsed = permissionCodeSchema.safeParse(grant.permissionCode);
-      if (parsed.success) permissions.add(parsed.data);
+      if (parsed.success && !isRetiredNmdPermission(parsed.data)) permissions.add(parsed.data);
     }
   }
 
@@ -224,6 +224,9 @@ function assertReservedRoleChangeAllowed(
 
 async function loadAssignableRoles(tx: PrismaTx, roleNames: string[]) {
   const uniqueRoleNames = [...new Set(roleNames)];
+  if (uniqueRoleNames.includes(retiredNmdRoleName)) {
+    throw new UserServiceError(400, "Professional access roles are retired");
+  }
   const roles = await tx.role.findMany({
     where: { name: { in: uniqueRoleNames } },
     include: roleWithPermissionsInclude,
@@ -374,7 +377,7 @@ export function toUserDto(user: UserWithAuth): StaffUserDto {
     );
   }
 
-  const roles = userRoles(user);
+  const roles = userRoles(user).filter(role => role.name !== retiredNmdRoleName);
   const staffProfile = toStaffProfileDto(user.profile);
 
   return {
@@ -406,7 +409,7 @@ async function loadStaffUser(tx: PrismaTx, id: string) {
 }
 
 async function replaceUserRoles(tx: PrismaTx, userId: string, roles: RoleWithPermissions[]) {
-  await tx.userRole.deleteMany({ where: { userId } });
+  await tx.userRole.deleteMany({ where: { userId, role: { name: { not: retiredNmdRoleName } } } });
   if (roles.length > 0) {
     await tx.userRole.createMany({
       data: roles.map((role) => ({ userId, roleId: role.id })),
@@ -480,6 +483,7 @@ export const usersService = {
   ): Promise<StaffRoleOptionDto[]> {
     const roles = await prisma.role.findMany({
       where: {
+        name: { not: retiredNmdRoleName },
         ...(!query.includeInactive ? { isActive: true } : {}),
         ...(query.q
           ? {
@@ -521,7 +525,8 @@ export const usersService = {
           await ensureEmailAvailable(tx, input.email);
           await lockReservedRoleRows(tx);
 
-          const roleNames = input.roles ?? [DEFAULT_ROLE_NAME];
+          const roleNames = input.roles ?? [];
+          if (roleNames.length === 0) throw new UserServiceError(400, "Select at least one staff role");
           const roles = await loadAssignableRoles(tx, roleNames);
           assertReservedRoleChangeAllowed([], roleNames, actor);
           assertActorCanCoverGrants(roles, actor);

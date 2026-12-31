@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { isRetiredNmdPermission } from "@repo/shared-schema/v1/permissions";
 import { Alert } from "antd";
 import Link from "next/link";
 import Script from "next/script";
@@ -137,6 +138,7 @@ function LoginForm() {
     document.title = `${activeTab === "register" ? "Create Account" : "Sign In"} | NMDC Feed`;
   }, [activeTab]);
   const [registerSuccess, setRegisterSuccess] = useState(false);
+  const [noStaffAccess, setNoStaffAccess] = useState(false);
   const [registeredEmail, setRegisteredEmail] = useState("");
   const [resendMessage, setResendMessage] = useState("");
   const [resendAvailableAt, setResendAvailableAt] = useState<number | null>(null);
@@ -173,7 +175,8 @@ function LoginForm() {
   // dashboard is served from the same alias (<public-site>/dashboard/*), so it
   // picks the session up without any handoff. DASHBOARD_URL is that alias:
   // only its origin is used, the /dashboard/... path comes from `next`.
-  const redirectToDashboard = useCallback(() => {
+  const redirectToDashboard = useCallback((permissions: readonly string[]) => {
+    if (!permissions.some(code => !isRetiredNmdPermission(code))) { setNoStaffAccess(true); return; }
     window.location.replace(
       dashboardUrlForReturnPath(next, clientEnv.DASHBOARD_URL),
     );
@@ -184,8 +187,8 @@ function LoginForm() {
       if (!response.credential) return;
 
       await googleAuth({ idToken: response.credential })
-        .then(() => {
-          redirectToDashboard();
+        .then((response) => {
+          redirectToDashboard(response.data.user.permissions);
         })
         .catch((error) => {
           console.error("Google authentication failed:", error);
@@ -213,8 +216,8 @@ function LoginForm() {
     // expired session is cleared server-side (the hint cookie is domain-scoped,
     // so JS alone cannot remove it reliably).
     AuthApiClient.me()
-      .then(() => {
-        if (!cancelled) redirectToDashboard();
+      .then((response) => {
+        if (!cancelled) redirectToDashboard(response.data.permissions);
       })
       .catch(() => {
         if (!cancelled) void endSession();
@@ -227,9 +230,9 @@ function LoginForm() {
 
   const onSubmit = async (values: LoginRequest) => {
     await login(values)
-      .then(() => {
+      .then((response) => {
         reset();
-        redirectToDashboard();
+        redirectToDashboard(response.data.user.permissions);
       })
       .catch((error) => {
         console.error("Login failed:", error);
@@ -276,24 +279,32 @@ function LoginForm() {
         onLoad={() => setGoogleScriptReady(true)}
       />
       <section className="border-b border-[#e2e8f0] bg-white">
-        <div className="mx-auto grid max-w-[1540px] gap-12 px-6 py-24 md:grid-cols-[1.15fr_0.85fr] md:px-16 lg:px-24">
+        <div className={`mx-auto grid max-w-[1540px] gap-8 px-6 md:grid-cols-[1.15fr_0.85fr] md:px-16 lg:px-24 ${noStaffAccess ? "py-10" : "py-24"}`}>
           <div>
             <p className={`${kicker} text-[#5f6f80]`}>
-              Healthcare Professional Area
+              NMDC account
             </p>
             <h1 className="m-0 max-w-[720px] text-heading-2 font-bold text-[#0d1b2f]">
-              Sign in to your NMDC account.
+              {noStaffAccess ? "You’re signed in." : "Sign in to your NMDC account."}
             </h1>
           </div>
           <p className="max-w-[570px] self-center text-[16px] font-normal leading-6 tracking-[0.15px] text-[#333333]">
-            Professional access is available to verified healthcare professionals.
-            Creating an account does not grant access to professional product
-            information - access is granted only after our team verifies your
-            registration.
+            Read the news without an account. Public registration does not grant access to the NMDC CMS; only authorized staff can use its modules.
           </p>
         </div>
       </section>
 
+      {noStaffAccess ? (
+        <section className="mx-auto max-w-2xl space-y-5 px-6 py-12">
+          <Alert type="info" showIcon message="Signed in" description="Your account has no staff dashboard access. Public news is available without a staff account." />
+          <Link className="font-semibold text-brand-500" href="/news">Read the news</Link>
+          <button type="button" className="ml-5 underline" onClick={async () => {
+            await AuthApiClient.logout(undefined).catch(() => undefined);
+            clearSessionHint();
+            setNoStaffAccess(false);
+          }}>Sign out</button>
+        </section>
+      ) : (
       <section className="mx-auto grid max-w-[1540px] gap-20 px-6 py-20 md:grid-cols-[0.95fr_1.05fr] md:px-16 lg:px-24">
         <div className="max-w-[560px] rounded-lg border border-[#dbe3ec] bg-white p-8 shadow-[0_10px_30px_rgba(13,27,47,0.06)]">
           <div className="mb-8 grid rounded-full bg-[#edf1f5] p-1">
@@ -575,22 +586,19 @@ function LoginForm() {
             </li>
             <li>
               <strong className="font-semibold text-[#b92b26]">
-                2. Request professional access.
+                2. Verify your email.
               </strong>{" "}
-              Submit your professional title, institution and registration
-              number from your account page.
+              Verification confirms your identity, not staff access.
             </li>
             <li>
               <strong className="font-semibold text-[#b92b26]">
-                3. Wait for review.
+                3. Account access requires approval.
               </strong>{" "}
-              Our team reviews every request before any professional product
-              information is released.
+              Public account access requires administrator approval. Staff onboarding uses a separate invitation.
             </li>
           </ol>
           <p className={`${paragraph} mt-8`}>
-            Requests are held pending until reviewed. Pending accounts never see
-            professional-only content. See our{" "}
+            Public news remains available to everyone. See our{" "}
             <Link className="font-semibold text-brand-500" href="/privacy-notice">
               privacy notice
             </Link>{" "}
@@ -598,6 +606,7 @@ function LoginForm() {
           </p>
         </aside>
       </section>
+      )}
       <SiteFooter />
     </div>
   );

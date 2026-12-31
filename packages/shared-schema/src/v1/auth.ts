@@ -109,11 +109,11 @@ export const authUserDtoSchema = z.object({
   roles: z.array(z.string()),
   permissions: z.array(permissionCodeSchema).default([]),
   /**
-   * Grants the user's roles give but the API withholds until their NMD
-   * professional access is approved (see nmdVerificationGatedPermissions).
+   * Legacy compatibility field: professional access was retired. The API
+   * returns an empty list; it is not a public account approval signal.
    */
   pendingVerificationPermissions: z.array(permissionCodeSchema).default([]),
-  /** NMD professional-access state; null for accounts without an NMD profile. */
+  /** Legacy compatibility field: null after professional access retirement. */
   nmdVerificationStatus: z
     .enum(["not_submitted", "pending", "verified", "rejected"])
     .nullable()
