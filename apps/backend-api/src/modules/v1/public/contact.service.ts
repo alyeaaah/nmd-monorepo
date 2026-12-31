@@ -27,6 +27,7 @@ export function toContactSubmissionDto(
     topic: submission.topic,
     email: submission.email,
     message: submission.message,
+    articleUrl: submission.articleUrl,
     createdAt: submission.createdAt.toISOString(),
     updatedAt: submission.updatedAt.toISOString(),
   };
@@ -41,6 +42,7 @@ export const publicContactService = {
         topic: payload.topic,
         email: payload.email,
         message: payload.message,
+        articleUrl: nullableText(payload.articleUrl),
       },
     });
 

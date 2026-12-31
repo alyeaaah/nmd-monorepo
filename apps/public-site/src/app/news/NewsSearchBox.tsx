@@ -43,7 +43,7 @@ export function NewsSearchBox({ defaultValue = "", categoryId }: NewsSearchBoxPr
 
   return (
     <label className="relative block w-[260px] max-w-full">
-      <SearchOutlined className="absolute left-4 top-1/2 -translate-y-1/2 text-[#8b9bb0]" />
+      <SearchOutlined aria-hidden="true" className="absolute left-4 top-1/2 -translate-y-1/2 text-[#8b9bb0]" />
       <input
         className="h-11 w-full rounded-full border border-[#dbe5ee] bg-white pl-11 pr-4 text-[12px] font-semibold text-[#15314e] outline-none placeholder:text-[#9ba8b7] focus-visible:ring-2 focus-visible:ring-[#15314e]"
         name="q" aria-label="Search news and insights" maxLength={SEARCH_MAX_LENGTH}

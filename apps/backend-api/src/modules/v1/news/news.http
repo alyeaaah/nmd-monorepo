@@ -165,3 +165,12 @@ Authorization: Bearer {{authToken}}
 ### Continue private history using the returned nextCursor
 GET {{baseUrl}}/api/v1/admin/news/{{newsId}}/history?limit=20&cursor=1
 Authorization: Bearer {{authToken}}
+
+### Public article by legacy numeric ID (0002026 is an alias for ID 2026)
+GET {{baseUrl}}/api/v1/public/news/0002026
+
+### Public article by safe nonnumeric slug, produced by numeric title 2026
+GET {{baseUrl}}/api/v1/public/news/slug/article-2026
+
+### Numeric slug namespace is not a slug lookup (404)
+GET {{baseUrl}}/api/v1/public/news/slug/2026

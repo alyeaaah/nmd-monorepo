@@ -239,6 +239,7 @@ export function toNewsListItemDto(news: NewsListRow): NewsListItemDto {
     author: news.author ?? null,
     content: news.content ?? null,
     thumbnailUrl: news.thumbnailUrl ?? null,
+    thumbnailAltText: news.thumbnailAltText ?? null,
     metaDescription: news.metaDescription ?? null,
     slug: news.slug ?? null,
     publicationStatus: news.publicationStatus,
@@ -437,6 +438,7 @@ export const newsService = {
   },
 
   async findPublicBySlug(slug: string): Promise<NewsModel | null> {
+    if (/^\d+$/.test(slug)) return null;
     const story = await prisma.news.findFirst({
       where: { ...publicNewsWhere(DEFAULT_NEWS_LIST_QUERY), slug },
       include: publicInclude,
@@ -670,6 +672,12 @@ export function slugify(value: string): string {
     .replace(/-+$/g, "");
 }
 
+/** A numeric slug must never occupy the legacy numeric ID namespace. */
+export function newsSlugBase(value: string): string {
+  const slug = slugify(value) || "article";
+  return /^\d+$/.test(slug) ? `article-${slug.slice(0, MAX_SLUG_LENGTH - "article-".length)}` : slug;
+}
+
 /**
  * Readable, unique slug among live articles: `my-title`, then `my-title-2`, …
  * The partial unique index `uq_news_slug_live` is the real guarantee; a
@@ -679,15 +687,16 @@ async function uniqueNewsSlug(
   tx: Prisma.TransactionClient,
   source: string,
 ): Promise<string> {
-  const base = slugify(source) || "article";
+  const base = newsSlugBase(source);
   const taken = await tx.news.findMany({
-    where: { deletedAt: null, slug: { startsWith: base } },
+    where: { deletedAt: null, slug: { startsWith: base.slice(0, MAX_SLUG_LENGTH - 20) } },
     select: { slug: true },
   });
   const used = new Set(taken.map((row) => row.slug));
   if (!used.has(base)) return base;
   for (let suffix = 2; ; suffix += 1) {
-    const candidate = `${base}-${suffix}`;
+    const ending = `-${suffix}`;
+    const candidate = `${base.slice(0, MAX_SLUG_LENGTH - ending.length).replace(/-+$/, "")}${ending}`;
     if (!used.has(candidate)) return candidate;
   }
 }

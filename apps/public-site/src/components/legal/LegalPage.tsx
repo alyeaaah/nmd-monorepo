@@ -13,13 +13,15 @@ export function LegalPage({
   slug,
   title,
   intro,
-  status = "General information — Under review",
+  status = "Draft — requires review before launch",
+  eyebrow = "Legal",
   sections,
 }: {
   slug: string;
   title: string;
   intro: string;
   status?: string;
+  eyebrow?: string;
   sections: LegalSection[];
 }) {
   const titleId = `${slug}-title`;
@@ -29,18 +31,18 @@ export function LegalPage({
         <LayoutWrapper className="grid gap-10 py-12 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:gap-16 md:py-16">
           <div className="min-w-0 self-center">
             <p className="mb-3 mt-0 flex items-center gap-3 text-overline font-medium uppercase tracking-widest text-white/70 before:h-px before:w-7 before:bg-current">
-              Legal
+              {eyebrow}
             </p>
             <h1 id={titleId} className="m-0 font-display text-heading-4 md:text-heading-3">
               {title}
             </h1>
             <p className="mb-5 mt-3 max-w-2xl text-body-md text-white/75">{intro}</p>
-            <p className="m-0 text-caption uppercase tracking-widest text-white/50">
-              Last reviewed: {status}
+            <p className="m-0 text-caption uppercase tracking-widest text-white/75">
+              Policy status: {status}
             </p>
           </div>
           <nav aria-label="On this page" className="min-w-0 md:pl-8">
-            <h2 className="mb-4 mt-0 text-overline font-medium uppercase tracking-widest text-white/50">
+            <h2 className="mb-4 mt-0 text-overline font-medium uppercase tracking-widest text-white/75">
               On this page
             </h2>
             <ul className="m-0 grid list-none gap-3 p-0">
@@ -73,7 +75,7 @@ export function LegalPage({
               >
                 {section.title}
               </h2>
-              <div className="grid gap-4 font-normal text-body-md text-slate-600 md:text-body-lg [&_p]:m-0">
+              <div className="flow-root font-normal text-body-md text-slate-600 md:text-body-lg [&_p]:m-0 [&_p+p]:mt-4">
                 {section.body}
               </div>
             </section>
@@ -86,5 +88,5 @@ export function LegalPage({
 }
 
 const linkClass =
-  "text-inherit underline decoration-navy-200 underline-offset-4 hover:decoration-navy-500";
+  "text-inherit underline decoration-navy-200 underline-offset-4 hover:decoration-navy-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-navy-500";
 export const legalLinkClass = linkClass;
