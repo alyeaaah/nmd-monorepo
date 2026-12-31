@@ -478,9 +478,83 @@ model ContactSubmission {
   createdAt    DateTime                      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime                      @default(now()) @map("updated_at") @db.Timestamptz(6)
 
+  delivery     ContactDelivery?
+
   @@index([topic], map: "idx_contact_submissions_topic")
   @@index([createdAt], map: "idx_contact_submissions_created_at")
   @@map("contact-submissions")
+}
+
+enum ContactDeliveryStatus {
+  PENDING
+  SENDING
+  SENT
+  FAILED
+  NEEDS_REVIEW
+  BLOCKED
+  @@map("contact_delivery_status")
+}
+
+enum ContactDeliveryAttemptOutcome {
+  CLAIMED
+  ACCEPTED
+  RETRYABLE
+  FAILED
+  AMBIGUOUS
+  @@map("contact_delivery_attempt_outcome")
+}
+
+enum ContactDeliveryResolutionOutcome {
+  CONFIRMED_ACCEPTED
+  CONFIRMED_NOT_ACCEPTED
+  @@map("contact_delivery_resolution_outcome")
+}
+
+model ContactDelivery {
+  submissionId BigInt @id @map("submission_id")
+  submission ContactSubmission @relation(fields:[submissionId], references:[id], onDelete:Cascade)
+  recipient String? @db.VarChar(255)
+  messageId String @unique @map("message_id") @db.VarChar(255)
+  status ContactDeliveryStatus @default(PENDING)
+  attemptCount Int @default(0) @map("attempt_count")
+  attemptLimit Int @default(3) @map("attempt_limit")
+  nextAttemptAt DateTime @default(now()) @map("next_attempt_at") @db.Timestamptz(6)
+  claimToken String? @map("claim_token") @db.Uuid
+  leaseUntil DateTime? @map("lease_until") @db.Timestamptz(6)
+  acceptedAt DateTime? @map("accepted_at") @db.Timestamptz(6)
+  safeCode String? @map("safe_code") @db.VarChar(40)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  attempts ContactDeliveryAttempt[]
+  resolutions ContactDeliveryResolution[]
+  @@index([status,nextAttemptAt,submissionId],map:"idx_contact_delivery_due")
+  @@index([status,leaseUntil],map:"idx_contact_delivery_lease")
+  @@map("contact_deliveries")
+}
+
+model ContactDeliveryAttempt {
+  submissionId BigInt @map("submission_id")
+  delivery ContactDelivery @relation(fields:[submissionId], references:[submissionId], onDelete:Cascade)
+  attemptNumber Int @map("attempt_number")
+  outcome ContactDeliveryAttemptOutcome @default(CLAIMED)
+  safeCode String? @map("safe_code") @db.VarChar(40)
+  startedAt DateTime @default(now()) @map("started_at") @db.Timestamptz(6)
+  finishedAt DateTime? @map("finished_at") @db.Timestamptz(6)
+  @@id([submissionId,attemptNumber])
+  @@map("contact_delivery_attempts")
+}
+
+model ContactDeliveryResolution {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  submissionId BigInt @map("submission_id")
+  delivery ContactDelivery @relation(fields:[submissionId], references:[submissionId], onDelete:Cascade)
+  actorId String @map("actor_id") @db.Uuid
+  outcome ContactDeliveryResolutionOutcome
+  previousStatus ContactDeliveryStatus @map("previous_status")
+  previousAttemptCount Int @map("previous_attempt_count")
+  resolvedAt DateTime @default(now()) @map("resolved_at") @db.Timestamptz(6)
+  @@index([submissionId,resolvedAt],map:"idx_contact_delivery_resolution")
+  @@map("contact_delivery_resolutions")
 }
 
 /// Single-row counter bumped by statement-level triggers on every table that

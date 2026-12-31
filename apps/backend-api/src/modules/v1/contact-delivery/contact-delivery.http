@@ -1,0 +1,23 @@
+@baseUrl = http://localhost:4000
+@cronSecret = 
+@adminToken = 
+@submissionId = 1
+
+### Worker (synthetic/local only until owner approves scheduler and inbox)
+GET {{baseUrl}}/api/v1/internal/contact-delivery/run
+Authorization: Bearer {{cronSecret}}
+
+### List actionable work (no personal data)
+GET {{baseUrl}}/api/v1/admin/contact-delivery?status=NEEDS_REVIEW&page=1
+Authorization: Bearer {{adminToken}}
+
+### Inspect delivery metadata (interactive administrator)
+GET {{baseUrl}}/api/v1/admin/contact-delivery/{{submissionId}}
+Authorization: Bearer {{adminToken}}
+
+### Reconcile after provider/inbox evidence confirms acceptance
+POST {{baseUrl}}/api/v1/admin/contact-delivery/{{submissionId}}/reconcile
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"expectedStatus":"NEEDS_REVIEW","expectedAttemptCount":1,"outcome":"CONFIRMED_ACCEPTED"}

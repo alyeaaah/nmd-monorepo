@@ -7,7 +7,7 @@ import { Client } from "pg";
 // Snapshot of the public relations created by the migration chain. Update it
 // when migrations change this inventory. Supabase-managed schemas are separate.
 const tables = [
-  "_prisma_migrations", "authz_state", "contact-submissions", "dosage_forms",
+  "_prisma_migrations", "authz_state", "contact-submissions", "contact_deliveries", "contact_delivery_attempts", "contact_delivery_resolutions", "dosage_forms",
   "homepage_lead", "media_assets", "media_registry_state", "news_media_references", "news", "news_categories", "news_revisions", "news_review_decisions", "news_publication_events", "permissions", "product_categories", "product_images",
   "product_warnings", "products", "role_permissions", "roles", "user_profiles",
   "user_roles", "users",

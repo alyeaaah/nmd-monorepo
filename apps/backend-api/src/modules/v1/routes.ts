@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { contactDeliveryWorkerRouter, contactDeliveryAdminRouter } from "./contact-delivery/contact-delivery.router";
 import { authRouter } from "./auth/auth.router";
 import { mediaRouter } from "./media/media.router";
 import { permissionsRouter } from "./permissions/permissions.router";
@@ -26,6 +27,8 @@ import {
 export const v1Router = Router();
 
 v1Router.use("/auth", authRouter);
+v1Router.use("/internal/contact-delivery", contactDeliveryWorkerRouter);
+v1Router.use("/admin/contact-delivery", contactDeliveryAdminRouter);
 v1Router.use("/permissions", permissionsRouter);
 v1Router.use("/roles", rolesRouter);
 v1Router.use("/users", usersRouter);

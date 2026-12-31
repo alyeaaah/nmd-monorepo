@@ -123,3 +123,7 @@ Journals, community Spaces and posts, and the AI assistant remain outside scope.
 | How quickly do changes reach readers? | Measure time from approval to a fresh anonymous read of the new version or withdrawal. Proposed launch target is 95% within 60 seconds. |
 | Can readers find useful coverage? | Track the share of searches with zero results and the share followed by an article open. Compare lead, section and search referrals without recording raw health queries. |
 | Can readers reach the newsroom? | Compare accepted submissions with delivered notifications and track unresolved delivery failures. |
+
+### Reader feedback delivery
+
+A valid contact submission and its unique delivery outbox commit together. A protected scheduler processes the queue with bounded retries and records SMTP acceptance, definitive failures and uncertain outcomes. Operators reconcile uncertain outcomes using an audited decision; no silent resend, no contact data in logs and no production test email. See [delivery and recovery](contact-delivery.md).

@@ -45,6 +45,11 @@ const envSchema = z
     SMTP_USERNAME: z.string().min(1).optional(),
     SMTP_PASSWORD: z.string().min(1).optional(),
     SMTP_FROM: z.string().min(1).optional(),
+    // One private editorial recipient per environment. Missing settings retain
+    // submissions safely; the worker refuses to send until explicitly configured.
+    CONTACT_NEWSROOM_EMAIL: z.string().trim().email().max(255).optional(),
+    CRON_SECRET: z.string().min(32).optional(),
+    CONTACT_DELIVERY_ENABLED: z.enum(["true", "false"]).default("false").transform(v => v === "true"),
     CLOUDINARY_URL: z.string().min(1),
     CLOUDINARY_UPLOAD_FOLDER: z.string().min(1).default("NMDC/FEED/UPLOADS"),
     CAPTCHA_ENABLED: z
