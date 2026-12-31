@@ -7,6 +7,8 @@ import {
   newsCategorySlugParamSchema,
   newsCategoryListResponseSchema,
   newsDtoSchema,
+  normalizeNewsId,
+  newsSlugLookupSchema,
   newsListResponseSchema,
   productCategoryListResponseSchema,
   productDtoSchema,
@@ -145,8 +147,13 @@ export const getPublicNewsCategoryBySlug = cache(async (slug: string) => {
 
 /** Slug or legacy numeric id. Memoised per request (metadata + page share it). */
 export const getPublicNewsArticle = cache(async (slugOrId: string) => {
-  const path = /^\d+$/.test(slugOrId)
-    ? `/api/v1/public/news/${slugOrId}`
+  const numeric = /^\d+$/.test(slugOrId);
+  const id = numeric ? normalizeNewsId(slugOrId) : null;
+  // An invalid/missing numeric ID is not a slug fallback. Avoid a 400/500
+  // from Prisma or the upstream API when a malformed URL is requested.
+  if (numeric ? id === null : !newsSlugLookupSchema.safeParse(slugOrId).success) return null;
+  const path = numeric
+    ? `/api/v1/public/news/${id}`
     : `/api/v1/public/news/slug/${encodeURIComponent(slugOrId)}`;
   const body = await publicGet(path, dataResponseSchema(newsDtoSchema), {
     tags: [PUBLIC_CACHE_TAGS.news],

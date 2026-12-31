@@ -16,6 +16,7 @@ import { plainTextFromRichText, renderableArticleBody } from "@/lib/richText";
 import { IconLogoUrl } from "@repo/ui/assets/icons";
 import { PUBLICATION_LOCALE, SITE_NAME, absoluteUrl, jsonLd, publicImageUrl, socialImageUrl } from "@/lib/seo";
 import { ShareArticleButton } from "./ShareArticleButton";
+import { newsHref } from "@/lib/newsArchive";
 
 type NewsDetailPageProps = {
   params: { slug: string };
@@ -29,7 +30,8 @@ export const revalidate = 3600;
 export async function generateStaticParams() {
   try {
     const latest = await getPublicNewsPage({ page: 1, pageSize: 30 });
-    return latest.data.flatMap((item) => (item.slug ? [{ slug: item.slug }] : []));
+    return latest.data.filter(item => item.publicationStatus === "PUBLISHED" && item.deletedAt === null)
+      .map(item => ({ slug: decodeURIComponent(newsHref(item).slice("/news/".length)) }));
   } catch {
     // API unreachable during build: fall back to on-demand rendering.
     return [];
@@ -47,10 +49,6 @@ function formatDate(value: string | null) {
 
 function excerptFromArticle(article: NewsListItemDto) {
   return plainTextFromRichText(article.metaDescription) || plainTextFromRichText(article.content).slice(0, 155);
-}
-
-function newsHref(article: Pick<NewsListItemDto, "slug" | "id">) {
-  return `/news/${article.slug ?? article.id}`;
 }
 
 type NewsArticle = NonNullable<Awaited<ReturnType<typeof getPublicNewsArticle>>>;
@@ -190,6 +188,10 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
                 ) : null}
               </div>
               <ShareArticleButton title={seo.title} url={seo.url} />
+              <Link href={`/contact?topic=correction&articleUrl=${encodeURIComponent(seo.url)}#contact-form`}
+                className="mt-4 inline-block text-sm font-semibold text-navy-500 underline underline-offset-4 focus-visible:outline focus-visible:outline-2">
+                Suggest a correction
+              </Link>
             </header>
 
             {/* Editorial corrections are important information; do not hide them behind scroll-reveal animation. */}
@@ -272,7 +274,7 @@ async function RelatedNews({
             date={formatDate(item.publishedAt ?? item.createdAt)}
             excerpt={excerptFromArticle(item)}
             href={newsHref(item)}
-            imageUrl={item.thumbnailUrl ?? undefined}
+            imageUrl={item.thumbnailUrl ?? undefined} imageAlt={item.thumbnailAltText}
             key={item.id}
             tag={item.category?.name ?? "News"}
             title={item.title}

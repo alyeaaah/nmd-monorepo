@@ -101,7 +101,7 @@ Routes in this table start with `/api/v1`. For mounted groups the path names the
 | `GET /public/products/latest` | Anonymous reader or portal | Latest product or 404 | Eligible product only when enabled. Reject when hidden. | Catalog QA |
 | `GET /public/products/:id` | Anonymous reader or portal | Product detail or 404 | Eligible product only when enabled. Reject when hidden. | Catalog QA |
 | `GET /public/product-categories` | Anonymous reader or portal | Product categories | Catalog categories when enabled. Reject when hidden. | Catalog QA |
-| `POST /public/contact/contact` | Reader | Actual mounted form handler, returns 201 on success. Portal submits to `/public/contact`. | Fix the handler to serve `POST /public/contact` with one submission and 201 on success. Check callers before retiring the doubled path. | API QA |
+| `POST /public/contact` | Reader | Stores one valid submission, returns 201. Optional article URL must be on the configured public origin. | Delivery/retry is a separate concern (#71); no repository callers use the retired doubled path. | API QA |
 | `GET /open/products` | Authenticated integration with `products.view` | Existing [feed contract](open-product-list.md) | Preserve authentication and contract during transition. Agree on migration or shutdown before rollout. The feed must never bypass the hidden state at cutover. | Integration QA |
 | — | Portal, CMS and authorized administrator | No shared visibility API | Read visibility for the portal and CMS. Restrict updates to CMS admins. Keep available when the catalog is hidden. Route to be assigned in [#62](https://github.com/alyeaaah/nmd-monorepo/issues/62). | Catalog QA |
 
@@ -137,8 +137,8 @@ The proposed initial state is off, pending product-owner confirmation. A visibil
   active sections, approved live news and eligible products only when the
   catalog is enabled. No search/preview/account/dashboard/redirect URLs. The
   canonical origin is the same configured origin as article sharing and SEO.
-  Ambiguous numeric-only article slugs are omitted until #45 fixes collision
-  routing; an ID-only article remains valid. Duplicate canonical URLs are
+  Numeric-only or malformed legacy slugs fall back to the owning story ID;
+  all valid nonnumeric slugs use the single article path builder. Duplicate canonical URLs are
   deduplicated and counted in a structured warning.
 - The reader sitemap reads complete 100-row pages using the API's stable
   ordering (published time/created time/ID for news, published time/created
@@ -173,3 +173,30 @@ The proposed initial state is off, pending product-owner confirmation. A visibil
   Robots is not an access control; the API and CMS enforce visibility.
 
 Implementation references include the [Next page tree](../apps/public-site/src/app), [portal rewrites](../apps/public-site/next.config.js), [XML sitemap generator](../apps/public-site/src/app/sitemap.ts), [dashboard route registry](../apps/internal-dashboard/src/routes/dashboardRouteRegistry.ts), [dashboard utility routes](../apps/internal-dashboard/src/App.tsx) and [versioned API mounts](../apps/backend-api/src/modules/v1/routes.ts).
+
+
+### S03-06 numeric article identities (#45)
+
+- Numeric segments always denote an existing numeric story ID (leading zeros
+  are accepted as aliases of that ID). A missing ID is not a slug lookup.
+  IDs outside the PostgreSQL bigint range return a not-found page without
+  querying the backend; the direct numeric API rejects an invalid ID.
+- New numeric-only title or explicit slug candidates are prefixed with
+  `article-` before uniqueness checks, then receive bounded suffixes if needed.
+  Cards, article/related links, canonical metadata, share and correction URLs,
+  and XML use the same builder: a valid nonnumeric slug or the story's own ID.
+- Before a populated database migration, execute the read-only
+  `apps/backend-api/scripts/news-numeric-slug-preview.sql` on an authorized
+  disposable copy (or approved environment) and export the ID, old/proposed
+  slug, numeric ID owner and collision IDs. Review collisions (including
+  truncation collisions), approve the exact mapping, and record it in the
+  release checklist. If a collision exists, stop: the migration fails before
+  any write. Resolve collisions through a separately reviewed mapping, not
+  a guessed suffix. The new empty production database should have no rows.
+- The additive migration rewrites only eligible undeleted numeric slugs and
+  installs a guard against their reintroduction. It does not change IDs,
+  publication dates, revisions or lead references; rerunning is a no-op.
+  Deleted history remains intact. No redirect is safe for a prior numeric
+  slug: `/news/2026` must continue to mean ID 2026 or return 404. The
+  migrated story can be reached by its new slug or actual ID. Revalidate
+  news-tagged caches after an approved deployment; do not reuse old XML.

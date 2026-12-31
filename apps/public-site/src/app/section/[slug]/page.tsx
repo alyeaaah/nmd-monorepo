@@ -78,7 +78,7 @@ export default async function SectionPage({ params, searchParams }: Props) {
             {response.data.map(article => <NewsCard
               key={article.id} date={formatDate(article.publishedAt ?? article.createdAt)}
               excerpt={excerptFromArticle(article)} href={newsHref(article)}
-              imageUrl={article.thumbnailUrl ?? undefined} tag={article.category?.name ?? section.name} title={article.title}
+              imageUrl={article.thumbnailUrl ?? undefined} imageAlt={article.thumbnailAltText} tag={article.category?.name ?? section.name} title={article.title}
             />)}
           </div>
         ) : <div className="rounded-2xl border border-[#dbe5ee] bg-white p-8 text-center text-[#64748B]">

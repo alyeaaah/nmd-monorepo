@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
+import { newsSlugLookupSchema } from "@repo/shared-schema";
 import { newsIdParamSchema, newsListQuerySchema } from "../news/news.schema";
 import {
   newsService,
@@ -53,7 +54,7 @@ publicNewsRouter.get(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const slug = req.params.slug;
-      if (!slug) return validationError(res, ["slug is required"]);
+      if (!newsSlugLookupSchema.safeParse(slug).success) return res.status(404).json({ error: "News not found" });
 
       const news = await newsService.findPublicBySlug(slug);
       if (!news) return res.status(404).json({ error: "News not found" });
