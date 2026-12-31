@@ -19,6 +19,7 @@ import {
   toProductCategoryOptionDto,
 } from "../product-categories/product-categories.service";
 import { toDosageFormSummaryDto } from "../dosage-forms/dosage-forms.service";
+import { publicCatalogScope } from "./public-catalog-scope";
 
 type ProductDosage = {
   id: string;
@@ -44,6 +45,7 @@ const productListSelect = {
   categoryId: true,
   name: true,
   type: true,
+  catalogEligible: true,
   dosageFormId: true,
   dosageForm: { select: { id: true, name: true, iconUrl: true } },
   publicationStatus: true,
@@ -201,6 +203,8 @@ export function toProductDto(product: ProductModel): ProductDto {
     isActive: product.isActive,
     publicationStatus: product.publicationStatus,
     publishedAt: product.publishedAt?.toISOString() ?? null,
+    description: product.description ?? null,
+    catalogEligible: product.catalogEligible ?? false,
     indication: product.indication ?? null,
     composition: product.composition ?? null,
     package: product.package ?? null,
@@ -262,11 +266,34 @@ export function toProductListItemDto(
       : null,
     publicationStatus: product.publicationStatus,
     isActive: product.isActive,
+    catalogEligible: product.catalogEligible ?? false,
     primaryImageUrl: primaryImageUrl(product),
     createdAt: product.createdAt.toISOString(),
     updatedAt: product.updatedAt.toISOString(),
     deletedAt: product.deletedAt?.toISOString() ?? null,
   };
+}
+
+/** Maintain the legacy response shape for readers during the transition, but
+ * never serialize raw clinical fields from a general-catalog product.
+ * Admin and the distinct authenticated open feed retain the historical values. */
+export function toPublicProductDto(product: ProductModel): ProductDto {
+  return {
+    ...toProductDto(product),
+    dosageFormId: null,
+    dosageForm: null,
+    indication: null,
+    composition: null,
+    package: null,
+    flavour: null,
+    atcClassification: null,
+    dosages: [],
+    warnings: [],
+  };
+}
+
+export function toPublicProductListItemDto(product: ProductListRow): ProductListItemDto {
+  return { ...toProductListItemDto(product), dosageFormId: null, dosageForm: null };
 }
 
 function productWhere(query: ProductListQuery) {
@@ -292,8 +319,7 @@ function productWhere(query: ProductListQuery) {
 function publicProductWhere(query: ProductListQuery) {
   return {
     ...productWhere(query),
-    isActive: true,
-    publicationStatus: "PUBLISHED",
+    ...publicCatalogScope,
   } satisfies Prisma.ProductWhereInput;
 }
 
@@ -434,9 +460,7 @@ export const productsService = {
     return prisma.product.findFirst({
       where: {
         id: parseCatalogId(id),
-        deletedAt: null,
-        isActive: true,
-        publicationStatus: "PUBLISHED",
+        ...publicCatalogScope,
       },
       include: productInclude,
     });

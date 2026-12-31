@@ -384,6 +384,8 @@ model Product {
   categoryId        BigInt?                 @map("category_id")
   name              String                  @db.VarChar(255)
   type              product_type_enum       @default(internal)
+  description       String?
+  catalogEligible   Boolean                 @default(false) @map("catalog_eligible")
   dosageFormId      String?                 @map("dosage_form_id") @db.Uuid
   isActive          Boolean                 @default(true) @map("is_active")
   publicationStatus publication_status_enum @default(DRAFT) @map("publication_status")

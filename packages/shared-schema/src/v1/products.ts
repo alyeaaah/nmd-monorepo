@@ -74,6 +74,9 @@ const productBasePayloadSchema = z.object({
   dosageFormId: z.string().uuid().nullable().optional(),
   isActive: z.boolean().optional(),
   publicationStatus: publicationStatusSchema.optional(),
+  /** General catalog eligibility/description require the reviewed general-product flow (#59). */
+  catalogEligible: z.never().optional(),
+  description: z.never().optional(),
   /** Rich text: editor HTML, URL-encoded by the dashboard, sanitized on write. */
   indication: z.string().trim().min(1).nullable().optional(),
   /** Rich text: editor HTML, URL-encoded by the dashboard, sanitized on write. */
@@ -148,6 +151,8 @@ export const publishProductRequestSchema = productBasePayloadSchema
         .max(6)
         .optional(),
       expectedUpdatedAt: isoDateStringSchema.optional(),
+      catalogEligible: z.never().optional(),
+      description: z.never().optional(),
     }),
   );
 
@@ -186,6 +191,9 @@ export const productDtoSchema = z.object({
   isActive: z.boolean(),
   publicationStatus: publicationStatusSchema,
   publishedAt: isoDateStringSchema.nullable(),
+  // Legacy cached DTOs and the separately authenticated open feed may omit these.
+  description: z.string().nullable().optional(),
+  catalogEligible: z.boolean().optional(),
   indication: z.string().nullable(),
   composition: z.string().nullable(),
   package: z.string().nullable(),
@@ -209,6 +217,7 @@ export const productListItemDtoSchema = z.object({
   dosageForm: dosageFormSummaryDtoSchema.nullable(),
   publicationStatus: publicationStatusSchema,
   isActive: z.boolean(),
+  catalogEligible: z.boolean().optional(),
   primaryImageUrl: z.string().nullable(),
   createdAt: isoDateStringSchema,
   updatedAt: isoDateStringSchema,

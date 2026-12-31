@@ -226,3 +226,15 @@ The `issues` array on a `400` response contains the Zod validation issue details
 - [Route and permission check](../apps/backend-api/src/modules/v1/open/products.router.ts)
 - [Filtering, ordering, pagination, and DTO mapping](../apps/backend-api/src/modules/v1/open/products.service.ts)
 - [Shared request/response schemas](../packages/shared-schema/src/v1/products.ts): `openProductListQuerySchema`, `openProductListResponseSchema`, and `productDtoSchema`.
+
+### General catalog transition (#57, #64)
+
+The general public catalog now has a separate default-deny eligibility field.
+This does **not** change the authenticated open feed's filters, permissions,
+response fields or clinical content during transition. This endpoint does not
+yet apply the persisted Show products setting. No external consumer has been
+confirmed from source alone; its documented purpose is authenticated external
+integrations. Before rollout, #64 must identify any actual consumer owners,
+agree on migration or shutdown, and ensure the route cannot bypass hidden
+catalog state. The migration inventory and recovery guidance are in the
+[migration rollout runbook](migration-rollout-runbook.md#general-catalog-eligibility--s06-01-57).
