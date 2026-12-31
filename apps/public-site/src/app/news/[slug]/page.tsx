@@ -107,9 +107,11 @@ export async function generateMetadata({
     description,
     authors: [{ name: author }],
     applicationName: "NMDC Feed",
-    assets: [
-      article.thumbnailUrl ? imageResizerDimension(article.thumbnailUrl, 300, "w") : ""
-    ],
+    // An empty asset href is not hoistable by React's App Router metadata
+    // renderer. Omit the link entirely for articles without a thumbnail.
+    ...(article.thumbnailUrl
+      ? { assets: [imageResizerDimension(article.thumbnailUrl, 300, "w")] }
+      : {}),
     alternates: { canonical: url },
     openGraph: {
       type: "article",

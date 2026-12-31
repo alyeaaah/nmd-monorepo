@@ -307,7 +307,7 @@ async function directNavigationComparison(path, expectedTitle, disableScripts = 
     await waitFor(async () => await directEvaluate(`document.querySelector('article header h1')?.innerText.trim() === ${JSON.stringify(expectedTitle)}`), "fresh direct article heading", 10000);
     // A server-rendered heading can be visible before hydration. Preserve the
     // post-render exception buffer and compare the actual DOM after it settles.
-    if (diagnosticDev) await delay(2000);
+    await delay(2000);
     return { ...result, loaderId: navigation.loaderId ?? null, dom: await articleDiagnosticSnapshot(directEvaluate), network: networkDiagnostics.slice(-50), exceptions: pageExceptions.slice(-20) };
   } catch (error) {
     let dom;
@@ -334,6 +334,30 @@ async function stop(child) {
   } catch {
     child.kill("SIGTERM");
   }
+}
+
+// Inspect the actual Next-rendered metadata response. The no-image fixture
+// must never produce an empty asset link, while an image retains asset/social URLs.
+async function verifyArticleMetadata() {
+  const sourceHead = async (slug) => {
+    const response = await fetch(`${baseUrl}/news/${slug}`, { signal: AbortSignal.timeout(55000) });
+    assert.equal(response.status, 200, `${slug} returns HTTP 200`);
+    const html = await response.text();
+    const match = html.match(/<head(?:\s[^>]*)?>[\s\S]*?<\/head>/i);
+    assert.ok(match, `${slug} must have a document head`);
+    return match[0];
+  };
+  const assetLinks = (head) => [...head.matchAll(/<link\b[^>]*\brel=["']assets["'][^>]*>/gi)].map((match) => match[0]);
+  for (const slug of ["synthetic-homepage-lead", "synthetic-latest-three"]) {
+    check(assetLinks(await sourceHead(slug)).length === 0, `${slug} omits assets metadata when thumbnail is absent`);
+  }
+  const imageHead = await sourceHead("synthetic-article-with-thumbnail");
+  const expectedAsset = "http://127.0.0.1:8081/fixtures/upload/c_fill,w_300/v1/cover.png";
+  const expectedSocial = "http://127.0.0.1:8081/fixtures/upload/c_fill,w_1200/v1/cover.png";
+  const links = assetLinks(imageHead);
+  check(links.length === 1 && links[0].includes(`href="${expectedAsset}"`), "article thumbnail preserves its non-empty transformed asset link");
+  check([...imageHead.matchAll(/<meta\b[^>]*>/gi)].some(([tag]) => tag.includes('property="og:image"') && tag.includes(`content="${expectedSocial}"`)), "article thumbnail preserves Open Graph image metadata");
+  check([...imageHead.matchAll(/<meta\b[^>]*>/gi)].some(([tag]) => tag.includes('name="twitter:image"') && tag.includes(`content="${expectedSocial}"`)), "article thumbnail preserves Twitter image metadata");
 }
 
 async function main() {
@@ -370,6 +394,7 @@ async function main() {
       }
       return;
     }
+    await verifyArticleMetadata();
     console.log("Creating Chrome page target.");
     const created = await fetch(
       `http://127.0.0.1:${cdpPort}/json/new?${encodeURIComponent(baseUrl + "/about")}`,
@@ -519,6 +544,19 @@ async function main() {
     check(latestArticleDom.mainCount === 1 && latestArticleDom.headingInMain, "latest article has one main landmark containing its heading");
     check(await evaluate('document.querySelector("main h1")?.innerText.trim()') === "Synthetic latest story three", "latest destination renders the expected article");
 
+    for (const [slug, title] of [
+      ["synthetic-homepage-lead", "Synthetic homepage lead"],
+      ["synthetic-latest-three", "Synthetic latest story three"],
+    ]) {
+      const cold = await directNavigationComparison(`/news/${slug}`, title);
+      const correctHeading = cold.dom?.headings?.some((heading) => heading.tag === "h1" && heading.text === title && heading.visible && heading.inMain);
+      const hydrationFailure = cold.exceptions?.some((error) => /Minified React error #(?:418|423)\b|HierarchyRequestError|NotFoundError|Hydration failed/i.test(error.message));
+      if (cold.error || cold.dom?.mainCount !== 1 || !correctHeading || hydrationFailure) {
+        console.error(`ISSUE6_COLD_LOAD_FAILURE ${JSON.stringify(cold)}`);
+      }
+      check(!cold.error && cold.dom?.mainCount === 1 && correctHeading && !hydrationFailure, `${slug} renders after independent cold load without hydration failure`);
+    }
+
     await navigate("/");
     await setViewport(390, 844);
     await delay(300);
@@ -554,6 +592,11 @@ if (process.argv.includes("--self-test-diagnostics")) {
   assert.equal(values.length, 100);
   assert.equal(values[0], 10);
   console.log("Diagnostic sanitizer and bounded buffer self-test passed.");
+} else if (process.argv.includes("--verify-metadata-only")) {
+  verifyArticleMetadata().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
 } else {
   main().catch((error) => {
     console.error(error);

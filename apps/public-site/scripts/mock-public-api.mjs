@@ -39,12 +39,26 @@ const stories = [
     createdAt: "2026-12-26T10:00:00.000Z", updatedAt: "2026-12-27T10:00:00.000Z", deletedAt: null,
   },
 ];
+// Keep the lead/latest no-thumbnail fixtures unchanged. This one is available
+// only by detail lookup so its image cannot change homepage selection/counts.
+const imageStory = {
+  ...stories[3], id: "8105", slug: "synthetic-article-with-thumbnail",
+  title: "Synthetic article with thumbnail",
+  thumbnailUrl: "http://127.0.0.1:8081/fixtures/upload/v1/cover.png",
+  thumbnailAltText: "Synthetic thumbnail",
+};
 const counts = { homepageProductRequests: 0, feedRequests: 0, leadRequests: 0 };
 
 const server = createServer((request, response) => {
   const path = new URL(request.url ?? "/", "http://127.0.0.1").pathname;
   response.setHeader("content-type", "application/json; charset=utf-8");
   response.setHeader("cache-control", "no-store");
+
+  if (/^\/fixtures\/upload\/(?:c_fill,w_(?:300|1200)\/)?v1\/cover\.png$/.test(path)) {
+    response.setHeader("content-type", "image/png");
+    response.writeHead(200).end(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j0WQAAAAASUVORK5CYII=", "base64"));
+    return;
+  }
 
   if (path === "/health") {
     response.writeHead(200).end(JSON.stringify({ ok: true }));
@@ -75,7 +89,7 @@ const server = createServer((request, response) => {
   const newsPath = path.match(/^\/api\/v1\/public\/news\/(?:slug\/)?([^/]+)$/);
   if (newsPath) {
     const key = decodeURIComponent(newsPath[1]);
-    const story = stories.find((item) => item.id === key || item.slug === key);
+    const story = [...stories, imageStory].find((item) => item.id === key || item.slug === key);
     response.writeHead(story ? 200 : 404).end(JSON.stringify(story ? { data: story } : { message: "synthetic story not found" }));
     return;
   }
