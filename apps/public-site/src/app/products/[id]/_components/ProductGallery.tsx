@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import type { ProductDto } from "@repo/shared-schema/v1";
+import type { PublicProductDto } from "@repo/shared-schema/v1";
 import { PlaceholderImage } from "@repo/ui/placeholder-image";
 
-type GalleryImage = { id: string; imageUrl: string };
+type GalleryImage = { imageUrl: string };
 
 /** The primary image first (and shown by default), then the admin's order. */
-export function galleryImages(images: ProductDto["images"]): GalleryImage[] {
+export function galleryImages(images: PublicProductDto["images"]): GalleryImage[] {
   return images
     .filter((image): image is typeof image & { imageUrl: string } =>
       Boolean(image.imageUrl),
@@ -23,7 +23,7 @@ export function ProductGallery({
   images: productImages,
 }: {
   name: string;
-  images: ProductDto["images"];
+  images: PublicProductDto["images"];
 }) {
   const images = galleryImages(productImages);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -34,6 +34,7 @@ export function ProductGallery({
       <div className="grid min-h-[360px] place-items-center rounded-[14px] bg-[#f4f9fc] p-8">
         {active ? (
           <img
+            referrerPolicy="no-referrer"
             src={active.imageUrl}
             alt={name}
             className="max-h-[340px] w-full object-contain"
@@ -45,10 +46,10 @@ export function ProductGallery({
       {images.length > 1 ? (
         <div className="mt-5 flex flex-wrap justify-center gap-4">
           {images.map((image, index) => {
-            const selected = image.id === active?.id;
+            const selected = index === activeIndex;
             return (
               <button
-                key={image.id}
+                key={image.imageUrl}
                 type="button"
                 onClick={() => setActiveIndex(index)}
                 aria-label={`Show ${name} image ${index + 1}`}
@@ -57,6 +58,7 @@ export function ProductGallery({
                   }`}
               >
                 <img
+                  referrerPolicy="no-referrer"
                   src={image.imageUrl}
                   alt=""
                   className="h-full w-full object-contain z-0"

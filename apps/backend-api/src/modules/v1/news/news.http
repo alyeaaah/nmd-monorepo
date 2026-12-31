@@ -206,6 +206,15 @@ Content-Type: application/json
 ### Public reader detail: current live copy and previously released correction notes
 GET {{baseUrl}}/api/v1/public/news/{{newsId}}
 
+### Public article by legacy numeric ID (0002026 is an alias for ID 2026)
+GET {{baseUrl}}/api/v1/public/news/0002026
+
+### Public article by safe nonnumeric slug, produced by numeric title 2026
+GET {{baseUrl}}/api/v1/public/news/slug/article-2026
+
+### Numeric slug namespace is not a slug lookup (404)
+GET {{baseUrl}}/api/v1/public/news/slug/2026
+
 ### Save a gallery-only draft (the image IDs and canonical HTTPS URLs come from GET /admin/media/assets)
 # Explicit positions are zero-based, contiguous, and must match array order.
 # Each placement has its own alt text, caption and credit. Content may be null.

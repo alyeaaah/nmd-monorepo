@@ -1,0 +1,45 @@
+@baseUrl = http://localhost:4000
+@accessToken = replace-with-login-access-token
+@categoryId = 1
+@productId = 1
+@expectedUpdatedAt = 2026-12-31T13:00:00.000Z
+@imageUrl = https://example.invalid/verified-product.png
+@publicId = replace-with-finalized-product-image-id
+@receipt = replace-with-productImageReceipt-from-product-image-finalize
+
+### Create an incomplete private general draft (not a legacy conversion)
+POST {{baseUrl}}/api/v1/admin/products/general
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{"name":"General sample product"}
+
+### Edit the general draft with a finalized product image
+PUT {{baseUrl}}/api/v1/admin/products/general/{{productId}}
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "expectedUpdatedAt":"{{expectedUpdatedAt}}",
+  "categoryId":"{{categoryId}}",
+  "description":"<p>A general product description.</p>",
+  "images":[{"imageUrl":"{{imageUrl}}","publicId":"{{publicId}}","receipt":"{{receipt}}","isPrimary":true}]
+}
+
+### Publish the resulting record (reuse updatedAt from the preceding response)
+POST {{baseUrl}}/api/v1/admin/products/general/{{productId}}/publish
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{"expectedUpdatedAt":"{{expectedUpdatedAt}}"}
+
+### Deactivate without erasing the product (use latest updatedAt)
+PUT {{baseUrl}}/api/v1/admin/products/general/{{productId}}
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{"expectedUpdatedAt":"{{expectedUpdatedAt}}","isActive":false}
+
+### Public general detail (only if eligible, active, published and category enabled)
+GET {{baseUrl}}/api/v1/public/products/{{productId}}
+Accept: application/json

@@ -121,14 +121,22 @@ const metadataBodyFallback = {
 };
 let approvedMetadata = metadataInitial;
 const detailOnly = [richArticle, relatedOutageArticle, relatedEmptyArticle, metadataEmpty, metadataBodyFallback];
-const publicStories = [...stories, ...sectionStories].filter(story => story.publicationStatus === "PUBLISHED" && story.publishedAt && story.deletedAt === null);
+const accessibilityFixture = process.env.READER_A11Y_FIXTURE === "1";
+const accessibleStory = {...richArticle, id:"9901",slug:"synthetic-accessibility-card",
+  title:"Synthetic accessibility card",metaDescription:"Synthetic accessible article description.",
+  thumbnailAltText:"Synthetic cover showing a news illustration",publishedAt:"2026-12-31T11:00:00.000Z",
+  updatedAt:"2026-12-31T11:00:00.000Z"};
+const publicStories = [...stories, ...sectionStories, ...(accessibilityFixture?[accessibleStory]:[])].filter(story => story.publicationStatus === "PUBLISHED" && story.publishedAt && story.deletedAt === null);
 const counts = { homepageProductRequests: 0, productRequests: 0, feedRequests: 0, leadRequests: 0, sectionPage2Requests: 0, sitemapNewsRequests:0, sitemapSectionRequests:0, sitemapProductRequests:0 };
 const fixtureProduct = (id, type) => ({
   id, type, categoryId:null, category:null, name:`Synthetic ${type} catalog item`,
   dosageFormId:null, dosageForm:null, publicationStatus:"PUBLISHED", isActive:true,
   publishedAt:"2026-12-20T09:00:00.000Z", createdAt:"2026-12-19T09:00:00.000Z", updatedAt:"2026-12-20T09:00:00.000Z", deletedAt:null,
-  primaryImageUrl:null, indication:null, composition:null, package:null, flavour:null, atcClassification:null, dosages:[],images:[],warnings:[],
+  description:"Synthetic general product description",primaryImageUrl:null, indication:null, composition:null, package:null, flavour:null, atcClassification:null, dosages:[],images:[],warnings:[],
 });
+const isPublicProduct = p => p.publicationStatus === "PUBLISHED" && p.isActive && p.deletedAt === null;
+const publicProductList = p => ({id:p.id,name:p.name,categoryId:p.categoryId,category:p.category,primaryImageUrl:p.primaryImageUrl});
+const publicProductDetail = p => ({...publicProductList(p),description:p.description,images:p.images});
 const fixtureProducts = [fixtureProduct("9701","internal"),fixtureProduct("9702","external")];
 
 // Sitemap-only fixture mode. The ordinary reader suite continues using its
@@ -155,7 +163,8 @@ const sitemapFixtureProducts = () => [
   fixtureProducts[0],
 ];
 
-const server = createServer((request, response) => {
+let contactRequests = 0;
+const server = createServer(async (request, response) => {
   const path = new URL(request.url ?? "/", "http://127.0.0.1").pathname;
   response.setHeader("content-type", "application/json; charset=utf-8");
   response.setHeader("cache-control", "no-store");
@@ -184,6 +193,43 @@ const server = createServer((request, response) => {
     response.setHeader("content-type","text/html; charset=utf-8");
     response.writeHead(200).end(readFileSync(dashboardIndex,"utf8"));
     return;
+  }
+
+  if (path === "/__smoke-contact-count") {
+    response.writeHead(200).end(JSON.stringify({ count: contactRequests }));
+    return;
+  }
+  if (path === "/api/v1/public/contact") {
+    response.setHeader("access-control-allow-origin", "http://127.0.0.1:5173");
+    response.setHeader("access-control-allow-credentials", "true");
+    response.setHeader("access-control-allow-methods", "POST, OPTIONS");
+    response.setHeader("access-control-allow-headers", "content-type");
+    if (request.method === "OPTIONS") { response.writeHead(204).end(); return; }
+    if (request.method === "POST") {
+      contactRequests++;
+      const chunks = [];
+      for await (const chunk of request) chunks.push(chunk);
+      const body = JSON.parse(Buffer.concat(chunks).toString());
+      if (!body.captchaToken?.startsWith("synthetic-contact-") && !(accessibilityFixture && body.captchaToken==="captcha-disabled")) {
+        response.writeHead(400).end(JSON.stringify({error:"Captcha verification failed."})); return;
+      }
+      if (body.message === "field error") {
+        response.writeHead(400).end(JSON.stringify({issues:[{path:["message"],message:"Synthetic field error"}]}));return;
+      }
+      if (body.message === "captcha rejected") {
+        response.writeHead(400).end(JSON.stringify({error:"Captcha verification failed. Please try again."}));return;
+      }
+      if (body.message === "rate limited") {
+        response.writeHead(429).end(JSON.stringify({error:"Too many requests."}));return;
+      }
+      if (body.message === "server error") {
+        response.writeHead(503).end(JSON.stringify({error:"Synthetic failure"}));return;
+      }
+      if (!((body.topic === "correction" && (body.articleUrl === "http://127.0.0.1:5173/news/synthetic-homepage-lead" || (accessibilityFixture && body.articleUrl==="http://127.0.0.1:5173/news/synthetic-accessibility-card"))) || (body.topic === "news_tip" && body.articleUrl === null))) {
+        response.writeHead(400).end(JSON.stringify({issues:[{path:["articleUrl"],message:"Synthetic article mismatch"}]}));return;
+      }
+      response.writeHead(201).end(JSON.stringify({data:{id:"1"}}));return;
+    }
   }
 
   if (path === "/health") {
@@ -237,6 +283,7 @@ const server = createServer((request, response) => {
       response.writeHead(200).end(JSON.stringify({data:rows.slice((page-1)*pageSize,page*pageSize),meta:{page,pageSize,total}}));return;
     }
     const q = params.get("q")?.trim().toLowerCase();
+    if(accessibilityFixture && q==="synthetic reader outage") { response.writeHead(503).end(JSON.stringify({message:"synthetic archive outage"}));return; }
     const data = publicStories.filter(story => (!categoryId || story.categoryId === categoryId) &&
       (!q || story.title.toLowerCase().includes(q) || story.metaDescription?.toLowerCase().includes(q)))
       .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt) || Number(b.id) - Number(a.id));
@@ -247,13 +294,15 @@ const server = createServer((request, response) => {
     return;
   }
 
-  const newsPath = path.match(/^\/api\/v1\/public\/news\/(?:slug\/)?([^/]+)$/);
+  const newsPath = path.match(/^\/api\/v1\/public\/news\/(slug\/)?([^/]+)$/);
   if (newsPath) {
-    const key = decodeURIComponent(newsPath[1]);
+    const key = decodeURIComponent(newsPath[2]);
+    const bySlug=Boolean(newsPath[1]);
+    if(bySlug && /^\d+$/.test(key)){response.writeHead(404).end(JSON.stringify({message:"numeric alias is not a slug"}));return;}
     if (key === "synthetic-private-api-row") {
       response.writeHead(200).end(JSON.stringify({data:{...richArticle, id:"9504", slug:key, title:"PRIVATE DRAFT METADATA SENTINEL", metaDescription:"PRIVATE DRAFT DESCRIPTION SENTINEL", publicationStatus:"DRAFT", publishedAt:null}}));return;
     }
-    const story = [...publicStories, imageStory, approvedMetadata, ...detailOnly, ...(sitemapMode!=="normal"?[...bulkSitemapNews,sitemapLegacy,metadataCorrected]:[])].find((item) => item.id === key || item.slug === key);
+    const story = [...publicStories, imageStory, approvedMetadata, ...detailOnly, ...(sitemapMode!=="normal"?[...bulkSitemapNews,sitemapLegacy,sitemapAmbiguous,sitemapInvalidSlug,metadataCorrected]:[])].find(item => bySlug ? item.slug === key : item.id === key.replace(/^0+(?=\d)/,""));
     response.writeHead(story ? 200 : 404).end(JSON.stringify(story ? { data: story } : { message: "synthetic story not found" }));
     return;
   }
@@ -286,8 +335,8 @@ const server = createServer((request, response) => {
     const page=Number(params.get("page")??1),size=Number(pageSize??12);
     if(size===100) counts.sitemapProductRequests++;
     if(sitemapMode==="products-outage"&&size===100){response.writeHead(503).end(JSON.stringify({message:"Synthetic product collection outage"}));return;}
-    const data = (size===100&&sitemapMode!=="normal"?sitemapFixtureProducts():fixtureProducts).filter(product=>types.includes(product.type));
-    response.writeHead(200).end(JSON.stringify({data:data.slice((page-1)*size,page*size),meta:{page,pageSize:size,total:data.length}}));
+    const data = (size===100&&sitemapMode!=="normal"?sitemapFixtureProducts():fixtureProducts).filter(product=>types.includes(product.type)&&isPublicProduct(product));
+    response.writeHead(200).end(JSON.stringify({data:data.slice((page-1)*size,page*size).map(publicProductList),meta:{page,pageSize:size,total:data.length}}));
     return;
   }
 
@@ -295,7 +344,7 @@ const server = createServer((request, response) => {
   if (productPath) {
     counts.productRequests += 1;
     const product = fixtureProducts.find(item=>item.id===productPath[1]);
-    response.writeHead(product?200:404).end(JSON.stringify(product?{data:product}:{message:"Synthetic product not found"}));
+    response.writeHead(product?200:404).end(JSON.stringify(product?{data:publicProductDetail(product)}:{message:"Synthetic product not found"}));
     return;
   }
 

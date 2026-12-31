@@ -8,9 +8,35 @@ import {
 } from "./news-categories";
 import { publicationStatusSchema } from "./products";
 
-export const newsIdParamSchema = z
-  .string()
-  .regex(/^\d+$/, "Expected numeric id");
+const MAX_NEWS_ID = "9223372036854775807";
+
+/** Numeric reader routes are always PostgreSQL bigint IDs, including leading zero aliases. */
+export function normalizeNewsId(value: string): string | null {
+  if (!/^\d+$/.test(value)) return null;
+  const normalized = value.replace(/^0+(?=\d)/, "");
+  if (normalized.length > MAX_NEWS_ID.length ||
+      (normalized.length === MAX_NEWS_ID.length && normalized > MAX_NEWS_ID)) return null;
+  return normalized;
+}
+
+export const newsIdParamSchema = z.string().refine(
+  value => normalizeNewsId(value) !== null, "Expected a nonnegative PostgreSQL bigint id"
+);
+
+/** Existing nonnumeric slugs may predate the normalized canonical rule. */
+export const newsSlugLookupSchema = z.string().min(1).max(512)
+  .refine(value => value !== "." && value !== ".." && !/^\d+$/.test(value) &&
+    !/[\\/\u0000-\u001f\u007f]/.test(value), "Expected a nonnumeric article slug");
+
+export const newsPublicSlugSchema = z.string().min(1).max(180)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Expected an article slug")
+  .refine(value => !/^\d+$/.test(value), "Numeric segments are reserved for article IDs");
+
+/** One canonical path, including a safe ID fallback for stale legacy slugs. */
+export function newsArticlePath(article: { id: string; slug?: string | null }): string {
+  const slug = newsPublicSlugSchema.safeParse(article.slug);
+  return `/news/${encodeURIComponent(slug.success ? slug.data : article.id)}`;
+}
 
 export const newsReviewStateSchema = z.enum(["DRAFT", "SUBMITTED", "RETURNED", "APPROVED"]);
 export type NewsReviewState = z.infer<typeof newsReviewStateSchema>;
@@ -278,7 +304,7 @@ export const newsDtoSchema = z.object({
 });
 
 export const setHomepageLeadRequestSchema = z.object({ newsId: newsIdParamSchema }).strict().refine(
-  ({ newsId }) => BigInt(newsId) > 0n && BigInt(newsId) <= 9223372036854775807n,
+  ({ newsId }) => { const id = normalizeNewsId(newsId); return id !== null && id !== "0"; },
   { path: ["newsId"], message: "Expected a positive PostgreSQL bigint id" },
 );
 export const homepageLeadResponseSchema = dataResponseSchema(newsDtoSchema.nullable());
@@ -452,8 +478,16 @@ export const publicNewsApi = makeApi([
   },
   {
     method: "get",
+    path: "/api/v1/public/news/slug/:slug",
+    alias: "getPublicNewsBySlug",
+    parameters: [{ name: "slug", type: "Path", schema: newsSlugLookupSchema }],
+    response: dataResponseSchema(newsDtoSchema),
+  },
+  {
+    method: "get",
     path: "/api/v1/public/news/:id",
     alias: "getPublicNews",
+    parameters: [{ name: "id", type: "Path", schema: newsIdParamSchema }],
     response: dataResponseSchema(newsDtoSchema),
   },
 ]);

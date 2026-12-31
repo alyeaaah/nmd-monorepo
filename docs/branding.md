@@ -35,3 +35,26 @@ continue to work.
   do not assert a corporate affiliation, postal address or support email.
 - Verify the approved brand assets, domain, contact details, public content
   and access flows before deployment.
+
+## Publication policies: sign-off required (#26)
+
+The current public policy routes are `/about`, `/about/editorial`,
+`/privacy-notice`, `/cookie-notice`, `/terms-of-use`, and `/accessibility`.
+The editorial and legal notices are explicitly drafts. Do not remove those
+status labels or claim compliance until the appropriate owner reviews the
+actual production configuration and approves the final wording.
+
+| Review area | Observed implementation / pending decision | Required sign-off |
+| --- | --- | --- |
+| Editorial identity | Public content is NMDC Feed; reviews promote approved revisions. No verified operator or editor identity has been supplied. | Publication owner confirms legal operator, editorial responsibility, sourcing, corrections, AI disclosure and sponsorship standards. |
+| Corrections and contact | Article link prefills the canonical public article URL; contact writes one submission. Inbox delivery/retry is tracked in #71. No verified email/phone/address or response SLA. | Confirm independently monitored recipient, escalation/retry and corrections procedure, and test inbox delivery. |
+| Sourcing and sponsorship | Current public article DTO does not expose structured source or sponsorship fields. | Approve attribution, source verification and visible sponsorship/affiliate labels and enforce before publishing sponsored content. |
+| Data | Contact fields (including optional article URL), user account fields and professional profile/verification data exist. | Confirm data controller/contact, purposes, rights/request process, retention/deletion, access controls, legal jurisdiction and final notice. |
+| Cookies and services | HttpOnly session cookie, non-secret sign-in hint, SameSite=Lax/Secure in production; Google Sign-In, contact reCAPTCHA, external fonts; configured media storage, API hosting, email and rate limiting. No first-party analytics integration identified in source. | Audit actual deployed cookies, third-party scripts/vendors, data transfers, analytics/advertising and any consent/preference requirements; enable no new trackers without review. |
+| Accessibility | Responsive layouts, headings, labelled form and error states, keyboard/anchor checks for changed pages. | Approve accessibility target, complete site-wide keyboard/assistive-technology/contrast checks including auth/CAPTCHA and third-party media, and define feedback handling. Do not assert WCAG conformance without evidence. |
+| Terms | Draft service guidance, not binding terms. | Confirm legal terms, reuse/rights, operator identity, governance and complaint process. |
+
+Record the reviewer, approval date, policy revision and verified deployment
+configuration in the release checklist. Re-review affected notices whenever
+the data flow, vendors, sponsorship or tracking changes. Do not substitute
+invented company details, contact addresses or a blanket no-tracking claim.

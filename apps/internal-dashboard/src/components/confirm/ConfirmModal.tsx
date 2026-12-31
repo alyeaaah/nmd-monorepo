@@ -58,7 +58,7 @@ function reasonOptions(
  * delete, save, submit, send, approve, reject (with reason), discard...
  *
  * Declarative use:
- *   <ConfirmModal open={open} intent="delete" title="Delete Boska?"
+ *   <ConfirmModal open={open} intent="delete" title="Delete sample item?"
  *     onConfirm={() => remove.mutateAsync()} onCancel={() => setOpen(false)}
  *     onConfirmed={() => setOpen(false)} />
  *

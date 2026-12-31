@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { normalizeNewsId } from "@repo/shared-schema";
 import { getPublicNewsPage, getPublicNewsCategoriesPage, getPublicProductsPage } from "@/lib/publicApi";
 import { absoluteUrl } from "@/lib/seo";
 import { SHOW_PRODUCTS } from "@/lib/catalogVisibility";
@@ -21,7 +22,6 @@ const MAX_COLLECTION_ROWS = 10_000;
 const SPLIT_WARNING_ROWS = 8_000;
 const MAX_URL_BYTES = 1024;
 const ID = /^\d{1,20}$/;
-const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 type Collection = "news" | "sections" | "products";
 type Page<T> = { data: T[]; meta: { page: number; pageSize: number; total: number } };
@@ -100,11 +100,9 @@ async function newsEntries() {
   const rows = await allPages("news", page => getPublicNewsPage({ page, pageSize: PAGE_SIZE, sortBy: "publishedAt" }));
   return uniqueEntries("news", rows.map(article => {
     if (article.publicationStatus !== "PUBLISHED" || article.deletedAt !== null) return null;
-    if (!ID.test(article.id)) return null;
-    if (article.slug !== null && (!SLUG.test(article.slug) || article.slug.length > 180)) return null;
-    // Numeric slug ambiguity belongs to #45. Do not advertise a URL that
-    // routes to a different ID. Historic ID-only URLs still resolve normally.
-    if (article.slug && /^\d+$/.test(article.slug) && article.slug !== article.id) return null;
+    if (normalizeNewsId(article.id) !== article.id) return null;
+    // The shared builder falls back to the story's actual ID for stale numeric
+    // or malformed legacy slugs; never emit another story's numeric alias.
     return entry(newsHref(article), article.updatedAt);
   }));
 }
@@ -120,8 +118,7 @@ async function sectionEntries() {
 async function productEntries() {
   const rows = await allPages("products", page => getPublicProductsPage({ page, pageSize: PAGE_SIZE, type: "internal,external" }));
   return uniqueEntries("products", rows.map(product =>
-    product.publicationStatus === "PUBLISHED" && product.isActive && product.deletedAt === null && ID.test(product.id)
-      ? entry(`/products/${product.id}`, product.updatedAt) : null,
+    ID.test(product.id) ? entry(`/products/${product.id}`) : null,
   ));
 }
 

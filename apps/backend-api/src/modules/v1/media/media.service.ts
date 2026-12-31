@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import path from "node:path";
 import { existingEditorialUpload, registerEditorialUpload } from "./media-registry.service";
 import { env } from "../../../config/env";
+import { createProductImageReceipt, isSafeProductImageUrl } from "./product-image-receipt";
 import { prisma } from "../../../config/prisma";
 import { DOSAGE_FORM_ICON_MAX_DIMENSION } from "@repo/shared-schema";
 import type {
@@ -89,6 +90,7 @@ function cloudinaryFilename(originalName: string | undefined, extension: string)
 export function toMediaAssetDto(result: UploadResult): MediaAssetDto {
   return {
     ...(result.assetId ? { assetId: result.assetId } : {}),
+    ...(result.productImageReceipt ? { productImageReceipt: result.productImageReceipt } : {}),
     publicId: result.publicId,
     url: result.secureUrl,
     format: result.format,
@@ -242,7 +244,14 @@ export const mediaService = {
       await assertIconDimensions(asset, claims.resourceType);
     }
 
-    return editorial ? registerEditorialUpload({...asset,format},actorId) : { ...asset, format };
+    if (editorial) return registerEditorialUpload({...asset,format},actorId);
+    if (claims.kind === "product-image") {
+      if (!isSafeProductImageUrl(asset.secureUrl) || Buffer.byteLength(asset.secureUrl, "utf8") > 2048) {
+        throw new MediaServiceError(502, "Storage returned an invalid product image URL");
+      }
+      return {...asset,format,productImageReceipt:createProductImageReceipt(actorId,asset.publicId,asset.secureUrl)};
+    }
+    return { ...asset, format };
   },
 };
 
