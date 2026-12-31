@@ -47,6 +47,16 @@ async function assertNameAvailable(name: string, excludeId?: bigint) {
   }
 }
 
+/** Match the migration's NFKD + ASCII-only case conversion and fallback. */
+export function newsCategorySlugBase(name: string): string {
+  return name.normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[A-Z]/g, letter => letter.toLowerCase())
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60).replace(/-+$/g, "") || "section";
+}
+
 export function parseNewsCategoryId(id: string) {
   try {
     return BigInt(id);
@@ -64,6 +74,7 @@ export function toNewsCategoryDto(
 ): NewsCategoryDto {
   return {
     id: newsCategoryId(category.id) ?? "",
+    slug: category.slug,
     name: category.name,
     description: category.description ?? null,
     status: category.status,
@@ -74,10 +85,11 @@ export function toNewsCategoryDto(
 }
 
 export function toNewsCategoryOptionDto(
-  category: Pick<NewsCategoryModel, "id" | "name" | "status">,
+  category: Pick<NewsCategoryModel, "id" | "slug" | "name" | "status">,
 ): NewsCategoryOptionDto {
   return {
     id: newsCategoryId(category.id) ?? "",
+    slug: category.slug,
     name: category.name,
     status: category.status,
   };
@@ -188,15 +200,26 @@ export const newsCategoriesService = {
     });
   },
 
+  findPublicBySlug(slug: string): Promise<NewsCategoryModel | null> {
+    return prisma.newsCategory.findFirst({ where: { slug, status: true, deletedAt: null } });
+  },
+
   async create(input: NewsCategoryInput): Promise<NewsCategoryModel> {
-    await assertNameAvailable(input.name);
-    return prisma.newsCategory.create({
-      data: {
-        name: input.name,
-        description: input.description ?? null,
-        status: input.status ?? true,
-      },
-    });
+    const base = newsCategorySlugBase(input.name);
+    // The unique index includes deleted rows. The database, not a preflight
+    // read, resolves collisions between concurrent creates.
+    for (let suffix = 1; suffix <= 1000; suffix++) {
+      await assertNameAvailable(input.name);
+      const slug = suffix === 1 ? base : `${base}-${suffix}`;
+      try {
+        return await prisma.newsCategory.create({
+          data: { name: input.name, slug, description: input.description ?? null, status: input.status ?? true },
+        });
+      } catch (error) {
+        if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") throw error;
+      }
+    }
+    throw new NewsCategoryServiceError(409, "No available section slug; choose a different category name");
   },
 
   async update(

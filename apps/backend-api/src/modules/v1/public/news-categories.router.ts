@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
+import { newsCategorySlugParamSchema } from "@repo/shared-schema";
 import { newsCategoryListQuerySchema } from "../news-categories/news-categories.schema";
 import {
   newsCategoriesService,
@@ -34,3 +35,15 @@ publicNewsCategoriesRouter.get(
     }
   },
 );
+
+publicNewsCategoriesRouter.get("/:slug", async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const parsed = newsCategorySlugParamSchema.safeParse(req.params.slug);
+    if (!parsed.success) return res.status(404).json({ error: "News category not found" });
+    const category = await newsCategoriesService.findPublicBySlug(parsed.data);
+    if (!category) return res.status(404).json({ error: "News category not found" });
+    return res.json({ data: toNewsCategoryDto(category) });
+  } catch (err) {
+    return next(err);
+  }
+});
