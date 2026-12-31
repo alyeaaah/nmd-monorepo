@@ -1,3 +1,4 @@
+import { newsCategoryReferencePredicate } from "../news-categories/news-category-references";
 import { runInTransaction } from "../../../config/transaction";
 import { sanitizeStoredRichText, htmlToPlainText } from "../../../lib/rich-text";
 import { Prisma } from "../../../generated/prisma/client";
@@ -281,7 +282,7 @@ export const newsService = {
     const { q, categoryId: category, publicationStatus, createdFrom, sortBy } = normalizedQuery;
     const filters = [Prisma.sql`n.deleted_at IS NULL`];
     if (q) filters.push(Prisma.sql`strpos(lower(r.title), lower(${q})) > 0`);
-    if (category !== undefined) filters.push(Prisma.sql`r.category_id = ${categoryId(category)}`);
+    if (category !== undefined) filters.push(newsCategoryReferencePredicate(parseNewsCategoryId(category)));
     if (publicationStatus) filters.push(Prisma.sql`n.publication_status::text = ${publicationStatus}`);
     if (createdFrom) filters.push(Prisma.sql`n.created_at >= ${new Date(createdFrom)}`);
     const direction = normalizedQuery.sortOrder === "asc" ? Prisma.sql`ASC` : Prisma.sql`DESC`;
@@ -420,7 +421,11 @@ export const newsService = {
           throw new NewsServiceError(403, "Withdraw without editing public content");
         }
       }
-      await assertCategoryAssignable(tx, input.categoryId);
+      const effectiveCategory = input.categoryId === undefined ? current.categoryId : categoryId(input.categoryId);
+      // An edit that retains the current category must also acquire the
+      // lock; no new working revision may reference a retired section.
+      // Withdrawal removes public visibility and may proceed unchanged.
+      if (!withdrawLive) await assertCategoryAssignable(tx, effectiveCategory === null ? null : String(effectiveCategory));
       const revision = await tx.newsRevision.create({
         data: {
           newsId: news.id,
@@ -428,7 +433,7 @@ export const newsService = {
           gallery: input.gallery ?? (Array.isArray(current.gallery) ? current.gallery : []),
           thumbnailAltText: input.thumbnailAltText === undefined ? current.thumbnailAltText : input.thumbnailAltText,
           authorUserId,
-          categoryId: input.categoryId === undefined ? current.categoryId : categoryId(input.categoryId),
+          categoryId: effectiveCategory,
           title: input.title ?? current.title,
           author: input.author === undefined ? current.author : input.author,
           thumbnailUrl: input.thumbnailUrl === undefined ? current.thumbnailUrl : input.thumbnailUrl,

@@ -38,6 +38,13 @@ export const updateNewsCategoryRequestSchema = newsCategoryPayloadSchema
     "At least one field is required",
   );
 
+export const newsCategoryInUseErrorSchema = z.object({
+  error: z.string(),
+  code: z.literal("CATEGORY_IN_USE"),
+  categoryId: newsCategoryIdParamSchema,
+  referenceCount: z.number().int().positive().safe(),
+});
+
 export const newsCategoryDtoSchema = z.object({
   id: z.string(),
   slug: newsCategorySlugParamSchema,

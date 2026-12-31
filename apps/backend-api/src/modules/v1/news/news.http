@@ -144,3 +144,7 @@ Origin: http://localhost:5173
 
 ### Public search: title OR summary of the approved live revision, count and results use the same filters
 GET {{baseUrl}}/api/v1/public/news?q=summary&categoryId=1&page=2&pageSize=9&sortBy=publishedAt&sortOrder=desc
+
+### Admin stories referencing this section (working OR approved-live; excludes superseded revisions)
+GET {{baseUrl}}/api/v1/admin/news?categoryId=1&page=1&pageSize=20
+Authorization: Bearer {{authToken}}

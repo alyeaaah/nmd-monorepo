@@ -133,5 +133,5 @@ export async function refreshAfterNewsCategoryMutation(
     }
   }
 
-  await refreshNewsCategoryLists(queryClient);
+  await Promise.all([refreshNewsCategoryLists(queryClient), queryClient.invalidateQueries({ queryKey: newsCategoriesKeys.options() })]);
 }

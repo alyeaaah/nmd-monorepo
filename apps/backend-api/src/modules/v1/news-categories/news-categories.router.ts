@@ -42,7 +42,7 @@ function handleNewsCategoryError(
   next: NextFunction,
 ) {
   if (err instanceof NewsCategoryServiceError) {
-    return res.status(err.status).json({ error: err.message });
+    return res.status(err.status).json({ error: err.message, ...err.retirementConflict });
   }
 
   return next(err);

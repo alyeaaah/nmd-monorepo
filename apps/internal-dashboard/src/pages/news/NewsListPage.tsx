@@ -362,6 +362,7 @@ export function NewsListPage() {
               onChange={(event) => setSearchValue(event.target.value)}
             />
             <Select
+              aria-label="Category (working or live)"
               className="min-w-[180px]"
               loading={categoryOptions.isLoading}
               value={query.categoryId ?? "all"}
@@ -412,6 +413,7 @@ export function NewsListPage() {
           ) : null}
         </div>
 
+        {query.categoryId && <p className="mb-3 text-body-sm text-gray-secondaryText">Showing stories with this section in their working or approved live revision.</p>}
         {query.createdFrom && (
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <span>Articles created since {new Date(query.createdFrom).toLocaleDateString()}</span>

@@ -41,6 +41,8 @@ Content-Type: application/json
 }
 
 ### Patch news category status
+# HTTP 409 when active working/live revisions still reference this category:
+# {"error":"Section is still referenced by 2 stories. Reassign the working and live articles before retiring it.","code":"CATEGORY_IN_USE","categoryId":"1","referenceCount":2}
 PATCH {{baseUrl}}/api/v1/admin/news/categories/{{newsCategoryId}}
 Authorization: Bearer {{authToken}}
 Content-Type: application/json
