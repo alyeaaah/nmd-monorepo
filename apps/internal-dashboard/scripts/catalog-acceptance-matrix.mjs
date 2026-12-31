@@ -1,6 +1,7 @@
 // Local disposable DB/API, actual production CMS and public-site builds.
 // Start the fixture and built apps on loopback before running this script.
 import assert from "node:assert/strict";
+import { verifyLaunchRoles } from "./launch-role-matrix.mjs";
 import { spawn } from "node:child_process";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -161,6 +162,7 @@ try{
   await nav(editor,settings);await until(()=>has(editor,"Forbidden"),"product editor settings denied");
   await adminToggle(admin,true);
   await verifyApiOn(ids);
+  if(process.env.LAUNCH_ROLE_MATRIX==="1")await verifyLaunchRoles({ids,visible:true,request,session,cdp,evaluate,until,check,dashboard,site,shot});
   // Historical shared object was placed in an approved product by synthetic
   // fixture seed; publish a real reviewed story referencing the same asset.
   const original=await publishStory(ids,"Matrix ON shared news",{url:ids.sharedUrl,publicId:ids.sharedPublicId});
@@ -187,6 +189,7 @@ try{
   const denied=await finalize("product-image",signedProduct,tokens.editor);requireStatus(denied,404,"ON-issued upload finalize OFF");assert.equal(denied.body.code,"CATALOG_UNAVAILABLE");
   check(JSON.stringify(providers(await info()))===JSON.stringify(providers(pendingStats)),"OFF finalize denied before provider read, lookup, delete or extra upload");
   await verifyApiOff(ids);
+  if(process.env.LAUNCH_ROLE_MATRIX==="1")await verifyLaunchRoles({ids,visible:false,request,session,cdp,evaluate,until,check,dashboard,site,shot});
   assert.deepEqual(await getSnapshot(original.id),snap);check(true,"all original product/image/category/publication/legacy fields and shared asset/news references unchanged OFF");
   await nav(admin,dashboard+"/dashboard/products");await until(()=>has(admin,"Catalog unavailable"),"admin direct product route OFF");
   await nav(admin,dashboard+"/dashboard/product-categories");await until(()=>has(admin,"Catalog unavailable"),"admin direct category route OFF");
