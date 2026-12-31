@@ -32,7 +32,7 @@ export function HomeHero({
           </div>
           {lead && (
             <article aria-labelledby="lead-story-title" className="overflow-hidden rounded-2xl border border-white/20 bg-white text-navy-500 shadow-xl">
-              {lead.imageUrl && <img src={lead.imageUrl} alt="" className="aspect-[16/8] w-full object-cover" />}
+              {lead.imageUrl && <img src={lead.imageUrl} alt={lead.imageAlt?.trim() || ""} className="aspect-[16/8] w-full object-cover" />}
               <div className="p-6 sm:p-8">
                 <p className="mb-3 text-caption font-semibold uppercase tracking-widest text-brand-500">Lead story · {lead.tag}</p>
                 <h2 id="lead-story-title" className="m-0 text-heading-3 font-bold">

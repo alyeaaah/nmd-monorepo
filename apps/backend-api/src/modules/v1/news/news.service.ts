@@ -213,6 +213,7 @@ export function toNewsListItemDto(news: NewsListRow): NewsListItemDto {
     author: news.author ?? null,
     content: news.content ?? null,
     thumbnailUrl: news.thumbnailUrl ?? null,
+    thumbnailAltText: news.thumbnailAltText ?? null,
     metaDescription: news.metaDescription ?? null,
     slug: news.slug ?? null,
     publicationStatus: news.publicationStatus,

@@ -257,7 +257,7 @@ async function RelatedNews({
             date={formatDate(item.publishedAt ?? item.createdAt)}
             excerpt={excerptFromArticle(item)}
             href={newsHref(item)}
-            imageUrl={item.thumbnailUrl ?? undefined}
+            imageUrl={item.thumbnailUrl ?? undefined} imageAlt={item.thumbnailAltText}
             key={item.id}
             tag={item.category?.name ?? "News"}
             title={item.title}

@@ -175,6 +175,175 @@ async function screenshot(name) {
 }
 
 // Run against the disposable database populated by news-numeric-slug.integration.test.ts.
+async function readerAxSnapshot(name) {
+  await cdp("Accessibility.enable");
+  const {nodes}=await cdp("Accessibility.getFullAXTree");
+  const selected=nodes.filter(n=>!n.ignored&&["main","contentinfo","navigation","heading","link","button","searchbox","textbox","combobox","alert","status","image"].includes(n.role?.value))
+    .map(n=>({role:n.role.value,name:n.name?.value??"",description:n.description?.value??"",properties:(n.properties??[]).filter(p=>["level","focused","invalid","live","expanded","readonly","current","required"].includes(p.name)).map(p=>({name:p.name,value:p.value?.value}))}));
+  const fs=await import("node:fs/promises");
+  await fs.writeFile(outputDir+"/issue-46-ax-"+name+".json",JSON.stringify(selected,null,2));
+  return selected;
+}
+async function diagnoseReaderA11yBefore() {
+  await cdp("Network.setBlockedURLs",{urls:["https://*"]});
+  console.log("BROWSER_VERSION",JSON.stringify(await cdp("Browser.getVersion")));
+  await setViewport(1440,900);
+  await navigate("/news?q=accessibility%20card");
+  await waitFor(()=>evaluate(`document.querySelector("#news-search-results article h3")?.textContent.includes("Synthetic accessibility card")`),"baseline fixture");
+  const before=await readerAxSnapshot("before");
+  console.log("BASELINE",JSON.stringify(await evaluate(`({skip:!!document.querySelector('a[href="#main-content"]'),headings:[...document.querySelectorAll('main h1,main h2,main h3')].map(x=>[x.tagName,x.innerText]),card:[...document.querySelectorAll('#news-search-results article a')].map(x=>[x.innerText,x.getAttribute('aria-label')]),alt:document.querySelector('#news-search-results article img')?.alt,categoryNav:!!document.querySelector('nav[aria-label="News categories"]')})`)));
+  console.log("BASELINE_AX_CARD",JSON.stringify(before.filter(n=>n.role==="link"&&n.name==="Read More")));
+  await evaluate(`document.querySelector("#news-search-results").scrollIntoView({block:"center"})`);
+  await delay(1000);
+  await screenshot("issue-46-before-card");
+  await cdp("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
+  await setViewport(320,800);
+  await navigate("/news?q=accessibility%20card");
+  console.log("BASELINE_REDUCED_MOTION",JSON.stringify(await evaluate(`({scrollBehavior:getComputedStyle(document.documentElement).scrollBehavior,width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth})`)));
+  await screenshot("issue-46-before-mobile");
+  const outage=await fetch(baseUrl+"/news?q=synthetic%20reader%20outage");
+  console.log("BASELINE_ARCHIVE_OUTAGE",outage.status,(await outage.text()).includes("News is temporarily unavailable"));
+}
+
+async function verifyReaderA11y() {
+  const version=await cdp("Browser.getVersion");
+  console.log("BROWSER_VERSION",JSON.stringify(version));
+  const initialCount=await (await fetch(apiOrigin+"/__smoke-contact-count")).json();
+  await cdp("Network.setBlockedURLs",{urls:["https://*"]});
+  await cdp("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
+  const pressEnter=async()=>{
+    await cdp("Input.dispatchKeyEvent",{type:"keyDown",key:"Enter",code:"Enter",windowsVirtualKeyCode:13,text:"\r",unmodifiedText:"\r"});
+    await cdp("Input.dispatchKeyEvent",{type:"keyUp",key:"Enter",code:"Enter",windowsVirtualKeyCode:13});
+  };
+  const tabTo=async(selector,label,max=85)=>{
+    const matches=()=>evaluate(`document.activeElement?.matches(${JSON.stringify(selector)})`);
+    for(let i=0;i<max&&!await matches();i++) await key("Tab",9);
+    assert.ok(await matches(),"Tab could not reach "+label);
+    const style=await evaluate(`(() => {const el=document.activeElement,c=getComputedStyle(el),r=el.getBoundingClientRect();return {focus:el.matches(":focus-visible"),outline:c.outlineStyle,outlineWidth:parseFloat(c.outlineWidth),shadow:c.boxShadow,rect:r.width>0&&r.height>0}})()`);
+    check(style.focus&&style.rect&&((style.outline!=="none"&&style.outlineWidth>0)||style.shadow!=="none"),"visible keyboard focus: "+label);
+  };
+  const type=async(value)=>cdp("Input.insertText",{text:value});
+  const replace=async(value)=>{
+    await cdp("Input.dispatchKeyEvent",{type:"keyDown",key:"a",code:"KeyA",windowsVirtualKeyCode:65,modifiers:2});
+    await cdp("Input.dispatchKeyEvent",{type:"keyUp",key:"a",code:"KeyA",windowsVirtualKeyCode:65,modifiers:2});
+    await type(value);
+  };
+  const waitPath=async(path)=>waitFor(async()=>await evaluate(`location.pathname===${JSON.stringify(path)}`),"keyboard path "+path);
+  const hasAx=(nodes,role,name)=>nodes.some(n=>n.role===role&&n.name.includes(name));
+  const target="/news/synthetic-accessibility-card";
+  const cardSelector='a[href="'+target+'"]';
+  for(const [width,height,mode] of [[1440,900,"desktop"],[390,844,"mobile"]]){
+    await setViewport(width,height);
+    await navigate("/");
+    // First Tab from the freshly loaded document must be the skip link.
+    await key("Tab",9);
+    check(await evaluate(`document.activeElement?.getAttribute("href")==="#main-content" && document.activeElement.matches(":focus-visible")`),mode+" first Tab exposes skip link");
+    await screenshot("issue-46-skip-"+mode);
+    await pressEnter();
+    await waitFor(async()=>await evaluate(`document.activeElement?.id==="main-content"`),mode+" skip moves to main");
+    check(await evaluate(`document.activeElement.tagName==="MAIN"`),mode+" skip targets the main landmark");
+    // Start a fresh keyboard-only journey from the homepage, not a programmatic focus.
+    await navigate("/");
+    if(mode==="mobile"){
+      await tabTo('button[aria-controls="mobile-primary-navigation"]',"mobile menu");
+      await pressEnter();
+      await waitFor(async()=>await evaluate(`document.querySelector('button[aria-controls="mobile-primary-navigation"]').getAttribute("aria-expanded")==="true"`),"menu open");
+      await tabTo('#mobile-primary-navigation a',"first mobile menu link");
+      await screenshot("issue-46-mobile-menu-keyboard");
+      await key("Escape",27);
+      check(await evaluate(`document.activeElement?.getAttribute("aria-controls")==="mobile-primary-navigation" && document.activeElement.getAttribute("aria-expanded")==="false"`),"Escape closes menu and returns focus");
+      await pressEnter();
+      await tabTo('#mobile-primary-navigation a[href="/news"]',"mobile news navigation");
+    }else await tabTo('header nav[aria-label="Primary navigation"] a[href="/news"]',"desktop news navigation");
+    await pressEnter();await waitPath("/news");
+    await waitFor(async()=>await evaluate(`!!document.querySelector('input[type="search"][name=q]')`),"archive loaded");
+    await tabTo('input[type="search"][name=q]',mode+" search box");
+    await type("accessibility card");
+    await waitFor(async()=>await evaluate(`new URL(location.href).searchParams.get("q")==="accessibility card" && document.querySelector('#news-search-results a[href="${target}"]')!==null`),mode+" debounced search");
+    await tabTo('nav[aria-label="News categories"] a[href*="categoryId=9201"]',mode+" section filter");
+    await pressEnter();
+    await waitFor(async()=>await evaluate(`new URL(location.href).searchParams.get("categoryId")==="9201" && new URL(location.href).searchParams.get("q")==="accessibility card" && document.querySelector('nav[aria-label="News categories"] a[aria-current="true"]')?.getAttribute("href")?.includes("categoryId=9201")`),mode+" filtered search");
+    let tree=await readerAxSnapshot("archive-"+mode);
+    check(hasAx(tree,"navigation","News categories")&&hasAx(tree,"searchbox","Search news and insights")&&hasAx(tree,"heading","Published stories")&&hasAx(tree,"link","Read more: Synthetic accessibility card")&&hasAx(tree,"image","Synthetic cover showing a news illustration")&&tree.some(n=>n.role==="status"),mode+" AX tree has named controls, result heading, status and approved alt");
+    await tabTo('#news-search-results '+cardSelector,mode+" article card");
+    await screenshot("issue-46-after-card-"+mode);
+    await pressEnter();await waitPath(target);
+    await waitFor(async()=>await evaluate(`document.querySelector("#article-headline")?.innerText==="Synthetic accessibility card"`),"article headline");
+    await tabTo('article a[href="/section/synthetic-section"]',mode+" permanent section link");
+    await pressEnter();await waitPath("/section/synthetic-section");
+    await tabTo('#section-stories '+cardSelector,mode+" section article link");
+    await pressEnter();await waitPath(target);
+    await waitFor(async()=>await evaluate(`document.querySelector("#article-headline")?.innerText==="Synthetic accessibility card"`),"section article");
+    await evaluate(`Object.defineProperty(navigator,"share",{configurable:true,value:undefined});Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async()=>{throw new Error("Synthetic denied")}}})`);
+    await tabTo('article button[aria-label="Share article"]',mode+" share");
+    await pressEnter();
+    await waitFor(async()=>await evaluate(`document.querySelector('article [role="status"]').innerText.includes("Copy the link manually")`),"share fallback");
+    await tabTo('article input[readonly]',mode+" selectable canonical URL");
+    check(await evaluate(`document.activeElement.selectionStart===0 && document.activeElement.selectionEnd===document.activeElement.value.length && document.activeElement.value===${JSON.stringify(baseUrl+target)}`),mode+" canonical link fallback is keyboard-selectable");
+    tree=await readerAxSnapshot("article-"+mode);
+    check(hasAx(tree,"heading","Synthetic accessibility card")&&hasAx(tree,"button","Share article")&&hasAx(tree,"textbox","Canonical article URL")&&tree.some(n=>n.role==="status"),mode+" AX article heading, share, live fallback and labelled input");
+    check(await evaluate(`document.querySelector('article figure img')?.alt==="Synthetic cover showing a news illustration" && document.querySelectorAll('article h1').length===1`),mode+" meaningful article cover alt and one headline");
+    await screenshot("issue-46-share-"+mode);
+    await tabTo('article a[href^="/contact?topic=correction"]',mode+" correction link");
+    await pressEnter();await waitPath("/contact");
+    await waitFor(async()=>await evaluate(`document.querySelector('[name=articleUrl]')?.value===${JSON.stringify(baseUrl+target)}`),"contact prefill");
+    await tabTo('#contact-form button[type="submit"]',mode+" submit empty form");
+    await pressEnter();
+    await waitFor(async()=>await evaluate(`!!document.querySelector("#contact-fullName-error")&&document.activeElement?.name==="fullName"`),"invalid submit moves focus");
+    check(await evaluate(`document.activeElement.getAttribute("aria-invalid")==="true" && document.activeElement.getAttribute("aria-describedby")==="contact-fullName-error"&&document.querySelector("#contact-fullName-error").getAttribute("role")==="alert"`),mode+" validation error linked and announced; focus moved");
+    tree=await readerAxSnapshot("error-"+mode);
+    check(tree.some(n=>n.role==="textbox"&&n.name.includes("Full name")&&n.properties.some(p=>p.name==="invalid"&&p.value==="true"))&&tree.some(n=>n.role==="alert"),mode+" invalid field and alert exist in AX tree");
+    await screenshot("issue-46-error-"+mode);
+    await type("Synthetic Reader");
+    await tabTo('[name=email]',mode+" email input");
+    await type("reader@example.test");
+    await tabTo('[name=message]',mode+" message input");
+    await type("server error");
+    await tabTo('#contact-form button[type="submit"]',mode+" submit correction");
+    await pressEnter();
+    await waitFor(async()=>await evaluate(`document.querySelector('#contact-form [role=status]').innerText.includes("could not send")`),"failed contact");
+    check(await evaluate(`!document.querySelector('#contact-form button[type="submit"]').disabled`),mode+" failed feedback recovers and is announced");
+    // Reverse tab to message, replace text with a keyboard-only retry.
+    await cdp("Input.dispatchKeyEvent",{type:"keyDown",key:"Tab",code:"Tab",windowsVirtualKeyCode:9,modifiers:8});
+    await cdp("Input.dispatchKeyEvent",{type:"keyUp",key:"Tab",code:"Tab",windowsVirtualKeyCode:9,modifiers:8});
+    check(await evaluate(`document.activeElement?.name==="message"`),mode+" Shift+Tab returns to message field");
+    await replace("A synthetic correction");
+    await tabTo('#contact-form button[type="submit"]',mode+" submit retry");
+    await pressEnter();
+    await waitFor(async()=>await evaluate(`document.querySelector('#contact-form [role=status]').innerText.includes("message has been received")`),"successful feedback");
+    check(await evaluate(`document.querySelector('[name=fullName]').value==="" && document.querySelector('[name=message]').value===""`),mode+" successful retry announces receipt and resets fields");
+    await screenshot("issue-46-success-"+mode);
+  }
+  const afterCount=await (await fetch(apiOrigin+"/__smoke-contact-count")).json();
+  check(afterCount.count===initialCount.count+4,"both invalid submissions stay local; only two failed and two successful requests made");
+  await setViewport(320,800);
+  await navigate("/news?q=accessibility%20card");
+  check(await evaluate(`document.documentElement.scrollWidth<=document.documentElement.clientWidth && getComputedStyle(document.documentElement).scrollBehavior==="auto" && [...document.querySelectorAll("main section,main article")].every(el=>getComputedStyle(el).animationName==="none")`),"320px archive fits and reduced-motion reveal/scroll disabled");
+  await screenshot("issue-46-after-mobile");
+  for(const width of [720,360,320]){
+    await setViewport(width,800);
+    for(const path of ["/news?q=accessibility%20card","/section/synthetic-section",target,"/contact?topic=correction"]){
+      await navigate(path);
+      check(await evaluate(`document.documentElement.scrollWidth<=document.documentElement.clientWidth`),width+"px reflow without page overflow: "+path);
+    }
+  }
+  await setViewport(1440,900);
+  await navigate("/news?q=synthetic%20reader%20outage");
+  check(await evaluate(`document.querySelector('main [role=alert]')?.innerText.includes("News is temporarily unavailable")&&!!document.querySelector('main [role=alert] a')`),"archive outage exposes actionable alert instead of generic 500");
+  await readerAxSnapshot("outage");
+  await tabTo('main [role=alert] a',"archive retry link");
+  await screenshot("issue-46-outage");
+  // Browser-shell zoom is unavailable in headless CDP; CSS viewport reflow
+  // above covers effective 200% and 400% width without claiming real zoom.
+  await setViewport(1440,900);
+  await navigate(target);
+  const before=await evaluate(`({width:innerWidth,dpr:devicePixelRatio})`);
+  await cdp("Input.dispatchKeyEvent",{type:"keyDown",key:"+",code:"Equal",windowsVirtualKeyCode:187,modifiers:2});
+  await cdp("Input.dispatchKeyEvent",{type:"keyUp",key:"+",code:"Equal",windowsVirtualKeyCode:187,modifiers:2});
+  const after=await evaluate(`({width:innerWidth,dpr:devicePixelRatio})`);
+  console.log("HEADLESS_BROWSER_ZOOM",JSON.stringify({before,after,actualChange:before.width!==after.width||before.dpr!==after.dpr}));
+}
+
 async function verifyNumericSlugBrowser() {
   const read=async(path)=>{const r=await fetch(apiOrigin+path);assert.equal(r.status,200);return (await r.json()).data;};
   const api="/api/v1/public/news";
@@ -959,7 +1128,7 @@ async function verifyLegacyRouteMatrix() {
   const about=await response("/about",200);
   const editorial=await response("/about/editorial",200);
   check(about.includes("Reader feedback")&&about.includes("make published information accessible"),"purpose content consolidated on About");
-  check(editorial.includes("Responsible information")&&editorial.includes("Corrections and feedback"),"standards and safe legacy information consolidated on Editorial");
+  check(editorial.includes("Responsible information")&&editorial.includes("Corrections and updates")&&editorial.includes("Reach the newsroom")&&editorial.includes("Sourcing and accuracy"),"standards and safe legacy information consolidated on Editorial");
   const oldLink=/(?:href="\/our-impact"|href="\/science-quality(?:[#?"]))/;
   check(!oldLink.test(about)&&!oldLink.test(editorial),"destination navigation/footer omit obsolete links");
   const nmd=await response("/nmd-access",200);
@@ -1193,12 +1362,12 @@ async function main() {
       return;
     }
     if (process.argv.includes("--verify-sitemap-only")) { await verifySitemapContract(); return; }
-    if (!process.argv.includes("--verify-route-map-only") && !process.argv.includes("--verify-contact-only") && !process.argv.includes("--verify-policy-only") && !process.argv.includes("--verify-numeric-slugs-only")) {
+    if (!process.argv.includes("--verify-route-map-only") && !process.argv.includes("--verify-contact-only") && !process.argv.includes("--verify-policy-only") && !process.argv.includes("--verify-numeric-slugs-only") && !process.argv.includes("--diagnose-reader-a11y-before") && !process.argv.includes("--verify-reader-a11y")) {
       await verifyArticleMetadata();
       await verifyArticleSeoContract();
       await verifySectionRoutes();
     }
-    if (!process.argv.includes("--verify-contact-only") && !process.argv.includes("--verify-policy-only") && !process.argv.includes("--verify-numeric-slugs-only")) await verifyLegacyRouteMatrix();
+    if (!process.argv.includes("--verify-contact-only") && !process.argv.includes("--verify-policy-only") && !process.argv.includes("--verify-numeric-slugs-only") && !process.argv.includes("--diagnose-reader-a11y-before") && !process.argv.includes("--verify-reader-a11y")) await verifyLegacyRouteMatrix();
     console.log("Creating Chrome page target.");
     const created = await fetch(
       `http://127.0.0.1:${cdpPort}/json/new?${encodeURIComponent(baseUrl + "/about")}`,
@@ -1233,6 +1402,8 @@ async function main() {
     await cdp("Runtime.enable");
     await cdp("Network.enable");
     await cdp("Log.enable");
+    if (process.argv.includes("--diagnose-reader-a11y-before")) { await diagnoseReaderA11yBefore(); return; }
+    if (process.argv.includes("--verify-reader-a11y")) { await verifyReaderA11y(); return; }
     if (process.argv.includes("--verify-numeric-slugs-only")) { await verifyNumericSlugBrowser(); return; }
     if (process.argv.includes("--verify-policy-only")) { await verifyPolicyBrowser(); return; }
     if (process.argv.includes("--verify-contact-only")) { await verifyContactBrowser(); return; }
@@ -1275,7 +1446,7 @@ async function main() {
     const beforeOpen = await evaluate(`(() => {
       const button = document.querySelector('button[aria-controls="mobile-primary-navigation"]');
       const nav = document.querySelector("#mobile-primary-navigation");
-      return { buttonVisible: getComputedStyle(button).display !== "none", navPresent: Boolean(nav) };
+      return { buttonVisible: getComputedStyle(button).display !== "none", navPresent: Boolean(nav && getComputedStyle(nav).display !== "none") };
     })()`);
     check(beforeOpen.buttonVisible && !beforeOpen.navPresent, "narrow layout shows the closed menu control at 390px");
     await evaluate('document.querySelector(\'button[aria-controls="mobile-primary-navigation"]\').click()');

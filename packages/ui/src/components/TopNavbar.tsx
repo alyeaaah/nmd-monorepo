@@ -224,11 +224,12 @@ export function TopNavbar({
     </>
   );
 
-  const mobileMenu = mobileOpen ? (
+  const mobileMenu = (
     <nav
       id="mobile-primary-navigation"
       aria-label="Primary navigation"
-      className="hidden max-h-[calc(100vh-64px)] overflow-y-auto border-t border-[#17304d14] bg-white px-5 py-3 max-[1080px]:block"
+      hidden={!mobileOpen}
+      className={mobileOpen ? "hidden max-h-[calc(100vh-64px)] overflow-y-auto border-t border-[#17304d14] bg-white px-5 py-3 max-[1080px]:block" : "hidden"}
     >
       <ul className="m-0 grid list-none gap-0.5 p-0">
         {navItems.map((item) =>
@@ -247,7 +248,7 @@ export function TopNavbar({
         )}
       </ul>
     </nav>
-  ) : null;
+  );
 
   return (
     <header className="sticky top-0 z-20 border-b border-[#17304d14] bg-[#f2f2f2]">

@@ -75,6 +75,7 @@ export function ContactForm({ initialTopic, initialArticleUrl }: {
     return {
       ...register(name, { onChange: () => clearErrors(name) }),
       "aria-invalid": !!errors[name],
+      "aria-required": ["fullName", "topic", "email", "message"].includes(name) || undefined,
       "aria-describedby": errors[name] ? `contact-${name}-error` : undefined,
     };
   }
@@ -200,6 +201,7 @@ export function ContactForm({ initialTopic, initialArticleUrl }: {
     <form
       className="w-[min(100%,600px)] rounded-[18px] border border-[#15314e1f] bg-white px-[42px] py-10 shadow-[0_18px_42px_rgba(21,49,78,0.05)] max-md:px-[22px] max-md:py-[30px]"
       onSubmit={handleFormSubmit}
+      aria-label="Contact NMDC Feed"
       aria-busy={status === "submitting"}
       noValidate
     >

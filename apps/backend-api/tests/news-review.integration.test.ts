@@ -153,6 +153,8 @@ test("human review promotes only the exact submitted revision", {
   assert.equal(firstPublic.metaDescription, payload.metaDescription);
   assert.equal(firstPublic.thumbnailUrl, payload.thumbnailUrl);
   assert.equal(firstPublic.thumbnailAltText, payload.thumbnailAltText);
+  const publicListItem = (await request(`/api/v1/public/news?categoryId=${category.id}`)).body.data.find((item: {id:string})=>item.id===id);
+  assert.equal(publicListItem.thumbnailAltText,payload.thumbnailAltText,"public card alt text is projected from approved revision");
   assert.ok(firstPublic.publishedAt);
   assert.equal(firstPublic.updatedAt, approved.body.data.updatedAt);
   assert.deepEqual((await request(`/api/v1/public/news/slug/${encodeURIComponent(firstPublic.slug)}`)).body.data, firstPublic);
