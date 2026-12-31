@@ -104,6 +104,9 @@ export const updateNewsRequestSchema = newsBasePayloadSchema
   .partial()
   .extend({
     expectedRevisionVersion: z.number().int().positive().optional(),
+    /** Deprecated status fields are rejected by the API; save a draft without
+     * changing public visibility. Withdrawal and publication are explicit actions. */
+    publicationStatus: publicationStatusSchema.optional(),
   })
   .refine(
     (value) => Object.keys(value).length > 0,
@@ -243,6 +246,28 @@ export const setHomepageLeadRequestSchema = z.object({ newsId: newsIdParamSchema
 );
 export const homepageLeadResponseSchema = dataResponseSchema(newsDtoSchema.nullable());
 
+/** Pin both revisions: a newer saved draft or a new live version invalidates the action. */
+export const withdrawNewsRequestSchema = z.object({
+  newsId: newsPreviewIdParamSchema,
+  expectedRevisionVersion: z.number().int().positive().max(2147483647),
+  expectedLiveRevisionVersion: z.number().int().positive().max(2147483647),
+}).strict();
+export type WithdrawNewsRequest = z.infer<typeof withdrawNewsRequestSchema>;
+export const newsWithdrawalEndpoint = makeEndpoint({
+  method: "post",
+  path: "/api/v1/admin/news/:id/withdraw",
+  alias: "withdrawNews",
+  parameters: [
+    { name: "id", type: "Path", schema: newsPreviewIdParamSchema },
+    { name: "body", type: "Body", schema: withdrawNewsRequestSchema },
+  ],
+  // Withdrawal commits before the cache call; a failed purge is not a
+  // failed withdrawal. Report the separate outcome to the editor.
+  response: dataResponseSchema(newsDtoSchema).extend({
+    publicCacheRefresh: z.enum(["revalidated", "failed", "not_configured"]),
+  }),
+});
+
 export const newsListItemDtoSchema = z.object({
   id: z.string(),
   revisionVersion: z.number().int().positive().optional(),
@@ -369,6 +394,7 @@ export const newsApi = makeApi([
   },
   newsRevisionPreviewEndpoint,
   newsHistoryEndpoint,
+  newsWithdrawalEndpoint,
 ]);
 
 export const publicNewsApi = makeApi([

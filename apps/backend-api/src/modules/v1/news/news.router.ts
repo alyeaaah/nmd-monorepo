@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
-import { newsHistoryQuerySchema, newsPreviewIdParamSchema, newsPreviewVersionParamSchema, newsRevisionTargetSchema, returnNewsRevisionSchema, setHomepageLeadRequestSchema } from "@repo/shared-schema";
+import { newsHistoryQuerySchema, newsPreviewIdParamSchema, withdrawNewsRequestSchema, newsPreviewVersionParamSchema, newsRevisionTargetSchema, returnNewsRevisionSchema, setHomepageLeadRequestSchema } from "@repo/shared-schema";
 import { readCookie, SESSION_COOKIE, verifySession } from "../auth/session";
 import { requirePermissions } from "../../../middlewares/require-auth";
 import {
@@ -16,7 +16,7 @@ import {
   toNewsListItemDto,
 } from "./news.service";
 
-import { PUBLIC_CACHE_TAGS, revalidatePublicOnWrite } from "../../../lib/public-site-revalidation";
+import { PUBLIC_CACHE_TAGS, revalidatePublicOnWrite, revalidatePublicSite } from "../../../lib/public-site-revalidation";
 
 export const newsRouter = Router();
 const refreshNews = revalidatePublicOnWrite(PUBLIC_CACHE_TAGS.news);
@@ -225,10 +225,7 @@ async function updateNews(req: Request, res: Response, next: NextFunction) {
     const parsed = updateNewsSchema.safeParse(req.body);
     if (!parsed.success) return validationError(res, parsed.error.issues);
 
-    const updatedNews = await newsService.update(news, parsed.data, canPublish(req), req.authContext?.user.id);
-    if (news.publicationStatus === "PUBLISHED" && updatedNews.publicationStatus === "DRAFT") {
-      refreshNews(req, res, () => {});
-    }
+    const updatedNews = await newsService.update(news, parsed.data, req.authContext?.user.id);
     return res.json({ data: toNewsDto(updatedNews) });
   } catch (err) {
     return handleNewsError(err, res, next);
@@ -237,6 +234,30 @@ async function updateNews(req: Request, res: Response, next: NextFunction) {
 
 newsRouter.put("/:id", requirePermissions("news.update"), updateNews);
 newsRouter.patch("/:id", requirePermissions("news.update"), updateNews);
+
+newsRouter.post(
+  "/:id/withdraw",
+  requirePermissions("news.update", "news.publish"),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const session = interactiveSession(req);
+      if (!session) return res.status(403).json({ error: "An interactive staff session is required" });
+      const id = newsPreviewIdParamSchema.safeParse(req.params.id);
+      const target = withdrawNewsRequestSchema.safeParse(req.body);
+      if (!id.success) return validationError(res, id.error.issues);
+      if (!target.success) return validationError(res, target.error.issues);
+      if (target.data.newsId !== id.data) return res.status(409).json({ error: "Withdrawal belongs to a different story" });
+      const result = await newsService.withdraw(BigInt(id.data), target.data, session);
+      // The DB withdrawal is committed. Wait for the bounded cache purge
+      // attempt so the publisher learns whether the public cache caught up.
+      // Failure must not undo the transaction or encourage repeating it.
+      const publicCacheRefresh = await revalidatePublicSite([PUBLIC_CACHE_TAGS.news]);
+      return res.json({ data: toNewsDto(result), publicCacheRefresh });
+    } catch (err) {
+      return handleNewsError(err, res, next);
+    }
+  },
+);
 
 newsRouter.post(
   "/:id/publish",

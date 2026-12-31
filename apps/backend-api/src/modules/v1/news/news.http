@@ -98,7 +98,15 @@ Content-Type: application/json
 DELETE {{baseUrl}}/api/v1/admin/news/{{newsId}}?expectedRevisionVersion=3
 Authorization: Bearer {{authToken}}
 
-### Withdraw live news (requires news.update and news.publish)
+### Explicit withdrawal (interactive staff session; news.update and news.publish)
+POST {{baseUrl}}/api/v1/admin/news/{{newsId}}/withdraw
+Cookie: dx_session={{sessionCookie}}
+Origin: http://localhost:5173
+Content-Type: application/json
+
+{ "newsId": "{{newsId}}", "expectedRevisionVersion": 3, "expectedLiveRevisionVersion": 2 }
+
+### Legacy implicit withdrawal via draft update is rejected (403; no change)
 PATCH {{baseUrl}}/api/v1/admin/news/{{newsId}}
 Authorization: Bearer {{authToken}}
 Content-Type: application/json

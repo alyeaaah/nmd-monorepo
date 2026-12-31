@@ -83,8 +83,11 @@ test("publication history is immutable, private, exact, and transactionally orde
   // never the draft snapshot or the newly created withdrawal working revision.
   assert.equal((await patch(3,{title:"Private working text"})).status,200);
   assert.equal((await patch(4,{publicationStatus:"DRAFT"})).status,403);
-  assert.equal((await patch(4,{publicationStatus:"DRAFT"},editorCookie)).status,200);
-  assert.equal((await patch(4,{publicationStatus:"DRAFT"},editorCookie)).status,409);
+  assert.equal((await patch(4,{publicationStatus:"DRAFT"},editorCookie)).status,403);
+  const withdrawal = { newsId:id, expectedRevisionVersion:4, expectedLiveRevisionVersion:3 };
+  assert.equal((await request(path+"/withdraw","POST",withdrawal,reporterCookie)).status,403);
+  assert.equal((await request(path+"/withdraw","POST",withdrawal,editorCookie)).status,200);
+  assert.equal((await request(path+"/withdraw","POST",withdrawal,editorCookie)).status,409);
   assert.equal((await request(publicStories+"/"+id)).status,404);
   assert.equal((await review("submit",5,reporterCookie)).status,200);
   assert.equal((await review("approve",5)).status,200);

@@ -9,14 +9,12 @@ test("direct creation and status updates cannot publish without a review", async
   await assert.rejects(newsService.create({
     title: "Synthetic", publicationStatus: "PUBLISHED",
   }), { status: 403 });
-  for (const canPublish of [false, true]) {
-    await assert.rejects(newsService.update(draft, {
-      publicationStatus: "PUBLISHED",
-    }, canPublish), { status: 403 });
-  }
+  await assert.rejects(newsService.update(draft, {
+    publicationStatus: "PUBLISHED",
+  }), { status: 403 });
 });
 
-test("live deletion and withdrawal require the explicit grant", async () => {
+test("live deletion requires a grant and status fields cannot withdraw", async () => {
   await assert.rejects(newsService.softDelete(live), { status: 403 });
   await assert.rejects(newsService.update(live, {
     publicationStatus: "DRAFT",
