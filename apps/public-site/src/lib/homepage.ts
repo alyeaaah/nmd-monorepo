@@ -39,6 +39,7 @@ function asCard(story: HomepageStory): NewsCardProps {
     excerpt: story.metaDescription ?? "",
     href: newsArticlePath(story),
     imageUrl: story.thumbnailUrl ?? undefined,
+    imageAlt: story.thumbnailAltText ?? null,
   };
 }
 

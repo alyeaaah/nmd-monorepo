@@ -189,6 +189,7 @@ export const newsListItemDtoSchema = z.object({
   author: z.string().nullable(),
   content: z.string().nullable(),
   thumbnailUrl: z.string().nullable(),
+  thumbnailAltText: z.string().nullable().optional(),
   metaDescription: z.string().nullable(),
   slug: z.string().nullable(),
   publicationStatus: publicationStatusSchema,

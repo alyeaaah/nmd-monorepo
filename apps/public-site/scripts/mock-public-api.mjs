@@ -121,7 +121,12 @@ const metadataBodyFallback = {
 };
 let approvedMetadata = metadataInitial;
 const detailOnly = [richArticle, relatedOutageArticle, relatedEmptyArticle, metadataEmpty, metadataBodyFallback];
-const publicStories = [...stories, ...sectionStories].filter(story => story.publicationStatus === "PUBLISHED" && story.publishedAt && story.deletedAt === null);
+const accessibilityFixture = process.env.READER_A11Y_FIXTURE === "1";
+const accessibleStory = {...richArticle, id:"9901",slug:"synthetic-accessibility-card",
+  title:"Synthetic accessibility card",metaDescription:"Synthetic accessible article description.",
+  thumbnailAltText:"Synthetic cover showing a news illustration",publishedAt:"2026-12-31T11:00:00.000Z",
+  updatedAt:"2026-12-31T11:00:00.000Z"};
+const publicStories = [...stories, ...sectionStories, ...(accessibilityFixture?[accessibleStory]:[])].filter(story => story.publicationStatus === "PUBLISHED" && story.publishedAt && story.deletedAt === null);
 const counts = { homepageProductRequests: 0, productRequests: 0, feedRequests: 0, leadRequests: 0, sectionPage2Requests: 0, sitemapNewsRequests:0, sitemapSectionRequests:0, sitemapProductRequests:0 };
 const fixtureProduct = (id, type) => ({
   id, type, categoryId:null, category:null, name:`Synthetic ${type} catalog item`,
@@ -202,7 +207,7 @@ const server = createServer(async (request, response) => {
       const chunks = [];
       for await (const chunk of request) chunks.push(chunk);
       const body = JSON.parse(Buffer.concat(chunks).toString());
-      if (!body.captchaToken?.startsWith("synthetic-contact-")) {
+      if (!body.captchaToken?.startsWith("synthetic-contact-") && !(accessibilityFixture && body.captchaToken==="captcha-disabled")) {
         response.writeHead(400).end(JSON.stringify({error:"Captcha verification failed."})); return;
       }
       if (body.message === "field error") {
@@ -217,7 +222,7 @@ const server = createServer(async (request, response) => {
       if (body.message === "server error") {
         response.writeHead(503).end(JSON.stringify({error:"Synthetic failure"}));return;
       }
-      if (!((body.topic === "correction" && body.articleUrl === "http://127.0.0.1:5173/news/synthetic-homepage-lead") || (body.topic === "news_tip" && body.articleUrl === null))) {
+      if (!((body.topic === "correction" && (body.articleUrl === "http://127.0.0.1:5173/news/synthetic-homepage-lead" || (accessibilityFixture && body.articleUrl==="http://127.0.0.1:5173/news/synthetic-accessibility-card"))) || (body.topic === "news_tip" && body.articleUrl === null))) {
         response.writeHead(400).end(JSON.stringify({issues:[{path:["articleUrl"],message:"Synthetic article mismatch"}]}));return;
       }
       response.writeHead(201).end(JSON.stringify({data:{id:"1"}}));return;
@@ -275,6 +280,7 @@ const server = createServer(async (request, response) => {
       response.writeHead(200).end(JSON.stringify({data:rows.slice((page-1)*pageSize,page*pageSize),meta:{page,pageSize,total}}));return;
     }
     const q = params.get("q")?.trim().toLowerCase();
+    if(accessibilityFixture && q==="synthetic reader outage") { response.writeHead(503).end(JSON.stringify({message:"synthetic archive outage"}));return; }
     const data = publicStories.filter(story => (!categoryId || story.categoryId === categoryId) &&
       (!q || story.title.toLowerCase().includes(q) || story.metaDescription?.toLowerCase().includes(q)))
       .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt) || Number(b.id) - Number(a.id));
