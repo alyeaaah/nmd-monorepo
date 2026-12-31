@@ -10,6 +10,7 @@ import {
 } from "@ant-design/icons";
 import { CatalogRetry } from "./_components/CatalogRetry";
 import { ProductCard } from "@repo/ui/product-card";
+import { Button } from "@repo/ui/button";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { getPublicProductCategories, getPublicProductsPage } from "@/lib/publicApi";
@@ -126,7 +127,7 @@ export default async function ProductsPage({
                   maxLength={SEARCH_MAX_LENGTH}
                   placeholder="Search products"
                 />
-                <button className="ds-btn ds-btn-md ds-btn-outline shrink-0" type="submit"><SearchOutlined aria-hidden="true" /> Search</button>
+                <Button type="submit" variant="outline" className="shrink-0" icon={<SearchOutlined aria-hidden="true" />}>Search</Button>
               </form>
 
               <nav aria-label="Product categories" className="flex max-w-full flex-wrap gap-3">
