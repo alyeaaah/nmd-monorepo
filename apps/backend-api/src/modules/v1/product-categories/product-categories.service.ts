@@ -15,7 +15,7 @@ export interface ProductCategoryInput {
   status?: boolean;
 }
 
-export type UpdateProductCategoryInput = Partial<ProductCategoryInput>;
+export type UpdateProductCategoryInput = Partial<ProductCategoryInput> & { expectedUpdatedAt: string };
 export type ProductCategoryModel = Prisma.ProductCategoryGetPayload<object>;
 
 const DEFAULT_CATEGORY_LIST_QUERY: ProductCategoryListQuery = {
@@ -27,6 +27,7 @@ export class ProductCategoryServiceError extends Error {
   constructor(
     public readonly status: number,
     message: string,
+    public readonly code?: string,
   ) {
     super(message);
   }
@@ -211,6 +212,13 @@ export const productCategoriesService = {
   ): Promise<ProductCategoryModel> {
     return runInTransaction(async tx => {
       await assertCatalogWritable(tx);
+      // The same row lock is used by product assignments and deletion. A
+      // category may be inactive without rewriting the products assigned to it.
+      const current = await lockCategoryForUpdate(tx, category.id.toString());
+      if (!current) throw new ProductCategoryServiceError(404, "Product category not found");
+      if (current.updatedAt.getTime() !== new Date(input.expectedUpdatedAt).getTime()) {
+        throw new ProductCategoryServiceError(409, "This category has changed. Reload the saved version before editing.", "CATEGORY_VERSION_CONFLICT");
+      }
       if (input.name !== undefined) await assertNameAvailable(tx, input.name, category.id);
       return tx.productCategory.update({
         where: { id: category.id },
@@ -220,6 +228,7 @@ export const productCategoriesService = {
             ? { description: input.description }
             : {}),
           ...(input.status !== undefined ? { status: input.status } : {}),
+          updatedAt: new Date(Math.max(Date.now(), current.updatedAt.getTime() + 1)),
         },
       });
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
@@ -246,7 +255,7 @@ export const productCategoriesService = {
         if (liveProductCount > 0) {
           throw new ProductCategoryServiceError(
             409,
-            "Product category is used by active products and cannot be deleted",
+            "Product category is assigned to existing products and cannot be deleted",
           );
         }
 

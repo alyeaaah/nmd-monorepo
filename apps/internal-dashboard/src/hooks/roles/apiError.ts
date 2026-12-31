@@ -15,6 +15,7 @@ export type DashboardApiErrorKind =
 export type DashboardApiError = {
   kind: DashboardApiErrorKind;
   status?: number;
+  code?: string;
   message: string;
   issues?: unknown;
 };
@@ -98,6 +99,7 @@ export function toDashboardApiError(error: unknown): DashboardApiError {
       return {
         kind: "conflict",
         status,
+        code: typeof body?.code === "string" ? body.code : undefined,
         message: message ?? "This role is protected or assigned and cannot be changed."
       };
     }

@@ -35,8 +35,9 @@ export const productCategoryListQuerySchema = z.object({
 export const createProductCategoryRequestSchema = productCategoryPayloadSchema;
 export const updateProductCategoryRequestSchema = productCategoryPayloadSchema
   .partial()
+  .extend({ expectedUpdatedAt: isoDateStringSchema })
   .refine(
-    (value) => Object.keys(value).length > 0,
+    (value) => value.name !== undefined || value.description !== undefined || value.status !== undefined,
     "At least one field is required",
   );
 
