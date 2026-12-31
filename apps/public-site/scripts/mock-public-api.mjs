@@ -115,7 +115,9 @@ const server = createServer((request, response) => {
     const categoryId = params.get("categoryId");
     if (categoryId === "9206") { response.writeHead(503).end(JSON.stringify({ message: "synthetic news feed outage" })); return; }
     if (categoryId === "9201" && page === 2) counts.sectionPage2Requests += 1;
-    const data = publicStories.filter(story => !categoryId || story.categoryId === categoryId)
+    const q = params.get("q")?.trim().toLowerCase();
+    const data = publicStories.filter(story => (!categoryId || story.categoryId === categoryId) &&
+      (!q || story.title.toLowerCase().includes(q) || story.metaDescription?.toLowerCase().includes(q)))
       .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt) || Number(b.id) - Number(a.id));
     response.writeHead(200).end(JSON.stringify({
       data: data.slice((page - 1) * pageSize, page * pageSize),

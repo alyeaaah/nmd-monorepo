@@ -433,6 +433,62 @@ async function verifySectionBrowser() {
   await screenshot("issue-8-section-outage");
 }
 
+const filteredSearch = "/news?q=summary&categoryId=9201&page=2";
+
+async function verifyNewsSearchBrowser() {
+  const route = (q, categoryId, page) => evaluate(`(() => {
+    const p = new URLSearchParams(location.search);
+    return location.pathname === '/news' && p.get('q') === ${JSON.stringify(q)} && p.get('categoryId') === ${JSON.stringify(categoryId)} && (p.get('page') || '1') === ${JSON.stringify(String(page))};
+  })()`);
+  const cards = () => evaluate(`Array.from(document.querySelectorAll('#news-search-results article a[href^="/news/"]'), a => a.getAttribute('href'))`);
+  const exact = async (first,last) => JSON.stringify(await cards()) === JSON.stringify(sectionCardHrefs(first,last));
+  const sameAfterDebounce = async (q, categoryId, page) => { await delay(700); return route(q, categoryId, page); };
+  await setViewport(1440,900);
+  await navigate(filteredSearch);
+  await waitFor(() => exact(10,11), "filtered page 2 contains summary matches");
+  check(await sameAfterDebounce("summary","9201",2), "bookmarked filtered page 2 survives the 400ms debounce");
+  check(await exact(10,11), "page 2 lists only the two remaining live summary matches");
+  check(await evaluate(`document.querySelector('nav[aria-label="News pagination"] [aria-current="page"]')?.innerText.trim()`) === "2", "search pagination exposes current page");
+  check(await evaluate(`Boolean(document.querySelector('nav[aria-label="News pagination"] span[aria-label="Next page"][aria-disabled="true"]')) && !document.querySelector('nav[aria-label="News pagination"] a[aria-label="Next page"]')`), "last-page next control is noninteractive");
+  await screenshot("issue-9-filtered-page-2");
+  await cdp("Page.reload", { ignoreCache: true });
+  await waitFor(async () => await evaluate("performance.getEntriesByType('navigation')[0]?.type === 'reload' && document.readyState === 'complete'") && await exact(10,11), "reloaded page 2");
+  check(await sameAfterDebounce("summary","9201",2), "reload retains search, category and page");
+  await evaluate(`document.querySelector('nav[aria-label="News pagination"] a[rel="prev"]').click()`);
+  await waitFor(async () => await route("summary","9201",1) && await exact(1,9), "filtered previous page");
+  check(await sameAfterDebounce("summary","9201",1), "Previous preserves search and category");
+  check(await evaluate(`Boolean(document.querySelector('nav[aria-label="News pagination"] span[aria-label="Previous page"][aria-disabled="true"]')) && !document.querySelector('nav[aria-label="News pagination"] a[aria-label="Previous page"]')`), "first-page previous control is noninteractive");
+  await evaluate("history.back()");
+  await waitFor(async () => await route("summary","9201",2) && await exact(10,11), "Back restores page 2");
+  check(await sameAfterDebounce("summary","9201",2), "browser Back restores filtered page 2 and does not reset it");
+  // Re-selecting the already active category is not a genuine filter edit.
+  await evaluate(`document.querySelector('[aria-label="News categories"] a[aria-current="true"]').click()`);
+  check(await sameAfterDebounce("summary","9201",2), "reselecting active category leaves the current page intact");
+  await evaluate(`Array.from(document.querySelectorAll('[aria-label="News categories"] a')).find(a=>a.innerText.trim().toLowerCase()==='synthetic sibling section').click()`);
+  await waitFor(() => route("summary","9204",1), "new category resets page");
+  check(await sameAfterDebounce("summary","9204",1), "genuine category edit resets the page and preserves query");
+  await evaluate("history.back()");
+  await waitFor(async () => await route("summary","9201",2) && await exact(10,11), "Back to prior category/page");
+  check(await sameAfterDebounce("summary","9201",2), "Back restores section-filtered page 2");
+  // An actual input edit triggers the debounce and resets page; no hydration effect does.
+  await evaluate(`(() => { const input=document.querySelector('input[name="q"]'); input.focus(); input.select(); })()`);
+  await cdp("Input.insertText", { text: "summary 10" });
+  await waitFor(async () => await route("summary 10","9201",1) && await exact(10,10), "edited summary-only query and page reset");
+  check(await sameAfterDebounce("summary 10","9201",1), "genuine query edit resets page but preserves category");
+  check(await exact(10,10), "summary-only phrase shows the one published match");
+  await setViewport(390,844);
+  await navigate(filteredSearch);
+  await waitFor(() => exact(10,11), "mobile filtered page 2");
+  check(await evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'), "filtered page fits mobile width");
+  await screenshot("issue-9-filtered-mobile");
+  await navigate("/news?q=impossible-fixture-phrase&categoryId=9201&page=2");
+  check(await evaluate('document.querySelector("main").innerText.includes("No published news found.")'), "empty search has explicit empty state");
+  await screenshot("issue-9-empty-search");
+  await evaluate(`Array.from(document.querySelectorAll('main a[href="/news"]')).find(a=>a.innerText.trim()==='Clear filters').click()`);
+  await waitFor(() => route(null,null,1), "clear filters restores all news");
+  check(await sameAfterDebounce(null,null,1), "Clear filters resets query, category and page");
+}
+
 async function main() {
   app = spawn("pnpm", diagnosticDev ? ["--filter", "public-site", "exec", "next", "dev", "-p", "5175"] : ["--filter", "public-site", "start"], {
     stdio: ["ignore", "inherit", "inherit"],
@@ -651,6 +707,7 @@ async function main() {
     await verifySectionBrowser();
     const sectionStats = await (await fetch("http://127.0.0.1:8081/__smoke-stats")).json();
     check(sectionStats.sectionPage2Requests > 0, "page 2 queried the section category ID in the backend fixture");
+    await verifyNewsSearchBrowser();
     console.log("Browser smoke completed using local Chrome and synthetic local API responses.");
   } finally {
     if (socket?.readyState === WebSocket.OPEN) socket.close();

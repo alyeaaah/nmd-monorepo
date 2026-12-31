@@ -8,6 +8,7 @@ import { SiteFooter } from "@/components/landing/SiteFooter";
 import { getPublicNewsCategories, getPublicNewsPage } from "@/lib/publicApi";
 import { newsHref, formatDate, excerptFromArticle, paginationPages } from "@/lib/newsArchive";
 import { NewsSearchBox } from "./NewsSearchBox";
+import { newsPageHref as pageHref } from "@/lib/newsSearch";
 
 const PAGE_SIZE = 9;
 
@@ -34,20 +35,7 @@ export function generateMetadata({ searchParams }: NewsPageProps): Metadata {
 
 function normalizedPage(value?: string) {
   const page = Number(value);
-  return Number.isInteger(page) && page > 0 ? page : 1;
-}
-
-function pageHref(params: {
-  page?: number;
-  q?: string;
-  categoryId?: string;
-}) {
-  const query = new URLSearchParams();
-  if (params.q) query.set("q", params.q);
-  if (params.categoryId) query.set("categoryId", params.categoryId);
-  if (params.page && params.page > 1) query.set("page", String(params.page));
-  const suffix = query.toString();
-  return suffix ? `/news?${suffix}` : "/news";
+  return Number.isSafeInteger(page) && page > 0 && page <= Math.floor(2_147_483_647 / PAGE_SIZE) + 1 ? page : 1;
 }
 
 export default async function NewsPage({ searchParams }: NewsPageProps) {
@@ -86,13 +74,14 @@ export default async function NewsPage({ searchParams }: NewsPageProps) {
         <LayoutWrapper className="py-[74px] pb-[94px]">
           <div className="mb-8 flex flex-wrap items-center justify-between gap-5 border-b border-[#15314e17] pb-5">
             <NewsSearchBox categoryId={categoryId} defaultValue={q} />
-            <div className="flex flex-wrap gap-3">
+            <div aria-label="News categories" className="flex flex-wrap gap-3">
               <Link
                 className={`min-h-10 rounded-full border px-4 py-2 text-[13px] font-inter font-semibold uppercase ${!categoryId
                     ? "border-[#061f35] bg-[#061f35] text-white"
                     : "border-[#d9e2ea] bg-white text-[#64748B]"
                   }`}
-                href={pageHref({ q })}
+                aria-current={!categoryId ? "true" : undefined}
+                href={pageHref({ q, page: !categoryId ? page : 1 })}
               >
                 All
               </Link>
@@ -102,7 +91,8 @@ export default async function NewsPage({ searchParams }: NewsPageProps) {
                       ? "border-[#061f35] bg-[#061f35] text-white"
                       : "border-[#d9e2ea] bg-white text-[#64748B]"
                     }`}
-                  href={pageHref({ q, categoryId: category.id })}
+                  aria-current={categoryId === category.id ? "true" : undefined}
+                  href={pageHref({ q, categoryId: category.id, page: categoryId === category.id ? page : 1 })}
                   key={category.id}
                 >
                   {category.name}
@@ -112,7 +102,7 @@ export default async function NewsPage({ searchParams }: NewsPageProps) {
           </div>
 
           {newsResponse.data.length > 0 ? (
-            <div className="grid grid-cols-3 gap-6 max-lg:grid-cols-2 max-md:grid-cols-1">
+            <div id="news-search-results" className="grid grid-cols-3 gap-6 max-lg:grid-cols-2 max-md:grid-cols-1">
               {newsResponse.data.map((article) => (
                 <NewsCard
                   date={formatDate(article.publishedAt ?? article.createdAt)}
@@ -127,53 +117,38 @@ export default async function NewsPage({ searchParams }: NewsPageProps) {
             </div>
           ) : (
             <div className="rounded-2xl border border-[#dbe5ee] bg-white p-8 text-center text-[#64748B]">
-              No published news found.
+              <p>No published news found.</p>
+              {(q || categoryId || page > 1) && <Link href="/news" className="mt-4 inline-flex min-h-10 items-center font-semibold text-[#15314e] underline focus-visible:outline focus-visible:outline-2">Clear filters</Link>}
             </div>
           )}
 
           {totalPages > 1 ? (
             <nav aria-label="News pagination" className="mt-8 flex justify-center">
               <div className="inline-flex items-center gap-2 rounded-lg border border-[#dbe5ee] bg-white p-1">
-                <Link
-                  aria-disabled={newsResponse.meta.page <= 1}
-                  className={`grid h-8 w-8 place-items-center rounded-md ${newsResponse.meta.page <= 1
-                      ? "pointer-events-none text-[#c4cbd5]"
-                      : "text-[#8b9bb0]"
-                    }`}
-                  href={pageHref({
-                    page: newsResponse.meta.page - 1,
-                    q,
-                    categoryId,
-                  })}
-                >
-                  <LeftOutlined />
-                </Link>
+                {newsResponse.meta.page <= 1 ? (
+                  <span aria-disabled="true" aria-label="Previous page" className="grid h-8 w-8 place-items-center text-[#8b9bb0]"><LeftOutlined /></span>
+                ) : (
+                  <Link aria-label="Previous page" rel="prev" className="grid h-8 w-8 place-items-center rounded-md text-[#15314e] focus-visible:outline focus-visible:outline-2" href={pageHref({ page: Math.min(newsResponse.meta.page - 1, totalPages), q, categoryId })}><LeftOutlined /></Link>
+                )}
                 {pages.map((candidatePage) => (
                   <Link
                     className={`grid h-8 w-8 place-items-center rounded-md text-[12px] font-black ${candidatePage === newsResponse.meta.page
                         ? "bg-[#c8322b] text-white"
                         : "text-[#8b9bb0]"
                       }`}
+                    aria-label={`Page ${candidatePage}`}
+                    aria-current={candidatePage === newsResponse.meta.page ? "page" : undefined}
                     href={pageHref({ page: candidatePage, q, categoryId })}
                     key={candidatePage}
                   >
                     {candidatePage}
                   </Link>
                 ))}
-                <Link
-                  aria-disabled={newsResponse.meta.page >= totalPages}
-                  className={`grid h-8 w-8 place-items-center rounded-md ${newsResponse.meta.page >= totalPages
-                      ? "pointer-events-none text-[#c4cbd5]"
-                      : "text-[#8b9bb0]"
-                    }`}
-                  href={pageHref({
-                    page: newsResponse.meta.page + 1,
-                    q,
-                    categoryId,
-                  })}
-                >
-                  <RightOutlined />
-                </Link>
+                {newsResponse.meta.page >= totalPages ? (
+                  <span aria-disabled="true" aria-label="Next page" className="grid h-8 w-8 place-items-center text-[#8b9bb0]"><RightOutlined /></span>
+                ) : (
+                  <Link aria-label="Next page" rel="next" className="grid h-8 w-8 place-items-center rounded-md text-[#15314e] focus-visible:outline focus-visible:outline-2" href={pageHref({ page: newsResponse.meta.page + 1, q, categoryId })}><RightOutlined /></Link>
+                )}
               </div>
             </nav>
           ) : null}
