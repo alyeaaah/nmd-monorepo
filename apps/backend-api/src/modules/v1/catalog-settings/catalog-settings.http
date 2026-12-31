@@ -32,3 +32,18 @@ Origin: {{trustedOrigin}}
 Cookie: dx_session={{interactiveAdminSession}}
 
 {"showProducts":"true"}
+
+### After disabling: public catalog responds 404 CATALOG_UNAVAILABLE, no-store
+GET {{baseUrl}}/public/products
+
+### An authenticated legacy feed cannot bypass OFF
+GET {{baseUrl}}/open/products
+Cookie: dx_session={{interactiveAdminSession}}
+
+### Hidden product signing: no provider work
+POST {{baseUrl}}/admin/media/direct-uploads
+Content-Type: application/json
+Origin: {{trustedOrigin}}
+Cookie: dx_session={{interactiveAdminSession}}
+
+{"kind":"product-image","fileName":"test.png","byteSize":8}

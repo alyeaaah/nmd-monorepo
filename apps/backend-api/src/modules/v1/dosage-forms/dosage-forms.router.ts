@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
+import { catalogNoStore, requireCatalogEnabled } from "../catalog-settings/catalog-availability";
 import {
   createDosageFormRequestSchema,
   dosageFormIdParamSchema,
@@ -12,6 +13,7 @@ import {
 } from "./dosage-forms.service";
 
 export const dosageFormsRouter = Router();
+dosageFormsRouter.use(catalogNoStore);
 
 // Dosage forms are picked and managed from the product form, so anyone who
 // can create or edit a product may add or remove one.
@@ -35,6 +37,7 @@ function handleDosageFormError(
 dosageFormsRouter.get(
   "/",
   requireAnyPermissions("products.view", "products.create", "products.update"),
+  requireCatalogEnabled,
   async (_req: Request, res: Response, next: NextFunction) => {
     try {
       const dosageForms = await dosageFormsService.list();
@@ -48,6 +51,7 @@ dosageFormsRouter.get(
 dosageFormsRouter.post(
   "/",
   canManage,
+  requireCatalogEnabled,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const parsed = createDosageFormRequestSchema.safeParse(req.body);
@@ -64,6 +68,7 @@ dosageFormsRouter.post(
 dosageFormsRouter.delete(
   "/:id",
   canManage,
+  requireCatalogEnabled,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const id = dosageFormIdParamSchema.safeParse(req.params.id);

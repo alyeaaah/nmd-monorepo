@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { catalogSettingsApi } from "@repo/shared-schema";
 import { createAuthenticatedZodiosClient } from "../../lib/apiClient";
 import { useConfirm } from "../../components/confirm/ConfirmProvider";
+import { catalogVisibilityKey } from "../../lib/catalogVisibilityKey";
 import { productsKeys } from "../../hooks/products";
 import { productCategoriesKeys } from "../../hooks/product-categories";
 
@@ -42,10 +43,13 @@ export function CatalogSettingsPage() {
       await queryClient.cancelQueries({ queryKey: settingKey });
       const { data } = await client.updateCatalogSettings({ showProducts });
       queryClient.setQueryData(settingKey, { showProducts: data.showProducts });
+      await queryClient.cancelQueries({ queryKey: catalogVisibilityKey });
+      queryClient.setQueryData(catalogVisibilityKey, { showProducts: data.showProducts });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: settingKey }),
-        queryClient.invalidateQueries({ queryKey: productsKeys.all }),
-        queryClient.invalidateQueries({ queryKey: productCategoriesKeys.all }),
+        queryClient.invalidateQueries({ queryKey: catalogVisibilityKey }),
+        queryClient.invalidateQueries({ queryKey: productsKeys.all, refetchType: data.showProducts ? "active" : "none" }),
+        queryClient.invalidateQueries({ queryKey: productCategoriesKeys.all, refetchType: data.showProducts ? "active" : "none" }),
       ]);
       setFeedback(data.publicCacheRefresh === "revalidated"
         ? { type: "success", message: "Catalog setting saved." }
@@ -55,6 +59,7 @@ export function CatalogSettingsPage() {
       // Do not optimistically alter the switch. A failed response may follow a
       // committed write, so read authoritative state before another attempt.
       void query.refetch();
+      void queryClient.invalidateQueries({ queryKey: catalogVisibilityKey });
     } finally {
       busy.current = false;
       setSaving(false);

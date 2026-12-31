@@ -58,10 +58,14 @@ import {
 } from "../hooks/media";
 import { FileUploadDropzone } from "./upload/FileUploadDropzone";
 
+const GENERAL_DESCRIPTION_FORMATS = ["bold", "italic", "underline", "list", "link", "blockquote"];
+
 type RichTextEditorProps = {
   value?: string | null;
   disabled?: boolean;
   imageUploadDisabled?: boolean;
+  /** General catalog uses only the formatting retained by its server sanitizer. */
+  generalDescription?: boolean;
   uploadImage?: typeof uploadProductImage;
   placeholder?: string;
   ariaLabel?: string;
@@ -151,6 +155,7 @@ function RichTextEditorComponent(
     value,
     disabled = false,
     imageUploadDisabled = false,
+    generalDescription = false,
     uploadImage = uploadProductImage,
     placeholder = "Write content here",
     ariaLabel,
@@ -559,7 +564,7 @@ function RichTextEditorComponent(
           disabled={disabled}
           onClick={() => runCommand("redo")}
         />
-        <Dropdown
+        {!generalDescription && <Dropdown
           menu={{ items: headingItems, onClick: ({ key }) => setHeading(key) }}
           trigger={["click"]}
           disabled={disabled}
@@ -575,7 +580,7 @@ function RichTextEditorComponent(
           >
             H
           </Button>
-        </Dropdown>
+        </Dropdown>}
         <ToolbarButton
           label="Bold"
           icon={<BoldOutlined />}
@@ -606,13 +611,13 @@ function RichTextEditorComponent(
           disabled={disabled}
           onClick={openLinkModal}
         />
-        <ToolbarButton
+        {!generalDescription && <ToolbarButton
           label="Image"
           icon={<PictureOutlined />}
           disabled={disabled || imageUploadDisabled}
           onClick={openImageModal}
-        />
-        <Dropdown
+        />}
+        {!generalDescription && <Dropdown
           menu={{
             items: tableItems,
             onClick: ({ key }) => {
@@ -636,7 +641,7 @@ function RichTextEditorComponent(
           >
             <TableOutlined />
           </Button>
-        </Dropdown>
+        </Dropdown>}
       </div>
 
       <ReactQuill
@@ -646,6 +651,7 @@ function RichTextEditorComponent(
         readOnly={disabled}
         placeholder={placeholder}
         modules={modules}
+        formats={generalDescription ? GENERAL_DESCRIPTION_FORMATS : undefined}
         onChange={(html, _delta, source) => {
           // ReactQuill normalizes controlled HTML during programmatic
           // hydration (including whitespace). This does not constitute a

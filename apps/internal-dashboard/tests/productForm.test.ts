@@ -1,455 +1,115 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ProductDto } from "@repo/shared-schema/v1";
-import {
-  assessPublishReadiness,
-  defaultProductFormValues,
-  emptyDosageCard,
-  emptyImageCard,
-  emptyWarningCard,
-  INITIAL_DOSAGE_CARDS,
-  INITIAL_WARNING_CARDS,
-  MAX_IMAGES,
-  MAX_DOSAGES,
-  MAX_WARNINGS,
-  productFormSchema,
-  productTypeLabels,
-  richTextFromStored,
-  toCreateProductRequest,
-  toPublishProductRequest,
-  toUpdateProductRequest,
-  valuesFromProduct,
-} from "../src/pages/products/productFormSchema";
+import { assessPublishReadiness, defaultProductFormValues, MAX_IMAGES, newImageCard, productFormSchema, richTextFromStored, sameProductForm, toCreateProductRequest, toPublishProductRequest, toUpdateProductRequest, valuesFromProduct } from "../src/pages/products/productFormSchema";
+import { toDashboardApiError } from "../src/hooks/roles/apiError";
 import { productListReturnPath } from "../src/pages/products/productNavigation";
 
+const version = "2026-09-30T01:00:00.000Z";
+const first = { id:"21", imageUrl:"https://fixture.invalid/old.png", publicId:"old", isPrimary:true, sortOrder:0, createdAt:version };
 const product: ProductDto = {
-  id: "00000000-0000-0000-0000-000000000001",
-  categoryId: "42",
-  category: {
-    id: "42",
-    name: "Analgesic",
-    description: null,
-    status: true,
-    createdAt: "2026-09-30T00:00:00.000Z",
-    updatedAt: "2026-09-30T00:00:00.000Z",
-    deletedAt: null,
-  },
-  name: "Paracetamol 500mg",
-  type: "internal",
-  dosageFormId: "20000000-0000-4000-8000-000000000001",
-  dosageForm: { id: "20000000-0000-4000-8000-000000000001", name: "Tablet", iconUrl: null },
-  isActive: true,
-  publicationStatus: "DRAFT",
-  publishedAt: null,
-  indication: "Fever and mild pain relief.",
-  composition: "Paracetamol 500mg",
-  package: "Box of 10 strips",
-  flavour: null,
-  atcClassification: "N02BE01",
-  dosages: [
-    {
-      id: "10000000-0000-0000-0000-000000000001",
-      labelTitle: "Adults",
-      description: "1 tablet every 6 hours",
-    },
-    {
-      id: "10000000-0000-0000-0000-000000000002",
-      labelTitle: "Children",
-      description: "Half a tablet every 6 hours",
-    },
-  ],
-  images: [
-    {
-      id: "30000000-0000-0000-0000-000000000001",
-      imageUrl: "https://res.cloudinary.com/demo/image/upload/product-1.png",
-      isPrimary: true,
-      sortOrder: 0,
-      createdAt: "2026-09-30T00:00:00.000Z",
-    },
-    {
-      id: "30000000-0000-0000-0000-000000000002",
-      imageUrl: "https://res.cloudinary.com/demo/image/upload/product-2.png",
-      isPrimary: false,
-      sortOrder: 1,
-      createdAt: "2026-09-30T00:00:00.000Z",
-    },
-  ],
-  warnings: [
-    {
-      id: "1",
-      labelTitle: "Pregnancy",
-      status: "CONSULT_DOCTOR",
-      description: "Consult a doctor before use.",
-      sortOrder: 0,
-      createdAt: "2026-09-30T00:00:00.000Z",
-    },
-    {
-      id: "2",
-      labelTitle: "Lactation",
-      status: "NOT_RECOMMENDED",
-      description: "Not recommended while breastfeeding.",
-      sortOrder: 1,
-      createdAt: "2026-09-30T00:00:00.000Z",
-    },
-  ],
-  createdAt: "2026-09-30T00:00:00.000Z",
-  updatedAt: "2026-09-30T01:00:00.000Z",
-  deletedAt: null,
+  id:"42", name:"Reviewed item", categoryId:"3", category:null, type:"internal",
+  catalogEligible:true, description:encodeURIComponent("<p>Sample <strong>description</strong></p>"),
+  dosageFormId:null,dosageForm:null,isActive:true,publicationStatus:"DRAFT",publishedAt:null,
+  indication:"Untouched legacy clinical value", composition:null, package:null, flavour:null, atcClassification:null,
+  dosages:[], warnings:[], images:[first], createdAt:version, updatedAt:version, deletedAt:null,
 };
 
-test("product form validation trims name and normalizes empty detail fields to null", () => {
-  assert.equal(
-    productFormSchema.safeParse(defaultProductFormValues).success,
-    false,
-  );
-
-  const parsed = productFormSchema.parse({
-    ...defaultProductFormValues,
-    name: "  Paracetamol  ",
-    categoryId: "42",
-    dosageFormId: "20000000-0000-4000-8000-000000000001",
-    indication: "",
-    composition: " ",
-    package: "",
-    flavour: "",
-    atcClassification: "",
+test("general draft accepts incomplete content and needs a name",()=>{
+  assert.equal(productFormSchema.safeParse(defaultProductFormValues).success,false);
+  const body=toCreateProductRequest({...defaultProductFormValues,name:"  Draft product  "});
+  assert.deepEqual(body,{name:"Draft product",categoryId:null,description:null,isActive:true,images:[]});
+  for(const field of ["indication","composition","dosages","warnings","type","publicationStatus","catalogEligible"])
+    assert.ok(!Object.hasOwn(body,field));
+});
+test("hydration retains product image identity and decodes stored description, without clinical fields",()=>{
+  const values=valuesFromProduct(product);
+  assert.equal(values.description,"<p>Sample <strong>description</strong></p>");
+  assert.deepEqual(values.images,[{key:"21",id:"21",imageUrl:first.imageUrl,publicId:"old",isPrimary:true,sortOrder:0}]);
+  assert.ok(!Object.hasOwn(values,"indication"));
+  assert.ok(!Object.hasOwn(values,"type"));
+});
+test("draft edits map only changed general fields and preserve explicit null",()=>{
+  const baseline=valuesFromProduct(product);
+  assert.deepEqual(toUpdateProductRequest({...baseline,name:"Renamed",categoryId:null},version,baseline),{
+    expectedUpdatedAt:version,name:"Renamed",categoryId:null,
   });
-
-  assert.equal(parsed.name, "Paracetamol");
-  assert.equal(parsed.categoryId, "42");
-  assert.equal(parsed.dosageFormId, "20000000-0000-4000-8000-000000000001");
-  assert.equal(parsed.indication, null);
-  assert.equal(parsed.composition, null);
-  assert.equal(parsed.package, null);
-  assert.equal(parsed.flavour, null);
-  assert.equal(parsed.atcClassification, null);
-});
-
-test("valuesFromProduct hydrates existing data faithfully", () => {
-  const values = valuesFromProduct(product);
-  assert.equal(values.name, "Paracetamol 500mg");
-  assert.equal(values.categoryId, "42");
-  assert.equal(values.dosageFormId, "20000000-0000-4000-8000-000000000001");
-  assert.equal(values.isActive, true);
-  // Plain text saved before indication became rich text loads as a paragraph.
-  assert.equal(values.indication, "<p>Fever and mild pain relief.</p>");
-  assert.equal(values.composition, "<ul><li>Paracetamol 500mg</li></ul>");
-  assert.equal(values.flavour, null);
-});
-
-test("valuesFromProduct defaults missing category/dosage/detail fields", () => {
-  const values = valuesFromProduct({
-    ...product,
-    categoryId: null,
-    category: null,
-    dosageFormId: null,
-    dosageForm: null,
-    indication: null,
-    composition: null,
-    package: null,
-    flavour: null,
-    atcClassification: null,
+  assert.deepEqual(toUpdateProductRequest({...baseline,isActive:false},version,baseline),{
+    expectedUpdatedAt:version,isActive:false,
   });
-
-  assert.equal(values.categoryId, null);
-  assert.equal(values.dosageFormId, null);
-  assert.equal(values.indication, null);
-  assert.equal(values.atcClassification, null);
+  assert.throws(()=>toUpdateProductRequest(baseline,version,baseline));
+});
+test("new image requires real receipt, retained image does not",()=>{
+  assert.throws(()=>newImageCard({url:"https://fixture.invalid/new.png",publicId:"new"},1),/receipt/);
+  const uploaded=newImageCard({url:"https://fixture.invalid/new.png",publicId:"new",productImageReceipt:"synthetic-signed-receipt"},1);
+  const baseline=valuesFromProduct(product);
+  const body=toUpdateProductRequest({...baseline,images:[...baseline.images,uploaded]},version,baseline);
+  assert.deepEqual(body.images,[{imageUrl:first.imageUrl,publicId:"old",isPrimary:true,sortOrder:0},
+    {imageUrl:uploaded.imageUrl,publicId:"new",isPrimary:false,sortOrder:1,receipt:"synthetic-signed-receipt"}]);
+  assert.equal(body.expectedUpdatedAt,version);
+  assert.ok(!Object.hasOwn(body.images![0],"receipt"));
+  assert.ok(!Object.hasOwn(body.images![0],"id"));
+});
+test("reordered retained placements use canonical order and no synthetic receipt",()=>{
+  const original=valuesFromProduct({...product,images:[first,{...first,id:"22",publicId:"second",imageUrl:"https://fixture.invalid/second.png",sortOrder:1,isPrimary:false}]});
+  const images=[original.images[1],original.images[0]].map((image,sortOrder)=>({...image,sortOrder}));
+  const update=toUpdateProductRequest({...original,images},version,original);
+  assert.deepEqual(update.images?.map(i=>[i.publicId,i.sortOrder,i.receipt]),[["second",0,undefined],["old",1,undefined]]);
+});
+test("reject missing upload receipts, unsafe urls, duplicate identities and too many images",()=>{
+  const baseline=valuesFromProduct(product);
+  const invalid={...baseline.images[0],id:null,key:"new"};
+  assert.equal(productFormSchema.safeParse({...baseline,images:[invalid]}).success,false);
+  assert.equal(productFormSchema.safeParse({...baseline,images:[{...baseline.images[0],imageUrl:"javascript:alert(1)"}]}).success,false);
+  assert.equal(productFormSchema.safeParse({...baseline,images:[...baseline.images,{...baseline.images[0],key:"duplicate"}]}).success,false);
+  const many=Array.from({length:MAX_IMAGES+1},(_,i)=>({...baseline.images[0],key:String(i),publicId:"key-"+i,imageUrl:"https://fixture.invalid/"+i+".png",sortOrder:i,isPrimary:i===0}));
+  assert.equal(productFormSchema.safeParse({...baseline,images:many}).success,false);
+});
+test("separate publish readiness needs active category, meaningful description, image and activation",()=>{
+  const baseline=valuesFromProduct(product);
+  assert.equal(assessPublishReadiness(baseline,new Set(["3"])).ready,true);
+  assert.equal(assessPublishReadiness(baseline,new Set()).ready,false);
+  const incomplete=assessPublishReadiness({...defaultProductFormValues,name:"Draft",description:"<p>&nbsp;<br></p>",isActive:false},new Set());
+  assert.equal(incomplete.ready,false);
+  assert.equal(incomplete.missing.length,4);
+  assert.deepEqual(toPublishProductRequest(baseline,version,baseline),{expectedUpdatedAt:version});
+  assert.throws(()=>toPublishProductRequest(baseline,"bad",baseline));
+});
+test("general description normalizes editor spaces and empty markup without inventing markup",()=>{
+  assert.equal(toCreateProductRequest({...defaultProductFormValues,name:"Draft",description:"<p>&nbsp;<br></p>"}).description,null);
+  assert.equal(toCreateProductRequest({...defaultProductFormValues,name:"Draft",description:"<p>A&nbsp;word</p>"}).description,"<p>A word</p>");
+  assert.equal(richTextFromStored("A & B\nC < D"),"<p>A &amp; B</p><p>C &lt; D</p>");
+});
+test("closed or unsaved image identity cannot be silently fabricated",()=>{
+  const values=valuesFromProduct({...product,images:[{...first,publicId:null}]});
+  assert.equal(values.images[0].id,first.id);
+  assert.equal(productFormSchema.safeParse(values).success,false);
+});
+test("product return path preserves list context and rejects external paths",()=>{
+  assert.equal(productListReturnPath(new URLSearchParams({returnTo:"/products?q=fixture&page=2"})),"/products?q=fixture&page=2");
+  assert.equal(productListReturnPath(new URLSearchParams({returnTo:"https://example.invalid/"})),"/products");
 });
 
-test("product type defaults to internal and round-trips to every payload", () => {
-  assert.equal(defaultProductFormValues.type, "internal");
-  assert.deepEqual(productTypeLabels, {
-    internal: "Internal",
-    external: "External",
-  });
 
-  const values = { ...valuesFromProduct(product), type: "external" as const };
-  assert.equal(valuesFromProduct({ ...product, type: "external" }).type, "external");
-  assert.equal(toCreateProductRequest(values).type, "external");
-  assert.equal(toUpdateProductRequest(values).type, "external");
-  assert.equal(toPublishProductRequest(values).type, "external");
+test("catalog unavailable response is distinct from missing product",()=>{
+  const unavailable=toDashboardApiError({isAxiosError:true,response:{status:404,data:{code:"CATALOG_UNAVAILABLE",error:"Catalog unavailable"}}});
+  assert.equal(unavailable.kind,"catalogUnavailable");
+  assert.match(unavailable.message,/unsaved changes/);
+  assert.equal(toDashboardApiError({isAxiosError:true,response:{status:404,data:{error:"Product not found"}}}).kind,"notFound");
+});
+test("reject two primary images and overlong general description",()=>{
+  const baseline=valuesFromProduct(product);
+  assert.equal(productFormSchema.safeParse({...baseline,description:"a".repeat(20001)}).success,false);
+  assert.equal(productFormSchema.safeParse({...baseline,images:[...baseline.images,{...baseline.images[0],id:"22",key:"22",publicId:"second",imageUrl:"https://fixture.invalid/second.png",sortOrder:1}]}).success,false);
+});
+test("retained placement never copies an upload receipt into the request",()=>{
+  const baseline=valuesFromProduct(product);
+  const values={...baseline,images:[{...baseline.images[0],receipt:"must-not-be-sent"}]};
+  assert.equal(toUpdateProductRequest(values,version).images?.[0].receipt,undefined);
 });
 
-test("create payload maps form values to the DTO contract", () => {
-  const payload = toCreateProductRequest({
-    ...valuesFromProduct(product),
-    indication: "",
-    flavour: "",
-  });
-
-  assert.equal(payload.name, "Paracetamol 500mg");
-  assert.equal(payload.categoryId, "42");
-  assert.equal(payload.dosageFormId, "20000000-0000-4000-8000-000000000001");
-  assert.equal(payload.indication, undefined);
-  assert.equal(payload.flavour, undefined);
-});
-
-test("update payload maps form values and drops undefined optional fields", () => {
-  const payload = toUpdateProductRequest(valuesFromProduct(product));
-  assert.equal(payload.name, "Paracetamol 500mg");
-  assert.equal(payload.atcClassification, "N02BE01");
-  assert.equal("expectedUpdatedAt" in payload, false);
-});
-
-test("create payload defaults to draft and supports publish intent", () => {
-  const draft = toCreateProductRequest(valuesFromProduct(product));
-  assert.equal(draft.publicationStatus, "DRAFT");
-
-  const published = toCreateProductRequest(
-    valuesFromProduct(product),
-    "PUBLISHED",
-  );
-  assert.equal(published.publicationStatus, "PUBLISHED");
-});
-
-test("publish payload requires a primary image and complete details", () => {
-  const values = valuesFromProduct(product);
-  const payload = toPublishProductRequest(values, {
-    expectedUpdatedAt: "2026-09-30T01:00:00.000Z",
-  });
-
-  assert.equal(payload.name, "Paracetamol 500mg");
-  assert.equal(payload.dosageFormId, "20000000-0000-4000-8000-000000000001");
-  // Rich text is sent URL-encoded, like news content.
-  assert.equal(
-    decodeURIComponent(payload.indication),
-    "<p>Fever and mild pain relief.</p>",
-  );
-  assert.equal(payload.atcClassification, "N02BE01");
-  assert.equal(payload.expectedUpdatedAt, "2026-09-30T01:00:00.000Z");
-  assert.equal(payload.dosages?.length, 2);
-  assert.equal(payload.images?.length, 2);
-});
-
-test("publish payload throws when a required publish field is missing", () => {
-  const incomplete = {
-    ...valuesFromProduct(product),
-    categoryId: null,
-    dosageFormId: null,
-  };
-  assert.throws(() => toPublishProductRequest(incomplete));
-  assert.ok(
-    assessPublishReadiness(incomplete).missing.some((issue) =>
-      issue.startsWith("dosageFormId: Dosage Form is required"),
-    ),
-  );
-});
-
-test("assessPublishReadiness reports ready for a complete product", () => {
-  const readiness = assessPublishReadiness(valuesFromProduct(product));
-  assert.equal(readiness.ready, true);
-  assert.deepEqual(readiness.missing, []);
-});
-
-test("assessPublishReadiness lists missing requirements without throwing", () => {
-  const readiness = assessPublishReadiness(defaultProductFormValues);
-  assert.equal(readiness.ready, false);
-  assert.ok(readiness.missing.length > 0);
-  assert.ok(
-    readiness.missing.some((item) => item.includes("name")),
-    "missing items reference the name field",
-  );
-});
-
-test("default form state seeds two empty dosage and four empty warning cards", () => {
-  const values = valuesFromProduct();
-  assert.equal(values.dosages.length, INITIAL_DOSAGE_CARDS);
-  assert.equal(values.warnings.length, INITIAL_WARNING_CARDS);
-
-  for (const dosage of values.dosages) {
-    assert.equal(dosage.labelTitle, null);
-    assert.equal(dosage.description, null);
-  }
-  for (const warning of values.warnings) {
-    assert.equal(warning.labelTitle, null);
-    assert.equal(warning.status, null);
-    assert.equal(warning.description, null);
-  }
-});
-
-test("empty dosage and warning cards get unique stable keys", () => {
-  const a = emptyDosageCard();
-  const b = emptyDosageCard();
-  const c = emptyWarningCard();
-  const d = emptyWarningCard();
-  assert.notEqual(a.key, b.key);
-  assert.notEqual(c.key, d.key);
-});
-
-test("valuesFromProduct round-trips dosages and warnings preserving order", () => {
-  const values = valuesFromProduct(product);
-  assert.equal(values.dosages.length, 2);
-  assert.equal(values.dosages[0].labelTitle, "Adults");
-  assert.equal(values.dosages[1].labelTitle, "Children");
-  assert.equal(values.dosages[0].id, "10000000-0000-0000-0000-000000000001");
-
-  assert.equal(values.warnings.length, 2);
-  assert.equal(values.warnings[0].labelTitle, "Pregnancy");
-  assert.equal(values.warnings[0].status, "CONSULT_DOCTOR");
-  assert.equal(values.warnings[1].status, "NOT_RECOMMENDED");
-  assert.equal(values.warnings[0].id, "1");
-});
-
-test("valuesFromProduct round-trips uploaded product images", () => {
-  const values = valuesFromProduct(product);
-  assert.equal(values.images.length, 2);
-  assert.equal(
-    values.images[0].imageUrl,
-    "https://res.cloudinary.com/demo/image/upload/product-1.png",
-  );
-  assert.equal(values.images[0].isPrimary, true);
-  assert.equal(values.images[1].sortOrder, 1);
-});
-
-test("create payload maps dosage and warning cards to DTO contract", () => {
-  const payload = toCreateProductRequest(valuesFromProduct(product));
-  assert.equal(payload.dosages?.length, 2);
-  assert.equal(payload.dosages?.[0].labelTitle, "Adults");
-  assert.equal(payload.dosages?.[0].id, "10000000-0000-0000-0000-000000000001");
-
-  assert.equal(payload.warnings?.length, 2);
-  assert.equal(payload.warnings?.[0].labelTitle, "Pregnancy");
-  assert.equal(payload.warnings?.[0].status, "CONSULT_DOCTOR");
-  assert.equal(payload.warnings?.[1].status, "NOT_RECOMMENDED");
-
-  assert.equal(payload.images?.length, 2);
-  assert.equal(
-    payload.images?.[0].imageUrl,
-    "https://res.cloudinary.com/demo/image/upload/product-1.png",
-  );
-  assert.equal(payload.images?.[0].isPrimary, true);
-  assert.equal(payload.images?.[1].sortOrder, 1);
-});
-
-test("schema rejects dosage, warning, and image arrays over their limits", () => {
-  const manyDosages = Array.from({ length: MAX_DOSAGES + 1 }, emptyDosageCard);
-  const manyWarnings = Array.from(
-    { length: MAX_WARNINGS + 1 },
-    emptyWarningCard,
-  );
-  const manyImages = Array.from({ length: MAX_IMAGES + 1 }, (_, index) =>
-    emptyImageCard(`https://example.com/image-${index}.png`, index),
-  );
-
-  assert.equal(
-    productFormSchema.safeParse({
-      ...defaultProductFormValues,
-      name: "Test",
-      dosages: manyDosages,
-    }).success,
-    false,
-  );
-
-  assert.equal(
-    productFormSchema.safeParse({
-      ...defaultProductFormValues,
-      name: "Test",
-      warnings: manyWarnings,
-    }).success,
-    false,
-  );
-
-  assert.equal(
-    productFormSchema.safeParse({
-      ...defaultProductFormValues,
-      name: "Test",
-      images: manyImages,
-    }).success,
-    false,
-  );
-});
-
-test("dosages allow up to 20 cards and ATC classification up to 200 characters", () => {
-  assert.equal(MAX_DOSAGES, 20);
-  const base = { ...defaultProductFormValues, name: "Test" };
-  assert.equal(
-    productFormSchema.safeParse({
-      ...base,
-      dosages: Array.from({ length: 20 }, emptyDosageCard),
-    }).success,
-    true,
-  );
-  assert.equal(
-    productFormSchema.safeParse({ ...base, atcClassification: "A".repeat(200) })
-      .success,
-    true,
-  );
-  assert.equal(
-    productFormSchema.safeParse({ ...base, atcClassification: "A".repeat(201) })
-      .success,
-    false,
-  );
-});
-
-test("indication and composition round-trip as URL-encoded rich text", () => {
-  const indication = "<p>Relief of <strong>fever</strong> &amp; pain</p>";
-  const composition = "<ul><li>Paracetamol 500 mg</li><li>Caffeine 30 mg</li></ul>";
-  const stored = {
-    ...product,
-    indication: encodeURIComponent(indication),
-    composition: encodeURIComponent(composition),
-  };
-
-  const values = valuesFromProduct(stored);
-  assert.equal(values.indication, indication);
-  assert.equal(values.composition, composition);
-
-  const payload = toUpdateProductRequest(values);
-  assert.equal(payload.indication, encodeURIComponent(indication));
-  assert.equal(payload.composition, encodeURIComponent(composition));
-});
-
-test("editor non-breaking spaces are stored as ordinary spaces", () => {
-  const values = {
-    ...valuesFromProduct(product),
-    indication: "<p>Relief&nbsp;of&nbsp;fever&nbsp;&amp;&nbsp;pain</p>",
-  };
-  assert.equal(
-    decodeURIComponent(toUpdateProductRequest(values).indication!),
-    "<p>Relief of fever &amp; pain</p>",
-  );
-});
-
-test("a cleared rich text editor counts as empty", () => {
-  const values = {
-    ...valuesFromProduct(product),
-    indication: "<p><br></p>",
-    composition: "<p>  </p>",
-  };
-  const payload = toUpdateProductRequest(values);
-  assert.equal(payload.indication, undefined);
-  assert.equal(payload.composition, undefined);
-  assert.equal(assessPublishReadiness(values).ready, false);
-});
-
-test("legacy multi-line text becomes escaped paragraphs or bullets", () => {
-  assert.equal(
-    richTextFromStored("Line <1>\nLine 2", "paragraphs"),
-    "<p>Line &lt;1&gt;</p><p>Line 2</p>",
-  );
-  assert.equal(
-    richTextFromStored("A 5 mg\r\n\nB 10 mg", "bullets"),
-    "<ul><li>A 5 mg</li><li>B 10 mg</li></ul>",
-  );
-  assert.equal(richTextFromStored(null, "bullets"), null);
-});
-
-test("product return path preserves product-list context and rejects external paths", () => {
-  assert.equal(
-    productListReturnPath(
-      new URLSearchParams("returnTo=%2Fproducts%3Fpage%3D2"),
-    ),
-    "/products?page=2",
-  );
-  assert.equal(
-    productListReturnPath(
-      new URLSearchParams("returnTo=https%3A%2F%2Fexample.com"),
-    ),
-    "/products",
-  );
-  assert.equal(
-    productListReturnPath(new URLSearchParams("returnTo=%2Froles")),
-    "/products",
-  );
+test("clearing a draft description back to empty does not invent unsaved changes",()=>{
+  const draft={...defaultProductFormValues,name:"Draft"};
+  assert.equal(sameProductForm(draft,{...draft,description:"<p><br></p>"}),true);
+  assert.equal(sameProductForm(draft,{...draft,description:"<p>Changed</p>"}),false);
 });

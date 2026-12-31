@@ -1,1097 +1,269 @@
 import { Button } from "@repo/ui/button";
-import {
-  ArrowLeftOutlined,
-  DeleteOutlined,
-  PlusOutlined,
-} from "@ant-design/icons";
-import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  Alert,
-  Form,
-  Input,
-  Progress,
-  Radio,
-  Select,
-  Switch,
-  Tag,
-  Typography,
-} from "antd";
-import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  Controller,
-  useFieldArray,
-  useForm,
-  useWatch,
-  type Path,
-} from "react-hook-form";
-import type {
-  ProductCategoryOptionDto,
-  ProductDto,
-} from "@repo/shared-schema/v1";
-import { PRODUCT_ATC_CLASSIFICATION_MAX_LENGTH } from "@repo/shared-schema";
+import { Alert, Card, Input, Progress, Tag, Typography } from "antd";
+import { useEffect, useRef, useState } from "react";
+import type { ProductDto } from "@repo/shared-schema/v1";
+import { useAuthSession } from "../../hooks/useAuth";
+import { useProductCategoryOptions } from "../../hooks/products";
 import { RichTextEditor } from "../../components/RichTextEditor";
-import { DosageFormSelect } from "./DosageFormSelect";
-import { FileUploadDropzone } from "../../components/upload/FileUploadDropzone";
+import { uploadProductImage, validateImageFile, toUploadImageError } from "../../hooks/media";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
 import {
-  toUploadImageError,
-  uploadProductImage,
-  validateImageFile,
-  type UploadImageError,
-} from "../../hooks/media";
-import { useProductCategoryOptions } from "../../hooks/products";
-import {
-  defaultProductFormValues,
-  productTypeOptions,
-  emptyDosageCard,
-  emptyImageCard,
-  emptyWarningCard,
-  MAX_IMAGES,
-  MAX_DOSAGES,
-  MAX_WARNINGS,
-  productFormSchema,
-  valuesFromProduct,
-  assessPublishReadiness,
-  type ProductFormValues,
+  assessPublishReadiness, MAX_IMAGES, newImageCard, productFormSchema, sameProductForm, valuesFromProduct,
+  type ProductFormValues, type ImageCard,
 } from "./productFormSchema";
 
 export type ProductSubmitIntent = "draft" | "publish";
-
-type ProductFormProps = {
-  mode: "create" | "edit";
+type Props = {
   title: string;
   initialProduct?: ProductDto;
-  isSubmitting: boolean;
-  isPublishing?: boolean;
-  submitError?: unknown;
-  onBack: () => void;
+  available: boolean;
+  fresh?: boolean;
   onCancel: () => void;
-  onSubmit: (
-    values: ProductFormValues,
-    intent: ProductSubmitIntent,
-  ) => Promise<void> | void;
+  onReload?: () => Promise<ProductDto | undefined>;
+  onSubmit: (values: ProductFormValues, intent: ProductSubmitIntent, version: string | null, baseline: ProductFormValues) => Promise<ProductDto>;
 };
-
-const { Paragraph, Text } = Typography;
-
-type PendingUpload = {
-  id: string;
-  file: File;
-  objectUrl: string;
-  status: "uploading" | "error";
-  progress: number;
-  error: UploadImageError | null;
-};
-
-function SectionHeader({ title }: { title: string }) {
-  return (
-    <div className="col-span-full mt-8 border-b border-[#d9e2ea] pb-2 mb-2 first:mt-0">
-      <Text strong className="text-[16px] text-[#06396b]">
-        {title}
-      </Text>
-    </div>
-  );
+type Errors = Record<string, string>;
+function reorder(images: ImageCard[]) {
+  return images.map((image, sortOrder) => ({ ...image, sortOrder }));
 }
 
-export function ProductForm({
-  mode,
-  title,
-  initialProduct,
-  isSubmitting,
-  isPublishing = false,
-  submitError,
-  onBack,
-  onCancel,
-  onSubmit,
-}: ProductFormProps) {
-  const categoryOptions = useProductCategoryOptions(100);
-  const form = useForm<ProductFormValues>({
-    resolver: zodResolver(productFormSchema),
-    defaultValues: valuesFromProduct(initialProduct),
-    mode: "onBlur",
-    shouldFocusError: true,
-  });
-  const { control, formState, handleSubmit, reset, setError, watch } = form;
-  const dosages = useFieldArray({ control, name: "dosages" });
-  const warnings = useFieldArray({ control, name: "warnings" });
-  const images = useFieldArray({ control, name: "images" });
-  const imageValues = useWatch({ control, name: "images" });
-  const watchedValues = watch();
-  const hydratedProductId = useRef<string | null>(null);
-  const hydratedProductVersion = useRef<string | null>(null);
-  const [newerDataAvailable, setNewerDataAvailable] = useState(false);
-  const [pendingUploads, setPendingUploads] = useState<PendingUpload[]>([]);
-  const pendingUploadsRef = useRef<PendingUpload[]>([]);
-  const reservedSlotsRef = useRef(0);
-  const apiError = submitError ? toDashboardApiError(submitError) : null;
-  const categoryApiError = categoryOptions.error
-    ? toDashboardApiError(categoryOptions.error)
-    : null;
-  const categoryItems = categoryOptions.data?.data ?? [];
-  const categoryIds = useMemo(
-    () => new Set(categoryItems.map((category) => category.id)),
-    [categoryItems],
-  );
-  const currentCategoryId = initialProduct?.categoryId ?? null;
-  const missingCurrentCategory =
-    mode === "edit" &&
-    currentCategoryId &&
-    categoryOptions.data &&
-    !categoryIds.has(currentCategoryId);
-  const hasUnsafeCategoryState = Boolean(missingCurrentCategory);
-  const saveDisabled =
-    isSubmitting ||
-    categoryOptions.isLoading ||
-    categoryOptions.isError ||
-    hasUnsafeCategoryState;
-  const isAnyImageUploading = pendingUploads.some(
-    (pending) => pending.status === "uploading",
-  );
-  const formDisabled =
-    isSubmitting ||
-    isAnyImageUploading ||
-    categoryOptions.isLoading ||
-    hasUnsafeCategoryState;
-  const publishReadiness = assessPublishReadiness(watchedValues);
-  const publishDisabled =
-    isSubmitting ||
-    isPublishing ||
-    isAnyImageUploading ||
-    categoryOptions.isLoading ||
-    categoryOptions.isError ||
-    hasUnsafeCategoryState ||
-    !publishReadiness.ready;
+export function ProductForm({ title, initialProduct, available, fresh = true, onCancel, onReload, onSubmit }: Props) {
+  const { can } = useAuthSession();
+  const categoryOptions = useProductCategoryOptions();
+  const [values, setValues] = useState(() => valuesFromProduct(initialProduct));
+  const baseline = useRef(valuesFromProduct(initialProduct));
+  const version = useRef(initialProduct?.updatedAt ?? null);
+  const productId = useRef(initialProduct?.id ?? null);
+  const [conflict, setConflict] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Errors>({});
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [copyOpen, setCopyOpen] = useState(false);
+  const [localProduct, setLocalProduct] = useState(initialProduct);
+  const savingRef = useRef(false);
+  const uploadRef = useRef(false);
+  const availableRef = useRef(available);
+  availableRef.current = available;
+  const dirty = !sameProductForm(values, baseline.current);
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
+  const formRef = useRef<HTMLFormElement>(null);
 
-  // Keep a ref in sync so async upload callbacks always read the latest list
-  // and never close over a stale `pendingUploads` snapshot.
+  function hydrate(row: ProductDto) {
+    const next = valuesFromProduct(row);
+    baseline.current = next;
+    version.current = row.updatedAt;
+    productId.current = row.id;
+    setLocalProduct(row);
+    setValues(next);
+    setFieldErrors({});
+    setConflict(false);
+    setError(null);
+  }
   useEffect(() => {
-    pendingUploadsRef.current = pendingUploads;
-  }, [pendingUploads]);
-
-  // Revoke any lingering object URLs when the component unmounts so no stale
-  // previews or browser-held blobs leak.
-  useEffect(() => {
-    return () => {
-      pendingUploadsRef.current.forEach((pending) =>
-        URL.revokeObjectURL(pending.objectUrl),
-      );
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!initialProduct) return;
-
-    const productIdChanged = hydratedProductId.current !== initialProduct.id;
-    const productVersionChanged =
-      hydratedProductVersion.current !== initialProduct.updatedAt;
-
-    if (productIdChanged) {
-      reset(valuesFromProduct(initialProduct));
-      hydratedProductId.current = initialProduct.id;
-      hydratedProductVersion.current = initialProduct.updatedAt;
-      setNewerDataAvailable(false);
-      return;
+    if (!initialProduct || !available || !fresh || savingRef.current) return;
+    if (productId.current !== initialProduct.id) {
+      hydrate(initialProduct);
+    } else if (version.current !== initialProduct.updatedAt) {
+      if (dirtyRef.current) setConflict(true);
+      else hydrate(initialProduct);
     }
-
-    if (!productVersionChanged) return;
-    if (formState.isDirty) {
-      setNewerDataAvailable(true);
-      return;
-    }
-
-    reset(valuesFromProduct(initialProduct));
-    hydratedProductVersion.current = initialProduct.updatedAt;
-    setNewerDataAvailable(false);
-  }, [formState.isDirty, initialProduct, reset]);
+  }, [initialProduct, available, fresh]);
 
   useEffect(() => {
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (!formState.isDirty || isSubmitting) return;
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      if (!dirtyRef.current && !uploadRef.current) return;
       event.preventDefault();
       event.returnValue = "";
     };
-
-    window.addEventListener("beforeunload", handleBeforeUnload);
-    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [formState.isDirty, isSubmitting]);
-
-  const reloadLatestProduct = () => {
-    if (!initialProduct) return;
-    reset(valuesFromProduct(initialProduct));
-    hydratedProductId.current = initialProduct.id;
-    hydratedProductVersion.current = initialProduct.updatedAt;
-    setNewerDataAvailable(false);
-  };
-
-  const confirmIfDirty = (next: () => void) => {
-    if (
-      !formState.isDirty ||
-      window.confirm("Discard unsaved product changes?")
-    ) {
-      next();
-    }
-  };
-
-  const confirmUnpublish = (): boolean => {
-    if (
-      mode === "edit" &&
-      initialProduct?.publicationStatus === "PUBLISHED" &&
-      !window.confirm(
-        "This product is currently published. Saving as a draft will unpublish it. Continue?",
-      )
-    ) {
-      return false;
-    }
-    return true;
-  };
-
-  const submit = (intent: ProductSubmitIntent) =>
-    handleSubmit(async (values) => {
-      if (intent === "draft" && !confirmUnpublish()) return;
-      try {
-        await onSubmit(values, intent);
-      } catch (error) {
-        const mappedError = toDashboardApiError(error);
-        if (mappedError.kind === "validation") {
-          applyServerValidationErrors(mappedError.issues, setError);
-        }
+    // BrowserRouter uses programmatic sidebar navigation; capture external
+    // links and menu clicks while a dirty product is still suspended.
+    const guardNavigation = (event: MouseEvent) => {
+      if (!dirtyRef.current && !uploadRef.current) return;
+      const target = event.target as HTMLElement | null;
+      if (!target || formRef.current?.contains(target)) return;
+      if (!target.closest("a[href], [role=menuitem]")) return;
+      if (!window.confirm("Leave and discard unsaved product changes?")) {
+        event.preventDefault();
+        event.stopPropagation();
       }
-    })();
-
-  const categorySelectOptions = categoryItems.map((category) => ({
-    value: category.id,
-    label: category.status ? category.name : `${category.name} (Inactive)`,
-    disabled: !category.status && category.id !== currentCategoryId,
-  }));
-  const startUpload = (file: File) => {
-    // Reserve a slot synchronously so a multi-file drop cannot exceed the cap.
-    if (images.fields.length + reservedSlotsRef.current >= MAX_IMAGES) return;
-
-    const validationError = validateImageFile(file);
-    if (validationError) {
-      const rejected: PendingUpload = {
-        id: crypto.randomUUID(),
-        file,
-        objectUrl: URL.createObjectURL(file),
-        status: "error",
-        progress: 0,
-        error: validationError,
-      };
-      reservedSlotsRef.current += 1;
-      setPendingUploads((current) => [...current, rejected]);
-      return;
-    }
-
-    const id = crypto.randomUUID();
-    const pending: PendingUpload = {
-      id,
-      file,
-      objectUrl: URL.createObjectURL(file),
-      status: "uploading",
-      progress: 0,
-      error: null,
     };
-    reservedSlotsRef.current += 1;
-    setPendingUploads((current) => [...current, pending]);
+    window.addEventListener("beforeunload", beforeUnload);
+    document.addEventListener("click", guardNavigation, true);
+    return () => {
+      window.removeEventListener("beforeunload", beforeUnload);
+      document.removeEventListener("click", guardNavigation, true);
+    };
+  }, []);
 
-    uploadProductImage(file, (percent) => {
-      setPendingUploads((current) =>
-        current.map((item) =>
-          item.id === id ? { ...item, progress: percent } : item,
-        ),
-      );
-    })
-      .then((response) => {
-        URL.revokeObjectURL(pending.objectUrl);
-        reservedSlotsRef.current -= 1;
-        setPendingUploads((current) =>
-          current.filter((item) => item.id !== id),
-        );
-        // Read the live list: with a multi-file pick every upload started in
-        // the same render, so `images.fields` here is stale (still empty) and
-        // would mark each finished upload as primary.
-        const current = form.getValues("images");
-        images.append({
-          ...emptyImageCard(
-            response.data.url,
-            current.length,
-            response.data.publicId,
-          ),
-          isPrimary: !current.some((image) => image.isPrimary),
-        });
-      })
-      .catch((error) => {
-        setPendingUploads((current) =>
-          current.map((item) =>
-            item.id === id
-              ? {
-                ...item,
-                status: "error",
-                error: toUploadImageError(error),
-              }
-              : item,
-          ),
-        );
-      });
-  };
+  const categories = categoryOptions.data?.data ?? [];
+  const activeCategoryIds = new Set(categories.filter(c => c.status).map(c => c.id));
+  const hasCategoryAccess = can("product_categories.view");
+  const categoryReady = available && hasCategoryAccess && categoryOptions.isSuccess;
+  const ready = assessPublishReadiness(values, activeCategoryIds);
+  const isPublished = localProduct?.publicationStatus === "PUBLISHED";
+  const isEdit = Boolean(localProduct);
+  const canWrite = isEdit ? can("products.update") : can("products.create");
+  const disabled = !available || !fresh || !canWrite || saving || uploading || conflict;
+  const writeDisabled = disabled || (hasCategoryAccess && categoryOptions.isFetching);
+  const currentUnavailable = Boolean(values.categoryId && !activeCategoryIds.has(values.categoryId));
+  const canUpload = can("products.update") && values.images.length < MAX_IMAGES && !disabled;
 
-  const retryUpload = (id: string) => {
-    const target = pendingUploadsRef.current.find((item) => item.id === id);
-    if (!target) return;
+  function change<K extends keyof ProductFormValues>(name: K, value: ProductFormValues[K]) {
+    setValues(prev => ({ ...prev, [name]: value }));
+    setFieldErrors(prev => ({ ...prev, [name]: "" }));
+  }
 
-    URL.revokeObjectURL(target.objectUrl);
-    reservedSlotsRef.current -= 1;
-    setPendingUploads((current) => current.filter((item) => item.id !== id));
-    startUpload(target.file);
-  };
-
-  const removePendingUpload = (id: string) => {
-    const pending = pendingUploadsRef.current.find((item) => item.id === id);
-    if (pending) {
-      URL.revokeObjectURL(pending.objectUrl);
-      reservedSlotsRef.current -= 1;
+  async function doUpload(file: File) {
+    if (!availableRef.current || !canUpload || uploadRef.current || savingRef.current) return;
+    const invalid = validateImageFile(file);
+    if (invalid) { setUploadError(invalid.message); return; }
+    uploadRef.current = true;
+    setUploading(true);setProgress(0);setUploadError(null);
+    try {
+      const { data } = await uploadProductImage(file, setProgress);
+      // Even if OFF arrived after upload admission, keep the finalized image
+      // reference in this tab; no product mutation occurs automatically.
+      const image = newImageCard(data, values.images.length);
+      setValues(prev => ({ ...prev, images: [...prev.images, image] }));
+    } catch (err) {
+      const apiError = toDashboardApiError(err);
+      setUploadError(apiError.kind === "catalogUnavailable" ? apiError.message + " Re-select the file when the catalog is available." : toUploadImageError(err).message);
+    } finally {
+      uploadRef.current = false;setUploading(false);
     }
-    setPendingUploads((current) => current.filter((item) => item.id !== id));
-  };
-
-  const removeImage = (index: number) => {
-    const nextImages = form
-      .getValues("images")
-      .filter((_, candidateIndex) => candidateIndex !== index)
-      .map((image, candidateIndex) => ({
-        ...image,
-        sortOrder: candidateIndex,
-      }));
-
-    if (nextImages.length > 0 && !nextImages.some((image) => image.isPrimary)) {
-      nextImages[0] = { ...nextImages[0], isPrimary: true };
+  }
+  function moveImage(index:number, offset:number) {
+    const next = [...values.images];
+    const [image] = next.splice(index,1);
+    next.splice(index+offset,0,image);
+    change("images",reorder(next));
+  }
+  function removeImage(index:number) {
+    const next = reorder(values.images.filter((_,i)=>i !== index));
+    // Remove placement only; never delete provider data.
+    if (next.length && !next.some(image=>image.isPrimary)) next[0] = { ...next[0], isPrimary:true };
+    change("images",next);
+  }
+  async function submit(intent:ProductSubmitIntent) {
+    if (writeDisabled || savingRef.current || uploadRef.current || !availableRef.current) return;
+    const parsed = productFormSchema.safeParse(values);
+    const errors: Errors = {};
+    if (!parsed.success) for (const issue of parsed.error.issues) {
+      const key = String(issue.path[0] ?? "form");
+      errors[key] ??= issue.message;
     }
+    if (intent==="publish" || (isPublished && values.isActive)) {
+      if (!categoryReady) errors.form = "An active category must be verified before publishing or editing an active published product.";
+      else if (!ready.ready) errors.form = ready.missing.join(" ");
+    }
+    if (Object.keys(errors).length) { setFieldErrors(errors); return; }
+    if (isEdit && intent==="draft" && !dirty) return;
+    savingRef.current = true;
+    setSaving(true);setError(null);setFieldErrors({});
+    try {
+      const row = await onSubmit(parsed.success ? parsed.data : values, intent, version.current, baseline.current);
+      hydrate(row);
+      setUploadError(null);
+    } catch (err) {
+      const apiError = toDashboardApiError(err);
+      if (apiError.kind === "conflict") setConflict(true);
+      if (apiError.kind === "validation" && Array.isArray(apiError.issues)) {
+        const fields:Errors={};
+        for (const issue of apiError.issues) {
+          if (issue && Array.isArray(issue.path) && typeof issue.message === "string") fields[String(issue.path[0] ?? "form")] = issue.message;
+        }
+        setFieldErrors(fields);
+      }
+      setError(apiError.message);
+    } finally {
+      savingRef.current=false;setSaving(false);
+    }
+  }
+  async function reload() {
+    if (!availableRef.current || !onReload || savingRef.current || uploadRef.current) return;
+    if (dirtyRef.current && !window.confirm("Reload saved product and discard unsaved changes?")) return;
+    setSaving(true);
+    try {
+      const row=await onReload();
+      if (!row || !availableRef.current) { setError("Unable to reload an available product. Your changes are retained."); return; }
+      hydrate(row);
+    } catch {
+      setError("Could not reload the product. Your changes are retained.");
+    } finally { setSaving(false); }
+  }
 
-    form.setValue("images", nextImages, {
-      shouldDirty: true,
-      shouldValidate: true,
-    });
-  };
-
-  const markPrimaryImage = (index: number) => {
-    form.setValue(
-      "images",
-      form.getValues("images").map((image, candidateIndex) => ({
-        ...image,
-        isPrimary: candidateIndex === index,
-        sortOrder: candidateIndex,
-      })),
-      { shouldDirty: true, shouldValidate: true },
-    );
-  };
-
+  const err = (name:string) => fieldErrors[name] ? <p className="mt-1 text-red-700" role="alert" id={name+"-error"}>{fieldErrors[name]}</p> : null;
   return (
-    <div className="grid gap-6">
-      <div className="flex min-h-[52px] flex-col items-stretch justify-between gap-4 rounded-xl bg-white px-5 py-3 sm:flex-row sm:items-center">
-        <div className="flex min-w-0 items-center gap-4">
-          <Button
-            variant="outline"
-            size="lg"
-            shape="circle"
-            className="font-sans !font-semibold text-body-md text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-9 !w-9 !rounded !border-0 !bg-[#b82a24] !text-white"
-            icon={<ArrowLeftOutlined />}
-            onClick={() => confirmIfDirty(onBack)}
-          />
-          <div className="flex min-w-0 items-center gap-3">
-            <h2 className="m-0 truncate text-[20px] font-semibold text-[#4b5563]">
-              {title}
-            </h2>
-            {mode === "edit" && initialProduct ? (
-              <Tag className="!m-0 !rounded-full !border-0 !bg-[#f0f2f5] !px-3 !py-0.5 !text-xs !font-semibold !text-[#7a8190]">
-                {initialProduct.publicationStatus === "PUBLISHED"
-                  ? "Published"
-                  : "Draft"}
-              </Tag>
-            ) : null}
+    <Card className="max-w-4xl" title={title} extra={isEdit && <Tag color={isPublished ? "green" : "gold"}>{isPublished ? "Published" : "Draft"}</Tag>}>
+      <form ref={formRef} className="grid gap-5" onSubmit={event=>{event.preventDefault();void submit("draft");}}>
+        {!available && <Alert type="warning" showIcon message="Catalog unavailable" description="The catalog is hidden or unavailable. Your unsaved work is retained in this tab; saving and uploading are paused. Re-enable the catalog to continue. Do not reload or close the tab if you need these edits." />}
+        {available && !fresh && isEdit && <Alert type="info" message="Checking the latest saved product before enabling edits." />}
+        {conflict && <Alert type="warning" showIcon message="A newer saved version is available" description={<div className="grid gap-3"><p className="m-0">Your unsaved values have been retained. Copy your work or explicitly reload the saved version before making further changes.</p><Button type="button" size="sm" variant="outline" className="w-fit max-w-full" disabled={!available || saving} onClick={()=>void reload()}>Reload saved version</Button></div>} />}
+        {error && <Alert showIcon type="error" message={error}/>}
+        {fieldErrors.form && <Alert type="warning" message={fieldErrors.form}/>}
+        {hasCategoryAccess && categoryOptions.isError && available && <Alert showIcon type="error" message="Unable to load categories" description={<Button type="button" size="sm" onClick={()=>void categoryOptions.refetch()}>Retry</Button>}/>}
+        <p className="m-0 text-sm text-slate-600" role="status">{dirty ? "Unsaved changes" : isEdit ? "Saved product" : "New product draft"}</p>
+        <fieldset disabled={disabled} className="grid min-w-0 gap-4 border-0 p-0">
+          <div>
+            <label htmlFor="product-name" className="block font-semibold mb-1">Product name</label>
+            <Input id="product-name" aria-invalid={Boolean(fieldErrors.name)} aria-describedby={fieldErrors.name?"name-error":undefined} maxLength={255} value={values.name} onChange={event=>change("name",event.target.value)} disabled={disabled}/>
+            {err("name")}
           </div>
+          <div>
+            <label htmlFor="product-category" className="block font-semibold mb-1">Category</label>
+            <select id="product-category" className="w-full rounded border border-slate-300 bg-white px-3 py-2 disabled:bg-slate-100" value={values.categoryId ?? ""} disabled={disabled || !categoryReady} onChange={event=>change("categoryId",event.target.value || null)}>
+              <option value="">{categoryReady ? "No category (draft)" : !hasCategoryAccess ? "Category access unavailable" : "Category options unavailable"}</option>
+              {currentUnavailable && <option value={values.categoryId!} disabled>Current category unavailable</option>}
+              {categories.filter(c=>c.status).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+            {err("categoryId")}
+          </div>
+          <div className="min-w-0">
+            <label className="block font-semibold mb-1">Description</label>
+            <RichTextEditor ariaLabel="Product description" ariaInvalid={Boolean(fieldErrors.description)} ariaDescribedBy={fieldErrors.description?"description-error":undefined} value={values.description} onChange={value=>change("description",value)} disabled={disabled} imageUploadDisabled generalDescription minHeight={160} placeholder="General product description"/>
+            {err("description")}
+          </div>
+          <label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={values.isActive} disabled={disabled} onChange={e=>change("isActive",e.target.checked)}/> Active</label>
+          <section aria-label="Product images" className="grid gap-3">
+            <Typography.Title level={4} className="!m-0">Images ({values.images.length}/{MAX_IMAGES})</Typography.Title>
+            <p className="m-0 text-sm text-slate-600">Upload verified PNG or JPEG images up to 5 MB. Removing a placement does not delete its stored file.</p>
+            <label htmlFor="product-upload" className="font-semibold">Upload product image</label>
+            <input id="product-upload" type="file" accept="image/png,image/jpeg" className="w-full" disabled={!canUpload || uploading} onChange={event=>{const file=event.target.files?.[0];event.target.value="";if(file) void doUpload(file);}} />
+            {!can("products.update") && <p className="text-sm text-slate-600">Product update permission is required to upload images.</p>}
+            {uploading && <Progress percent={progress} />}
+            {uploadError && <Alert type="error" message={uploadError} showIcon/>}
+            {err("images")}
+            <ol className="grid gap-3 p-0 m-0 list-none">
+              {values.images.map((image,index)=><li key={image.key} className="flex flex-wrap items-center gap-3 rounded border border-slate-200 p-3">
+                <img src={image.imageUrl} alt={"Product image "+(index+1)} className="h-16 w-16 rounded object-cover" referrerPolicy="no-referrer"/>
+                <div className="min-w-0 flex-1">
+                  <p className="m-0 font-semibold">Image {index+1}</p>
+                  <label className="flex items-center gap-2"><input type="radio" name="product-primary" checked={image.isPrimary} disabled={disabled} onChange={()=>change("images",values.images.map((item,i)=>({...item,isPrimary:i===index})))}/> Primary image</label>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" size="sm" variant="outline" aria-label={"Move image "+(index+1)+" up"} disabled={disabled || index===0} onClick={()=>moveImage(index,-1)}>Up</Button>
+                  <Button type="button" size="sm" variant="outline" aria-label={"Move image "+(index+1)+" down"} disabled={disabled || index===values.images.length-1} onClick={()=>moveImage(index,1)}>Down</Button>
+                  <Button type="button" size="sm" variant="outline" aria-label={"Remove image "+(index+1)} disabled={disabled} onClick={()=>removeImage(index)}>Remove</Button>
+                </div>
+              </li>)}
+            </ol>
+            {!values.images.length && <p className="m-0 text-slate-500">No product images yet.</p>}
+          </section>
+        </fieldset>
+        {!isPublished && <Alert type={ready.ready ? "success":"info"} message={ready.ready ? "Ready to publish after saving." : "Publish requirements"} description={!ready.ready && <ul className="pl-5 m-0">{ready.missing.map(item=><li key={item}>{item}</li>)}</ul>}/>}
+        {!isEdit && <p className="text-sm text-slate-600">Save the draft first, then publish from the saved product.</p>}
+        {copyOpen && <label className="grid gap-1">Copy unsaved name and description<textarea readOnly value={values.name+"\n\n"+values.description} rows={5} className="border p-2 rounded w-full" onFocus={event=>event.target.select()}/></label>}
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" onClick={()=>{if(!dirtyRef.current&&!uploadRef.current||window.confirm("Discard unsaved product changes?")) onCancel();}}>Back to products</Button>
+          {dirty && <Button type="button" variant="outline" onClick={()=>setCopyOpen(value=>!value)}>Copy draft text</Button>}
+          <Button type="submit" variant="primary" disabled={writeDisabled || (isEdit && !dirty)} loading={saving}>{isPublished?"Save changes":"Save as draft"}</Button>
+          {isEdit && !isPublished && <Button type="button" variant="primary" disabled={writeDisabled || !categoryReady || !ready.ready} onClick={()=>void submit("publish")}>Publish product</Button>}
         </div>
-        <div className="grid gap-3 sm:flex sm:flex-wrap sm:justify-end">
-          <Button
-            variant="outline"
-            size="md"
-            shape="round"
-            className="font-sans text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-9 !min-w-[110px] !rounded-full !border-[#b82a24] !font-semibold !text-[#b82a24]"
-            onClick={() => confirmIfDirty(onCancel)}
-          >
-            Cancel
-          </Button>
-          <Button
-            variant="outline"
-            size="md"
-            shape="round"
-            className="font-sans text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-9 !min-w-[120px] !rounded-full !border-[#06396b] !bg-[#06396b] !font-semibold !text-white disabled:!border-[#d7dde5] disabled:!bg-[#d7dde5] disabled:!text-white"
-            loading={isSubmitting}
-            disabled={saveDisabled}
-            onClick={() => void submit("draft")}
-          >
-            Save As Draft
-          </Button>
-          <Button
-            variant="outline"
-            size="md"
-            shape="round"
-            className="font-sans text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-9 !min-w-[124px] !rounded-full !border-[#b82a24] !bg-[#b82a24] !font-semibold !text-white disabled:!border-[#d7dde5] disabled:!bg-[#d7dde5] disabled:!text-white"
-            loading={isPublishing}
-            disabled={publishDisabled}
-            onClick={() => void submit("publish")}
-          >
-            Save &amp; Publish
-          </Button>
-        </div>
-      </div>
-
-      <div className="grid gap-4 rounded-lg bg-white px-5 py-5 md:px-6">
-        {apiError ? (
-          <Alert type="error" showIcon message={apiError.message} />
-        ) : null}
-        {categoryOptions.isError ? (
-          <Alert
-            type="error"
-            showIcon
-            message={
-              categoryApiError?.message ?? "Unable to load product categories."
-            }
-            action={
-              <Button
-                variant="outline"
-                size="md"
-                shape="round"
-                className="font-sans !font-semibold text-body-sm !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
-                onClick={() => void categoryOptions.refetch()}
-              >
-                Retry
-              </Button>
-            }
-          />
-        ) : null}
-        {hasUnsafeCategoryState ? (
-          <Alert
-            type="warning"
-            showIcon
-            message="This product cannot be safely edited"
-            description="Its current category is no longer available in the category lookup."
-          />
-        ) : null}
-        {newerDataAvailable ? (
-          <Alert
-            type="info"
-            showIcon
-            message="Newer product data is available"
-            description="Your unsaved changes were preserved."
-            action={
-              <Button
-                variant="outline"
-                size="md"
-                shape="round"
-                className="font-sans !font-semibold text-body-sm !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
-                onClick={reloadLatestProduct}
-              >
-                Reload
-              </Button>
-            }
-          />
-        ) : null}
-
-        <Form
-          layout="vertical"
-          className="product-form-surface grid w-full gap-1"
-        >
-          <div className="grid gap-x-5 md:grid-cols-2">
-            <SectionHeader title="Basic Information" />
-
-            <Controller
-              control={control}
-              name="name"
-              render={({ field, fieldState }) => (
-                <Form.Item
-                  label="Product Name"
-                  required
-                  validateStatus={fieldState.error ? "error" : undefined}
-                  help={fieldState.error?.message}
-                >
-                  <Input
-                    {...field}
-                    placeholder="Input product name"
-                    disabled={formDisabled}
-                  />
-                </Form.Item>
-              )}
-            />
-            <Controller
-              control={control}
-              name="type"
-              render={({ field, fieldState }) => (
-                <Form.Item
-                  label="Type"
-                  required
-                  validateStatus={fieldState.error ? "error" : undefined}
-                  help={fieldState.error?.message}
-                >
-                  <Select
-                    value={field.value}
-                    placeholder="Select type"
-                    disabled={formDisabled}
-                    options={productTypeOptions}
-                    onChange={field.onChange}
-                  />
-                </Form.Item>
-              )}
-            />
-            <Controller
-              control={control}
-              name="categoryId"
-              render={({ field, fieldState }) => (
-                <Form.Item
-                  label="Category"
-                  required
-                  validateStatus={fieldState.error ? "error" : undefined}
-                  help={fieldState.error?.message}
-                >
-                  <Select
-                    value={field.value ?? undefined}
-                    loading={categoryOptions.isLoading}
-                    placeholder="Select category"
-                    disabled={formDisabled}
-                    options={categorySelectOptions}
-                    onChange={field.onChange}
-                  />
-                </Form.Item>
-              )}
-            />
-            <Controller
-              control={control}
-              name="dosageFormId"
-              render={({ field, fieldState }) => (
-                <Form.Item
-                  label="Dosage Form"
-                  required
-                  validateStatus={fieldState.error ? "error" : undefined}
-                  help={fieldState.error?.message}
-                >
-                  <DosageFormSelect
-                    value={field.value ?? null}
-                    disabled={formDisabled}
-                    onChange={(id) =>
-                      form.setValue("dosageFormId", id, {
-                        shouldDirty: true,
-                        shouldValidate: true,
-                      })
-                    }
-                  />
-                </Form.Item>
-              )}
-            />
-            <Controller
-              control={control}
-              name="isActive"
-              render={({ field }) => (
-                <Form.Item label=" ">
-                  <div className="flex h-10 items-center gap-3">
-                    <Switch
-                      checked={field.value}
-                      onChange={field.onChange}
-                      disabled={formDisabled}
-                    />
-                    <Text className="font-medium text-[#1f2937]">Active</Text>
-                  </div>
-                </Form.Item>
-              )}
-            />
-
-            <div className="col-span-full">
-              <Form.Item label="Product Images" required>
-                <div className="flex flex-wrap gap-3">
-                  {images.fields.map((field, index) => {
-                    const image = imageValues[index] ?? field;
-                    return (
-                      <div
-                        key={field.key}
-                        className="relative h-28 aspect-square overflow-hidden rounded-lg border border-[#f1a6a1] bg-white p-2"
-                      >
-                        <img
-                          src={image.imageUrl}
-                          alt={`Product image ${index + 1}`}
-                          className="h-full w-full object-contain"
-                        />
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          shape="circle"
-                          className="font-sans !font-semibold text-body-md text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !absolute !right-2 !top-2 !h-7 !w-7 !rounded-md !border-0 !bg-[#ffe4e2] !text-[#e23d3a]"
-                          icon={<DeleteOutlined />}
-                          aria-label={`Remove image ${index + 1}`}
-                          disabled={formDisabled}
-                          onClick={() => removeImage(index)}
-                        />
-                        {!image.isPrimary ? (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            shape="round"
-                            className="font-sans text-body-md px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !absolute !bottom-2 !left-1 !right-1 !h-6 !whitespace-nowrap !rounded-full !border-[#06396b] !px-1 !text-[11px] !font-semibold !text-[#06396b]"
-                            disabled={formDisabled}
-                            onClick={() => markPrimaryImage(index)}
-                          >
-                            Make Primary
-                          </Button>
-                        ) : null}
-                      </div>
-                    );
-                  })}
-
-                  {pendingUploads.map((pending) => (
-                    <div
-                      key={pending.id}
-                      className="relative h-28 aspect-square overflow-hidden rounded-lg border border-[#f1a6a1] bg-white p-2"
-                    >
-                      <img
-                        src={pending.objectUrl}
-                        alt="Pending upload"
-                        className="h-full w-full object-contain"
-                      />
-                      {pending.status === "uploading" ? (
-                        <Progress
-                          className="!absolute !bottom-2 !left-2 !right-2"
-                          percent={pending.progress}
-                          showInfo={false}
-                          size="small"
-                        />
-                      ) : (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          shape="round"
-                          className="font-sans text-body-md px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !absolute !bottom-2 !left-2 !right-2 !h-6 !rounded-full !border-[#06396b] !px-2 !text-[11px] !font-semibold !text-[#06396b]"
-                          onClick={() => retryUpload(pending.id)}
-                        >
-                          Retry
-                        </Button>
-                      )}
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        shape="circle"
-                        className="font-sans !font-semibold text-body-md text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !absolute !right-2 !top-2 !h-7 !w-7 !rounded-md !border-0 !bg-[#ffe4e2] !text-[#e23d3a]"
-                        icon={<DeleteOutlined />}
-                        aria-label="Remove pending upload"
-                        disabled={pending.status === "uploading"}
-                        onClick={() => removePendingUpload(pending.id)}
-                      />
-                    </div>
-                  ))}
-
-                  <FileUploadDropzone
-                    accept="image/png,image/jpeg"
-                    multiple
-                    compact={Boolean(
-                      images.fields.length || pendingUploads.length,
-                    )}
-                    disabled={
-                      formDisabled ||
-                      isAnyImageUploading ||
-                      images.fields.length >= MAX_IMAGES
-                    }
-                    minHeight={104}
-                    hint="PNG, JPG up to 5MB (max 5 images)"
-                    onFilesSelected={(files) => {
-                      files.forEach((file) => startUpload(file));
-                    }}
-                  />
-                </div>
-              </Form.Item>
-            </div>
-
-            <SectionHeader title="Product Details" />
-
-            <Controller
-              control={control}
-              name="indication"
-              render={({ field, fieldState }) => (
-                <Form.Item
-                  className="col-span-full"
-                  label="Indication"
-                  required
-                  validateStatus={fieldState.error ? "error" : undefined}
-                  help={fieldState.error?.message}
-                >
-                  <RichTextEditor
-                    value={field.value}
-                    minHeight={140}
-                    placeholder="Input product indication"
-                    disabled={formDisabled}
-                    onBlur={field.onBlur}
-                    onChange={field.onChange}
-                  />
-                </Form.Item>
-              )}
-            />
-            <Controller
-              control={control}
-              name="composition"
-              render={({ field, fieldState }) => (
-                <Form.Item
-                  className="col-span-full"
-                  label="Composition"
-                  required
-                  validateStatus={fieldState.error ? "error" : undefined}
-                  help={fieldState.error?.message}
-                >
-                  <RichTextEditor
-                    value={field.value}
-                    minHeight={140}
-                    placeholder="Input product composition"
-                    disabled={formDisabled}
-                    onBlur={field.onBlur}
-                    onChange={field.onChange}
-                  />
-                </Form.Item>
-              )}
-            />
-            <Controller
-              control={control}
-              name="package"
-              render={({ field, fieldState }) => (
-                <Form.Item
-                  label="Package"
-                  required
-                  validateStatus={fieldState.error ? "error" : undefined}
-                  help={fieldState.error?.message}
-                >
-                  <Input
-                    {...field}
-                    value={field.value ?? ""}
-                    placeholder="Input package details"
-                    disabled={formDisabled}
-                  />
-                </Form.Item>
-              )}
-            />
-            <Controller
-              control={control}
-              name="flavour"
-              render={({ field, fieldState }) => (
-                <Form.Item
-                  label="Flavour"
-                  validateStatus={fieldState.error ? "error" : undefined}
-                  help={fieldState.error?.message}
-                >
-                  <Input
-                    {...field}
-                    value={field.value ?? ""}
-                    placeholder="Input flavour"
-                    disabled={formDisabled}
-                  />
-                </Form.Item>
-              )}
-            />
-            <Controller
-              control={control}
-              name="atcClassification"
-              render={({ field, fieldState }) => (
-                <Form.Item
-                  label="ATC Classification"
-                  required
-                  validateStatus={fieldState.error ? "error" : undefined}
-                  help={fieldState.error?.message}
-                >
-                  <Input
-                    {...field}
-                    value={field.value ?? ""}
-                    maxLength={PRODUCT_ATC_CLASSIFICATION_MAX_LENGTH}
-                    showCount
-                    placeholder="Input ATC code"
-                    disabled={formDisabled}
-                  />
-                </Form.Item>
-              )}
-            />
-          </div>
-
-          <SectionHeader title="Dosage" />
-
-          <div className="grid gap-5 md:grid-cols-2">
-            {dosages.fields.map((field, index) => (
-              <div
-                key={field.key}
-                className="relative rounded-lg border border-[#8fc4ff] bg-white p-5"
-              >
-                <div className="mb-5 flex items-center justify-between gap-3">
-                  <Text strong className="text-[14px] text-[#1f2937]">
-                    Dosage {index + 1}
-                  </Text>
-                  {index > 0 ? (
-                    <Button
-                      variant="outline"
-                      size="lg"
-                      shape="circle"
-                      className="font-sans !font-semibold text-body-md text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-8 !w-8 !rounded-md !border-0 !bg-[#ffe4e2] !text-[#e23d3a]"
-                      icon={<DeleteOutlined />}
-                      aria-label={`Remove dosage ${index + 1}`}
-                      disabled={formDisabled}
-                      onClick={() => dosages.remove(index)}
-                    />
-                  ) : null}
-                </div>
-                <div className="grid">
-                  <Controller
-                    control={control}
-                    name={`dosages.${index}.labelTitle`}
-                    render={({ field: labelField, fieldState }) => (
-                      <Form.Item
-                        label="Label Title"
-                        required
-                        validateStatus={fieldState.error ? "error" : undefined}
-                        help={fieldState.error?.message}
-                      >
-                        <Input
-                          {...labelField}
-                          value={labelField.value ?? ""}
-                          placeholder={
-                            index === 0
-                              ? "e.g. 0 to 12 Years Old"
-                              : "e.g. 18 Years Old and Above"
-                          }
-                          disabled={formDisabled}
-                        />
-                      </Form.Item>
-                    )}
-                  />
-                  <Controller
-                    control={control}
-                    name={`dosages.${index}.description`}
-                    render={({ field: descriptionField, fieldState }) => (
-                      <Form.Item
-                        label="Description"
-                        validateStatus={fieldState.error ? "error" : undefined}
-                        help={fieldState.error?.message}
-                      >
-                        <Input.TextArea
-                          {...descriptionField}
-                          value={descriptionField.value ?? ""}
-                          rows={4}
-                          placeholder="Input dosage description"
-                          disabled={formDisabled}
-                        />
-                      </Form.Item>
-                    )}
-                  />
-                </div>
-              </div>
-            ))}
-            <div className="col-span-full flex items-center gap-3">
-              <Button
-                variant="outline"
-                size="lg"
-                shape="round"
-                className="font-sans text-body-md px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-9 !rounded-full !border-[#06396b] !bg-[#06396b] !px-4 !text-xs !font-semibold !text-white"
-                icon={<PlusOutlined />}
-                disabled={formDisabled || dosages.fields.length >= MAX_DOSAGES}
-                onClick={() => dosages.append(emptyDosageCard())}
-              >
-                Add Dosage Card
-              </Button>
-              <Text className="text-xs text-[#7a8190]">
-                Maximum {MAX_DOSAGES} cards
-              </Text>
-            </div>
-          </div>
-
-          <SectionHeader title="Warning" />
-
-          <div className="grid gap-5 md:grid-cols-2">
-            {warnings.fields.map((field, index) => (
-              <div
-                key={field.key}
-                className="relative rounded-lg border border-[#8fc4ff] bg-white p-5"
-              >
-                <div className="mb-5 flex items-center justify-between gap-3">
-                  <Text strong className="text-[14px] text-[#1f2937]">
-                    Warning {index + 1}
-                  </Text>
-                  {index > 0 ? (
-                    <Button
-                      variant="outline"
-                      size="lg"
-                      shape="circle"
-                      className="font-sans !font-semibold text-body-md text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-8 !w-8 !rounded-md !border-0 !bg-[#ffe4e2] !text-[#e23d3a]"
-                      icon={<DeleteOutlined />}
-                      aria-label={`Remove warning ${index + 1}`}
-                      disabled={formDisabled}
-                      onClick={() => warnings.remove(index)}
-                    />
-                  ) : null}
-                </div>
-                <div className="grid">
-                  <Controller
-                    control={control}
-                    name={`warnings.${index}.labelTitle`}
-                    render={({ field: labelField, fieldState }) => (
-                      <Form.Item
-                        label="Label Title"
-                        required
-                        validateStatus={fieldState.error ? "error" : undefined}
-                        help={fieldState.error?.message}
-                      >
-                        <Input
-                          {...labelField}
-                          value={labelField.value ?? ""}
-                          placeholder={
-                            index === 0
-                              ? "e.g. Alcohol"
-                              : index === 1
-                                ? "e.g. Machinery"
-                                : index === 2
-                                  ? "e.g. Pregnancy"
-                                  : "e.g. Lactation"
-                          }
-                          disabled={formDisabled}
-                        />
-                      </Form.Item>
-                    )}
-                  />
-                  <Controller
-                    control={control}
-                    name={`warnings.${index}.status`}
-                    render={({ field: statusField, fieldState }) => (
-                      <Form.Item
-                        label="Status"
-                        required
-                        validateStatus={fieldState.error ? "error" : undefined}
-                        help={fieldState.error?.message}
-                      >
-                        <Radio.Group
-                          value={statusField.value ?? undefined}
-                          onChange={statusField.onChange}
-                          disabled={formDisabled}
-                          options={[
-                            {
-                              value: "CONSULT_DOCTOR",
-                              label: "Consult Your Doctor",
-                            },
-                            {
-                              value: "NOT_RECOMMENDED",
-                              label: "Not Recommended",
-                            },
-                          ]}
-                        />
-                      </Form.Item>
-                    )}
-                  />
-                  <Controller
-                    control={control}
-                    name={`warnings.${index}.description`}
-                    render={({ field: descriptionField, fieldState }) => (
-                      <Form.Item
-                        label="Description"
-                        required
-                        validateStatus={fieldState.error ? "error" : undefined}
-                        help={fieldState.error?.message}
-                      >
-                        <Input.TextArea
-                          {...descriptionField}
-                          value={descriptionField.value ?? ""}
-                          rows={4}
-                          placeholder="Input warning description"
-                          disabled={formDisabled}
-                        />
-                      </Form.Item>
-                    )}
-                  />
-                </div>
-              </div>
-            ))}
-            <div className="col-span-full flex items-center gap-3">
-              <Button
-                variant="outline"
-                size="lg"
-                shape="round"
-                className="font-sans text-body-md px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-9 !rounded-full !border-[#06396b] !bg-[#06396b] !px-4 !text-xs !font-semibold !text-white"
-                icon={<PlusOutlined />}
-                disabled={
-                  formDisabled || warnings.fields.length >= MAX_WARNINGS
-                }
-                onClick={() => warnings.append(emptyWarningCard())}
-              >
-                Add Warning Card
-              </Button>
-              <Text className="text-xs text-[#7a8190]">Maximum 6 cards</Text>
-            </div>
-          </div>
-        </Form>
-
-        <Paragraph className="!mb-0 text-slate-500">
-          Drafts may omit category, dosage form, and detail fields. Published
-          products require category, dosage form, indication, composition,
-          package, ATC classification, at least one dosage and one primary
-          image.
-        </Paragraph>
-        {!publishReadiness.ready ? (
-          <Alert
-            type="warning"
-            showIcon
-            message="Complete these fields to enable Save & Publish"
-            description={
-              <ul className="!mb-0 list-inside list-disc">
-                {publishReadiness.missing.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            }
-          />
-        ) : null}
-      </div>
-    </div>
+      </form>
+    </Card>
   );
-}
-
-function applyServerValidationErrors(
-  issues: unknown,
-  setError: ReturnType<typeof useForm<ProductFormValues>>["setError"],
-) {
-  if (!Array.isArray(issues)) return;
-
-  issues.forEach((issue) => {
-    if (!issue || typeof issue !== "object") return;
-    const candidate = issue as { path?: unknown[]; message?: unknown };
-    const path = candidate.path ?? [];
-    const firstPath = path[0];
-    const message =
-      typeof candidate.message === "string"
-        ? candidate.message
-        : "Invalid value.";
-
-    const isFieldArrayEntry =
-      (firstPath === "dosages" || firstPath === "warnings") &&
-      typeof path[1] === "number" &&
-      (path[2] === "labelTitle" ||
-        path[2] === "description" ||
-        path[2] === "status");
-
-    const isScalarField =
-      firstPath === "name" ||
-      firstPath === "type" ||
-      firstPath === "categoryId" ||
-      firstPath === "dosageFormId" ||
-      firstPath === "isActive" ||
-      firstPath === "indication" ||
-      firstPath === "composition" ||
-      firstPath === "package" ||
-      firstPath === "flavour" ||
-      firstPath === "atcClassification";
-
-    if (!isFieldArrayEntry && !isScalarField) return;
-
-    setError(
-      (isFieldArrayEntry
-        ? path
-        : [firstPath]) as unknown as Path<ProductFormValues>,
-      { type: "server", message },
-      { shouldFocus: true },
-    );
-  });
 }
