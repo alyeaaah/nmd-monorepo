@@ -235,6 +235,28 @@ test("human review promotes only the exact submitted revision", {
   const privateDraft = await request(stories, "POST", { title: `Private lead ${suffix}` }, reporterCookie);
   assert.equal(privateDraft.status, 201);
   const privateDraftId = privateDraft.body.data.id as string;
+  // Dashboard previews and the linked admin list must agree on totals even
+  // when there are multiple pages, using identical state/date filters.
+  const createdFrom = new Date(Date.now() - 86_400_000).toISOString();
+  for (const filters of [
+    { publicationStatus: "DRAFT", sortBy: "createdAt" },
+    { reviewState: "SUBMITTED", sortBy: "updatedAt" },
+    { publicationStatus: "PUBLISHED", sortBy: "publishedAt" },
+  ]) {
+    const query = new URLSearchParams({ ...filters, createdFrom, sortOrder: "desc" });
+    const full = await request(`${stories}?${query}&pageSize=100`, "GET", undefined, editorCookie);
+    assert.equal(full.status, 200);
+    assert.ok(full.body.meta.total >= 2, "multiple pages are required for this fixture");
+    const first = await request(`${stories}?${query}&pageSize=1&page=1`, "GET", undefined, editorCookie);
+    const second = await request(`${stories}?${query}&pageSize=1&page=2`, "GET", undefined, editorCookie);
+    for (const response of [first, second]) {
+      assert.equal(response.status, 200);
+      assert.equal(response.body.meta.total, full.body.meta.total);
+      assert.equal(response.body.data.length, 1);
+    }
+    assert.deepEqual([first.body.data[0].id, second.body.data[0].id], full.body.data.slice(0, 2).map((row: { id: string }) => row.id));
+  }
+
   assert.equal((await request(adminLeadPath, "POST", { newsId: privateDraftId }, editorCookie)).status, 409);
   assert.equal((await request(adminLeadPath, "POST", { newsId: "999999999999999999" }, editorCookie)).status, 409);
   assert.equal((await request(adminLeadPath, "POST", { newsId: "999999999999999999999999" }, editorCookie)).status, 400);

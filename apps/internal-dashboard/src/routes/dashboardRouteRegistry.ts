@@ -226,6 +226,7 @@ export const dashboardSidebarSections: SidebarSection[] = [
   {
     title: "Content Management",
     nodes: [
+      { type: "leaf", path: "/overview" },
       {
         type: "parent",
         key: "admin-management",
@@ -272,25 +273,10 @@ function hasWriteAccessForRoute(
   route: DashboardRouteItem,
   canAccess: (permission: PermissionCode) => boolean,
 ) {
+  if (["/overview", "/news", "/users", "/roles"].includes(route.path)) return true;
   const resource = resourceForPermission(route.permission);
   return (["create", "update", "delete"] as const).some((action) =>
     canAccess(`${resource}.${action}` as PermissionCode),
-  );
-}
-
-function hasAnyManagementWrite(
-  canAccess: (permission: PermissionCode) => boolean,
-) {
-  const resources = new Set(
-    dashboardRouteItems
-      .map((route) => resourceForPermission(route.permission))
-      .filter((resource) => resource !== "dashboard"),
-  );
-
-  return [...resources].some((resource) =>
-    (["create", "update", "delete"] as const).some((action) =>
-      canAccess(`${resource}.${action}` as PermissionCode),
-    ),
   );
 }
 
@@ -306,7 +292,7 @@ export function visibleDashboardSidebarSections(
         const route = routeByPath.get(node.path);
         if (!route || !canAccess(route.permission)) return [];
         if (isManagementSection && route.path === "/overview") {
-          return hasAnyManagementWrite(canAccess) ? [node] : [];
+          return [node];
         }
         if (isManagementSection && !hasWriteAccessForRoute(route, canAccess)) {
           return [];

@@ -163,7 +163,7 @@ export function NewsListPage() {
   const isInitialLoading = newsList.isLoading && !newsList.data;
   const statusFilterValue: NewsStatusFilter = query.publicationStatus ?? "all";
   const hasFilters = Boolean(
-    query.q || query.categoryId || query.publicationStatus || query.reviewState,
+    query.q || query.categoryId || query.publicationStatus || query.reviewState || query.createdFrom,
   );
 
   useEffect(() => {
@@ -412,6 +412,14 @@ export function NewsListPage() {
           ) : null}
         </div>
 
+        {query.createdFrom && (
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <span>Articles created since {new Date(query.createdFrom).toLocaleDateString()}</span>
+            <Button variant="outline" size="sm" onClick={() => setSearchParams(updateSearchParams(searchParams, { createdFrom: undefined, page: "1" }))}>
+              Clear creation date
+            </Button>
+          </div>
+        )}
         <ResponsiveTable
           className="[&_.ant-table-tbody>tr>td]:!font-sans [&_.ant-table-tbody>tr>td]:!text-[14px] [&_.ant-table-tbody>tr>td]:!font-normal [&_.ant-table-tbody>tr>td_.ant-typography]:!font-sans [&_.ant-table-tbody>tr>td_.ant-typography]:!text-[14px] [&_.ant-table-tbody>tr>td_.ant-typography]:!font-normal"
           rowKey="id"
