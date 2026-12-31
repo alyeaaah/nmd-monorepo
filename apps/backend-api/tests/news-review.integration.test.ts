@@ -227,6 +227,20 @@ test("human review promotes only the exact submitted revision", {
   assert.equal(selectedPhoto.body.data.reviewState, undefined);
   assert.equal(selectedPhoto.body.data.revisionVersion, undefined);
   assert.equal((await request(leadPath)).body.data.id, photoId);
+  // Candidate selection reads the approved public title. Withdrawal after
+  // selection must reject placement without modifying the prior lead.
+  const candidate = await request(stories, "POST", { ...payload, title: "Stale lead candidate" }, reporterCookie);
+  const candidateId = candidate.body.data.id as string;
+  const candidatePath = `${stories}/${candidateId}`;
+  assert.equal((await request(candidatePath + "/submit", "POST", { newsId: candidateId, version: 1 }, reporterCookie)).status, 200);
+  assert.equal((await request(candidatePath + "/approve", "POST", { newsId: candidateId, version: 1 }, editorCookie)).status, 200);
+  const candidates = await request("/api/v1/public/news?q=Stale%20lead%20candidate");
+  assert.equal(candidates.body.data[0].id, candidateId);
+  await prisma.news.update({ where: { id: BigInt(candidateId) }, data: { publicationStatus: "DRAFT", liveRevisionVersion: null } });
+  assert.equal((await request(adminLeadPath, "POST", { newsId: candidateId }, editorCookie)).status, 409);
+  assert.equal((await request(adminLeadPath, "GET", undefined, reporterCookie)).body.data.id, photoId);
+  assert.equal((await request(leadPath)).body.data.id, photoId);
+
   assert.equal((await request(adminLeadPath, "POST", { newsId: photoId }, reporterCookie)).status, 403);
   assert.equal((await request(adminLeadPath, "DELETE", undefined, reporterCookie)).status, 403);
   assert.equal((await request(adminLeadPath, "POST", { newsId: photoId }, adminCookie)).status, 403);

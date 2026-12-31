@@ -12,6 +12,15 @@ import { setTimeout as sleep } from "node:timers/promises";
 const base = "http://127.0.0.1:4185";
 const api = "http://127.0.0.1:8185";
 const output = process.env.RUNNER_TEMP || "/tmp";
+const publicBase = "http://127.0.0.1:5173";
+const checkPublic = process.env.LEAD_PUBLIC_SMOKE === "1";
+const testSecret = "local-only-homepage-lead-smoke-secret";
+let leadId = "13";
+let leadFailure = false;
+let failLoadLead = false;
+const withdrawn = new Set();
+let writes = 0;
+let leadHold = null;
 const now = new Date().toISOString();
 const editor = ["dashboard.view", "news.view", "news.create", "news.update", "news.publish"];
 const reporter = ["dashboard.view", "news.view", "news.create", "news.update"];
@@ -28,18 +37,29 @@ const fixtures = Array.from({ length: 24 }, (_, index) => {
   const reviewState = index < 7 ? "SUBMITTED" : index < 12 ? "DRAFT" : "APPROVED";
   return { id: String(index+1), revisionVersion: 1, reviewState, publicationStatus,
     title: `Synthetic article ${index+1}`, categoryId: null, category: null, author: null,
-    content: null, thumbnailUrl: null, metaDescription: null, slug: null,
+    content: null, thumbnailUrl: null, thumbnailPublicId: null, metaDescription: "Published synthetic summary", slug: `synthetic-story-${index+1}`,
     publishedAt: publicationStatus === "PUBLISHED" ? now : null, createdAt: now, updatedAt: now, deletedAt: null };
 });
+async function refreshPublic() {
+  if (!checkPublic) return;
+  const result = await fetch(publicBase + "/api/revalidate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-revalidate-secret": testSecret },
+    body: JSON.stringify({ tags: ["news"] }),
+  });
+  assert.ok(result.ok, "synthetic backend revalidation request must succeed");
+}
+const liveRows = () => empty ? [] : fixtures.filter(row => row.publicationStatus === "PUBLISHED" && !withdrawn.has(row.id));
+const liveLead = () => liveRows().find(row => row.id === leadId) ?? null;
 const mock = createServer(async (req,res) => {
   const url = new URL(req.url, api);
   const json = (status, body) => {res.writeHead(status, {
     "Content-Type": "application/json", "Access-Control-Allow-Origin": base,
     "Access-Control-Allow-Credentials": "true", "Access-Control-Allow-Headers": "content-type",
-    "Access-Control-Allow-Methods": "GET, OPTIONS"
+    "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS"
   }); res.end(JSON.stringify(body));};
   if (req.method === "OPTIONS") return json(204, null);
-  requestLog.push({ path: url.pathname, query: Object.fromEntries(url.searchParams) });
+  requestLog.push({ method: req.method, path: url.pathname, query: Object.fromEntries(url.searchParams) });
   if (url.pathname === "/api/v1/auth/me") {
     if (disabled) return json(401, { message: "Disabled" });
     return json(200, { data: {
@@ -47,6 +67,34 @@ const mock = createServer(async (req,res) => {
       avatarUrl: null, authProvider: "credentials", roles, permissions, pendingVerificationPermissions: [],
       nmdVerificationStatus: null, emailVerifiedAt: now
     }});
+  }
+  if (url.pathname === "/api/v1/admin/news/lead") {
+    if (!permissions.includes("news.view")) return json(403, {message:"Forbidden"});
+    if (req.method === "GET") {
+      if (failLoadLead) return json(500,{message:"Synthetic lead load failure"});
+      return json(200,{data:liveLead()});
+    }
+    if (!permissions.includes("news.publish")) return json(403, {message:"Forbidden"});
+    writes += 1;
+    if (leadHold) await leadHold;
+    if (leadFailure) return json(500,{message:"Synthetic placement failure"});
+    let next = null;
+    if (req.method === "POST") {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      next=JSON.parse(Buffer.concat(chunks).toString()).newsId;
+      if (!liveRows().some(row=>row.id===next)) return json(409,{error:"Homepage lead must be a live, approved news story"});
+    }
+    leadId=next;
+    await refreshPublic();
+    return json(200,{data:liveLead()});
+  }
+  if (url.pathname === "/api/v1/public/news/lead") return json(200,{data:liveLead()});
+  if (url.pathname === "/api/v1/public/news") {
+    const q=url.searchParams, page=Number(q.get("page")??1), pageSize=Number(q.get("pageSize")??20);
+    const term=(q.get("q")??"").toLowerCase();
+    const items=liveRows().filter(row=>row.title.toLowerCase().includes(term)||row.metaDescription.toLowerCase().includes(term)).sort((a,b)=>Number(b.id)-Number(a.id));
+    return json(200,{data:items.slice((page-1)*pageSize,page*pageSize),meta:{page,pageSize,total:items.length}});
   }
   if (url.pathname === "/api/v1/admin/news/categories/options") return json(200, {data: []});
   if (url.pathname === "/api/v1/admin/news") {
@@ -66,6 +114,7 @@ const mock = createServer(async (req,res) => {
 const profile = await mkdtemp(join(tmpdir(), "nmdc-queue-chrome-"));
 await mkdir(output,{recursive:true});
 const app = spawn("pnpm", ["--filter","internal-dashboard","preview","--host","127.0.0.1","--port","4185"], {stdio:"ignore",detached:true});
+const publicApp = checkPublic ? spawn("pnpm", ["--filter","public-site","start"], {stdio:"ignore",detached:true,env:{...process.env, API_UPSTREAM_URL:api, REVALIDATE_SECRET:testSecret}}) : null;
 const chrome = spawn(process.env.CHROME_BIN || "/usr/bin/google-chrome-stable", [
   "--headless=new","--no-sandbox","--disable-dev-shm-usage","--disable-gpu","--remote-debugging-port=9285",`--user-data-dir=${profile}`,"about:blank"
 ], {stdio:"ignore",detached:true});
@@ -106,6 +155,22 @@ async function key(key,code) {
   await cdp("Input.dispatchKeyEvent",{type:"keyDown",key,code:key,windowsVirtualKeyCode:code});
   await cdp("Input.dispatchKeyEvent",{type:"keyUp",key,code:key,windowsVirtualKeyCode:code});
 }
+async function clickButton(text, dialog=false) {
+  await evaluate(`(() => { const scope = ${dialog ? 'document.querySelector("[role=dialog]")' : 'document.querySelector("#homepage-lead-heading").closest("section")'}; const button = [...scope.querySelectorAll("button")].find(b=>b.textContent.trim()===${JSON.stringify(text)}); if (!button || button.disabled) throw Error("Button unavailable"); button.click(); })()`);
+}
+async function choose(id) {
+  await evaluate(`(() => { const select = document.querySelector('select[aria-label="Published story"]'); select.value=${JSON.stringify(id)}; select.dispatchEvent(new Event("change",{bubbles:true})); })()`);
+}
+const currentLead = () => evaluate('document.querySelector("#homepage-lead-heading").closest("section").querySelector("p[aria-label]")?.innerText ?? ""');
+async function verifyPublic(title) {
+  if (!checkPublic) return;
+  await until(async()=> {
+    const res=await fetch(publicBase);
+    const html=await res.text();
+    return res.ok && html.match(/id="lead-story-title"[^>]*>([\s\S]*?)<\/h2>/)?.[1].includes(title);
+  }, "public homepage refreshed to " + title, 45000);
+  console.log("PASS public homepage refreshed to " + title);
+}
 try {
   await new Promise(resolve=>mock.listen(8185,"127.0.0.1",resolve));
   await until(async()=>(await fetch("http://127.0.0.1:9285/json/version")).ok,"Chrome");
@@ -115,6 +180,11 @@ try {
   await new Promise((resolve,reject)=>{ws.addEventListener("open",resolve,{once:true});ws.addEventListener("error",reject,{once:true});});
   ws.addEventListener("message",event=>{const msg=JSON.parse(event.data);const p=pending.get(msg.id);if(!p)return;pending.delete(msg.id);clearTimeout(p.timer);if(msg.error)p.reject(Error(msg.error.message));else p.resolve(msg.result);});
   await cdp("Page.enable");await cdp("Network.enable");await viewport(1400,950);
+  if (checkPublic) {
+    await until(async()=>(await fetch(publicBase)).ok, "Next production app");
+    await refreshPublic();
+    await verifyPublic("Synthetic article 13");
+  }
   let release;
   hold=new Promise(resolve=>{release=resolve;});
   await session(editor);
@@ -175,9 +245,92 @@ try {
   failReview=false;
   await evaluate('document.querySelector("#queue-review").closest("section").querySelector("button").click()');
   await until(()=>has("Showing 3 of 7"),"retry recovery");
-  console.log("Newsroom browser smoke completed.");
+  // Homepage lead controls: real compiled dashboard, synthetic approved feed.
+  await until(async()=>await currentLead()==="Synthetic article 13","current lead");
+  await until(()=>evaluate(`document.querySelector('select[aria-label="Published story"]')?.options.length>2`),"eligible options");
+  check(await evaluate(`[...document.querySelector('select[aria-label="Published story"]').options].every(o=>!o.value || Number(o.value)>12)`),"only public approved candidates are listed");
+  await choose("14");
+  await clickButton("Replace homepage lead");
+  await until(()=>has("Replace homepage lead?"),"replace confirmation");
+  await screenshot("lead-confirm-replacement");
+  await clickButton("Cancel",true);
+  check(writes===0 && await currentLead()==="Synthetic article 13","cancel does not mutate");
+  await until(()=>evaluate(`!document.querySelector('[role="dialog"]') && [...document.querySelector("#homepage-lead-heading").closest("section").querySelectorAll("button")].some(b=>b.textContent.trim()==="Replace homepage lead"&&!b.disabled)`),"confirmation closed and replacement enabled");
+  // Keyboard focus reaches the native action; Space activates it. The in-flight guard prevents duplicate clicks.
+  await evaluate(`[...document.querySelector("#homepage-lead-heading").closest("section").querySelectorAll("button")].find(b=>b.textContent.trim()==="Replace homepage lead").focus()`);
+  check(await evaluate('document.activeElement.textContent.trim()==="Replace homepage lead"'),"replacement button accepts keyboard focus");
+  await cdp("Input.dispatchKeyEvent",{type:"keyDown",key:" ",code:"Space",windowsVirtualKeyCode:32,nativeVirtualKeyCode:32,text:" "});
+  await cdp("Input.dispatchKeyEvent",{type:"keyUp",key:" ",code:"Space",windowsVirtualKeyCode:32,nativeVirtualKeyCode:32});
+  await until(()=>has("Replace homepage lead?"),"keyboard confirmation");
+  let releaseWrite;
+  leadHold=new Promise(resolve=>{releaseWrite=resolve;});
+  await clickButton("Replace lead",true);
+  await until(async()=>writes===1 || await has("Could not update homepage lead"),"first write");
+  if (writes!==1) throw Error("Lead mutation failed before request: "+await evaluate('document.querySelector("#homepage-lead-heading").closest("section").innerText'));
+  check(await evaluate(`[...document.querySelector("#homepage-lead-heading").closest("section").querySelectorAll("button")].find(b=>b.textContent.trim()==="Replace homepage lead")?.disabled`),"replacement disabled while pending");
+  await evaluate(`[...document.querySelector("#homepage-lead-heading").closest("section").querySelectorAll("button")].find(b=>b.textContent.trim()==="Replace homepage lead")?.click()`);
+  check(await currentLead()==="Synthetic article 13","pending mutation does not optimistically change lead");
+  releaseWrite();leadHold=null;
+  await until(async()=>await currentLead()==="Synthetic article 14","replacement");
+  check(writes===1,"one replacement request");
+  await screenshot("lead-replaced-desktop");
+  await verifyPublic("Synthetic article 14");
+  await session(reporter);
+  await until(async()=>await currentLead()==="Synthetic article 14","reporter current lead after refresh");
+  check(!await has("Replace homepage lead") && !await has("Clear homepage lead") && !requestLog.some(r=>r.path==="/api/v1/public/news"),"reporter can view, no controls or candidate query");
+  await session(editor);
+  await until(async()=>await currentLead()==="Synthetic article 14","editor refresh");
+  await until(()=>evaluate(`document.querySelector('select[aria-label="Published story"]')?.options.length>2`),"candidates refreshed");
+  await choose("15");
+  withdrawn.add("15");
+  await clickButton("Replace homepage lead");
+  await until(()=>has("Replace homepage lead?"),"stale selection confirmation");
+  await clickButton("Replace lead",true);
+  await until(()=>has("That story is no longer public"),"withdrawal conflict");
+  check(await currentLead()==="Synthetic article 14" && leadId==="14","stale selection retains existing lead");
+  await screenshot("lead-withdrawal-conflict");
+  await verifyPublic("Synthetic article 14");
+  await until(()=>evaluate(`![...document.querySelector('select[aria-label="Published story"]').options].some(o=>o.value==="15")`),"withdrawn candidate removed");
+  await choose("16");
+  leadFailure=true;
+  await clickButton("Replace homepage lead");
+  await until(()=>has("Replace homepage lead?"),"failure confirmation");
+  await clickButton("Replace lead",true);
+  await until(()=>has("Could not update homepage lead"),"mutation error");
+  check(await currentLead()==="Synthetic article 14","other API failure retains existing lead");
+  leadFailure=false;
+  await clickButton("Clear homepage lead");
+  await until(()=>has("Clear homepage lead?"),"clear confirmation");
+  await clickButton("Clear lead",true);
+  await until(()=>has("No curated lead."),"cleared state");
+  check(leadId===null,"clear only removes placement");
+  await screenshot("lead-cleared");
+  await verifyPublic("Synthetic article 24");
+  await session(editor);
+  await until(()=>has("No curated lead."),"dashboard refresh after clear");
+  await until(()=>evaluate(`document.querySelector('select[aria-label="Published story"]')?.options.length>2`),"empty lead candidates");
+  await choose("16");
+  await clickButton("Set homepage lead");
+  await until(()=>has("Set homepage lead?"),"set confirmation");
+  await clickButton("Set lead",true);
+  await until(async()=>await currentLead()==="Synthetic article 16","set from empty");
+  await verifyPublic("Synthetic article 16");
+  await viewport(390,844);
+  check(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'),"lead mobile width has no overflow");
+  await screenshot("lead-mobile");
+  failLoadLead=true;
+  await session(editor);
+  await until(()=>has("Unable to load current homepage lead"),"lead load error");
+  check(await evaluate(`[...document.querySelector("#homepage-lead-heading").closest("section").querySelectorAll("button")].find(b=>b.textContent.trim()==="Set homepage lead")?.disabled`),"mutation blocked while current lead unknown");
+  failLoadLead=false;
+  await clickButton("Retry lead");
+  await until(async()=>await currentLead()==="Synthetic article 16","lead retry");
+  console.log("Newsroom and homepage lead browser smoke completed.");
+} catch (error) {
+  try { await screenshot("lead-diagnostic-failure"); console.log(await evaluate('document.body.innerText.slice(0,1800)')); } catch {}
+  throw error;
 } finally {
   ws?.close(); mock.closeAllConnections(); mock.close();
-  for(const child of [app,chrome]) try{process.kill(-child.pid,"SIGTERM");}catch{}
+  for(const child of [app,chrome,publicApp].filter(Boolean)) try{process.kill(-child.pid,"SIGTERM");}catch{}
   await sleep(300);await rm(profile,{recursive:true,force:true});
 }

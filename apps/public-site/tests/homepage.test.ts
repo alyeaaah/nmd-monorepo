@@ -108,3 +108,19 @@ test("optional catalog skips requests when hidden and catalog failure stays loca
   assert.equal(await loadOptionalProducts(true, async () => { throw new Error("catalog outage"); }), null);
 });
 
+
+test("each refreshed homepage resolves replacement, clear and withdrawal without duplicate cards", async () => {
+  const feed = [story("11", "2026-01-03T00:00:00.000Z"), story("12", "2026-01-02T00:00:00.000Z"), story("13", "2026-01-01T00:00:00.000Z")];
+  let selected: NewsDto | null = lead(feed[1]);
+  const fetchers = { getLead: async () => selected, getFeed: async () => feed };
+  const original = await loadHomepageNews(fetchers);
+  assert.equal(original.lead?.title, "Story 12");
+  selected = lead(feed[2]);
+  const replaced = await loadHomepageNews(fetchers);
+  assert.equal(replaced.lead?.title, "Story 13");
+  assert.ok(replaced.latest.every(item => item.href !== replaced.lead?.href));
+  selected = null;
+  assert.equal((await loadHomepageNews(fetchers)).lead?.title, "Story 11");
+  selected = lead({ ...feed[2], publicationStatus: "DRAFT" });
+  assert.equal((await loadHomepageNews(fetchers)).lead?.title, "Story 11");
+});
