@@ -48,3 +48,23 @@ test("title-only drafts remain valid, but publication errors map to controls", (
   ]}).ready);
   assert.deepEqual(JSON.parse(serializeUnsavedNews(complete)), complete);
 });
+
+test("material correction can save a private draft but requires a separate public note for submission", () => {
+  const draft = { ...defaultNewsFormValues, title: "Correction", categoryId: "1", author: "Writer",
+    thumbnailUrl: "https://example.test/cover.png", thumbnailAltText: "Cover", content: "<p>Corrected body</p>",
+    materialCorrection: true, correctionNote: null };
+  assert.ok(newsFormSchema.safeParse(draft).success);
+  assert.ok(assessPublishReadiness(draft).issues.some(i => i.path[0] === "correctionNote"));
+  assert.ok(!assessPublishReadiness({ ...draft, correctionNote: "  " }).ready);
+  const ready = { ...draft, correctionNote: "Clarified the date." };
+  assert.ok(assessPublishReadiness(ready).ready);
+  assert.equal(toUpdateNewsRequest(ready, { expectedRevisionVersion: 5 }).correctionNote, ready.correctionNote);
+  assert.equal(toUpdateNewsRequest({...ready,materialCorrection:false}).correctionNote, null);
+  assert.equal(JSON.parse(serializeUnsavedNews(ready)).correctionNote, ready.correctionNote);
+  const previous = { ...fixture("<p>Published</p>"), publishedAt: now, reviewState: "APPROVED" as const, materialCorrection:true, correctionNote:"Prior public correction" };
+  assert.equal(valuesFromNews(previous).materialCorrection,false);
+  assert.equal(valuesFromNews(previous).correctionNote,null);
+  const returned = valuesFromNews({...previous,reviewState:"RETURNED",reviewReason:"Private feedback"});
+  assert.equal(returned.materialCorrection,true);
+  assert.equal(returned.correctionNote,"Prior public correction");
+});

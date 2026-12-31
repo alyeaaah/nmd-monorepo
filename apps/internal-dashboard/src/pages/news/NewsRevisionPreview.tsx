@@ -35,6 +35,10 @@ function PreviewArticle({ revision }: { revision: NewsRevisionPreview }) {
         <p className="m-0 text-xs text-slate-600">Saved {new Date(revision.updatedAt).toLocaleString()} · Revision {revision.version}</p>
         {revision.metaDescription ? <p className="m-0 text-base break-words">{revision.metaDescription}</p> : <p className="m-0 text-slate-500">No meta description</p>}
       </header>
+      {revision.materialCorrection ? <section aria-label="Public correction note preview" className="rounded border border-slate-200 bg-slate-50 p-3">
+        <h2 className="m-0 !text-base font-semibold">Public correction note</h2>
+        <p className="mb-0 whitespace-pre-wrap break-words">{revision.correctionNote || "No public note yet"}</p>
+      </section> : null}
       <PreviewImage url={revision.thumbnailUrl} alt={revision.thumbnailAltText ?? ""} fallback="No cover image available" />
       {revision.content?.trim() ? <RichContent value={revision.content} tone="navy" privatePreview /> :
         <p className="m-0 text-slate-600">No article content in this saved revision.</p>}

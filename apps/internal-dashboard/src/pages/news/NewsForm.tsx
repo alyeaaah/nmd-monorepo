@@ -212,6 +212,10 @@ export function NewsForm({
     }
 
     if (!newsVersionChanged) {
+      if (initialNews.reviewState === "APPROVED" && displayedReviewState.current !== "APPROVED" && !formState.isDirty) {
+        reset(valuesFromNews(initialNews));
+        setPublishAttempted(false);
+      }
       displayedReviewState.current = initialNews.reviewState;
       setDisplayedNews(initialNews);
       return;
@@ -513,6 +517,7 @@ export function NewsForm({
             <>
               <label className="grid gap-1">
                 <span className="font-semibold">Return explanation (required to return)</span>
+                <span className="text-sm text-slate-600">Private reviewer feedback; never published as a correction note.</span>
                 <Input.TextArea aria-label="Return explanation" maxLength={2000}
                   value={returnReason} onChange={event => setReturnReason(event.target.value)} disabled={isSubmitting || reloading} />
               </label>
@@ -781,6 +786,33 @@ export function NewsForm({
                 </Form.Item>
               )}
             />
+
+            {mode === "edit" && initialNews?.publishedAt ? <>
+              <SectionHeader title="Public correction" />
+              <div className="col-span-full grid gap-3">
+                <Controller control={control} name="materialCorrection" render={({ field }) => (
+                  <label className="flex items-start gap-2 font-semibold">
+                    <input type="checkbox" aria-label="Material correction" checked={field.value} ref={field.ref}
+                      onBlur={field.onBlur} disabled={formDisabled}
+                      onChange={event => {
+                        field.onChange(event.target.checked);
+                        if (!event.target.checked) setValue("correctionNote", null, { shouldDirty: true, shouldValidate: true });
+                      }} />
+                    <span>Material correction (readers need to know what changed)</span>
+                  </label>
+                )} />
+                <p className="m-0 text-sm text-slate-600">This note becomes public only after the exact proposed revision is approved. Earlier published correction notices remain visible. Reviewer feedback is private.</p>
+                {formValues.materialCorrection ? <Controller control={control} name="correctionNote" render={({ field, fieldState }) => (
+                  <Form.Item label="Public correction note" required={publishAttempted}
+                    validateStatus={fieldError("correctionNote", fieldState.error?.message) ? "error" : undefined}
+                    help={errorHelp("correctionNote", fieldState.error?.message)}>
+                    <Input.TextArea aria-label="Public correction note" {...errorAttributes("correctionNote", fieldState.error?.message)} {...field}
+                      value={field.value ?? ""} disabled={formDisabled} rows={3} maxLength={2000} showCount
+                      placeholder="Explain the material change clearly to readers." />
+                  </Form.Item>
+                )} /> : null}
+              </div>
+            </> : null}
 
             <SectionHeader title="Content" />
             <Controller

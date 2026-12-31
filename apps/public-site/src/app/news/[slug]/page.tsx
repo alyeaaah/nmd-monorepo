@@ -151,6 +151,9 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
   const seo = articleSeo(article);
   const contentHtml = renderableArticleBody(article.content);
   const { summary, author, articleDate, updatedAt, cover, imageAlt } = seo;
+  const corrections = article.publishedCorrections ?? (article.materialCorrection && article.correctionNote
+    ? [{ note: article.correctionNote, publishedAt: article.updatedAt }]
+    : []);
   const category = article.category;
   const categoryHref = category && (category.slug
     ? `/section/${encodeURIComponent(category.slug)}`
@@ -191,6 +194,20 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
               </Link>
             </header>
 
+            {/* Editorial corrections are important information; do not hide them behind scroll-reveal animation. */}
+            {corrections.length ? (
+              <section aria-labelledby="article-corrections" className="mt-6 grid gap-3 rounded-lg border border-[#d9e2ea] bg-[#f6f8fb] p-4 !animate-none">
+                <h2 id="article-corrections" className="m-0 !text-[18px] font-semibold text-[#15314e]">Correction{corrections.length > 1 ? "s" : ""}</h2>
+                <ol className="m-0 grid list-none gap-3 p-0">
+                  {corrections.map((correction, index) => (
+                    <li key={`${correction.publishedAt}-${index}`} className="min-w-0 border-t border-[#d9e2ea] pt-3 first:border-t-0 first:pt-0 !animate-none">
+                      <time className="text-sm font-semibold text-[#617186]" dateTime={correction.publishedAt}>{formatDate(correction.publishedAt)}</time>
+                      <p className="mb-0 mt-1 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-[#15314e]">{correction.note}</p>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            ) : null}
             {cover ? (
               <figure className="m-0 mt-8 overflow-hidden rounded-xl">
                 <img alt={imageAlt}

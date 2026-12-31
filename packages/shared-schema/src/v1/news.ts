@@ -86,6 +86,8 @@ const newsBasePayloadSchema = z.object({
   gallery: newsGallerySchema.optional(),
   content: z.string().trim().min(1).nullable().optional(),
   metaDescription: z.string().trim().min(1).max(300).nullable().optional(),
+  materialCorrection: z.boolean().optional(),
+  correctionNote: z.string().trim().max(2000).nullable().optional(),
   slug: z.string().trim().min(1).max(512).nullable().optional(),
   publicationStatus: publicationStatusSchema.optional(),
 });
@@ -160,6 +162,9 @@ export const newsReviewSnapshotSchema = z.object({
   thumbnailAltText: z.string().nullable(),
   content: z.string().nullable(),
   metaDescription: z.string().nullable(),
+  // Optional for compatibility with pre-correction snapshots; new responses always project these.
+  materialCorrection: z.boolean().optional(),
+  correctionNote: z.string().nullable().optional(),
   gallery: newsGallerySchema,
 });
 export type NewsReviewSnapshot = z.infer<typeof newsReviewSnapshotSchema>;
@@ -223,6 +228,12 @@ export const newsHistoryEndpoint = makeEndpoint({
   response: newsHistoryResponseSchema,
 });
 
+export const publishedCorrectionSchema = z.object({
+  note: z.string(),
+  publishedAt: isoDateStringSchema,
+});
+export type PublishedCorrection = z.infer<typeof publishedCorrectionSchema>;
+
 export const newsDtoSchema = z.object({
   id: z.string(),
   revisionVersion: z.number().int().positive().optional(),
@@ -240,6 +251,10 @@ export const newsDtoSchema = z.object({
   thumbnailPublicId: z.string().nullable(),
   content: z.string().nullable(),
   metaDescription: z.string().nullable(),
+  materialCorrection: z.boolean().optional(),
+  correctionNote: z.string().nullable().optional(),
+  /** Public detail only: previously released material notes, never staff feedback. */
+  publishedCorrections: z.array(publishedCorrectionSchema).optional(),
   slug: z.string().nullable(),
   publicationStatus: publicationStatusSchema,
   publishedAt: isoDateStringSchema.nullable(),

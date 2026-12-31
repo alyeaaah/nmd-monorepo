@@ -38,6 +38,10 @@ export const newsFormSchema = z.object({
   metaDescription: z
     .preprocess(nullishText, z.string().trim().max(300).nullable().optional())
     .transform((value) => value ?? null),
+  materialCorrection: z.boolean().default(false),
+  correctionNote: z
+    .preprocess(nullishText, z.string().trim().max(2000).nullable().optional())
+    .transform(value => value ?? null),
   slug: z
     .preprocess(nullishText, z.string().trim().max(512).nullable().optional())
     .transform((value) => value ?? null),
@@ -54,6 +58,8 @@ export const defaultNewsFormValues: NewsFormValues = {
   thumbnailPublicId: null,
   content: null,
   metaDescription: null,
+  materialCorrection: false,
+  correctionNote: null,
   slug: null,
 };
 
@@ -68,6 +74,9 @@ export function valuesFromNews(news?: NewsDto): NewsFormValues {
     thumbnailPublicId: news.thumbnailPublicId,
     content: news.content === null ? null : decodeStoredRichText(news.content),
     metaDescription: news.metaDescription,
+    // The already released note is not a new proposed correction.
+    materialCorrection: news.reviewState !== "APPROVED" && news.materialCorrection === true,
+    correctionNote: news.reviewState !== "APPROVED" && news.materialCorrection ? news.correctionNote ?? null : null,
     slug: news.slug,
   };
 }
@@ -104,6 +113,7 @@ export function assessPublishReadiness(
   if (!values.categoryId || options.categoryActive === false) {
     add("categoryId", "Select an active category before publishing.");
   }
+  if (values.materialCorrection && !values.correctionNote?.trim()) add("correctionNote", "A public correction note is required for material changes.");
   if (!values.author?.trim()) add("author", "Author is required to publish.");
   if (!values.thumbnailUrl?.startsWith("https://") || !URL.canParse(values.thumbnailUrl)) {
     add("thumbnailUrl", "An HTTPS cover image is required to publish.");
@@ -160,5 +170,6 @@ function encodeNewsPayload(values: NewsFormValues): NewsFormValues {
   return {
     ...values,
     content: values.content ? encodeURIComponent(values.content) : values.content,
+    correctionNote: values.materialCorrection ? values.correctionNote : null,
   };
 }

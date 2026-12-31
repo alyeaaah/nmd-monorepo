@@ -18,6 +18,8 @@ export function snapshotFromNews(news: NewsDto): NewsReviewSnapshot | null {
     thumbnailAltText: news.thumbnailAltText ?? null,
     content: news.content,
     metaDescription: news.metaDescription,
+    materialCorrection: news.materialCorrection ?? false,
+    correctionNote: news.correctionNote ?? null,
     gallery: news.gallery ?? [],
   };
 }
@@ -30,6 +32,8 @@ const fields = [
   { key: "thumbnailUrl", label: "Cover image URL", get: (s: NewsReviewSnapshot) => s.thumbnailUrl },
   { key: "thumbnailAltText", label: "Cover alt text", get: (s: NewsReviewSnapshot) => s.thumbnailAltText },
   { key: "metaDescription", label: "Meta description", get: (s: NewsReviewSnapshot) => s.metaDescription },
+  { key: "materialCorrection", label: "Material correction", get: (s: NewsReviewSnapshot) => s.materialCorrection ? "Yes" : "No" },
+  { key: "correctionNote", label: "Public correction note", get: (s: NewsReviewSnapshot) => s.correctionNote ?? null },
   { key: "content", label: "Article content (saved markup)", get: (s: NewsReviewSnapshot) => storedContent(s.content) },
   { key: "gallery", label: "Photo gallery", get: (s: NewsReviewSnapshot) => s.gallery.length ? JSON.stringify(s.gallery, null, 2) : null },
 ] as const;

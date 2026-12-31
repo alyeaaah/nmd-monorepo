@@ -112,7 +112,7 @@ async function runPublicBuild() {
   const env={...process.env,NODE_ENV:"production",NEXT_PUBLIC_API_URL:api,API_UPSTREAM_URL:api,
     NEXT_PUBLIC_PUBLIC_URL:publicBase,NEXT_PUBLIC_DASHBOARD_URL:base,DASHBOARD_UPSTREAM_URL:base,
     NEXT_PUBLIC_GOOGLE_CLIENT_ID:"test-client-id.apps.googleusercontent.test",
-    NEXT_PUBLIC_CAPTCHA_ENABLED:"false",NEXT_PUBLIC_CAPTCHA_SITE_KEY:"test-captcha-site-key"};
+    NEXT_PUBLIC_CAPTCHA_ENABLED:"false",NEXT_PUBLIC_CAPTCHA_SITE_KEY:"test-captcha-site-key",REVALIDATE_SECRET:"synthetic-preview-revalidation-secret-53-only"};
   const buildLog=openSync(join(output,"public-build.log"),"w");
   const build=spawn("pnpm",["--filter","public-site","build"],{env,stdio:["ignore",buildLog,buildLog]});
   const result=await new Promise((resolve,reject)=>{build.on("error",reject);build.on("exit",resolve);});
@@ -314,6 +314,115 @@ try {
   check(sitemap.includes(publicSlug)&&!sitemap.includes(draftSlug),"actual sitemap remains approved-only");
   const home=await(await fetch(publicBase)).text();
   check(!home.includes(marker)&&!home.includes(hiddenCorrection),"public homepage excludes draft markers");
+  // Issue #53: real editorial controls and real Next cache invalidation.
+  await request("/__preview50","POST",{enableRealRevalidation:true});
+  const baseline=await state();
+  const initial=(await request("/api/v1/public/news/"+publicId)).body.data;
+  const readerUrl=publicBase+"/news/"+publicSlug;
+  const correctionWriterCookies=await login(credentials[0]);
+  const writerAuth=correctionWriterCookies.join("; ");
+  const writer=await openSession(correctionWriterCookies,390,844);
+  const editor=await openSession(publisherCookies,390,844);
+  await cdp("Page.bringToFront",{},writer);
+  await edit(writer,publicId);
+  const checkbox='input[aria-label="Material correction"]';
+  check(await evaluate(writer,`!!document.querySelector(${JSON.stringify(checkbox)})&&!document.querySelector(${JSON.stringify(checkbox)}).checked`),"new proposal starts with unselected material marker");
+  await evaluate(writer,`document.querySelector(${JSON.stringify(checkbox)}).click()`);
+  await until(()=>evaluate(writer,`!!document.querySelector('textarea[aria-label="Public correction note"]')`),"conditional public note appears");
+  await click(writer,"Save As Draft");
+  const waitVersion=async(v,stateName)=>until(async()=>{
+    const r=await request(storyPath(publicId),"GET",undefined,writerAuth);
+    return r.body.data?.revisionVersion===v&&r.body.data?.reviewState===stateName;
+  },`working revision ${v} ${stateName}`);
+  await waitVersion(3,"DRAFT");
+  await edit(writer,publicId);
+  await click(writer,"Submit for review");
+  await until(()=>has(writer,"A public correction note is required"),"missing correction note validation");
+  check((await request(storyPath(publicId),"GET",undefined,writerAuth)).body.data.reviewState==="DRAFT","material draft saves but cannot submit without note");
+  check(await evaluate(writer,`document.querySelector('textarea[aria-label="Public correction note"]').getAttribute("aria-invalid")==="true"`),"public note error is linked to input");
+  await evaluate(writer,`document.querySelector('textarea[aria-label="Public correction note"]').scrollIntoView({block:"center",behavior:"instant"})`);
+  await screenshot(writer,"correction-required-note-mobile");
+  const rejectedNote="Rejected proposed correction "+unique, privateReason="Private review feedback "+unique;
+  await field(writer,"Public correction note",rejectedNote);
+  await field(writer,"Title","Submitted staged correction "+unique);
+  await field(writer,"Meta Description","Proposed correction summary "+unique);
+  await click(writer,"Save As Draft");
+  await waitVersion(4,"DRAFT");
+  await edit(writer,publicId);
+  await click(writer,"Submit for review");
+  await waitVersion(4,"SUBMITTED");
+  await cdp("Page.bringToFront",{},editor);
+  await edit(editor,publicId);
+  await until(()=>has(editor,"Public correction note (proposed)"),"editorial snapshot proposed note");
+  check(await has(editor,rejectedNote)&&await has(editor,"Private reviewer feedback; never published as a correction note"),"editor sees proposed note distinct from private comments");
+  await click(editor,"Preview saved revision");
+  await showRevision(editor,4);
+  check((await previewArticle(editor)).includes(rejectedNote),"private preview shows exact proposed correction note");
+  await evaluate(editor,`[...document.querySelectorAll('[role="dialog"] button')].find(b=>b.textContent.trim()==="Return to editor").click()`);
+  await until(async()=>!await evaluate(editor,`!!document.querySelector('article[aria-label^="Private preview"]')`),"close correction preview");
+  await field(editor,"Return explanation",privateReason);
+  await click(editor,"Return for changes");
+  await waitVersion(4,"RETURNED");
+  const returnedHtml=await(await fetch(readerUrl)).text();
+  check(returnedHtml.includes("PUBLIC_APPROVED_CONTROL")&&!returnedHtml.includes(rejectedNote)&&!returnedHtml.includes(privateReason),"real cached reader remains old after correction return");
+  check((await state()).revalidations===baseline.revalidations,"draft, submit, preview and return do not invalidate public cache");
+  const newTitle="Verified corrected title "+unique, newSummary="Verified corrected summary "+unique, note="Verified public note <not markup> "+unique;
+  await cdp("Page.bringToFront",{},writer);
+  await edit(writer,publicId);
+  check(await has(writer,privateReason),"reporter sees private feedback separately");
+  await field(writer,"Title",newTitle);await field(writer,"Meta Description",newSummary);await field(writer,"Public correction note",note);
+  await evaluate(writer,'document.querySelector(".ql-editor").focus()');
+  await cdp("Input.dispatchKeyEvent",{type:"keyDown",key:"a",code:"KeyA",modifiers:2,windowsVirtualKeyCode:65},writer);
+  await cdp("Input.dispatchKeyEvent",{type:"keyUp",key:"a",code:"KeyA",modifiers:2,windowsVirtualKeyCode:65},writer);
+  await cdp("Input.insertText",{text:"Verified corrected article body "+unique},writer);
+  await until(()=>content(writer).then(v=>v.includes("Verified corrected article body")),"corrected article editor body");
+  await click(writer,"Save As Draft");await waitVersion(5,"DRAFT");
+  await edit(writer,publicId);await click(writer,"Submit for review");await waitVersion(5,"SUBMITTED");
+  const pendingHtml=await(await fetch(readerUrl)).text();
+  check(pendingHtml.includes("PUBLIC_APPROVED_CONTROL")&&!pendingHtml.includes("Verified public note"),"reader stays old before exact human approval");
+  await cdp("Page.bringToFront",{},editor);
+  await edit(editor,publicId);
+  await until(()=>has(editor,note),"verified proposed public note displayed");
+  await evaluate(editor,`document.querySelector('[aria-label="Saved revision snapshot"]').scrollIntoView({block:"start",behavior:"instant"})`);
+  await screenshot(editor,"correction-review-mobile");
+  await click(editor,"Approve and publish");
+  await until(()=>has(editor,"Approve and publish now"),"human approval confirmation");
+  await evaluate(editor,`[...document.querySelectorAll('[role="alertdialog"] button')].find(b=>b.textContent.trim()==="Approve and publish now").click()`);
+  await waitVersion(5,"APPROVED");
+  await until(async()=>(await state()).forwardedRevalidations===baseline.forwardedRevalidations+1,"actual Next revalidation received");
+  const approved=(await request("/api/v1/public/news/"+publicId)).body.data;
+  check(approved.slug===initial.slug&&approved.publishedAt===initial.publishedAt&&approved.updatedAt>initial.updatedAt,"approval preserves original slug/date and advances modified timestamp");
+  const normalizedBody=decodeURIComponent(approved.content).replace(/\u00a0|&nbsp;|&#160;/g," ");
+  check(approved.title===newTitle&&approved.metaDescription===newSummary&&normalizedBody.includes("Verified corrected article body")&&approved.correctionNote===note,"approved public DTO atomically exposes body, summary, title and correction note");
+  check(approved.publishedCorrections.length===1&&approved.publishedCorrections[0].note===note&&approved.publishedCorrections[0].publishedAt===approved.updatedAt,"released note timestamp is the exact approval date");
+  let updatedResponse, updatedHtml;
+  await until(async()=>{
+    updatedResponse=await fetch(readerUrl);updatedHtml=await updatedResponse.text();
+    return updatedHtml.includes("Verified public note")&&updatedHtml.includes(newSummary)&&updatedHtml.replace(/\u00a0|&nbsp;|&#160;/g," ").includes("Verified corrected article body");
+  },"actual Next cached article updates after tag revalidation",60000);
+  console.log("Reader cache after approved correction:",updatedResponse.headers.get("x-nextjs-cache")??"not advertised");
+  check(updatedResponse.ok&&!updatedHtml.includes(rejectedNote)&&!updatedHtml.includes(privateReason),"actual public correction page excludes returned note and private reviewer feedback");
+  const reader=await openSession([],390,844);
+  await cdp("Page.navigate",{url:readerUrl},reader);
+  await until(()=>has(reader,note),"public correction note rendered as text");
+  const publicDom=await evaluate(reader,`(()=>{const item=JSON.parse([...document.querySelectorAll('script[type="application/ld+json"]')].find(s=>s.textContent.includes("NewsArticle")).textContent);return {published:item.datePublished,modified:item.dateModified,url:item.url,description:item.description,metaDescription:document.querySelector('meta[name="description"]')?.content,ogDescription:document.querySelector('meta[property="og:description"]')?.content,canonical:document.querySelector('link[rel="canonical"]').href,visible:!!document.querySelector('[aria-labelledby="article-corrections"] time'),times:[...document.querySelectorAll("article header time")].map(t=>t.dateTime),hasMarkup:!!document.querySelector("not"),text:document.querySelector('[aria-labelledby="article-corrections"]').innerText}})()`);
+  check(publicDom.published===initial.publishedAt&&publicDom.modified===approved.updatedAt&&publicDom.times.includes(initial.publishedAt)&&publicDom.times.includes(approved.updatedAt)&&publicDom.visible,"visible published/updated dates, dated correction and JSON-LD use the correct timestamps");
+  check(publicDom.url===readerUrl&&publicDom.canonical===readerUrl&&publicDom.description===newSummary&&publicDom.metaDescription===newSummary&&publicDom.ogDescription===newSummary&&!publicDom.hasMarkup&&publicDom.text.includes(note),"canonical unchanged, metadata updated and correction note is plain escaped text");
+  await evaluate(reader,`document.querySelector('[aria-labelledby="article-corrections"]').scrollIntoView({block:"center",behavior:"instant"})`);
+  await until(()=>evaluate(reader,`(()=>{const section=document.querySelector('[aria-labelledby="article-corrections"]');const item=section.querySelector("li");const rect=section.getBoundingClientRect();return Number(getComputedStyle(section).opacity)>.99&&Number(getComputedStyle(item).opacity)>.99&&rect.top>=0&&rect.bottom<=innerHeight})()`),"correction notice fully visible after page reveal animation");
+  // IntersectionObserver may apply reveal classes asynchronously, so
+  // inspect after the normal reveal duration too. Critical notices must
+  // remain visible rather than fade in later.
+  await sleep(900);
+  check(await evaluate(reader,`(()=>{const s=document.querySelector('[aria-labelledby="article-corrections"]');const li=s.querySelector("li");return Number(getComputedStyle(s).opacity)>.99&&Number(getComputedStyle(li).opacity)>.99&&getComputedStyle(s).animationName==="none"&&getComputedStyle(li).animationName==="none"})()`),"public correction notice is fully visible on mobile without reveal animation");
+  await screenshot(reader,"reader-correction-mobile");
+  const publicList=await(await fetch(publicBase+"/news?q="+encodeURIComponent(newSummary))).text();
+  check(publicList.includes(newTitle)&&publicList.includes(newSummary),"actual public news list reflects approved title and summary");
+  let sitemapCorrected;
+  await until(async()=>{sitemapCorrected=await(await fetch(publicBase+"/sitemap.xml")).text();return sitemapCorrected.includes(new Date(approved.updatedAt).toISOString());},"sitemap refreshed to approved correction");
+  check(sitemapCorrected.includes(publicSlug),"sitemap uses original slug and updated date");
+  await until(()=>evaluate(editor,`!document.querySelector(${JSON.stringify(checkbox)})?.checked`),"next proposal resets previously approved marker");
+  check(await evaluate(editor,`!document.querySelector('textarea[aria-label="Public correction note"]')`),"approved note is not copied as a new material correction");
   check(!exceptions.length,"no uncaught browser runtime errors");
   console.log("All private revision preview browser/API/public isolation checks passed.");
 } finally {
