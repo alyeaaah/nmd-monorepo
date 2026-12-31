@@ -24,7 +24,7 @@ const contactChannels = [
   },
   {
     title: "Healthcare Professional Access",
-    body: "Prescribing and product information restricted to healthcare professionals.",
+    body: "Questions about professional profile verification and access.",
     icon: <SafetyCertificateOutlined />,
     links: [{ label: "Go to NMD Access", href: "/nmd-access" }]
   }

@@ -25,7 +25,7 @@ export function generateMetadata({ searchParams }: NewsPageProps): Metadata {
   return {
     title: "News & Insights | NMDC Feed",
     description:
-      "Discover published news, health information, and insights on NMDC Feed.",
+      "Discover published news, stories, and insights on NMDC Feed.",
     // Each page of the list is its own canonical URL; filters fold into it.
     alternates: { canonical: page > 1 ? `/news?page=${page}` : "/news" },
     // Search results are thin, endless variations: keep them out of the index.
@@ -63,7 +63,7 @@ export default async function NewsPage({ searchParams }: NewsPageProps) {
               News & Insight
             </p>
             <h1 className="font-manrope font-semibold break-words text-3xl md:text-[46.4px] leading-tight text-white">
-              News, health information, and insights.
+              News, stories, and insights.
             </h1>
             <p className="text-body-md font-manrope text-white/75">
               Discover articles and updates published by the NMDC Feed editorial team.
