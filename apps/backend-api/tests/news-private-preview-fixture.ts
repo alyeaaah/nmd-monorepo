@@ -19,6 +19,9 @@ async function main() {
   const publisher = await fixtureRole(`preview50_publisher_${suffix}`, ["dashboard.view","news.view","news.create","news.update","news_categories.view","news.publish"]);
   const unauthorized = await fixtureRole(`preview50_other_${suffix}`, ["dashboard.view"]);
   const users = await Promise.all([fixtureUser([view]),fixtureUser([publisher]),fixtureUser([unauthorized])]);
+  // Exact registered synthetic gallery fixture, never contact storage.
+  await prisma.mediaAsset.create({data:{provider:"fixture",publicId:"preview50-gallery-"+suffix,resourceType:"image",
+    url:"https://preview50.invalid/gallery.svg",format:"svg",byteSize:128,verified:true,verifiedBy:users[0].user.id}});
   const category = await prisma.newsCategory.create({data:{name:"Synthetic Preview Section",slug:`synthetic-preview-${suffix}`,status:true}});
   const password = "fixture-only-password1";
   const passwordHash = await bcrypt.hash(password,4);
