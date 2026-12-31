@@ -9,7 +9,7 @@ import {
   type RegisterRequest
 } from "@repo/shared-schema/v1/auth";
 import type { PermissionCode } from "@repo/shared-schema/v1/permissions";
-import { clearSessionHint, hasSessionHint } from "@repo/ui";
+import { clearSessionHint, hasSessionHint } from "@repo/ui/auth";
 import { authClient } from "../lib/authClient";
 import { clearProtectedQueryCaches } from "../lib/queryClient";
 

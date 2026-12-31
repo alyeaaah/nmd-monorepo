@@ -6,6 +6,7 @@ import {
   refreshAfterProductCategoryMutation,
   useCreateProductCategory,
 } from "../../hooks/product-categories";
+import { useCatalogVisibility } from "../../hooks/catalog/visibility";
 import { ProductCategoryForm } from "./ProductCategoryForm";
 import {
   toCreateProductCategoryRequest,
@@ -20,13 +21,14 @@ export function ProductCategoryCreatePage() {
   const returnPath = productCategoryListReturnPath(searchParams);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { visible } = useCatalogVisibility();
   const createCategory = useCreateProductCategory();
   const isSubmittingRef = useRef(false);
 
   const goBack = () => navigate(returnPath);
 
   const handleSubmit = async (values: ProductCategoryFormValues) => {
-    if (isSubmittingRef.current) return;
+    if (!visible || isSubmittingRef.current) return;
     isSubmittingRef.current = true;
 
     try {
@@ -62,7 +64,7 @@ export function ProductCategoryCreatePage() {
       <ProductCategoryForm
         mode="create"
         title="Add Category"
-        returnPath={returnPath}
+        available={visible}
         isSubmitting={createCategory.isLoading}
         submitError={createCategory.error}
         onBack={goBack}

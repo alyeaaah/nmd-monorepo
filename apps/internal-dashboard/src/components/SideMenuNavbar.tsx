@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { LogoutOutlined } from "@ant-design/icons";
 import { Menu, type MenuProps } from "antd";
 import { useLocation, useNavigate } from "react-router-dom";
+import { useCatalogVisibility } from "../hooks/catalog/visibility";
 import { useAuthSession } from "../hooks/useAuth";
 import { useHcpRequestCounter } from "../hooks/nmd-requests";
 import {
@@ -64,6 +65,7 @@ export function SideMenuNavbar({ onNavigate }: SideMenuNavbarProps = {}) {
   const location = useLocation();
   const navigate = useNavigate();
   const { can, isAdministrator, awaitsVerification, isLoading, signOut } = useAuthSession();
+  const { visible: showProducts } = useCatalogVisibility();
   const canViewHcpRequests = can("nmd_requests.view");
   const nmdRequestCounter = useHcpRequestCounter(canViewHcpRequests);
   const pendingHcpRequests = nmdRequestCounter.data?.data.pending ?? 0;
@@ -96,6 +98,7 @@ export function SideMenuNavbar({ onNavigate }: SideMenuNavbarProps = {}) {
     : visibleDashboardSidebarSections(
         (permission) => can(permission) || awaitsVerification(permission),
         isAdministrator,
+        showProducts,
       )
         .map((section) => {
           const children = section.nodes.flatMap((node): MenuItem[] => {

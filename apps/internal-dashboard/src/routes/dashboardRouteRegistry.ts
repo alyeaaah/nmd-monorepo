@@ -283,7 +283,7 @@ function hasWriteAccessForRoute(
   route: DashboardRouteItem,
   canAccess: (permission: PermissionCode) => boolean,
 ) {
-  if (["/overview", "/news", "/users", "/roles", "/settings"].includes(route.path)) return true;
+  if (["/overview", "/news", "/users", "/roles", "/settings", "/products"].includes(route.path)) return true;
   const resource = resourceForPermission(route.permission);
   return (["create", "update", "delete"] as const).some((action) =>
     canAccess(`${resource}.${action}` as PermissionCode),
@@ -293,6 +293,7 @@ function hasWriteAccessForRoute(
 export function visibleDashboardSidebarSections(
   canAccess: (permission: PermissionCode) => boolean,
   isAdministrator = false,
+  showProducts = false,
 ): SidebarSection[] {
   return dashboardSidebarSections.flatMap((section) => {
     const isManagementSection =
@@ -315,6 +316,7 @@ export function visibleDashboardSidebarSections(
         const route = routeByPath.get(child.path);
         return (
           route &&
+          (route.group !== "Product Management" || showProducts) &&
           (route.path === "/settings" ? isAdministrator : canAccess(route.permission)) &&
           (!isManagementSection || hasWriteAccessForRoute(route, canAccess))
         );
@@ -329,8 +331,9 @@ export function visibleDashboardSidebarSections(
 export function firstAccessibleDashboardPath(
   canAccess: (permission: PermissionCode) => boolean,
   isAdministrator = false,
+  showProducts = false,
 ) {
-  for (const section of visibleDashboardSidebarSections(canAccess, isAdministrator)) {
+  for (const section of visibleDashboardSidebarSections(canAccess, isAdministrator, showProducts)) {
     for (const node of section.nodes) {
       const leaves = node.type === "leaf" ? [node] : node.children;
       for (const leaf of leaves) {

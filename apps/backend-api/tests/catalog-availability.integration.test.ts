@@ -134,7 +134,7 @@ test("all catalog API paths fail closed; editorial flows and settings recover; t
   const category2=await req("/admin/product-categories","POST",{name:"Synthetic disposable "+suffix},editor.token);
   assert.equal(category2.status,201,JSON.stringify(category2.body));
   const category2Path="/admin/product-categories/"+category2.body.data.id;
-  assert.equal((await req(category2Path,"PATCH",{status:false},editor.token)).status,200);
+  assert.equal((await req(category2Path,"PATCH",{status:false,expectedUpdatedAt:category2.body.data.updatedAt},editor.token)).status,200);
   assert.equal((await req(category2Path,"DELETE",undefined,editor.token)).status,200);
   const dosage2=await req("/admin/dosage-forms","POST",{name:"Synthetic disposable "+suffix,iconUrl:"https://fixture.invalid/icon.png"},editor.token);
   assert.equal(dosage2.status,201,JSON.stringify(dosage2.body));

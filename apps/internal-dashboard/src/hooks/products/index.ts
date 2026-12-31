@@ -3,6 +3,9 @@ import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
 import { ZodiosHooks } from "@zodios/react";
 import type { ProductListQuery } from "@repo/shared-schema/v1";
 import { createAuthenticatedZodiosClient } from "../../lib/apiClient";
+import { catalogVisibilityKey } from "../../lib/catalogVisibilityKey";
+import { useAuthSession } from "../useAuth";
+import { useCatalogVisibility } from "../catalog/visibility";
 import { ProductsApiEndpoints } from "./endpoints";
 
 export const ProductsApiClient =
@@ -38,6 +41,7 @@ export function normalizeProductListQuery(
 }
 
 export function useProductList(query: Partial<ProductListQuery> = {}) {
+  const { visible } = useCatalogVisibility();
   const normalizedQuery = useMemo(
     () => normalizeProductListQuery(query),
     [
@@ -56,21 +60,26 @@ export function useProductList(query: Partial<ProductListQuery> = {}) {
     { queries: normalizedQuery },
     {
       keepPreviousData: false,
+      enabled: visible,
+      retry: false,
     },
   );
 }
 
 export function useProductDetail(id?: string) {
+  const { visible } = useCatalogVisibility();
   return ProductsApiHooks.useGetProduct(
     { params: { id: id ?? "0" } },
-    { enabled: Boolean(id) },
+    { enabled: visible && Boolean(id), retry: false, staleTime: 0, refetchOnWindowFocus: "always" },
   );
 }
 
 export function useProductCategoryOptions(pageSize = 100) {
+  const { visible } = useCatalogVisibility();
+  const { can } = useAuthSession();
   return ProductsApiHooks.useListProductCategoryOptions(
     { queries: { pageSize } },
-    { staleTime: 1000 * 60 * 5 },
+    { enabled: visible && can("product_categories.view"), retry: false, staleTime: 0, refetchOnWindowFocus: "always" },
   );
 }
 
@@ -106,8 +115,12 @@ export function isProductListQuery(query: Query) {
   return isProductQueryPath(query.queryKey, "/api/v1/admin/products");
 }
 
+function catalogRefetchType(queryClient: QueryClient) {
+  const visibility = queryClient.getQueryState<{ showProducts: boolean }>(catalogVisibilityKey);
+  return visibility?.status === "success" && visibility.data?.showProducts === true ? "active" as const : "none" as const;
+}
 export async function refreshProductLists(queryClient: QueryClient) {
-  await queryClient.invalidateQueries({ predicate: isProductListQuery });
+  await queryClient.invalidateQueries({ predicate: isProductListQuery, refetchType: catalogRefetchType(queryClient) });
 }
 
 export async function refreshAfterProductMutation(
@@ -122,6 +135,7 @@ export async function refreshAfterProductMutation(
     } else {
       await queryClient.invalidateQueries({
         queryKey: productsKeys.detail(options.productId),
+        refetchType: catalogRefetchType(queryClient),
       });
     }
   }
