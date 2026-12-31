@@ -25,6 +25,7 @@ export const uploadMediaResponseSchema =
  */
 export const directUploadKindSchema = z.enum([
   "product-image",
+  "news-image",
   "dosage-form-icon",
 ]);
 
@@ -45,7 +46,7 @@ export const directUploadDtoSchema = z.object({
 export const finalizeDirectUploadRequestSchema = z.object({
   kind: directUploadKindSchema,
   publicId: z.string().min(1).max(300),
-  uploadToken: z.string().min(1).max(500),
+  uploadToken: z.string().min(1).max(1000),
 });
 
 export const mediaApi = makeApi([

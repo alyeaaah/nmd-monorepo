@@ -16,7 +16,7 @@ assert.equal(db.hostname, "127.0.0.1");
 assert.match(db.pathname, /^\/draft16_[a-z0-9_]+$/);
 const origin = "http://127.0.0.1:4185";
 const id = randomUUID().slice(0, 8);
-const role = await fixtureRole(`draft_recovery_${id}`, ["dashboard.view", "news.view", "news.create", "news.update", "news_categories.view"]);
+const role = await fixtureRole(`draft_recovery_${id}`, ["dashboard.view", "news.view", "news.create", "news.update", "news.upload", "news_categories.view"]);
 const staff = await Promise.all([fixtureUser([role]), fixtureUser([role])]);
 const password = "fixture-only-strong-password1";
 const passwordHash = await bcrypt.hash(password, 4);

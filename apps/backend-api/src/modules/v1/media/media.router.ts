@@ -158,6 +158,7 @@ const directUploadPermissions: Record<
   ReturnType<typeof requireAnyPermissions>
 > = {
   "product-image": requirePermissions("products.update"),
+  "news-image": requirePermissions("news.upload"),
   "dosage-form-icon": requireAnyPermissions(
     "products.create",
     "products.update",
@@ -167,7 +168,7 @@ const directUploadPermissions: Record<
 function authorizeDirectUploadKind(req: Request, res: Response, next: NextFunction) {
   const kind = (req.body as { kind?: unknown } | undefined)?.kind;
   const guard =
-    typeof kind === "string" && kind in directUploadPermissions
+    typeof kind === "string" && Object.prototype.hasOwnProperty.call(directUploadPermissions, kind)
       ? directUploadPermissions[kind as DirectUploadKind]
       : null;
   if (!guard) {
@@ -185,7 +186,7 @@ mediaRouter.post(
       if (!parsed.success) {
         return res.status(400).json({ error: "Validation failed", issues: parsed.error.issues });
       }
-      return res.status(201).json({ data: mediaService.createDirectUpload(parsed.data) });
+      return res.status(201).json({ data: mediaService.createDirectUpload(parsed.data, req.authContext!.user.id) });
     } catch (err) {
       return handleMediaError(err, res, next);
     }
@@ -201,7 +202,7 @@ mediaRouter.post(
       if (!parsed.success) {
         return res.status(400).json({ error: "Validation failed", issues: parsed.error.issues });
       }
-      const asset = await mediaService.finalizeDirectUpload(parsed.data);
+      const asset = await mediaService.finalizeDirectUpload(parsed.data, req.authContext!.user.id);
       return res.status(201).json({ data: toMediaAssetDto(asset) });
     } catch (err) {
       return handleMediaError(err, res, next);

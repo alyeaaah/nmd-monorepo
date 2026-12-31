@@ -69,6 +69,15 @@ export async function uploadProductImage(
   return directUpload("product-image", file, onProgress);
 }
 
+export async function uploadNewsImage(
+  file: File,
+  onProgress?: (percent: number) => void,
+): Promise<{ data: MediaAssetDto }> {
+  const validationError = validateImageFile(file);
+  if (validationError) throw new UploadImageFailure(validationError);
+  return directUpload("news-image", file, onProgress);
+}
+
 /** Reads an image's pixel size in the browser before it is uploaded. */
 export function readImageDimensions(
   file: File,
@@ -130,6 +139,12 @@ export class UploadImageFailure extends Error {
 
 export function toUploadImageError(error: unknown): UploadImageError {
   if (error instanceof UploadImageFailure) return error.details;
+  if (axios.isAxiosError(error)) {
+    const status = error.response?.status;
+    if (status === 403) return { kind: "upload-failed", message: "You do not have permission to upload this image. Ask an administrator." };
+    if (status === 413) return { kind: "too-large", message: "File exceeds 5MB limit." };
+    if (status === 415) return { kind: "invalid-type", message: "Only valid PNG and JPEG images are allowed." };
+  }
 
   return {
     kind: "upload-failed",
