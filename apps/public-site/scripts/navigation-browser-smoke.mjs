@@ -174,6 +174,65 @@ async function screenshot(name) {
   await fs.writeFile(`${outputDir}/${name}.png`, Buffer.from(result.data, "base64"));
 }
 
+async function verifyPolicyBrowser() {
+  const enabled=process.env.NEXT_PUBLIC_TEST_SHOW_PRODUCTS==="1";
+  const state=enabled?"on":"off";
+  const paths=[
+    ["/about","About NMDC Feed"],
+    ["/about/editorial","Editorial standards",["Purpose and responsibility","Sourcing and accuracy","Editorial review and publication","Corrections and updates","Sponsorship and independence","Reach the newsroom"]],
+    ["/privacy-notice","Privacy Notice",["Information submitted","Service providers and security","Retention and data requests"]],
+    ["/cookie-notice","Cookie Notice",["Cookies this website uses","Analytics and advertising"]],
+    ["/terms-of-use","Terms and Conditions",["Scope and status","Privacy and cookies"]],
+    ["/accessibility","Accessibility",["Our commitment","Known limitations","Feedback"]],
+  ];
+  await cdp("Network.setBlockedURLs",{urls:["https://www.google.com/recaptcha/*","https://fonts.googleapis.com/*","https://fonts.gstatic.com/*","https://accounts.google.com/*"]});
+  await setViewport(360,800);
+  await navigate("/");
+  for(const [path,title,headings] of paths) {
+    check(await evaluate(`document.querySelector('footer a[href="${path}"]')!==null`),"footer links to "+path);
+    await evaluate(`document.querySelector('footer a[href="${path}"]').click()`);
+    await waitFor(async()=>await evaluate(`location.pathname===${JSON.stringify(path)} && document.querySelector("main h1")?.innerText.includes(${JSON.stringify(title)})`),"open "+path);
+    check(await evaluate(`document.querySelector('link[rel=canonical]').href===${JSON.stringify(baseUrl+path)}`),path+" canonical");
+    check(await evaluate(`document.documentElement.scrollWidth<=document.documentElement.clientWidth`),path+" fits narrow mobile");
+    check(await evaluate(`!/(Dexa|Nigeria|safety forms|fully compliant|does not use advertising cookies)/i.test(document.querySelector('main').innerText)&&![...document.querySelectorAll('main a')].some(a=>/^(mailto|tel):/.test(a.getAttribute("href")??""))`),path+" has no inherited company claim or fabricated contact");
+    check(await evaluate(`!!document.querySelector('footer a[href="/nmd-access"]')&&Boolean(document.querySelector('footer a[href="/products"]'))===${enabled}`),path+" preserves professional access and catalog gate "+state);
+    if(headings) {
+      check(await evaluate(`document.querySelector('main').textContent.includes("Policy status: Draft")`),path+" has explicit draft status");
+      check(await evaluate(`${JSON.stringify(headings)}.every(h=>[...document.querySelectorAll('main h2')].some(node=>node.textContent.trim()===h))`),path+" contains required policy sections");
+      check(await evaluate(`(() => {const anchors=[...document.querySelectorAll('nav[aria-label="On this page"] a')];return anchors.length>0&&anchors.every(a=>document.querySelectorAll(a.getAttribute("href")).length===1);})()`),path+" index anchors resolve uniquely");
+      const last=await evaluate(`[...document.querySelectorAll('nav[aria-label="On this page"] a')].at(-1).getAttribute("href")`);
+      await evaluate(`document.querySelector('nav[aria-label="On this page"] a[href="${last}"]').focus()`);
+      check(await evaluate(`document.activeElement?.getAttribute("href")===${JSON.stringify(last)}`),path+" index link keyboard focus");
+      await cdp("Input.dispatchKeyEvent",{type:"keyDown",key:"Enter",code:"Enter",windowsVirtualKeyCode:13,text:"\r",unmodifiedText:"\r"});
+      await cdp("Input.dispatchKeyEvent",{type:"keyUp",key:"Enter",code:"Enter",windowsVirtualKeyCode:13});
+      await waitFor(async()=>await evaluate(`location.hash===${JSON.stringify(last)}`),path+" index Enter navigation");
+      await waitFor(async()=>await evaluate(`(() => {const t=document.querySelector(location.hash)?.getBoundingClientRect().top; return t>=0 && t<innerHeight;})()`),path+" scroll to section");
+      check(await evaluate(`document.querySelector(location.hash)?.getBoundingClientRect().top<innerHeight`),path+" anchor destination visible");
+      if(path==="/about/editorial") { await delay(850); await screenshot("issue-26-editorial-mobile-"+state); }
+      if(path==="/privacy-notice") { await delay(850); await screenshot("issue-26-privacy-mobile-"+state); }
+    }
+  }
+  await navigate("/about/editorial");
+  await evaluate("document.activeElement?.blur()");
+  let feedback=false;
+  for(let i=0;i<50&&!feedback;i++){await key("Tab",9);feedback=await evaluate(`document.activeElement?.textContent.trim()==="Contact the team"`);}
+  check(feedback,"keyboard tab sequence reaches newsroom contact");
+  await navigate("/about/editorial");
+  await evaluate(`document.querySelector('main a[href="/contact?topic=correction#contact-form"]').click()`);
+  await waitFor(async()=>await evaluate(`location.pathname==="/contact"&&document.querySelector('[name=topic]')?.value==="correction"`),"editorial correction CTA");
+  check(await evaluate(`document.querySelector('[name=articleUrl]').value===""`),"generic correction link preselects topic without fake article URL");
+  await navigate("/news/synthetic-homepage-lead");
+  await evaluate(`[...document.querySelectorAll("a")].find(a=>a.textContent.trim()==="Suggest a correction").click()`);
+  await waitFor(async()=>await evaluate(`location.pathname==="/contact"&&document.querySelector('[name=topic]')?.value==="correction"&&document.querySelector('[name=articleUrl]')?.value===${JSON.stringify(baseUrl+"/news/synthetic-homepage-lead")}`),"article correction mobile");
+  check(await evaluate(`document.querySelector('[name=articleUrl]').value===${JSON.stringify(baseUrl+"/news/synthetic-homepage-lead")}`),"live article correction preserves canonical prefill");
+  await screenshot("issue-26-correction-mobile-"+state);
+  await setViewport(1440,900);
+  await navigate("/about/editorial");
+  check(await evaluate(`document.querySelector("main h1").innerText==="Editorial standards"`),"editorial page works at desktop width");
+  check(await evaluate(`getComputedStyle(document.querySelector("#purpose a")).display==="inline" && getComputedStyle(document.querySelector("#purpose a").parentElement).display!=="grid"`),"inline editorial link stays in paragraph flow");
+  await delay(1000);
+  await screenshot("issue-26-editorial-desktop-"+state);
+}
 async function verifyContactBrowser() {
   const count = async () => (await (await fetch(apiOrigin + "/__smoke-contact-count")).json()).count;
   const before = await count();
@@ -1075,12 +1134,12 @@ async function main() {
       return;
     }
     if (process.argv.includes("--verify-sitemap-only")) { await verifySitemapContract(); return; }
-    if (!process.argv.includes("--verify-route-map-only") && !process.argv.includes("--verify-contact-only")) {
+    if (!process.argv.includes("--verify-route-map-only") && !process.argv.includes("--verify-contact-only") && !process.argv.includes("--verify-policy-only")) {
       await verifyArticleMetadata();
       await verifyArticleSeoContract();
       await verifySectionRoutes();
     }
-    if (!process.argv.includes("--verify-contact-only")) await verifyLegacyRouteMatrix();
+    if (!process.argv.includes("--verify-contact-only") && !process.argv.includes("--verify-policy-only")) await verifyLegacyRouteMatrix();
     console.log("Creating Chrome page target.");
     const created = await fetch(
       `http://127.0.0.1:${cdpPort}/json/new?${encodeURIComponent(baseUrl + "/about")}`,
@@ -1115,6 +1174,7 @@ async function main() {
     await cdp("Runtime.enable");
     await cdp("Network.enable");
     await cdp("Log.enable");
+    if (process.argv.includes("--verify-policy-only")) { await verifyPolicyBrowser(); return; }
     if (process.argv.includes("--verify-contact-only")) { await verifyContactBrowser(); return; }
     if (process.argv.includes("--verify-route-map-only")) { await verifyLegacyRouteBrowser(); return; }
     if (process.argv.includes("--verify-article-seo-only")) { await verifyCorrectedArticleBrowser(); return; }
