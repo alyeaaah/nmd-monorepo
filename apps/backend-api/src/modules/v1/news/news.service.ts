@@ -123,6 +123,8 @@ function newsWhere(query: NewsListQuery) {
   } satisfies Prisma.NewsWhereInput;
 }
 
+// Search only the approved live revision: neither the separate working draft
+// nor a mutable news-row summary may leak through public search.
 function publicNewsWhere(query: NewsListQuery) {
   const { q, categoryId: category, ...identity } = query;
   return {
