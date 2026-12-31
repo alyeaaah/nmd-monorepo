@@ -1,3 +1,4 @@
+import { catalogApiNotFoundSchema } from "./catalog-settings";
 import { makeApi } from "@zodios/core";
 import { z } from "zod";
 import { dataResponseSchema, isoDateStringSchema } from "../common";
@@ -296,12 +297,14 @@ export const productsApi = makeApi([
     parameters: [
       { name: "query", type: "Query", schema: productListQuerySchema },
     ],
+    errors: [{ status: 404, schema: catalogApiNotFoundSchema }],
     response: productListResponseSchema,
   },
   {
     method: "get",
     path: "/api/v1/admin/products/:id",
     alias: "getProduct",
+    errors: [{ status: 404, schema: catalogApiNotFoundSchema }],
     response: dataResponseSchema(productDtoSchema),
   },
   {
@@ -311,6 +314,7 @@ export const productsApi = makeApi([
     parameters: [
       { name: "body", type: "Body", schema: createProductRequestSchema },
     ],
+    errors: [{ status: 404, schema: catalogApiNotFoundSchema }],
     response: dataResponseSchema(productDtoSchema),
   },
   {
@@ -320,6 +324,7 @@ export const productsApi = makeApi([
     parameters: [
       { name: "body", type: "Body", schema: updateProductRequestSchema },
     ],
+    errors: [{ status: 404, schema: catalogApiNotFoundSchema }],
     response: dataResponseSchema(productDtoSchema),
   },
   {
@@ -331,12 +336,14 @@ export const productsApi = makeApi([
     parameters: [
       { name: "body", type: "Body", schema: attachProductImageRequestSchema },
     ],
+    errors: [{ status: 404, schema: catalogApiNotFoundSchema }],
     response: dataResponseSchema(productDtoSchema),
   },
   {
     method: "delete",
     path: "/api/v1/admin/products/:id",
     alias: "deleteProduct",
+    errors: [{ status: 404, schema: catalogApiNotFoundSchema }],
     response: dataResponseSchema(productDtoSchema),
   },
 ]);
@@ -369,16 +376,19 @@ export const generalProductsApi = makeApi([
   {
     method: "post", path: "/api/v1/admin/products/general", alias: "createGeneralProduct",
     parameters: [{ name: "body", type: "Body", schema: createGeneralProductRequestSchema }],
+    errors: [{ status: 404, schema: catalogApiNotFoundSchema }],
     response: dataResponseSchema(productDtoSchema),
   },
   {
     method: "put", path: "/api/v1/admin/products/general/:id", alias: "updateGeneralProduct",
     parameters: [{ name: "body", type: "Body", schema: updateGeneralProductRequestSchema }],
+    errors: [{ status: 404, schema: catalogApiNotFoundSchema }],
     response: dataResponseSchema(productDtoSchema),
   },
   {
     method: "post", path: "/api/v1/admin/products/general/:id/publish", alias: "publishGeneralProduct",
     parameters: [{ name: "body", type: "Body", schema: publishGeneralProductRequestSchema }],
+    errors: [{ status: 404, schema: catalogApiNotFoundSchema }],
     response: dataResponseSchema(productDtoSchema),
   },
 ]);
@@ -391,18 +401,21 @@ export const publicProductsApi = makeApi([
     parameters: [
       { name: "query", type: "Query", schema: productListQuerySchema },
     ],
+    errors: [{ status: 404, schema: catalogApiNotFoundSchema }],
     response: publicProductListResponseSchema,
   },
   {
     method: "get",
     path: "/api/v1/public/products/latest",
     alias: "getLatestProduct",
+    errors: [{ status: 404, schema: catalogApiNotFoundSchema }],
     response: dataResponseSchema(publicProductDtoSchema),
   },
   {
     method: "get",
     path: "/api/v1/public/products/:id",
     alias: "getPublicProduct",
+    errors: [{ status: 404, schema: catalogApiNotFoundSchema }],
     response: dataResponseSchema(publicProductDtoSchema),
   },
 ]);
@@ -415,6 +428,7 @@ export const openProductsApi = makeApi([
     parameters: [
       { name: "query", type: "Query", schema: openProductListQuerySchema },
     ],
+    errors: [{ status: 404, schema: catalogApiNotFoundSchema }],
     response: openProductListResponseSchema,
   },
 ]);

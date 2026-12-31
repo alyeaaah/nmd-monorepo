@@ -214,9 +214,10 @@ Calculate page count as `Math.ceil(meta.total / meta.pageSize)`. There is no nex
 | `400`  | Query validation failed, such as `page=0`, `pageSize=101`, blank `q`, or a nonnumeric `categoryId`. | `{ "error": "Validation failed", "issues": [...] }` |
 | `401`  | Missing, invalid, or expired bearer token, or token subject cannot be resolved.                     | `{ "error": "Invalid or missing bearer token" }`    |
 | `403`  | Authenticated user lacks effective `products.view`.                                                 | `{ "error": "Insufficient permissions" }`           |
+| `404`  | Catalog hidden or setting unavailable; no data and no-store. | `{"error":"Catalog unavailable","code":"CATALOG_UNAVAILABLE"}` |
 | `500`  | Unexpected server or database error.                                                                | `{ "error": "<error message>" }`                    |
 
-The `issues` array on a `400` response contains the Zod validation issue details, including the affected parameter path and validation message. An empty collection is a successful response, not a `404`.
+The `issues` array on a `400` response contains the Zod validation issue details, including the affected parameter path and validation message. An empty collection while enabled is successful, not a `404`. A hidden/unavailable catalog is now a separate deterministic `404 CATALOG_UNAVAILABLE` with `Cache-Control: no-store`. Authentication and effective `products.view` are checked first; no catalog data is read when hidden.
 
 - For detail, see [`session.ts`](../apps/backend-api/src/modules/v1/auth/session.ts) — the `dx_session` cookie name, JWT signing, and bearer-token acceptance live here.
 - For the login endpoint shape, see [`auth.controller.ts`](../apps/backend-api/src/modules/v1/auth/auth.controller.ts) and [`auth.http`](../apps/backend-api/src/modules/v1/auth/auth.http).
@@ -229,14 +230,13 @@ The `issues` array on a `400` response contains the Zod validation issue details
 
 ### General catalog transition (#57, #64)
 
-The general public catalog now has a separate default-deny eligibility field.
-This does **not** change the authenticated open feed's filters, permissions,
-response fields or clinical content during transition. This endpoint does not
-yet apply the persisted Show products setting. No external consumer has been
-confirmed from source alone; its documented purpose is authenticated external
-integrations. Before rollout, #64 must identify any actual consumer owners,
-agree on migration or shutdown, and ensure the route cannot bypass hidden
-catalog state. The migration inventory and recovery guidance are in the
+The general public catalog has a separate default-deny eligibility field.
+When the persisted Show products setting is enabled, this does **not** change
+the authenticated open feed filters, permissions, response fields or clinical
+content during transition. OFF/missing/read failure denies the feed. No
+external consumer has been confirmed from source alone; its purpose is
+authenticated integrations. Before rollout, the maintainer must identify
+actual consumer owners and agree on migration or retirement. The migration inventory and recovery guidance are in the
 [migration rollout runbook](migration-rollout-runbook.md#general-catalog-eligibility--s06-01-57).
 
 The #59 general write routes and public product DTO are separate from this
@@ -248,3 +248,27 @@ the contract. Its raw/URL-encoded clinical field search, filters and grants
 remain in effect during transition. No general description, eligibility or
 media receipt is added to this feed, and no actual external consumer is
 assumed absent. #64 remains the owner-approved migration/shutdown decision.
+
+### Consumer inventory and release decision (pending maintainer agreement)
+
+On 2026-12-31, the exact NMDC source review found the service, shared API
+declaration, tests and HTTP/docs, not a separately deployed consumer. A
+limited GitHub code search in the connected owner account
+(`"/api/v1/open/products" user:alyeaaah` and
+`"openProductsApi" user:alyeaaah`) returned four and three references,
+respectively, all provider definitions/docs/tests in a separate source
+repository. These are not evidence that the other application consumes
+NMDC's feed. Separate-project identifiers and source are not copied here. The index did not return even the known
+NMDC source, so this is not an exhaustive inventory. No external/private
+client, running service, credentials or traffic logs were inspected.
+
+**Recommended decision:** preserve the authenticated legacy contract only
+while ON and treat all live rollout as blocked until the owner confirms
+whether consumers exist. If none, explicitly agree retirement and a separate
+versioned removal; if consumers exist, identify owner, purpose, fields,
+auth scope, expected cadence and migration deadline, then develop a scoped
+versioned general feed and test with synthetic clients before retirement.
+Never expose legacy clinical data via a new public contract. Do not rotate
+or revoke real credentials, contact consumers or cut over production in this
+PR. Maintainer agreement is still pending; #64 is not complete on source-only
+evidence.

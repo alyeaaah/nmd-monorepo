@@ -25,4 +25,30 @@ Cookie: dx_session=<interactive-admin-session>
 
 Returns the persisted value and `publicCacheRefresh` (`revalidated`, `failed`, or `not_configured`). A refresh failure is reported separately from the committed database change; retry the same setting after fixing revalidation configuration. The setting remains available even while hidden, and dashboard setting/product/category queries refresh after save. Invalid shape or non-admin write is rejected; no optimistic state.
 
-**Release gate:** #64 adds direct catalog API hidden-state enforcement, and #67 integrated validation. Existing catalog APIs and authenticated legacy feed are not blocked by this settings change alone. This does not authorize public rollout or live database changes.
+## API enforcement (#64)
+Public products/list/latest/detail/category, administrative product/category/dosage
+paths, authenticated legacy feed and product-specific upload/sign/finalize
+all check the persisted value on each request. OFF, missing or unreadable
+setting returns HTTP 404, `{"error":"Catalog unavailable","code":"CATALOG_UNAVAILABLE"}`, with `Cache-Control: no-store`. Protected endpoints still
+authenticate and authorize before the setting gate. News, editorial media
+registry/news-image operations and administrator settings are independent.
+
+DB-only catalog mutations also take a compatible shared lock on the setting
+row within the same transaction, before catalog reads/writes. OFF waits for
+already-admitted DB mutations; a subsequent mutation cannot commit with OFF.
+No storage call is held under this DB lock. Multipart rechecks after parsing;
+direct product/dosage signing and finalizing are checked independently before
+provider work. A read or provider operation already admitted while ON can finish
+in-flight; subsequent requests check the persisted value again. existing signed provider requests obey provider expiry, and known
+image URLs or already-downloaded bytes are not revoked by this setting.
+Do not delete stored assets merely because visibility changed. Retrying after
+ON requires valid existing permissions and upload token.
+
+The setting update attempts immediate product-tag invalidation. If revalidation
+fails, new public requests still check OFF and direct catalog API responses
+are never cacheable; the warning provides a recovery signal. Previously
+delivered pages or bytes are outside this guarantee.
+
+**Release gate:** legacy consumer agreement in [the feed inventory](open-product-list.md#consumer-inventory-and-release-decision-pending-maintainer-agreement),
+CMS/product navigation adaptation #63/#65/#66 and integrated #67 remain.
+No authorization for public rollout or live database changes.

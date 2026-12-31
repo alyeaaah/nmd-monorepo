@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
+import { catalogNoStore, requireCatalogEnabled } from "../catalog-settings/catalog-availability";
 import { requirePermissions } from "../../../middlewares/require-auth";
 import {
   createProductCategorySchema,
@@ -15,6 +16,7 @@ import {
 } from "./product-categories.service";
 
 export const productCategoriesRouter = Router();
+productCategoriesRouter.use(catalogNoStore);
 
 function validationError(res: Response, issues: unknown) {
   return res.status(400).json({ error: "Validation failed", issues });
@@ -51,6 +53,7 @@ function handleProductCategoryError(
 productCategoriesRouter.get(
   "/",
   requirePermissions("product_categories.view"),
+  requireCatalogEnabled,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const parsed = productCategoryListQuerySchema.safeParse(req.query);
@@ -76,6 +79,7 @@ productCategoriesRouter.get(
 productCategoriesRouter.get(
   "/options",
   requirePermissions("product_categories.view"),
+  requireCatalogEnabled,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const parsed = productCategoryListQuerySchema.safeParse(req.query);
@@ -94,6 +98,7 @@ productCategoriesRouter.get(
 productCategoriesRouter.get(
   "/:id",
   requirePermissions("product_categories.view"),
+  requireCatalogEnabled,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const category = await findCategoryOr404(req.params.id, res);
@@ -109,6 +114,7 @@ productCategoriesRouter.get(
 productCategoriesRouter.post(
   "/",
   requirePermissions("product_categories.create"),
+  requireCatalogEnabled,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const parsed = createProductCategorySchema.safeParse(req.body);
@@ -143,17 +149,20 @@ async function updateCategory(req: Request, res: Response, next: NextFunction) {
 productCategoriesRouter.put(
   "/:id",
   requirePermissions("product_categories.update"),
+  requireCatalogEnabled,
   updateCategory,
 );
 productCategoriesRouter.patch(
   "/:id",
   requirePermissions("product_categories.update"),
+  requireCatalogEnabled,
   updateCategory,
 );
 
 productCategoriesRouter.delete(
   "/:id",
   requirePermissions("product_categories.delete"),
+  requireCatalogEnabled,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const category = await findCategoryOr404(req.params.id, res);
