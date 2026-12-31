@@ -107,9 +107,11 @@ export async function generateMetadata({
     description,
     authors: [{ name: author }],
     applicationName: "NMDC Feed",
-    assets: [
-      article.thumbnailUrl ? imageResizerDimension(article.thumbnailUrl, 300, "w") : ""
-    ],
+    // An empty asset href is not hoistable by React's App Router metadata
+    // renderer. Omit the link entirely for articles without a thumbnail.
+    ...(article.thumbnailUrl
+      ? { assets: [imageResizerDimension(article.thumbnailUrl, 300, "w")] }
+      : {}),
     alternates: { canonical: url },
     openGraph: {
       type: "article",
@@ -186,8 +188,7 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
   return (
     <div className="overflow-hidden bg-white">
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(newsArticleJsonLd(article))} />
-      <main>
-        <LayoutWrapper className="py-9 pb-[80px]">
+      <LayoutWrapper className="py-9 pb-[80px]">
           <nav className="mb-7 flex flex-wrap items-center gap-2 font-sans text-[13px] font-medium leading-none tracking-normal text-[#8b9bb0]">
             <Link href="/">Home</Link>
             <span>&gt;</span>
@@ -247,8 +248,7 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
               categoryId={article.categoryId ?? undefined}
             />
           </Suspense>
-        </LayoutWrapper>
-      </main>
+      </LayoutWrapper>
 
       <SiteFooter />
     </div>

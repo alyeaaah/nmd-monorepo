@@ -1,48 +1,80 @@
+import Link from "next/link";
 import { ArrowRightOutlined } from "@ant-design/icons";
 import { NewsCard, type NewsCardProps } from "@repo/ui/news-card";
 import { ProductCard, type ProductCardProps } from "@repo/ui/product-card";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 
-type HomeHeroProps = { products?: ProductCardProps[]; news?: NewsCardProps[] };
+type HomeHeroProps = {
+  products?: ProductCardProps[];
+  showProducts?: boolean;
+  lead?: NewsCardProps | null;
+  news?: NewsCardProps[];
+  newsState: "ready" | "empty" | "error";
+};
 
-export function HomeHero({ products = [], news = [] }: HomeHeroProps) {
+export function HomeHero({
+  products = [],
+  showProducts = false,
+  lead = null,
+  news = [],
+  newsState,
+}: HomeHeroProps) {
   return (
     <div className="bg-white">
-      <section className="bg-[#061f35] text-white">
-        <LayoutWrapper className="grid gap-8 py-24 md:grid-cols-[3fr_2fr] md:items-center md:py-32">
+      <section aria-labelledby="home-title" className="bg-[#061f35] text-white">
+        <LayoutWrapper className={`grid gap-8 py-16 md:py-20 ${lead ? "md:grid-cols-[2fr_3fr] md:items-center" : ""}`}>
           <div>
             <p className="text-caption font-semibold uppercase tracking-widest text-white/70">NMDC Feed</p>
-            <h1 className="m-0 text-heading-1 font-bold text-white">News and insights, in one place.</h1>
-            <p className="mt-6 max-w-xl text-body-lg text-white/75">Discover the latest published stories, information, and updates from NMDC Feed.</p>
-            <a className="ds-btn ds-btn-lg ds-btn-white mt-8 w-max" href="/news">Browse news <ArrowRightOutlined /></a>
+            <h1 id="home-title" className="m-0 text-heading-1 font-bold text-white">News and insights, in one place.</h1>
+            <p className="mt-6 max-w-xl text-body-lg text-white/75">Discover the latest published stories and insights from NMDC Feed.</p>
+            <Link className="ds-btn ds-btn-lg ds-btn-white mt-8 w-max" href="/news">Browse news <ArrowRightOutlined /></Link>
           </div>
-          <div aria-hidden="true" className="grid gap-4 rounded-3xl border border-white/20 bg-white/5 p-8">
-            <span className="h-3 w-20 rounded bg-[#19a9c7]" />
-            {[100, 80, 60].map((width) => <span key={width} className="h-3 rounded bg-white/25" style={{ width: `${width}%` }} />)}
-            <span className="mt-5 h-32 rounded-xl border border-white/15 bg-white/10" />
-          </div>
+          {lead && (
+            <article aria-labelledby="lead-story-title" className="overflow-hidden rounded-2xl border border-white/20 bg-white text-navy-500 shadow-xl">
+              {lead.imageUrl && <img src={lead.imageUrl} alt="" className="aspect-[16/8] w-full object-cover" />}
+              <div className="p-6 sm:p-8">
+                <p className="mb-3 text-caption font-semibold uppercase tracking-widest text-brand-500">Lead story · {lead.tag}</p>
+                <h2 id="lead-story-title" className="m-0 text-heading-3 font-bold">
+                  <Link className="text-navy-500 underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" href={lead.href ?? "/news"}>{lead.title}</Link>
+                </h2>
+                <p className="mt-4 text-body-md text-gray-bodyText">{lead.excerpt}</p>
+                <time className="mt-4 block text-caption text-gray-bodyText">{lead.date}</time>
+              </div>
+            </article>
+          )}
         </LayoutWrapper>
       </section>
-      <section id="news">
+
+      <section id="news" aria-labelledby="latest-news-title">
         <LayoutWrapper className="py-16 md:py-20">
           <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-            <div><p className="text-caption uppercase text-gray-bodyText">News & Insights</p><h2 className="m-0 text-heading-3 font-semibold text-navy-500">Latest stories</h2></div>
-            <a className="inline-flex items-center gap-2 font-semibold text-brand-500" href="/news">All news <ArrowRightOutlined /></a>
+            <div><p className="text-caption uppercase text-gray-bodyText">News &amp; Insights</p><h2 id="latest-news-title" className="m-0 text-heading-3 font-semibold text-navy-500">Latest stories</h2></div>
+            <Link className="inline-flex items-center gap-2 font-semibold text-brand-500" href="/news">All news <ArrowRightOutlined /></Link>
           </div>
-          {news.length ? <div className="grid gap-6 md:grid-cols-3">{news.map((item) => <NewsCard key={item.href ?? item.title} {...item} />)}</div> : <p className="rounded-2xl bg-navy-100 p-6 text-navy-500">No articles are available here right now. Visit the news page to browse published stories.</p>}
+          {newsState === "error" ? (
+            <p role="alert" className="rounded-2xl border border-amber-300 bg-amber-50 p-6 text-navy-500">News is temporarily unavailable. Please try again shortly.</p>
+          ) : newsState === "empty" ? (
+            <p role="status" className="rounded-2xl bg-navy-100 p-6 text-navy-500">There are no published stories available yet.</p>
+          ) : news.length ? (
+            <div className="grid gap-6 md:grid-cols-3">{news.map((item) => <NewsCard key={item.href ?? item.title} {...item} />)}</div>
+          ) : (
+            <p role="status" className="rounded-2xl bg-navy-100 p-6 text-navy-500">No other published stories are available yet.</p>
+          )}
         </LayoutWrapper>
       </section>
-      {products.length > 0 && <section id="products" className="bg-[#f4f8fb]">
+
+      {showProducts && products.length > 0 && <section id="products" aria-labelledby="published-products-title" className="bg-[#f4f8fb]">
         <LayoutWrapper className="py-16">
-          <div className="mb-8 flex flex-wrap items-end justify-between gap-4"><h2 className="m-0 text-heading-3 font-semibold text-navy-500">Published products</h2><a className="font-semibold text-brand-500" href="/products">View catalog <ArrowRightOutlined /></a></div>
+          <div className="mb-8 flex flex-wrap items-end justify-between gap-4"><h2 id="published-products-title" className="m-0 text-heading-3 font-semibold text-navy-500">Published products</h2><Link className="font-semibold text-brand-500" href="/products">View catalog <ArrowRightOutlined /></Link></div>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">{products.map((product) => <ProductCard key={product.href ?? product.name} {...product} />)}</div>
         </LayoutWrapper>
       </section>}
-      <section id="about">
+
+      <section id="about" aria-labelledby="about-title">
         <LayoutWrapper className="grid gap-6 py-16 md:grid-cols-2 md:items-center">
-          <h2 className="m-0 text-heading-3 font-semibold text-navy-500">About NMDC Feed</h2>
-          <div><p className="text-body-md text-gray-bodyText">A news portal for discovering published articles and relevant information. Our editorial dashboard helps authorized staff manage and update content.</p><a className="mt-4 inline-flex items-center gap-2 font-semibold text-brand-500" href="/about">About the portal <ArrowRightOutlined /></a></div>
+          <h2 id="about-title" className="m-0 text-heading-3 font-semibold text-navy-500">About NMDC Feed</h2>
+          <div><p className="text-body-md text-gray-bodyText">A news portal for discovering published articles and relevant information. Our editorial dashboard helps authorized staff manage and update content.</p><Link className="mt-4 inline-flex items-center gap-2 font-semibold text-brand-500" href="/about">About the portal <ArrowRightOutlined /></Link></div>
         </LayoutWrapper>
       </section>
       <SiteFooter />

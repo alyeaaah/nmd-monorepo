@@ -3,14 +3,95 @@ import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 
 const chromePath = "/usr/bin/google-chrome-stable";
-const baseUrl = "http://127.0.0.1:5173";
-const cdpPort = 9222;
+const diagnosticDev = process.argv.includes("--diagnostic-dev");
+const baseUrl = diagnosticDev ? "http://127.0.0.1:5175" : "http://127.0.0.1:5173";
+const apiOrigin = "http://127.0.0.1:8081";
+const cdpPort = diagnosticDev ? 9223 : 9222;
 const outputDir = process.env.RUNNER_TEMP ?? "/tmp";
+const localOrigins = new Set([new URL(baseUrl).origin, apiOrigin]);
 let app;
 let chrome;
 let socket;
 let sequence = 0;
 const pending = new Map();
+const networkDiagnostics = [];
+const pageExceptions = [];
+const requestsById = new Map();
+
+function boundedPush(items, value, limit = 100) {
+  items.push(value);
+  if (items.length > limit) items.shift();
+}
+
+function localRequestPath(value) {
+  try {
+    const url = new URL(value);
+    return localOrigins.has(url.origin) ? url.pathname : null;
+  } catch {
+    return null;
+  }
+}
+
+function sanitizedMessage(value, limit = 300) {
+  return String(value ?? "")
+    .replace(/https?:\/\/[^\s"'<>]+/gi, "[url]")
+    .replace(/\b(authorization|cookie|token|secret|api[_-]?key)\b\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]")
+    .slice(0, limit);
+}
+
+function callFrames(stackTrace) {
+  return (stackTrace?.callFrames ?? []).slice(0, 5).map((frame) => ({
+    functionName: sanitizedMessage(frame.functionName, 80),
+    path: localRequestPath(frame.url) ?? "[non-local script]",
+    line: frame.lineNumber ?? null,
+  }));
+}
+
+function recordCdpEvent(message) {
+  if (message.method === "Network.requestWillBeSent") {
+    const path = localRequestPath(message.params.request.url);
+    if (path) {
+      requestsById.set(message.params.requestId, path);
+      boundedPush(networkDiagnostics, { event: "request", method: message.params.request.method, path });
+    }
+  } else if (message.method === "Network.responseReceived") {
+    const path = localRequestPath(message.params.response.url);
+    if (path) {
+      requestsById.set(message.params.requestId, path);
+      boundedPush(networkDiagnostics, { event: "response", path, status: message.params.response.status, resourceType: message.params.type });
+    }
+  } else if (message.method === "Network.loadingFailed") {
+    const path = requestsById.get(message.params.requestId);
+    if (path) boundedPush(networkDiagnostics, { event: "failed", path, error: sanitizedMessage(message.params.errorText), blockedReason: message.params.blockedReason ?? null });
+    requestsById.delete(message.params.requestId);
+  } else if (message.method === "Network.loadingFinished") {
+    requestsById.delete(message.params.requestId);
+  } else if (message.method === "Runtime.exceptionThrown") {
+    const details = message.params.exceptionDetails ?? {};
+    boundedPush(pageExceptions, {
+      source: "runtime",
+      message: sanitizedMessage(details.exception?.description ?? details.text, 900),
+      url: localRequestPath(details.url) ?? "[non-local script]",
+      line: details.lineNumber ?? null,
+      frames: callFrames(details.stackTrace),
+    }, 30);
+  } else if (message.method === "Runtime.consoleAPICalled" && (diagnosticDev ? ["error", "assert", "warning", "warn"] : ["error", "assert"]).includes(message.params.type)) {
+    boundedPush(pageExceptions, {
+      source: "console-api",
+      message: (message.params.args ?? []).slice(0, 4).map((arg) =>
+        sanitizedMessage(arg.description ?? arg.value ?? arg.preview?.description ?? arg.type, diagnosticDev ? 1800 : 700)).join(" | ").slice(0, diagnosticDev ? 3500 : 1200),
+      frames: callFrames(message.params.stackTrace),
+    }, 30);
+  } else if (message.method === "Log.entryAdded" && message.params.entry?.level === "error") {
+    const entry = message.params.entry;
+    boundedPush(pageExceptions, {
+      source: "console",
+      message: sanitizedMessage(entry.text),
+      url: localRequestPath(entry.url) ?? "[non-local script]",
+      line: entry.lineNumber ?? null,
+    }, 30);
+  }
+}
 
 function check(condition, message) {
   assert.ok(condition, message);
@@ -89,7 +170,161 @@ async function navigate(path) {
 async function screenshot(name) {
   const result = await cdp("Page.captureScreenshot", { format: "png", fromSurface: true });
   const fs = await import("node:fs/promises");
-  await fs.writeFile(`${outputDir}/issue-5-${name}.png`, Buffer.from(result.data, "base64"));
+  await fs.writeFile(`${outputDir}/${name}.png`, Buffer.from(result.data, "base64"));
+}
+
+async function articleDiagnosticSnapshot(evaluateWith = evaluate) {
+  return evaluateWith(`(() => {
+    const visible = (element) => {
+      if (!element) return false;
+      const style = getComputedStyle(element);
+      const rect = element.getBoundingClientRect();
+      return style.display !== 'none' && style.visibility !== 'hidden' && rect.width > 0 && rect.height > 0;
+    };
+    return {
+      url: location.origin + location.pathname,
+      title: document.title,
+      readyState: document.readyState,
+      mainCount: document.querySelectorAll('main').length,
+      headings: [...document.querySelectorAll('h1, h2')].slice(0, 12).map((heading) => ({
+        tag: heading.tagName.toLowerCase(),
+        text: heading.innerText.trim().replace(/\\s+/g, ' ').slice(0, 160),
+        visible: visible(heading),
+        inMain: Boolean(heading.closest('main')),
+      })),
+      articleSummaries: [...document.querySelectorAll('article')].slice(0, 5).map((article) =>
+        article.innerText.trim().replace(/\\s+/g, ' ').slice(0, 240)),
+      bodyText: document.body?.innerText.trim().replace(/\\s+/g, ' ').slice(0, 500) ?? '',
+    };
+  })()`);
+}
+
+async function diagnoseArticleNavigationFailure(label, path, originalError) {
+  console.error(`ISSUE6_ARTICLE_NAV_FAILURE ${JSON.stringify({ label, expectedPath: path })}`);
+  try {
+    console.error(`ISSUE6_ARTICLE_DOM ${JSON.stringify(await articleDiagnosticSnapshot())}`);
+  } catch (diagnosticError) {
+    console.error(`ISSUE6_ARTICLE_DOM_ERROR ${sanitizedMessage(diagnosticError.message)}`);
+  }
+  console.error(`ISSUE6_ARTICLE_NETWORK ${JSON.stringify(networkDiagnostics.slice(-50))}`);
+  console.error(`ISSUE6_PAGE_EXCEPTIONS ${JSON.stringify(pageExceptions.slice(-20))}`);
+  try {
+    const failureScreenshot = `issue-6-home-${label}-failure`;
+    await screenshot(failureScreenshot);
+    console.error(`ISSUE6_FAILURE_SCREENSHOT ${failureScreenshot}.png`);
+  } catch (diagnosticError) {
+    console.error(`ISSUE6_FAILURE_SCREENSHOT_ERROR ${sanitizedMessage(diagnosticError.message)}`);
+  }
+
+  const expectedTitle = label === "lead" ? "Synthetic homepage lead" : "Synthetic latest story three";
+  console.error(`ISSUE6_BEFORE_HYDRATION ${JSON.stringify(await directNavigationComparison(path, expectedTitle, true))}`);
+  console.error(`ISSUE6_DIRECT_NAVIGATION_COMPARISON ${JSON.stringify(await directNavigationComparison(path, expectedTitle))}`);
+  throw originalError;
+}
+
+async function directNavigationComparison(path, expectedTitle, disableScripts = false) {
+  let target;
+  let comparisonSocket;
+  let directCdp;
+  let directEvaluate;
+  const directPending = new Map();
+  let directSequence = 0;
+  let documentLoaded = false;
+  const result = { attempted: true, url: `${baseUrl}${path}`, target: "fresh about:blank page", mode: diagnosticDev ? "development" : "production", scriptsDisabled: disableScripts };
+
+  try {
+    networkDiagnostics.length = 0;
+    pageExceptions.length = 0;
+    requestsById.clear();
+    const response = await fetch(`http://127.0.0.1:${cdpPort}/json/new?${encodeURIComponent("about:blank")}`, { method: "PUT" });
+    if (!response.ok) throw new Error(`Chrome could not create comparison target (${response.status})`);
+    target = await response.json();
+    comparisonSocket = new WebSocket(target.webSocketDebuggerUrl);
+    await Promise.race([
+      new Promise((resolve, reject) => {
+        comparisonSocket.addEventListener("open", resolve, { once: true });
+        comparisonSocket.addEventListener("error", reject, { once: true });
+      }),
+      delay(10000).then(() => { throw new Error("Timed out opening direct-navigation comparison target"); }),
+    ]);
+    comparisonSocket.addEventListener("message", (event) => {
+      const message = JSON.parse(event.data);
+      if (message.method) {
+        if (message.method === "Page.loadEventFired") documentLoaded = true;
+        recordCdpEvent(message);
+        return;
+      }
+      const waiter = directPending.get(message.id);
+      if (!waiter) return;
+      directPending.delete(message.id);
+      clearTimeout(waiter.timer);
+      if (message.error) waiter.reject(new Error(message.error.message));
+      else waiter.resolve(message.result ?? {});
+    });
+
+    directCdp = (method, params = {}) => {
+      const id = ++directSequence;
+      const pendingResult = new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          directPending.delete(id);
+          reject(new Error(`CDP timeout for direct ${method}`));
+        }, 15000);
+        directPending.set(id, { resolve, reject, timer });
+      });
+      comparisonSocket.send(JSON.stringify({ id, method, params }));
+      return pendingResult;
+    };
+    directEvaluate = async (expression) => {
+      const evaluated = await directCdp("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+      if (evaluated.exceptionDetails) throw new Error(evaluated.exceptionDetails.text ?? "Direct comparison evaluate failed");
+      return evaluated.result?.value;
+    };
+
+    await directCdp("Page.enable");
+    await directCdp("Runtime.enable");
+    await directCdp("Network.enable");
+    await directCdp("Log.enable");
+    if (disableScripts) {
+      await directCdp("DOM.enable");
+      await directCdp("Emulation.setScriptExecutionDisabled", { value: true });
+    }
+    documentLoaded = false;
+    const navigation = await directCdp("Page.navigate", { url: `${baseUrl}${path}` });
+    if (navigation.errorText) throw new Error(`Page.navigate failed: ${sanitizedMessage(navigation.errorText)}`);
+    if (disableScripts) {
+      await waitFor(() => documentLoaded, "script-disabled document load", 15000);
+      const { root } = await directCdp("DOM.getDocument", { depth: 0 });
+      const counts = {};
+      for (const selector of ["html", "head", "body", "main", "article", "article header h1", "script[type='application/ld+json']"]) {
+        const { nodeIds } = await directCdp("DOM.querySelectorAll", { nodeId: root.nodeId, selector });
+        counts[selector] = nodeIds.length;
+      }
+      const { nodeId } = await directCdp("DOM.querySelector", { nodeId: root.nodeId, selector: "article header h1" });
+      const headingMarkup = nodeId ? (await directCdp("DOM.getOuterHTML", { nodeId })).outerHTML : null;
+      return { ...result, loaderId: navigation.loaderId ?? null, counts, headingMarkup: headingMarkup ? sanitizedMessage(headingMarkup, 400) : null };
+    }
+    await waitFor(async () => (await directEvaluate("document.readyState")) === "complete", "fresh direct article document", 10000);
+    await waitFor(async () => await directEvaluate(`document.querySelector('article header h1')?.innerText.trim() === ${JSON.stringify(expectedTitle)}`), "fresh direct article heading", 10000);
+    // A server-rendered heading can be visible before hydration. Preserve the
+    // post-render exception buffer and compare the actual DOM after it settles.
+    await delay(2000);
+    return { ...result, loaderId: navigation.loaderId ?? null, dom: await articleDiagnosticSnapshot(directEvaluate), network: networkDiagnostics.slice(-50), exceptions: pageExceptions.slice(-20) };
+  } catch (error) {
+    let dom;
+    try {
+      if (directEvaluate) dom = await articleDiagnosticSnapshot(directEvaluate);
+    } catch {}
+    console.error(`ISSUE6_DIRECT_NAV_DOM ${JSON.stringify(dom ?? null)}`);
+    console.error(`ISSUE6_DIRECT_NAV_NETWORK ${JSON.stringify(networkDiagnostics.slice(-50))}`);
+    console.error(`ISSUE6_DIRECT_NAV_EXCEPTIONS ${JSON.stringify(pageExceptions.slice(-20))}`);
+    return { ...result, error: sanitizedMessage(error.message), dom: dom ?? null, network: networkDiagnostics.slice(-50), exceptions: pageExceptions.slice(-20) };
+  } finally {
+    if (comparisonSocket?.readyState === WebSocket.OPEN) comparisonSocket.close();
+    if (target?.id) {
+      try { await fetch(`http://127.0.0.1:${cdpPort}/json/close/${encodeURIComponent(target.id)}`); } catch {}
+    }
+    for (const waiter of directPending.values()) clearTimeout(waiter.timer);
+  }
 }
 
 async function stop(child) {
@@ -101,10 +336,34 @@ async function stop(child) {
   }
 }
 
+// Inspect the actual Next-rendered metadata response. The no-image fixture
+// must never produce an empty asset link, while an image retains asset/social URLs.
+async function verifyArticleMetadata() {
+  const sourceHead = async (slug) => {
+    const response = await fetch(`${baseUrl}/news/${slug}`, { signal: AbortSignal.timeout(55000) });
+    assert.equal(response.status, 200, `${slug} returns HTTP 200`);
+    const html = await response.text();
+    const match = html.match(/<head(?:\s[^>]*)?>[\s\S]*?<\/head>/i);
+    assert.ok(match, `${slug} must have a document head`);
+    return match[0];
+  };
+  const assetLinks = (head) => [...head.matchAll(/<link\b[^>]*\brel=["']assets["'][^>]*>/gi)].map((match) => match[0]);
+  for (const slug of ["synthetic-homepage-lead", "synthetic-latest-three"]) {
+    check(assetLinks(await sourceHead(slug)).length === 0, `${slug} omits assets metadata when thumbnail is absent`);
+  }
+  const imageHead = await sourceHead("synthetic-article-with-thumbnail");
+  const expectedAsset = "http://127.0.0.1:8081/fixtures/upload/c_fill,w_300/v1/cover.png";
+  const expectedSocial = "http://127.0.0.1:8081/fixtures/upload/c_fill,w_1200/v1/cover.png";
+  const links = assetLinks(imageHead);
+  check(links.length === 1 && links[0].includes(`href="${expectedAsset}"`), "article thumbnail preserves its non-empty transformed asset link");
+  check([...imageHead.matchAll(/<meta\b[^>]*>/gi)].some(([tag]) => tag.includes('property="og:image"') && tag.includes(`content="${expectedSocial}"`)), "article thumbnail preserves Open Graph image metadata");
+  check([...imageHead.matchAll(/<meta\b[^>]*>/gi)].some(([tag]) => tag.includes('name="twitter:image"') && tag.includes(`content="${expectedSocial}"`)), "article thumbnail preserves Twitter image metadata");
+}
+
 async function main() {
-  app = spawn("pnpm", ["--filter", "public-site", "start"], {
+  app = spawn("pnpm", diagnosticDev ? ["--filter", "public-site", "exec", "next", "dev", "-p", "5175"] : ["--filter", "public-site", "start"], {
     stdio: ["ignore", "inherit", "inherit"],
-    env: process.env,
+    env: diagnosticDev ? { ...process.env, NEXT_PUBLIC_PUBLIC_URL: baseUrl } : process.env,
     detached: true,
   });
   chrome = spawn(chromePath, [
@@ -113,14 +372,29 @@ async function main() {
     "--disable-dev-shm-usage",
     "--disable-gpu",
     `--remote-debugging-port=${cdpPort}`,
-    `--user-data-dir=${outputDir}/issue-5-chrome-profile`,
+    `--user-data-dir=${outputDir}/issue-5-chrome-profile${diagnosticDev ? "-dev" : ""}`,
     "about:blank",
   ], { stdio: "inherit", detached: true });
 
   try {
-    console.log("Waiting for the production app and preinstalled Chrome.");
+    console.log(`Waiting for the ${diagnosticDev ? "development" : "production"} app and preinstalled Chrome.`);
     await waitFor(async () => (await fetch(`http://127.0.0.1:${cdpPort}/json/version`)).ok, "Chrome DevTools endpoint");
-    await waitFor(async () => (await fetch(baseUrl)).ok, "production Next server", 60000);
+    await waitFor(async () => (await fetch(baseUrl, { signal: AbortSignal.timeout(diagnosticDev ? 55000 : 10000) })).ok, "Next server", diagnosticDev ? 90000 : 60000);
+    if (diagnosticDev) {
+      for (const [path, title] of [
+        ["/news/synthetic-homepage-lead", "Synthetic homepage lead"],
+        ["/news/synthetic-latest-three", "Synthetic latest story three"],
+      ]) {
+        // Warm the development compilation before attaching browser diagnostics.
+        const response = await fetch(baseUrl + path, { signal: AbortSignal.timeout(55000) });
+        if (!response.ok) throw new Error(`Development article returned HTTP ${response.status}: ${path}`);
+        await response.text();
+        console.log(`ISSUE6_DEV_BEFORE_HYDRATION ${JSON.stringify(await directNavigationComparison(path, title, true))}`);
+        console.log(`ISSUE6_DEV_HYDRATED ${JSON.stringify(await directNavigationComparison(path, title))}`);
+      }
+      return;
+    }
+    await verifyArticleMetadata();
     console.log("Creating Chrome page target.");
     const created = await fetch(
       `http://127.0.0.1:${cdpPort}/json/new?${encodeURIComponent(baseUrl + "/about")}`,
@@ -139,6 +413,10 @@ async function main() {
     ]);
     socket.addEventListener("message", (event) => {
       const message = JSON.parse(event.data);
+      if (message.method) {
+        recordCdpEvent(message);
+        return;
+      }
       const waiter = pending.get(message.id);
       if (!waiter) return;
       pending.delete(message.id);
@@ -149,6 +427,8 @@ async function main() {
 
     await cdp("Page.enable");
     await cdp("Runtime.enable");
+    await cdp("Network.enable");
+    await cdp("Log.enable");
     await setViewport(1440, 900);
     await navigate("/about");
 
@@ -177,7 +457,7 @@ async function main() {
       check(desktop.anchors.some((link) => link.path === path && link.label === label), `desktop link ${label} points to ${path}`);
     }
     check(!desktop.anchors.some((link) => link.label === "Products") && !desktop.productsInFooter, "Products is absent when the catalog setting is off");
-    await screenshot("desktop");
+    await screenshot("issue-5-desktop");
 
     await setViewport(390, 844);
     await delay(300);
@@ -190,7 +470,7 @@ async function main() {
     await evaluate('document.querySelector(\'button[aria-controls="mobile-primary-navigation"]\').click()');
     check(await evaluate('document.querySelector(\'button[aria-controls="mobile-primary-navigation"]\').getAttribute("aria-expanded")') === "true", "menu opens on click");
     check(await evaluate('getComputedStyle(document.querySelector("#mobile-primary-navigation")).display !== "none"'), "mobile navigation is visible when open");
-    await screenshot("mobile-open");
+    await screenshot("issue-5-mobile-open");
 
     await evaluate('document.querySelector(\'button[aria-controls="mobile-primary-navigation"]\').focus()');
     let focusedInsideMenu = false;
@@ -209,6 +489,91 @@ async function main() {
     await waitFor(async () => (await evaluate("location.pathname")) === "/news", "navigation to synthetic news page");
     await waitFor(async () => (await evaluate('document.querySelector(\'button[aria-controls="mobile-primary-navigation"]\').getAttribute("aria-expanded")')) === "false", "menu to close after navigation");
     check(true, "mobile menu closes after client navigation to /news");
+
+    await setViewport(1440, 900);
+    await navigate("/");
+    const homepage = await evaluate(`(() => ({
+      lead: document.querySelector('#lead-story-title a')?.innerText.trim(),
+      leadHref: document.querySelector('#lead-story-title a')?.getAttribute('href'),
+      latest: [...document.querySelectorAll('#news article a[href^="/news/"]')]
+        .map((anchor) => ({ title: anchor.innerText.trim(), href: anchor.getAttribute('href') })),
+      productSection: Boolean(document.querySelector('#products')),
+      horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    }))()`);
+    check(homepage.lead === "Synthetic homepage lead" && homepage.leadHref === "/news/synthetic-homepage-lead", "homepage lead uses the existing slug article route");
+    check(homepage.latest.length === 3 && homepage.latest.every((story) => story.href.startsWith("/news/")), "homepage renders three unique latest stories with existing article routes");
+    check(new Set([homepage.leadHref, ...homepage.latest.map((story) => story.href)]).size === 4, "lead and latest stories contain no duplicate destination");
+    check(!homepage.productSection, "homepage catalog section is hidden when the catalog setting is off");
+    check(!homepage.horizontalOverflow, "desktop homepage has no horizontal overflow");
+    await screenshot("issue-6-home-desktop");
+
+    networkDiagnostics.length = 0;
+    pageExceptions.length = 0;
+    requestsById.clear();
+    try {
+      await evaluate('document.querySelector(\'#lead-story-title a\').click()');
+      await waitFor(async () => (await evaluate("location.pathname")) === "/news/synthetic-homepage-lead", "lead link to open an existing article route");
+      await waitFor(async () => await evaluate('document.querySelector("main h1")?.innerText.trim() === "Synthetic homepage lead"'), "lead article content to finish rendering after client navigation");
+    } catch (error) {
+      await diagnoseArticleNavigationFailure("lead", "/news/synthetic-homepage-lead", error);
+    }
+    const leadArticleDom = await evaluate(`(() => {
+      const main = document.querySelector('main');
+      const heading = document.querySelector('article header h1');
+      return { mainCount: document.querySelectorAll('main').length, heading: heading?.innerText.trim(), headingInMain: Boolean(main && heading && main.contains(heading)) };
+    })()`);
+    check(leadArticleDom.mainCount === 1 && leadArticleDom.headingInMain, "lead article has one main landmark containing its heading");
+    check(await evaluate('document.querySelector("main h1")?.innerText.trim()') === "Synthetic homepage lead", "lead destination renders the expected article");
+
+    await navigate("/");
+    networkDiagnostics.length = 0;
+    pageExceptions.length = 0;
+    requestsById.clear();
+    try {
+      await evaluate('document.querySelectorAll(\'#news article a[href^="/news/"]\')[1].click()');
+      await waitFor(async () => (await evaluate("location.pathname")) === "/news/synthetic-latest-three", "latest link to open an existing article route");
+      await waitFor(async () => await evaluate('document.querySelector("main h1")?.innerText.trim() === "Synthetic latest story three"'), "latest article content to finish rendering after client navigation");
+    } catch (error) {
+      await diagnoseArticleNavigationFailure("latest", "/news/synthetic-latest-three", error);
+    }
+    const latestArticleDom = await evaluate(`(() => {
+      const main = document.querySelector('main');
+      const heading = document.querySelector('article header h1');
+      return { mainCount: document.querySelectorAll('main').length, heading: heading?.innerText.trim(), headingInMain: Boolean(main && heading && main.contains(heading)) };
+    })()`);
+    check(latestArticleDom.mainCount === 1 && latestArticleDom.headingInMain, "latest article has one main landmark containing its heading");
+    check(await evaluate('document.querySelector("main h1")?.innerText.trim()') === "Synthetic latest story three", "latest destination renders the expected article");
+
+    for (const [slug, title] of [
+      ["synthetic-homepage-lead", "Synthetic homepage lead"],
+      ["synthetic-latest-three", "Synthetic latest story three"],
+    ]) {
+      const cold = await directNavigationComparison(`/news/${slug}`, title);
+      const correctHeading = cold.dom?.headings?.some((heading) => heading.tag === "h1" && heading.text === title && heading.visible && heading.inMain);
+      const hydrationFailure = cold.exceptions?.some((error) => /Minified React error #(?:418|423)\b|HierarchyRequestError|NotFoundError|Hydration failed/i.test(error.message));
+      if (cold.error || cold.dom?.mainCount !== 1 || !correctHeading || hydrationFailure) {
+        console.error(`ISSUE6_COLD_LOAD_FAILURE ${JSON.stringify(cold)}`);
+      }
+      check(!cold.error && cold.dom?.mainCount === 1 && correctHeading && !hydrationFailure, `${slug} renders after independent cold load without hydration failure`);
+    }
+
+    await navigate("/");
+    await setViewport(390, 844);
+    await delay(300);
+    check(await evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'), "mobile homepage has no horizontal overflow at 390px");
+    check(await evaluate('Boolean(document.querySelector("#lead-story-title a")?.getAttribute("href"))'), "mobile lead remains a link");
+    await evaluate("document.activeElement?.blur()");
+    let mobileLeadFocused = false;
+    for (let i = 0; i < 16 && !mobileLeadFocused; i += 1) {
+      await key("Tab", 9);
+      mobileLeadFocused = await evaluate("document.activeElement === document.querySelector('#lead-story-title a')");
+    }
+    check(mobileLeadFocused, "Tab reaches the mobile homepage lead link");
+    await screenshot("issue-6-home-mobile");
+
+    const stats = await (await fetch("http://127.0.0.1:8081/__smoke-stats")).json();
+    check(stats.feedRequests > 0 && stats.leadRequests > 0, "homepage queried the synthetic lead and feed endpoints");
+    check(stats.homepageProductRequests === 0, "hidden homepage catalog made no homepage product request");
     console.log("Browser smoke completed using preinstalled Chrome and synthetic local API responses.");
   } finally {
     if (socket?.readyState === WebSocket.OPEN) socket.close();
@@ -218,7 +583,23 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+if (process.argv.includes("--self-test-diagnostics")) {
+  assert.equal(localRequestPath("http://127.0.0.1:5173/news/example?token=private"), "/news/example");
+  assert.equal(localRequestPath("https://example.com/news/example"), null);
+  assert.equal(sanitizedMessage("token=private https://example.com/private"), "token=[redacted] [url]");
+  const values = [];
+  for (let index = 0; index < 110; index += 1) boundedPush(values, index);
+  assert.equal(values.length, 100);
+  assert.equal(values[0], 10);
+  console.log("Diagnostic sanitizer and bounded buffer self-test passed.");
+} else if (process.argv.includes("--verify-metadata-only")) {
+  verifyArticleMetadata().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
+} else {
+  main().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
+}
