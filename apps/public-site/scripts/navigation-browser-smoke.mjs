@@ -172,8 +172,8 @@ async function screenshot(name) {
   await fs.writeFile(`${outputDir}/${name}.png`, Buffer.from(result.data, "base64"));
 }
 
-async function articleDiagnosticSnapshot() {
-  return evaluate(`(() => {
+async function articleDiagnosticSnapshot(evaluateWith = evaluate) {
+  return evaluateWith(`(() => {
     const visible = (element) => {
       if (!element) return false;
       const style = getComputedStyle(element);
@@ -215,17 +215,92 @@ async function diagnoseArticleNavigationFailure(label, path, originalError) {
     console.error(`ISSUE6_FAILURE_SCREENSHOT_ERROR ${sanitizedMessage(diagnosticError.message)}`);
   }
 
-  let directNavigation = { attempted: true, url: `${baseUrl}${path}` };
-  try {
-    await cdp("Page.navigate", { url: `${baseUrl}${path}` });
-    await waitFor(async () => (await evaluate("document.readyState")) === "complete", "direct article navigation document", 10000);
-    await waitFor(async () => await evaluate(`document.querySelector('article header h1')?.innerText.trim() === ${JSON.stringify(label === "lead" ? "Synthetic homepage lead" : "Synthetic latest story three")}`), "direct article navigation heading", 10000);
-    directNavigation = { ...directNavigation, result: await articleDiagnosticSnapshot() };
-  } catch (diagnosticError) {
-    directNavigation = { ...directNavigation, error: sanitizedMessage(diagnosticError.message) };
-  }
-  console.error(`ISSUE6_DIRECT_NAVIGATION_COMPARISON ${JSON.stringify(directNavigation)}`);
+  const expectedTitle = label === "lead" ? "Synthetic homepage lead" : "Synthetic latest story three";
+  console.error(`ISSUE6_DIRECT_NAVIGATION_COMPARISON ${JSON.stringify(await directNavigationComparison(path, expectedTitle))}`);
   throw originalError;
+}
+
+async function directNavigationComparison(path, expectedTitle) {
+  let target;
+  let comparisonSocket;
+  let directCdp;
+  let directEvaluate;
+  const directPending = new Map();
+  let directSequence = 0;
+  const result = { attempted: true, url: `${baseUrl}${path}`, target: "fresh about:blank page" };
+
+  try {
+    networkDiagnostics.length = 0;
+    pageExceptions.length = 0;
+    requestsById.clear();
+    const response = await fetch(`http://127.0.0.1:${cdpPort}/json/new?${encodeURIComponent("about:blank")}`, { method: "PUT" });
+    if (!response.ok) throw new Error(`Chrome could not create comparison target (${response.status})`);
+    target = await response.json();
+    comparisonSocket = new WebSocket(target.webSocketDebuggerUrl);
+    await Promise.race([
+      new Promise((resolve, reject) => {
+        comparisonSocket.addEventListener("open", resolve, { once: true });
+        comparisonSocket.addEventListener("error", reject, { once: true });
+      }),
+      delay(10000).then(() => { throw new Error("Timed out opening direct-navigation comparison target"); }),
+    ]);
+    comparisonSocket.addEventListener("message", (event) => {
+      const message = JSON.parse(event.data);
+      if (message.method) {
+        recordCdpEvent(message);
+        return;
+      }
+      const waiter = directPending.get(message.id);
+      if (!waiter) return;
+      directPending.delete(message.id);
+      clearTimeout(waiter.timer);
+      if (message.error) waiter.reject(new Error(message.error.message));
+      else waiter.resolve(message.result ?? {});
+    });
+
+    directCdp = (method, params = {}) => {
+      const id = ++directSequence;
+      const pendingResult = new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          directPending.delete(id);
+          reject(new Error(`CDP timeout for direct ${method}`));
+        }, 15000);
+        directPending.set(id, { resolve, reject, timer });
+      });
+      comparisonSocket.send(JSON.stringify({ id, method, params }));
+      return pendingResult;
+    };
+    directEvaluate = async (expression) => {
+      const evaluated = await directCdp("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+      if (evaluated.exceptionDetails) throw new Error(evaluated.exceptionDetails.text ?? "Direct comparison evaluate failed");
+      return evaluated.result?.value;
+    };
+
+    await directCdp("Page.enable");
+    await directCdp("Runtime.enable");
+    await directCdp("Network.enable");
+    await directCdp("Log.enable");
+    const navigation = await directCdp("Page.navigate", { url: `${baseUrl}${path}` });
+    if (navigation.errorText) throw new Error(`Page.navigate failed: ${sanitizedMessage(navigation.errorText)}`);
+    await waitFor(async () => (await directEvaluate("document.readyState")) === "complete", "fresh direct article document", 10000);
+    await waitFor(async () => await directEvaluate(`document.querySelector('article header h1')?.innerText.trim() === ${JSON.stringify(expectedTitle)}`), "fresh direct article heading", 10000);
+    return { ...result, loaderId: navigation.loaderId ?? null, dom: await articleDiagnosticSnapshot(directEvaluate), network: networkDiagnostics.slice(-50), exceptions: pageExceptions.slice(-20) };
+  } catch (error) {
+    let dom;
+    try {
+      if (directEvaluate) dom = await articleDiagnosticSnapshot(directEvaluate);
+    } catch {}
+    console.error(`ISSUE6_DIRECT_NAV_DOM ${JSON.stringify(dom ?? null)}`);
+    console.error(`ISSUE6_DIRECT_NAV_NETWORK ${JSON.stringify(networkDiagnostics.slice(-50))}`);
+    console.error(`ISSUE6_DIRECT_NAV_EXCEPTIONS ${JSON.stringify(pageExceptions.slice(-20))}`);
+    return { ...result, error: sanitizedMessage(error.message), dom: dom ?? null, network: networkDiagnostics.slice(-50), exceptions: pageExceptions.slice(-20) };
+  } finally {
+    if (comparisonSocket?.readyState === WebSocket.OPEN) comparisonSocket.close();
+    if (target?.id) {
+      try { await fetch(`http://127.0.0.1:${cdpPort}/json/close/${encodeURIComponent(target.id)}`); } catch {}
+    }
+    for (const waiter of directPending.values()) clearTimeout(waiter.timer);
+  }
 }
 
 async function stop(child) {
