@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
 import { newsHistoryQuerySchema, newsPreviewIdParamSchema, withdrawNewsRequestSchema, newsPreviewVersionParamSchema, newsRevisionTargetSchema, returnNewsRevisionSchema, setHomepageLeadRequestSchema } from "@repo/shared-schema";
 import { readCookie, SESSION_COOKIE, verifySession } from "../auth/session";
+import { MediaRegistryError } from "../media/media-registry.service";
 import { requirePermissions } from "../../../middlewares/require-auth";
 import {
   createNewsSchema,
@@ -53,7 +54,7 @@ async function findNewsOr404(id: string, res: Response) {
 }
 
 function handleNewsError(err: unknown, res: Response, next: NextFunction) {
-  if (err instanceof NewsServiceError) {
+  if (err instanceof NewsServiceError || err instanceof MediaRegistryError) {
     return res.status(err.status).json({ error: err.message });
   }
 

@@ -249,9 +249,78 @@ model NewsRevision {
 
   decision           NewsReviewDecision?
   publicationEvents  NewsPublicationEvent[]
+  mediaReferencesIndexed Boolean @default(false) @map("media_references_indexed")
+  mediaReferences NewsMediaReference[]
 
   @@id([newsId, version], map: "pk_news_revisions")
   @@map("news_revisions")
+}
+
+enum MediaAssetStatus {
+  ACTIVE
+  DELETING
+  DELETE_FAILED
+  DELETED
+
+  @@map("media_asset_status")
+}
+
+enum NewsMediaPlacement {
+  COVER
+  GALLERY
+  INLINE
+
+  @@map("news_media_placement")
+}
+
+model MediaAsset {
+  id           String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  provider     String @db.VarChar(64)
+  publicId     String @map("public_id") @db.VarChar(300)
+  resourceType String @map("resource_type") @db.VarChar(16)
+  url          String @unique(map: "uq_media_asset_url")
+  format       String @db.VarChar(32)
+  byteSize     Int @map("byte_size")
+  rights       String? @db.VarChar(1000)
+  credit       String? @db.VarChar(300)
+  verified     Boolean
+  verifiedBy   String @map("verified_by") @db.Uuid
+  status       MediaAssetStatus @default(ACTIVE)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  references   NewsMediaReference[]
+
+  @@unique([provider, publicId], map: "uq_media_asset_provider_id")
+  @@index([status, id], map: "idx_media_asset_status_page")
+  @@map("media_assets")
+}
+
+model NewsMediaReference {
+  id             String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  newsId         BigInt @map("news_id")
+  version        Int
+  placement      NewsMediaPlacement
+  ordinal        Int
+  sourceUrl      String @map("source_url")
+  sourceUrlHash  String @map("source_url_hash") @db.VarChar(64)
+  sourceHost     String? @map("source_host")
+  sourcePublicId String? @map("source_public_id")
+  assetId        String? @map("asset_id") @db.Uuid
+  asset          MediaAsset? @relation(fields: [assetId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "fk_news_media_asset")
+  revision       NewsRevision @relation(fields: [newsId, version], references: [newsId, version], onDelete: Restrict, onUpdate: NoAction, map: "fk_news_media_revision")
+
+  @@unique([newsId, version, placement, ordinal], map: "uq_news_media_placement")
+  @@index([assetId, id], map: "idx_news_media_asset_page")
+  @@index([sourceUrlHash], map: "idx_news_media_source_hash")
+  @@index([sourceHost], map: "idx_news_media_source_host")
+  @@map("news_media_references")
+}
+
+model MediaRegistryState {
+  id Int @id
+  epoch BigInt @default(0)
+
+  @@map("media_registry_state")
 }
 
 enum NewsReviewOutcome {

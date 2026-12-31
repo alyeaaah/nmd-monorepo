@@ -52,6 +52,13 @@ const permissionResources = {
     displayOrder: 120,
     actions: ["view", "create", "update", "delete", "publish", "upload"] as const,
   },
+  media_assets: {
+    parentGroup: "administrator-dashboard",
+    label: "Editorial media library",
+    grouping: "News & Insight",
+    displayOrder: 125,
+    actions: ["view", "update", "delete"] as const,
+  },
   news_categories: {
     parentGroup: "administrator-dashboard",
     label: "Category",
@@ -148,6 +155,11 @@ export const permissionCatalogue: PermissionCatalogue = {
     ...permissionResources.news,
     resource: "news",
     codes: ["news.view", "news.create", "news.update", "news.delete", "news.publish", "news.upload"],
+  },
+  media_assets: {
+    ...permissionResources.media_assets,
+    resource: "media_assets",
+    codes: ["media_assets.view", "media_assets.update", "media_assets.delete"],
   },
   news_categories: {
     ...permissionResources.news_categories,

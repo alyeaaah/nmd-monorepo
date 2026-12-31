@@ -116,7 +116,7 @@ test(
         ]);
         const publisher = await loadRoleWithPermissions("publishing_editor");
         assert.deepEqual(publisher.rolePermissions.map(g => g.permissionCode).sort(),
-          ["news.publish", "news.update", "news.upload", "news.view"]);
+          ["media_assets.update", "media_assets.view", "news.publish", "news.update", "news.upload", "news.view"]);
         const { token: reporterToken } = await fixtureUser([reporter]);
         const { token: editor } = await fixtureUser([reporter, publisher]);
         const { token: disabled } = await fixtureUser([reporter, publisher], "inactive");

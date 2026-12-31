@@ -1,3 +1,4 @@
+import { indexRevisionMedia } from "../media/media-registry.service";
 import { newsCategoryReferencePredicate } from "../news-categories/news-category-references";
 import { runInTransaction } from "../../../config/transaction";
 import { sanitizeRichText, sanitizeStoredRichText, htmlToPlainText } from "../../../lib/rich-text";
@@ -486,6 +487,7 @@ export const newsService = {
           },
           include: staffInclude,
         });
+        await indexRevisionMedia(tx,story.revisions[0]);
         return workingStory(story);
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
@@ -544,6 +546,7 @@ export const newsService = {
         },
         include: revisionInclude,
       });
+      await indexRevisionMedia(tx,revision);
       if (current.publishedAt) await recordPublicationEvent(tx, news.id, revision.version, "CORRECTION", authorUserId);
       return projectRevision(current, revision, true);
     });
@@ -584,6 +587,7 @@ export const newsService = {
         },
         include: revisionInclude,
       });
+      await indexRevisionMedia(tx,draft);
       await recordPublicationEvent(tx, id, target.expectedLiveRevisionVersion, "WITHDRAWN", auth.user.id);
       const withdrawn = await tx.news.update({
         where: { id },
