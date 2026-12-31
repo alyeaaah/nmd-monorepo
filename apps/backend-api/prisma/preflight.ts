@@ -8,12 +8,12 @@ import { Client } from "pg";
 // when migrations change this inventory. Supabase-managed schemas are separate.
 const tables = [
   "_prisma_migrations", "authz_state", "contact-submissions", "dosage_forms",
-  "homepage_lead", "news", "news_categories", "news_revisions", "news_review_decisions", "permissions", "product_categories", "product_images",
+  "homepage_lead", "news", "news_categories", "news_revisions", "news_review_decisions", "news_publication_events", "permissions", "product_categories", "product_images",
   "product_warnings", "products", "role_permissions", "roles", "user_profiles",
   "user_roles", "users",
 ];
 const sequences = [
-  "contact-submissions_id_seq", "news_categories_id_seq", "news_id_seq",
+  "contact-submissions_id_seq", "news_categories_id_seq", "news_id_seq", "news_publication_events_id_seq",
   "product_categories_id_seq", "product_images_id_seq",
   "product_warnings_id_seq", "products_id_seq",
 ];

@@ -18,6 +18,7 @@ import {
   useNewsDetail,
   useUpdateNews,
 } from "../../hooks/news";
+import { NewsPublicationHistory } from "./NewsPublicationHistory";
 import { NewsRevisionPreview } from "./NewsRevisionPreview";
 import { NewsForm, type NewsReviewAction, type NewsSubmitIntent } from "./NewsForm";
 import { newsListReturnPath } from "./newsNavigation";
@@ -35,8 +36,13 @@ export function NewsEditPage() {
   const location = useLocation();
   const previewVersion = searchParams.get("previewVersion");
   const wasPreviewOpen = useRef(false);
+  const previewTriggerId = useRef<string | null>(null);
   useEffect(() => {
-    if (wasPreviewOpen.current && previewVersion === null) document.getElementById("news-preview-saved")?.focus();
+    if (wasPreviewOpen.current && previewVersion === null) {
+      const trigger = previewTriggerId.current ? document.getElementById(previewTriggerId.current) : null;
+      (trigger ?? document.getElementById("news-preview-saved"))?.focus();
+      previewTriggerId.current = null;
+    }
     wasPreviewOpen.current = previewVersion !== null;
   }, [previewVersion]);
   const returnPath = newsListReturnPath(searchParams);
@@ -57,6 +63,7 @@ export function NewsEditPage() {
   const apiError = news.error ? toDashboardApiError(news.error) : null;
   const goBack = () => navigate(returnPath);
   const openPreview = (version: number) => {
+    previewTriggerId.current = document.activeElement?.id || null;
     const next = new URLSearchParams(searchParams);
     next.set("previewVersion", String(version));
     setSearchParams(next, { state: { ...(location.state ?? {}), privatePreviewFromEditor: true } });
@@ -206,6 +213,7 @@ export function NewsEditPage() {
         onCancel={goBack}
         onSubmit={handleSubmit}
       />
+      <NewsPublicationHistory id={id} revisionVersion={newsData.revisionVersion} reviewState={newsData.reviewState} onPreview={openPreview} />
       {previewVersion !== null && can("news.view") ? (
         <NewsRevisionPreview key={previewVersion} id={id} version={previewVersion}
           onSelectVersion={selectPreviewVersion} onClose={closePreview} />

@@ -157,6 +157,15 @@ GET {{baseUrl}}/api/v1/public/news?q=summary&categoryId=1&page=2&pageSize=9&sort
 GET {{baseUrl}}/api/v1/admin/news?categoryId=1&page=1&pageSize=20
 Authorization: Bearer {{authToken}}
 
+
+### Staff-only publication history (newest first; nextCursor is an event ID)
+GET {{baseUrl}}/api/v1/admin/news/{{newsId}}/history?limit=20
+Authorization: Bearer {{authToken}}
+
+### Continue private history using the returned nextCursor
+GET {{baseUrl}}/api/v1/admin/news/{{newsId}}/history?limit=20&cursor=1
+Authorization: Bearer {{authToken}}
+
 ### Public article by legacy numeric ID (0002026 is an alias for ID 2026)
 GET {{baseUrl}}/api/v1/public/news/0002026
 
