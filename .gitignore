@@ -42,3 +42,6 @@ vendor/
 **/.git/**
 **/.gitmodules
 **/ui-images/**
+
+# Synthetic catalog acceptance logs and screenshots
+.catalog-matrix-evidence/
