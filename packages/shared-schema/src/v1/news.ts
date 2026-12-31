@@ -15,12 +15,35 @@ export const newsIdParamSchema = z
 export const newsReviewStateSchema = z.enum(["DRAFT", "SUBMITTED", "RETURNED", "APPROVED"]);
 export type NewsReviewState = z.infer<typeof newsReviewStateSchema>;
 const secureImageUrl = z.string().url().refine(value => value.startsWith("https://"), "Use an HTTPS image URL");
-export const newsGallerySchema = z.array(z.object({
+/** Legacy snapshots may omit registry identity and position. New writes
+ * normalize both after validating the exact verified asset in the database. */
+export const newsGalleryEntrySchema = z.object({
+  assetId: z.string().uuid().optional(),
+  position: z.number().int().min(0).max(49).optional(),
   url: secureImageUrl,
   altText: z.string().trim().min(1).max(300),
   caption: z.string().trim().min(1).max(600),
   credit: z.string().trim().min(1).max(300),
-}).strict()).max(50);
+}).strict();
+export const newsGallerySchema = z.array(newsGalleryEntrySchema).max(50);
+export type NewsGalleryEntry = z.infer<typeof newsGalleryEntrySchema>;
+/** Array order is authoritative. A supplied position must match its
+ * zero-based index; omitting all positions supports existing URL clients. */
+export const newsGalleryInputSchema = newsGallerySchema.superRefine((entries, context) => {
+  const explicit = entries.some(entry => entry.position !== undefined);
+  entries.forEach((entry, index) => {
+    if (explicit && entry.position !== index) context.addIssue({
+      code: z.ZodIssueCode.custom, path: [index, "position"],
+      message: "Gallery positions must be unique, contiguous and match array order (starting at zero).",
+    });
+    if (!isMeaningfulCoverAltText(entry.altText)) context.addIssue({
+      code: z.ZodIssueCode.custom, path: [index, "altText"], message: "Enter a meaningful image description.",
+    });
+    if (!isMeaningfulCoverAltText(entry.credit)) context.addIssue({
+      code: z.ZodIssueCode.custom, path: [index, "credit"], message: "Enter a meaningful image credit.",
+    });
+  });
+});
 export const newsRevisionTargetSchema = z.object({
   newsId: newsIdParamSchema,
   version: z.number().int().positive().max(2147483647),
@@ -66,7 +89,7 @@ const newsBasePayloadSchema = z.object({
   thumbnailPublicId: z.string().trim().min(1).nullable().optional(),
   thumbnailAltText: optionalCoverText,
   thumbnailCredit: optionalCoverText,
-  gallery: newsGallerySchema.optional(),
+  gallery: newsGalleryInputSchema.optional(),
   content: z.string().trim().min(1).nullable().optional(),
   metaDescription: z.string().trim().min(1).max(300).nullable().optional(),
   materialCorrection: z.boolean().optional(),
@@ -81,6 +104,7 @@ function requirePublishFields(
     author?: string | null;
     thumbnailUrl?: string | null;
     content?: string | null;
+    gallery?: NewsGalleryEntry[];
   },
   context: z.RefinementCtx,
 ) {
@@ -88,7 +112,7 @@ function requirePublishFields(
     ["categoryId", value.categoryId, "Category is required to publish."],
     ["author", value.author, "Author is required to publish."],
     ["thumbnailUrl", value.thumbnailUrl, "Thumbnail is required to publish."],
-    ["content", value.content, "Content is required to publish."],
+    ["content", value.content || value.gallery?.length, "Content or a complete photo gallery is required to publish."],
   ] as const;
 
   for (const [path, fieldValue, message] of requiredFields) {

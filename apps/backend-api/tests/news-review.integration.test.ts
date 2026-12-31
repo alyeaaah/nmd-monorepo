@@ -228,14 +228,17 @@ test("human review promotes only the exact submitted revision", {
   assert.equal((await request(`/api/v1/public/news/${retiredId}`)).status, 404);
   await prisma.newsCategory.update({ where: { id: category.id }, data: { status: true } });
 
-  const gallery = [{ url: "https://example.test/photo.jpg", caption: "A field", altText: "An open field", credit: "Synthetic photographer" }];
+  // Local synthetic registry row: the review fixture is not an upload/provider test.
+  const photoAsset=await prisma.mediaAsset.create({data:{provider:"fixture",publicId:"review-photo-"+suffix,resourceType:"image",
+    url:"https://example.test/review-photo-"+suffix+".jpg",format:"jpg",byteSize:128,verified:true,verifiedBy:reporter.user.id}});
+  const gallery = [{ url: photoAsset.url, caption: "A field", altText: "An open field", credit: "Synthetic photographer" }];
   const photo = await request(stories, "POST", { ...payload, content: null, gallery }, reporterCookie);
   assert.equal(photo.status, 201);
   const photoId = photo.body.data.id;
   const photoPath = `${stories}/${photoId}`;
   assert.equal((await request(photoPath + "/submit", "POST", { newsId: photoId, version: 1 }, reporterCookie)).status, 200);
   assert.equal((await request(photoPath + "/approve", "POST", { newsId: photoId, version: 1 }, editorCookie)).status, 200);
-  assert.deepEqual((await request(`/api/v1/public/news/${photoId}`)).body.data.gallery, gallery);
+  assert.deepEqual((await request(`/api/v1/public/news/${photoId}`)).body.data.gallery, gallery.map((entry,position)=>({...entry,position})));
 
   const leadPath = "/api/v1/public/news/lead";
   const adminLeadPath = "/api/v1/admin/news/lead";

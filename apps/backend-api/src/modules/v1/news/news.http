@@ -205,3 +205,43 @@ Content-Type: application/json
 
 ### Public reader detail: current live copy and previously released correction notes
 GET {{baseUrl}}/api/v1/public/news/{{newsId}}
+
+### Save a gallery-only draft (the image IDs and canonical HTTPS URLs come from GET /admin/media/assets)
+# Explicit positions are zero-based, contiguous, and must match array order.
+# Each placement has its own alt text, caption and credit. Content may be null.
+# Reuse a registered ACTIVE image; no upload is needed for reuse.
+POST {{baseUrl}}/api/v1/admin/news
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "title": "Photo story",
+  "author": "Staff reporter",
+  "categoryId": "1",
+  "thumbnailUrl": "https://media.example.test/cover.png",
+  "thumbnailAltText": "People at a community event",
+  "content": null,
+  "gallery": [
+    { "assetId": "00000000-0000-4000-8000-000000000001", "position": 0, "url": "https://media.example.test/first.png", "altText": "Audience entering the hall", "caption": "Opening morning.", "credit": "Staff photographer" },
+    { "assetId": "00000000-0000-4000-8000-000000000002", "position": 1, "url": "https://media.example.test/second.png", "altText": "Speaker at the podium", "caption": "Opening session.", "credit": "Staff photographer" }
+  ]
+}
+
+### Reorder the gallery as one private revision (invalid order or media rolls back)
+PATCH {{baseUrl}}/api/v1/admin/news/{{newsId}}
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "expectedRevisionVersion": 1,
+  "gallery": [
+    { "assetId": "00000000-0000-4000-8000-000000000002", "position": 0, "url": "https://media.example.test/second.png", "altText": "Speaker at the podium", "caption": "Opening session.", "credit": "Staff photographer" },
+    { "assetId": "00000000-0000-4000-8000-000000000001", "position": 1, "url": "https://media.example.test/first.png", "altText": "Audience entering the hall", "caption": "Opening morning.", "credit": "Staff photographer" }
+  ]
+}
+
+### After submit and human approval above, public detail returns the approved ordered sequence (no private registry ID)
+GET {{baseUrl}}/api/v1/public/news/{{newsId}}
+
+### List rows omit the full gallery
+GET {{baseUrl}}/api/v1/public/news?page=1&pageSize=20
