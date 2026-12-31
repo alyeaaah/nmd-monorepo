@@ -1,4 +1,5 @@
-import { Alert, Button, Input } from "antd";
+import { Alert, Input } from "antd";
+import { Button } from "@repo/ui/button";
 import { useEffect, useRef, useState } from "react";
 import { Controller, useFieldArray, useWatch, type UseFormReturn } from "react-hook-form";
 import type { NewsGalleryEntry } from "@repo/shared-schema";
@@ -139,13 +140,13 @@ export function NewsGalleryEditor({
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
               <h3 tabIndex={-1} data-gallery-control="heading" className="!m-0 !text-base font-semibold">Photo {index + 1} of {fields.length}</h3>
               <div className="flex flex-wrap gap-2">
-                <Button data-gallery-control="up" aria-label={`Move photo ${index + 1} up`} disabled={disabled || index === 0}
+                <Button variant="outline" data-gallery-control="up" aria-label={`Move photo ${index + 1} up`} disabled={disabled || index === 0}
                   onClick={() => movePhoto(index,index-1,row.id,"up")}>Move up</Button>
-                <Button data-gallery-control="down" aria-label={`Move photo ${index + 1} down`} disabled={disabled || index === fields.length - 1}
+                <Button variant="outline" data-gallery-control="down" aria-label={`Move photo ${index + 1} down`} disabled={disabled || index === fields.length - 1}
                   onClick={() => movePhoto(index,index+1,row.id,"down")}>Move down</Button>
-                <Button data-gallery-control="replace" aria-label={`Replace photo ${index + 1}`} disabled={disabled || !canPickMedia}
+                <Button variant="outline" data-gallery-control="replace" aria-label={`Replace photo ${index + 1}`} disabled={disabled || !canPickMedia}
                   onClick={() => setPickerTarget(row.id)}>Replace</Button>
-                <Button danger data-gallery-control="remove" aria-label={`Remove photo ${index + 1}`} disabled={disabled} onClick={() => removePhoto(index)}>Remove</Button>
+                <Button variant="danger" data-gallery-control="remove" aria-label={`Remove photo ${index + 1}`} disabled={disabled} onClick={() => removePhoto(index)}>Remove</Button>
               </div>
             </div>
             <div className="grid min-w-0 gap-3 md:grid-cols-[180px_minmax(0,1fr)]">
@@ -175,7 +176,7 @@ export function NewsGalleryEditor({
         })}
       </ol> : <p className="rounded-lg border border-dashed border-slate-300 p-4 text-slate-600">No photos yet. Choose an existing image to start the sequence.</p>}
       {arrayIssue && <p role="alert" className="text-sm text-red-700">{arrayIssue}</p>}
-      <Button ref={addRef} type="default" disabled={disabled || !canPickMedia || fields.length >= 50} onClick={() => setPickerTarget("add")}>Add photo</Button>
+      <Button ref={addRef} variant="outline" disabled={disabled || !canPickMedia || fields.length >= 50} onClick={() => setPickerTarget("add")}>Add photo</Button>
       {fields.length >= 50 && <p role="status">A gallery can contain at most 50 photos.</p>}
       {fields.length > 0 && <p className="m-0 text-xs text-slate-600">Remove all placements before switching to article-only mode.</p>}
     </> : null}
