@@ -29,7 +29,9 @@ import {
 } from "../../hooks/media";
 import { useNewsCategoryOptions } from "../../hooks/news-categories";
 import {
+  assessPublishReadiness,
   createSlug,
+  serializeUnsavedNews,
   newsFormSchema,
   valuesFromNews,
   type NewsFormValues,
@@ -49,6 +51,9 @@ type NewsFormProps = {
   isPublishing?: boolean;
   canWithdraw?: boolean;
   submitError?: unknown;
+  versionConflict?: boolean;
+  refreshError?: string;
+  onReloadLatest?: () => Promise<NewsDto>;
   onBack: () => void;
   onCancel: () => void;
   onSubmit: (
@@ -86,6 +91,9 @@ export function NewsForm({
   canReview = false,
   onReview,
   submitError,
+  versionConflict = false,
+  refreshError,
+  onReloadLatest,
   onBack,
   onCancel,
   onSubmit,
@@ -97,7 +105,14 @@ export function NewsForm({
     mode: "onBlur",
     shouldFocusError: true,
   });
-  const { control, formState, handleSubmit, reset, setValue, watch } = form;
+  const { control, formState, handleSubmit, reset, setValue, watch, getValues } = form;
+  const submitLock = useRef(false);
+  const uploadToken = useRef(0);
+  const [publishAttempted, setPublishAttempted] = useState(false);
+  const [copyText, setCopyText] = useState<string | null>(null);
+  const [copyStatus, setCopyStatus] = useState("");
+  const [reloading, setReloading] = useState(false);
+  const [reloadError, setReloadError] = useState<string | null>(null);
   const [returnReason, setReturnReason] = useState("");
   const workingVersion = useRef(initialNews?.revisionVersion);
   const displayedReviewState = useRef(initialNews?.reviewState);
@@ -124,14 +139,36 @@ export function NewsForm({
     !categoryIds.has(currentCategoryId);
   const hasUnsafeCategoryState = Boolean(missingCurrentCategory);
   const isUploading = pendingUpload?.status === "uploading";
+  const needsRecovery = versionConflict || newerDataAvailable;
+  const formValues = watch();
+  const publicationReadiness = assessPublishReadiness(formValues, {
+    gallery: initialNews?.gallery,
+    categoryActive: categoryItems.some(category => category.id === formValues.categoryId && category.status),
+  });
+  const publicationError = (field: keyof NewsFormValues) =>
+    publishAttempted ? publicationReadiness.issues.find(issue => issue.path[0] === field)?.message : undefined;
+  const fieldError = (field: keyof NewsFormValues, draftError?: string) =>
+    draftError ?? publicationError(field);
+  const errorId = (field: keyof NewsFormValues) => `news-${field}-error`;
+  const errorHelp = (field: keyof NewsFormValues, draftError?: string) => {
+    const error = fieldError(field, draftError);
+    return error ? <span id={errorId(field)}>{error}</span> : undefined;
+  };
+  const errorAttributes = (field: keyof NewsFormValues, draftError?: string) => {
+    const invalid = Boolean(fieldError(field, draftError));
+    return { "aria-invalid": invalid, "aria-describedby": invalid ? errorId(field) : undefined };
+  };
   const formDisabled =
     isSubmitting ||
+    reloading ||
     isUploading ||
     categoryOptions.isLoading ||
     hasUnsafeCategoryState;
   const saveDisabled =
     isSubmitting ||
-    isUploading ||
+    reloading ||
+    needsRecovery ||
+    Boolean(pendingUpload) ||
     categoryOptions.isLoading ||
     categoryOptions.isError ||
     hasUnsafeCategoryState;
@@ -142,6 +179,7 @@ export function NewsForm({
 
   useEffect(() => {
     return () => {
+      uploadToken.current += 1;
       if (pendingUploadRef.current) {
         URL.revokeObjectURL(pendingUploadRef.current.objectUrl);
       }
@@ -161,6 +199,7 @@ export function NewsForm({
       reset(valuesFromNews(initialNews));
       hydratedNewsId.current = initialNews.id;
       setNewerDataAvailable(false);
+      setPublishAttempted(false);
       return;
     }
 
@@ -168,7 +207,7 @@ export function NewsForm({
       displayedReviewState.current = initialNews.reviewState;
       return;
     }
-    if (formState.isDirty || (canReview && displayedReviewState.current === "SUBMITTED")) {
+    if (versionConflict || newerDataAvailable || formState.isDirty || pendingUploadRef.current || (canReview && displayedReviewState.current === "SUBMITTED")) {
       setNewerDataAvailable(true);
       return;
     }
@@ -177,36 +216,77 @@ export function NewsForm({
     displayedReviewState.current = initialNews.reviewState;
     reset(valuesFromNews(initialNews));
     setNewerDataAvailable(false);
-  }, [canReview, formState.isDirty, initialNews, reset]);
+  }, [canReview, formState.isDirty, initialNews, reset, versionConflict, newerDataAvailable]);
 
   useEffect(() => {
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (!formState.isDirty || isSubmitting) return;
+      if ((!formState.isDirty && !pendingUpload) || isSubmitting) return;
       event.preventDefault();
       event.returnValue = "";
     };
 
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [formState.isDirty, isSubmitting]);
+  }, [formState.isDirty, isSubmitting, pendingUpload]);
 
   const confirmIfDirty = (next: () => void) => {
-    if (!formState.isDirty || window.confirm("Discard unsaved news changes?")) {
+    if ((!formState.isDirty && !pendingUpload) || window.confirm("Discard unsaved news changes?")) {
       next();
     }
   };
 
-  const reloadLatestNews = () => {
-    if (!initialNews) return;
-    workingVersion.current = initialNews.revisionVersion;
-    displayedReviewState.current = initialNews.reviewState;
-    reset(valuesFromNews(initialNews));
-    hydratedNewsId.current = initialNews.id;
-    setNewerDataAvailable(false);
+  const reloadLatestNews = async () => {
+    if (!initialNews || reloading || !onReloadLatest) return;
+    if (!window.confirm("Reload the latest saved revision? This replaces your unsaved edits. Copy them first if needed.")) return;
+    setReloading(true);
+    setReloadError(null);
+    try {
+      const latest = await onReloadLatest();
+      uploadToken.current += 1;
+      if (pendingUploadRef.current) URL.revokeObjectURL(pendingUploadRef.current.objectUrl);
+      pendingUploadRef.current = null;
+      setPendingUpload(null);
+      workingVersion.current = latest.revisionVersion;
+      displayedReviewState.current = latest.reviewState;
+      reset(valuesFromNews(latest));
+      hydratedNewsId.current = latest.id;
+      setNewerDataAvailable(false);
+      setPublishAttempted(false);
+      setCopyText(null);
+      setCopyStatus("");
+    } catch {
+      setReloadError("Could not load the latest revision. Your edits are still here; copy them or retry.");
+    } finally {
+      setReloading(false);
+    }
   };
 
-  const reviewDisabled = formState.isDirty || isSubmitting || newerDataAvailable ||
+  const copyDraft = async () => {
+    const value = serializeUnsavedNews(getValues());
+    try {
+      if (!navigator.clipboard) throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(value);
+      setCopyStatus("Unsaved draft copied.");
+      setCopyText(null);
+    } catch {
+      setCopyText(value);
+      setCopyStatus("Clipboard unavailable. Select and copy the draft below.");
+    }
+  };
+
+  const reviewDisabled = formState.isDirty || isSubmitting || reloading ||
+    needsRecovery || Boolean(pendingUpload) || categoryOptions.isLoading || categoryOptions.isError ||
     workingVersion.current !== initialNews?.revisionVersion || !initialNews?.revisionVersion;
+
+  const reviewRevision = (action: NewsReviewAction) => {
+    if (reviewDisabled || !onReview || !initialNews?.revisionVersion) return;
+    if (action !== "return") {
+      setPublishAttempted(true);
+      if (!publicationReadiness.ready) return;
+    }
+    if (action === "approve" && !window.confirm(`Approve and publish revision ${initialNews.revisionVersion}?`)) return;
+    void onReview(action, initialNews.revisionVersion, action === "return" ? returnReason.trim() : undefined);
+  };
 
   const confirmUnpublish = () => {
     if (
@@ -221,13 +301,24 @@ export function NewsForm({
     return true;
   };
 
-  const submit = (intent: NewsSubmitIntent) =>
-    handleSubmit(async (values) => {
-      if (intent === "withdraw" && !confirmUnpublish()) return;
-      await onSubmit(values, intent, workingVersion.current);
-    })();
+  const submit = async (intent: NewsSubmitIntent) => {
+    if (submitLock.current || saveDisabled) return;
+    submitLock.current = true;
+    try {
+      await handleSubmit(async (values) => {
+        if (intent === "withdraw" && !confirmUnpublish()) return;
+        setPublishAttempted(false);
+        await onSubmit(values, intent, workingVersion.current);
+      })();
+    } catch {
+      // The mutation error is displayed without throwing out of the click handler.
+    } finally {
+      submitLock.current = false;
+    }
+  };
 
   const startUpload = (file: File) => {
+    const token = ++uploadToken.current;
     if (pendingUploadRef.current) {
       URL.revokeObjectURL(pendingUploadRef.current.objectUrl);
     }
@@ -236,31 +327,26 @@ export function NewsForm({
     const objectUrl = URL.createObjectURL(file);
 
     if (validationError) {
-      setPendingUpload({
-        file,
-        objectUrl,
-        status: "error",
-        progress: 0,
-        error: validationError,
-      });
+      const pending: PendingUpload = { file, objectUrl, status: "error", progress: 0, error: validationError };
+      pendingUploadRef.current = pending;
+      setPendingUpload(pending);
       return;
     }
 
-    setPendingUpload({
-      file,
-      objectUrl,
-      status: "uploading",
-      progress: 0,
-      error: null,
-    });
+    const pending: PendingUpload = { file, objectUrl, status: "uploading", progress: 0, error: null };
+    pendingUploadRef.current = pending;
+    setPendingUpload(pending);
 
     uploadProductImage(file, (percent) => {
+      if (uploadToken.current !== token) return;
       setPendingUpload((current) =>
         current ? { ...current, progress: percent } : current,
       );
     })
       .then((response) => {
+        if (uploadToken.current !== token) return;
         URL.revokeObjectURL(objectUrl);
+        pendingUploadRef.current = null;
         setPendingUpload(null);
         setValue("thumbnailUrl", response.data.url, {
           shouldDirty: true,
@@ -272,6 +358,7 @@ export function NewsForm({
         });
       })
       .catch((error) => {
+        if (uploadToken.current !== token) return;
         setPendingUpload((current) =>
           current
             ? { ...current, status: "error", error: toUploadImageError(error) }
@@ -283,15 +370,16 @@ export function NewsForm({
   const retryUpload = () => {
     const target = pendingUploadRef.current;
     if (!target) return;
-    URL.revokeObjectURL(target.objectUrl);
-    setPendingUpload(null);
     startUpload(target.file);
   };
 
   const removeThumbnail = () => {
+    uploadToken.current += 1;
     if (pendingUploadRef.current) {
       URL.revokeObjectURL(pendingUploadRef.current.objectUrl);
+      pendingUploadRef.current = null;
       setPendingUpload(null);
+      return; // Dismiss failed/replaced upload without discarding the saved cover.
     }
     setValue("thumbnailUrl", null, { shouldDirty: true, shouldValidate: true });
     setValue("thumbnailPublicId", null, {
@@ -318,6 +406,7 @@ export function NewsForm({
             shape="circle"
             className="font-sans !font-bold text-body-md text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-9 !w-9 !rounded !border-0 !bg-[#b82a24] !text-white"
             icon={<ArrowLeftOutlined />}
+            aria-label="Back to news"
             onClick={() => confirmIfDirty(onBack)}
           />
           <div className="flex min-w-0 items-center gap-3">
@@ -357,7 +446,7 @@ export function NewsForm({
           {initialNews?.publicationStatus === "PUBLISHED" && canWithdraw ? (
             <Button
               variant="outline"
-              disabled={isSubmitting}
+              disabled={isSubmitting || needsRecovery || reloading}
               onClick={() => {
                 if (confirmUnpublish()) {
                   void Promise.resolve(onSubmit(valuesFromNews(initialNews), "withdraw", workingVersion.current))
@@ -384,7 +473,7 @@ export function NewsForm({
           {formState.isDirty ? <Text>Save your edits before submitting or reviewing this revision.</Text> : null}
           {initialNews.reviewState === "DRAFT" ? (
             <Button disabled={reviewDisabled}
-              onClick={() => void onReview("submit", initialNews.revisionVersion!)}>
+              onClick={() => reviewRevision("submit")}>
               Submit for review
             </Button>
           ) : null}
@@ -395,15 +484,11 @@ export function NewsForm({
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline"
                   disabled={reviewDisabled || !returnReason.trim()}
-                  onClick={() => void onReview("return", initialNews.revisionVersion!, returnReason.trim())}>
+                  onClick={() => reviewRevision("return")}>
                   Return for changes
                 </Button>
                 <Button disabled={reviewDisabled}
-                  onClick={() => {
-                    if (window.confirm(`Approve and publish revision ${initialNews.revisionVersion}?`)) {
-                      void onReview("approve", initialNews.revisionVersion!);
-                    }
-                  }}>
+                  onClick={() => reviewRevision("approve")}>
                   Approve and publish
                 </Button>
               </div>
@@ -443,24 +528,31 @@ export function NewsForm({
             description="Its current category is no longer available in the category lookup."
           />
         ) : null}
-        {newerDataAvailable ? (
-          <Alert
-            type="info"
-            showIcon
-            message="Newer news data is available"
-            description="Your unsaved changes were preserved."
-            action={
-              <Button
-                variant="outline"
-                size="md"
-                shape="round"
-                className="font-sans !font-bold text-body-sm !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
-                onClick={reloadLatestNews}
-              >
-                Reload
+        {refreshError ? <Alert type="warning" showIcon message={refreshError}
+          description="The saved article could not be refreshed. Your current form has been retained." /> : null}
+        {needsRecovery ? (
+          <div className="grid min-w-0 gap-3" role="status">
+            <Alert type="warning" showIcon
+              message="Revision conflict or newer news data"
+              description="Your unsaved changes were preserved. Copy them before replacing this form with the latest saved revision." />
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={() => void copyDraft()} disabled={reloading}>
+                Copy unsaved draft
               </Button>
-            }
-          />
+              <Button variant="outline" onClick={() => void reloadLatestNews()} loading={reloading} disabled={!onReloadLatest || reloading}>
+                Reload latest revision
+              </Button>
+            </div>
+            {copyStatus ? <Text>{copyStatus}</Text> : null}
+            {copyText !== null ? <Input.TextArea aria-label="Copy unsaved draft text" readOnly
+              value={copyText} autoSize={{ minRows: 4, maxRows: 8 }}
+              onFocus={event => event.target.select()} /> : null}
+            {reloadError ? <Alert type="error" showIcon message={reloadError} /> : null}
+          </div>
+        ) : null}
+        {publishAttempted && !publicationReadiness.ready ? (
+          <Alert type="warning" showIcon message="Complete the highlighted publication fields before review."
+            description="You can still save an incomplete article as a draft." />
         ) : null}
 
         <Form
@@ -479,9 +571,9 @@ export function NewsForm({
                 <Form.Item
                   className="col-span-full"
                   label="Thumbnail"
-                  required
-                  validateStatus={fieldState.error ? "error" : undefined}
-                  help={fieldState.error?.message}
+                  required={publishAttempted}
+                  validateStatus={fieldError("thumbnailUrl", fieldState.error?.message) ? "error" : undefined}
+                  help={errorHelp("thumbnailUrl", fieldState.error?.message)}
                 >
                   {field.value || pendingUpload ? (
                     <div className="relative overflow-hidden rounded-2xl border border-[#d9e2ea] bg-[#f8fafc]">
@@ -498,7 +590,7 @@ export function NewsForm({
                         icon={<DeleteOutlined />}
                         disabled={formDisabled && !pendingUpload}
                         onClick={removeThumbnail}
-                        aria-label="Remove thumbnail"
+                        aria-label={pendingUpload ? "Dismiss pending upload" : "Remove thumbnail"}
                       />
                       {pendingUpload ? (
                         <div className="absolute inset-x-0 bottom-0 bg-white/95 px-4 py-3">
@@ -508,8 +600,8 @@ export function NewsForm({
                               size="small"
                             />
                           ) : (
-                            <Space>
-                              <Text type="danger">
+                            <Space wrap>
+                              <Text type="danger" role="alert">
                                 {pendingUpload.error?.message}
                               </Text>
                               <Button
@@ -546,11 +638,11 @@ export function NewsForm({
               render={({ field, fieldState }) => (
                 <Form.Item
                   label="Category"
-                  required
-                  validateStatus={fieldState.error ? "error" : undefined}
-                  help={fieldState.error?.message}
+                  required={publishAttempted}
+                  validateStatus={fieldError("categoryId", fieldState.error?.message) ? "error" : undefined}
+                  help={errorHelp("categoryId", fieldState.error?.message)}
                 >
-                  <Select
+                  <Select aria-label="Category" {...errorAttributes("categoryId", fieldState.error?.message)}
                     {...field}
                     allowClear
                     loading={categoryOptions.isLoading}
@@ -570,10 +662,10 @@ export function NewsForm({
                 <Form.Item
                   label="Title"
                   required
-                  validateStatus={fieldState.error ? "error" : undefined}
-                  help={fieldState.error?.message}
+                  validateStatus={fieldError("title", fieldState.error?.message) ? "error" : undefined}
+                  help={errorHelp("title", fieldState.error?.message)}
                 >
-                  <Input
+                  <Input aria-label="Title" {...errorAttributes("title", fieldState.error?.message)}
                     {...field}
                     disabled={formDisabled}
                     placeholder="Input news title"
@@ -594,11 +686,11 @@ export function NewsForm({
               render={({ field, fieldState }) => (
                 <Form.Item
                   label="Author"
-                  required
-                  validateStatus={fieldState.error ? "error" : undefined}
-                  help={fieldState.error?.message}
+                  required={publishAttempted}
+                  validateStatus={fieldError("author", fieldState.error?.message) ? "error" : undefined}
+                  help={errorHelp("author", fieldState.error?.message)}
                 >
-                  <Input
+                  <Input aria-label="Author" {...errorAttributes("author", fieldState.error?.message)}
                     {...field}
                     value={field.value ?? ""}
                     disabled={formDisabled}
@@ -611,9 +703,9 @@ export function NewsForm({
               control={control}
               name="thumbnailAltText"
               render={({ field, fieldState }) => (
-                <Form.Item label="Cover image alt text" help={fieldState.error?.message}
-                  validateStatus={fieldState.error ? "error" : undefined}>
-                  <Input {...field} value={field.value ?? ""} maxLength={300} disabled={formDisabled} />
+                <Form.Item label="Cover image alt text" help={errorHelp("thumbnailAltText", fieldState.error?.message)}
+                  validateStatus={fieldError("thumbnailAltText", fieldState.error?.message) ? "error" : undefined}>
+                  <Input aria-label="Cover image alt text" {...errorAttributes("thumbnailAltText", fieldState.error?.message)} {...field} value={field.value ?? ""} maxLength={300} disabled={formDisabled} />
                 </Form.Item>
               )}
             />
@@ -623,10 +715,10 @@ export function NewsForm({
               render={({ field, fieldState }) => (
                 <Form.Item
                   label="Meta Description"
-                  validateStatus={fieldState.error ? "error" : undefined}
-                  help={fieldState.error?.message}
+                  validateStatus={fieldError("metaDescription", fieldState.error?.message) ? "error" : undefined}
+                  help={errorHelp("metaDescription", fieldState.error?.message)}
                 >
-                  <Input.TextArea
+                  <Input.TextArea aria-label="Meta Description" {...errorAttributes("metaDescription", fieldState.error?.message)}
                     {...field}
                     value={field.value ?? ""}
                     disabled={formDisabled}
@@ -646,11 +738,15 @@ export function NewsForm({
               render={({ field, fieldState }) => (
                 <Form.Item
                   className="col-span-full"
-                  validateStatus={fieldState.error ? "error" : undefined}
-                  help={fieldState.error?.message}
+                  label="Content"
+                  validateStatus={fieldError("content", fieldState.error?.message) ? "error" : undefined}
+                  help={errorHelp("content", fieldState.error?.message)}
                 >
                   <RichTextEditor
                     value={field.value}
+                    ariaLabel="News content"
+                    ariaInvalid={Boolean(fieldError("content", fieldState.error?.message))}
+                    ariaDescribedBy={fieldError("content", fieldState.error?.message) ? errorId("content") : undefined}
                     disabled={formDisabled}
                     placeholder="Write your news and insight content here"
                     onBlur={field.onBlur}

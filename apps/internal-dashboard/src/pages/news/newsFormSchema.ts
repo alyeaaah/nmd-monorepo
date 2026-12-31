@@ -1,6 +1,8 @@
 import { z } from "zod";
 import {
   createNewsRequestSchema,
+  decodeStoredRichText,
+  newsGallerySchema,
   newsCategoryIdParamSchema,
   publishNewsRequestSchema,
   updateNewsRequestSchema,
@@ -41,15 +43,6 @@ export const newsFormSchema = z.object({
     .transform((value) => value ?? null),
 });
 
-export const newsPublishFormSchema = newsFormSchema.extend({
-  categoryId: newsCategoryIdParamSchema
-    .refine((value) => Boolean(value), "Category is required to publish.")
-    .transform((value) => value ?? null),
-  author: z.string().trim().min(1, "Author is required to publish.").max(120),
-  thumbnailUrl: z.string().trim().min(1, "Thumbnail is required to publish."),
-  content: z.string().trim().min(1, "Content is required to publish."),
-});
-
 export type NewsFormValues = z.infer<typeof newsFormSchema>;
 
 export const defaultNewsFormValues: NewsFormValues = {
@@ -64,17 +57,8 @@ export const defaultNewsFormValues: NewsFormValues = {
   slug: null,
 };
 
-function decodeStoredContent(content: string | null): string | null {
-  if (content === null || !/^%[\da-f]{2}/i.test(content)) return content;
-  try {
-    return decodeURIComponent(content);
-  } catch {
-    return content;
-  }
-}
-
 export function valuesFromNews(news?: NewsDto): NewsFormValues {
-  if (!news) return defaultNewsFormValues;
+  if (!news) return { ...defaultNewsFormValues };
   return {
     categoryId: news.categoryId,
     title: news.title,
@@ -82,7 +66,7 @@ export function valuesFromNews(news?: NewsDto): NewsFormValues {
     thumbnailUrl: news.thumbnailUrl,
     thumbnailAltText: news.thumbnailAltText ?? null,
     thumbnailPublicId: news.thumbnailPublicId,
-    content: decodeStoredContent(news.content),
+    content: news.content === null ? null : decodeStoredRichText(news.content),
     metaDescription: news.metaDescription,
     slug: news.slug,
   };
@@ -102,12 +86,44 @@ export function createSlug(title: string): string {
     .replace(/-+/g, "-");
 }
 
-export function assessPublishReadiness(values: NewsFormValues) {
-  const result = newsPublishFormSchema.safeParse(values);
-  return {
-    ready: result.success,
-    issues: result.success ? [] : result.error.issues,
+/**
+ * Review/publish requirements are stricter than draft saves. The backend
+ * remains authoritative for category assignment and rich-text sanitization.
+ */
+export function assessPublishReadiness(
+  values: NewsFormValues,
+  options: { gallery?: NewsDto["gallery"]; categoryActive?: boolean } = {},
+) {
+  const result = newsFormSchema.safeParse(values);
+  const issues: z.ZodIssue[] = result.success ? [] : [...result.error.issues];
+  const add = (field: keyof NewsFormValues, message: string) => {
+    if (!issues.some(issue => issue.path[0] === field)) {
+      issues.push({ code: z.ZodIssueCode.custom, path: [field], message });
+    }
   };
+  if (!values.categoryId || options.categoryActive === false) {
+    add("categoryId", "Select an active category before publishing.");
+  }
+  if (!values.author?.trim()) add("author", "Author is required to publish.");
+  if (!values.thumbnailUrl?.startsWith("https://") || !URL.canParse(values.thumbnailUrl)) {
+    add("thumbnailUrl", "An HTTPS cover image is required to publish.");
+  }
+  if (!values.thumbnailAltText?.trim()) add("thumbnailAltText", "Cover image alt text is required to publish.");
+  const text = (values.content ?? "").replace(/<[^>]*>/g, " ")
+    .replace(/&#(x[0-9a-f]+|[0-9]+);/gi, (_, entity: string) => {
+      const code = entity[0].toLowerCase() === "x" ? parseInt(entity.slice(1), 16) : Number(entity);
+      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : " ";
+    }).replace(/&[a-z][a-z0-9]*;/gi, " ");
+  const gallery = newsGallerySchema.safeParse(options.gallery ?? []);
+  if (!gallery.success || (!/[\p{L}\p{N}]/u.test(text) && !gallery.data.length)) {
+    add("content", "Meaningful text or a complete photo gallery is required to publish.");
+  }
+  return { ready: issues.length === 0, issues };
+}
+
+/** Plain text for recovery, never rendered as HTML or sent to a server. */
+export function serializeUnsavedNews(values: NewsFormValues): string {
+  return JSON.stringify(values, null, 2);
 }
 
 export function toCreateNewsRequest(

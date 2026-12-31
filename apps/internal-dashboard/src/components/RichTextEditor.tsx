@@ -62,6 +62,9 @@ type RichTextEditorProps = {
   value?: string | null;
   disabled?: boolean;
   placeholder?: string;
+  ariaLabel?: string;
+  ariaInvalid?: boolean;
+  ariaDescribedBy?: string;
   minHeight?: number;
   onBlur?: () => void;
   onChange: (value: string) => void;
@@ -146,6 +149,9 @@ function RichTextEditorComponent(
     value,
     disabled = false,
     placeholder = "Write content here",
+    ariaLabel,
+    ariaInvalid,
+    ariaDescribedBy,
     minHeight = 210,
     onBlur,
     onChange,
@@ -168,6 +174,18 @@ function RichTextEditorComponent(
   const getQuill = useCallback((): QuillInstance | null => {
     return quillRef.current?.getEditor() ?? null;
   }, []);
+  useEffect(() => {
+    const root = getQuill()?.root;
+    if (root && ariaLabel) {
+      root.setAttribute("role", "textbox");
+      root.setAttribute("aria-label", ariaLabel);
+      root.setAttribute("aria-multiline", "true");
+      root.setAttribute("aria-invalid", String(Boolean(ariaInvalid)));
+      if (ariaDescribedBy) root.setAttribute("aria-describedby", ariaDescribedBy);
+      else root.removeAttribute("aria-describedby");
+    }
+  }, [ariaLabel, ariaInvalid, ariaDescribedBy, getQuill]);
+
 
   const saveSelection = useCallback(() => {
     const quill = getQuill();

@@ -1,0 +1,50 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { NewsDto } from "@repo/shared-schema";
+import {
+  assessPublishReadiness, defaultNewsFormValues, newsFormSchema,
+  serializeUnsavedNews, toUpdateNewsRequest, valuesFromNews,
+} from "../src/pages/news/newsFormSchema";
+
+const now = "2026-01-01T00:00:00.000Z";
+const fixture = (content: string | null): NewsDto => ({
+  id: "1", revisionVersion: 4, reviewState: "DRAFT", reviewReason: null,
+  publicationStatus: "DRAFT", title: "50% synthetic", author: null, categoryId: null,
+  category: null, thumbnailUrl: null, thumbnailPublicId: null, thumbnailAltText: null,
+  content, metaDescription: "Keep description 50%", slug: "synthetic", createdAt: now,
+  updatedAt: now, publishedAt: null, deletedAt: null,
+});
+
+test("draft mapping copies query data; literal/encoded percent content decodes once", () => {
+  const raw = "<p><strong>50%</strong> progress %25</p>";
+  for (const stored of [raw, encodeURIComponent(raw)]) {
+    const original = Object.freeze(fixture(stored));
+    for (let i = 0; i < 4; i++) {
+      const values = valuesFromNews(original);
+      assert.equal(values.content, raw);
+      assert.equal(values.metaDescription, original.metaDescription);
+      const payload = toUpdateNewsRequest(values, { expectedRevisionVersion: 4 });
+      assert.equal(payload.content, encodeURIComponent(raw));
+      assert.equal(payload.expectedRevisionVersion, 4);
+      values.content = "changed";
+      assert.equal(original.content, stored);
+    }
+  }
+  assert.notEqual(valuesFromNews(), defaultNewsFormValues);
+});
+
+test("title-only drafts remain valid, but publication errors map to controls", () => {
+  const values = { ...defaultNewsFormValues, title: "Title only" };
+  assert.ok(newsFormSchema.safeParse(values).success);
+  assert.deepEqual(assessPublishReadiness(values).issues.map(i => i.path[0]).sort(),
+    ["author", "categoryId", "content", "thumbnailAltText", "thumbnailUrl"]);
+  const complete = { ...values, categoryId: "1", author: "Writer", thumbnailUrl: "https://example.test/cover.png",
+    thumbnailAltText: "Photo", content: "<p>50% done</p>" };
+  assert.ok(assessPublishReadiness(complete, { categoryActive: true }).ready);
+  assert.ok(!assessPublishReadiness(complete, { categoryActive: false }).ready);
+  assert.ok(!assessPublishReadiness({ ...complete, content: "<p>&nbsp;<br></p>" }).ready);
+  assert.ok(assessPublishReadiness({ ...complete, content: null }, {gallery: [
+    {url: "https://example.test/gallery.png", altText: "Photo", caption: "Caption", credit: "Credit"}
+  ]}).ready);
+  assert.deepEqual(JSON.parse(serializeUnsavedNews(complete)), complete);
+});
