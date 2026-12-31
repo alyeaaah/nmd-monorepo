@@ -186,8 +186,7 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
   return (
     <div className="overflow-hidden bg-white">
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(newsArticleJsonLd(article))} />
-      <main>
-        <LayoutWrapper className="py-9 pb-[80px]">
+      <LayoutWrapper className="py-9 pb-[80px]">
           <nav className="mb-7 flex flex-wrap items-center gap-2 font-sans text-[13px] font-medium leading-none tracking-normal text-[#8b9bb0]">
             <Link href="/">Home</Link>
             <span>&gt;</span>
@@ -247,8 +246,7 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
               categoryId={article.categoryId ?? undefined}
             />
           </Suspense>
-        </LayoutWrapper>
-      </main>
+      </LayoutWrapper>
 
       <SiteFooter />
     </div>

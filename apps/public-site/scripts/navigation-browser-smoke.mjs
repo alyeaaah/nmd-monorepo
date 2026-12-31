@@ -230,12 +230,24 @@ async function main() {
     await evaluate('document.querySelector(\'#lead-story-title a\').click()');
     await waitFor(async () => (await evaluate("location.pathname")) === "/news/synthetic-homepage-lead", "lead link to open an existing article route");
     await waitFor(async () => await evaluate('document.querySelector("main h1")?.innerText.trim() === "Synthetic homepage lead"'), "lead article content to finish rendering after client navigation");
+    const leadArticleDom = await evaluate(`(() => {
+      const main = document.querySelector('main');
+      const heading = document.querySelector('article header h1');
+      return { mainCount: document.querySelectorAll('main').length, heading: heading?.innerText.trim(), headingInMain: Boolean(main && heading && main.contains(heading)) };
+    })()`);
+    check(leadArticleDom.mainCount === 1 && leadArticleDom.headingInMain, "lead article has one main landmark containing its heading");
     check(await evaluate('document.querySelector("main h1")?.innerText.trim()') === "Synthetic homepage lead", "lead destination renders the expected article");
 
     await navigate("/");
     await evaluate('document.querySelectorAll(\'#news article a[href^="/news/"]\')[1].click()');
     await waitFor(async () => (await evaluate("location.pathname")) === "/news/synthetic-latest-three", "latest link to open an existing article route");
     await waitFor(async () => await evaluate('document.querySelector("main h1")?.innerText.trim() === "Synthetic latest story three"'), "latest article content to finish rendering after client navigation");
+    const latestArticleDom = await evaluate(`(() => {
+      const main = document.querySelector('main');
+      const heading = document.querySelector('article header h1');
+      return { mainCount: document.querySelectorAll('main').length, heading: heading?.innerText.trim(), headingInMain: Boolean(main && heading && main.contains(heading)) };
+    })()`);
+    check(latestArticleDom.mainCount === 1 && latestArticleDom.headingInMain, "latest article has one main landmark containing its heading");
     check(await evaluate('document.querySelector("main h1")?.innerText.trim()') === "Synthetic latest story three", "latest destination renders the expected article");
 
     await navigate("/");
