@@ -121,5 +121,5 @@ Journals, community Spaces and posts, and the AI assistant remain outside scope.
 | --- | --- |
 | Can staff publish reliably? | Count successful publication attempts divided by all attempts. Separate validation failures, permission denials, edit conflicts and service errors. |
 | How quickly do changes reach readers? | Measure time from approval to a fresh anonymous read of the new version or withdrawal. Proposed launch target is 95% within 60 seconds. |
-| Can readers find useful coverage? | Track the share of searches with zero results and the share followed by an article open. Compare lead, section and search referrals without recording raw health queries. |
+| Can readers find useful coverage? | Track completed search zero-result and search-to-open rates, one result open per search, plus lead and section referrals. No raw queries, URLs or persistent identifiers. Production analytics remains disabled until consent/destination approval; see [discovery measurement](discovery-measurement.md). |
 | Can readers reach the newsroom? | Compare accepted submissions with delivered notifications and track unresolved delivery failures. |

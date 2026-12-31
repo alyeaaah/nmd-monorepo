@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
+import { DiscoveryArticleLink } from "@/components/discovery/DiscoveryArticleLink";
 import { NewsCard } from "@repo/ui/news-card";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
@@ -79,6 +80,7 @@ export default async function SectionPage({ params, searchParams }: Props) {
               key={article.id} date={formatDate(article.publishedAt ?? article.createdAt)}
               excerpt={excerptFromArticle(article)} href={newsHref(article)}
               imageUrl={article.thumbnailUrl ?? undefined} imageAlt={article.thumbnailAltText} tag={article.category?.name ?? section.name} title={article.title}
+              renderLink={props=><DiscoveryArticleLink {...props} source="section" />}
             />)}
           </div>
         ) : <div className="rounded-2xl border border-[#dbe5ee] bg-white p-8 text-center text-[#64748B]">
