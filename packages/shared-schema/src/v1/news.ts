@@ -150,11 +150,27 @@ export const publishNewsRequestSchema = newsBasePayloadSchema
     expectedUpdatedAt: isoDateStringSchema.optional(),
   });
 
+/** Approved public snapshot for a staff-only editorial comparison. */
+export const newsReviewSnapshotSchema = z.object({
+  version: z.number().int().positive(),
+  title: z.string(),
+  author: z.string().nullable(),
+  category: z.object({ id: z.string(), name: z.string() }).nullable(),
+  thumbnailUrl: z.string().nullable(),
+  thumbnailAltText: z.string().nullable(),
+  content: z.string().nullable(),
+  metaDescription: z.string().nullable(),
+  gallery: newsGallerySchema,
+});
+export type NewsReviewSnapshot = z.infer<typeof newsReviewSnapshotSchema>;
+
 export const newsDtoSchema = z.object({
   id: z.string(),
   revisionVersion: z.number().int().positive().optional(),
   reviewState: newsReviewStateSchema.optional(),
   reviewReason: z.string().nullable().optional(),
+  /** Omitted from public and list responses. Null explicitly means no published copy. */
+  liveSnapshot: newsReviewSnapshotSchema.nullable().optional(),
   categoryId: z.string().nullable(),
   category: newsCategoryDtoSchema.nullable(),
   title: z.string(),

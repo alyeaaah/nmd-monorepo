@@ -274,7 +274,7 @@ function RichTextEditorComponent(
       if (!quill) return;
       quill.focus();
       const current = quill.getFormat();
-      quill.format(format, !current[format]);
+      quill.format(format, !current[format], "user");
     },
     [disabled, getQuill],
   );
@@ -285,7 +285,7 @@ function RichTextEditorComponent(
       const quill = getQuill();
       if (!quill) return;
       quill.focus();
-      quill.format("list", quill.getFormat().list === list ? false : list);
+      quill.format("list", quill.getFormat().list === list ? false : list, "user");
     },
     [disabled, getQuill],
   );
@@ -296,7 +296,7 @@ function RichTextEditorComponent(
       const quill = getQuill();
       if (!quill) return;
       quill.focus();
-      quill.format("header", key === "normal" ? false : Number(key));
+      quill.format("header", key === "normal" ? false : Number(key), "user");
     },
     [disabled, getQuill],
   );
@@ -641,7 +641,13 @@ function RichTextEditorComponent(
         readOnly={disabled}
         placeholder={placeholder}
         modules={modules}
-        onChange={onChange}
+        onChange={(html, _delta, source) => {
+          // ReactQuill normalizes controlled HTML during programmatic
+          // hydration (including whitespace). This does not constitute a
+          // human edit or a new editorial revision. Custom toolbar commands
+          // use the user source or call emitHtml explicitly.
+          if (source === "user") onChange(html);
+        }}
         onBlur={() => onBlur?.()}
         className="rich-text-editor-content rounded-lg border border-[#d9e2ea] bg-white text-[12px] leading-6 text-[#1f2937] outline-none"
         style={

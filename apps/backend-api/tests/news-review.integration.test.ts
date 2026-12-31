@@ -116,6 +116,7 @@ test("human review promotes only the exact submitted revision", {
   const review = (action: string, version: number, cookie = editorCookie, extra = {}) =>
     request(`${path}/${action}`, "POST", { newsId: id, version, ...extra }, cookie);
   assert.equal((await request(publicPath)).status, 404);
+  assert.equal((await request(path, "GET", undefined, editorCookie)).body.data.liveSnapshot, null);
   assert.equal((await review("submit", 1, reporterCookie)).status, 200);
   const queue = await request(`${stories}?reviewState=SUBMITTED&q=${encodeURIComponent(payload.title)}`, "GET", undefined, editorCookie);
   assert.equal(queue.body.meta.reviewCounts.SUBMITTED, 1);
@@ -153,6 +154,9 @@ test("human review promotes only the exact submitted revision", {
   assert.equal(firstPublic.metaDescription, payload.metaDescription);
   assert.equal(firstPublic.thumbnailUrl, payload.thumbnailUrl);
   assert.equal(firstPublic.thumbnailAltText, payload.thumbnailAltText);
+  assert.equal(firstPublic.liveSnapshot, undefined, "public projection does not include editorial comparison");
+  assert.equal(approved.body.data.liveSnapshot.version, 2);
+  assert.equal(approved.body.data.liveSnapshot.content, firstPublic.content);
   const publicListItem = (await request(`/api/v1/public/news?categoryId=${category.id}`)).body.data.find((item: {id:string})=>item.id===id);
   assert.equal(publicListItem.thumbnailAltText,payload.thumbnailAltText,"public card alt text is projected from approved revision");
   assert.ok(firstPublic.publishedAt);
@@ -171,6 +175,16 @@ test("human review promotes only the exact submitted revision", {
 
   assert.equal((await request(path, "PATCH", { expectedRevisionVersion: 2, title: "Reviewed correction" }, reporterCookie)).status, 200);
   assert.equal((await review("submit", 3, reporterCookie)).status, 200);
+  const comparison = (await request(path, "GET", undefined, editorCookie)).body.data;
+  assert.equal(comparison.revisionVersion, 3);
+  assert.equal(comparison.title, "Reviewed correction");
+  assert.equal(comparison.liveSnapshot.version, 2);
+  assert.equal(comparison.liveSnapshot.title, firstPublic.title);
+  assert.equal(comparison.liveSnapshot.content, firstPublic.content);
+  assert.equal(comparison.liveSnapshot.thumbnailAltText, payload.thumbnailAltText);
+  assert.equal(comparison.liveSnapshot.category.name, category.name);
+  const submittedRows = (await request(`${stories}?reviewState=SUBMITTED&q=${encodeURIComponent("Reviewed correction")}`, "GET", undefined, editorCookie)).body.data;
+  assert.equal(submittedRows[0]?.liveSnapshot, undefined, "comparison only appears in staff detail");
   assert.deepEqual((await request(publicPath)).body.data, firstPublic);
   const [racedApproval, racedSave] = await Promise.all([
     review("approve", 3),

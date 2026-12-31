@@ -18,6 +18,9 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import type { NewsCategoryOptionDto, NewsDto } from "@repo/shared-schema/v1";
+import { ConfirmModal } from "../../components/confirm/ConfirmModal";
+import { NewsReviewSnapshotPanel } from "./NewsReviewSnapshotPanel";
+import { newsReviewLabel } from "./newsReviewSnapshot";
 import { RichTextEditor } from "../../components/RichTextEditor";
 import { FileUploadDropzone } from "../../components/upload/FileUploadDropzone";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
@@ -114,6 +117,8 @@ export function NewsForm({
   const [reloading, setReloading] = useState(false);
   const [reloadError, setReloadError] = useState<string | null>(null);
   const [returnReason, setReturnReason] = useState("");
+  const [displayedNews, setDisplayedNews] = useState(initialNews);
+  const [approvalTarget, setApprovalTarget] = useState<{ id: string; version: number; title: string } | null>(null);
   const workingVersion = useRef(initialNews?.revisionVersion);
   const displayedReviewState = useRef(initialNews?.reviewState);
   const hydratedNewsId = useRef<string | null>(null);
@@ -196,6 +201,7 @@ export function NewsForm({
     if (newsIdChanged) {
       workingVersion.current = initialNews.revisionVersion;
       displayedReviewState.current = initialNews.reviewState;
+      setDisplayedNews(initialNews);
       reset(valuesFromNews(initialNews));
       hydratedNewsId.current = initialNews.id;
       setNewerDataAvailable(false);
@@ -205,6 +211,7 @@ export function NewsForm({
 
     if (!newsVersionChanged) {
       displayedReviewState.current = initialNews.reviewState;
+      setDisplayedNews(initialNews);
       return;
     }
     if (versionConflict || newerDataAvailable || formState.isDirty || pendingUploadRef.current || (canReview && displayedReviewState.current === "SUBMITTED")) {
@@ -214,6 +221,8 @@ export function NewsForm({
 
     workingVersion.current = initialNews.revisionVersion;
     displayedReviewState.current = initialNews.reviewState;
+    setDisplayedNews(initialNews);
+    setReturnReason("");
     reset(valuesFromNews(initialNews));
     setNewerDataAvailable(false);
   }, [canReview, formState.isDirty, initialNews, reset, versionConflict, newerDataAvailable]);
@@ -248,6 +257,9 @@ export function NewsForm({
       setPendingUpload(null);
       workingVersion.current = latest.revisionVersion;
       displayedReviewState.current = latest.reviewState;
+      setDisplayedNews(latest);
+      setReturnReason("");
+      setApprovalTarget(null);
       reset(valuesFromNews(latest));
       hydratedNewsId.current = latest.id;
       setNewerDataAvailable(false);
@@ -262,7 +274,7 @@ export function NewsForm({
   };
 
   const copyDraft = async () => {
-    const value = serializeUnsavedNews(getValues());
+    const value = returnReason.trim() ? JSON.stringify({ ...getValues(), returnReason }, null, 2) : serializeUnsavedNews(getValues());
     try {
       if (!navigator.clipboard) throw new Error("Clipboard unavailable");
       await navigator.clipboard.writeText(value);
@@ -277,15 +289,30 @@ export function NewsForm({
   const reviewDisabled = formState.isDirty || isSubmitting || reloading ||
     needsRecovery || Boolean(pendingUpload) || categoryOptions.isLoading || categoryOptions.isError ||
     workingVersion.current !== initialNews?.revisionVersion || !initialNews?.revisionVersion;
+  const approvalCurrent = Boolean(approvalTarget && canReview && !needsRecovery && !formState.isDirty &&
+    initialNews?.id === approvalTarget.id && initialNews.revisionVersion === approvalTarget.version &&
+    initialNews.reviewState === "SUBMITTED" && initialNews.liveSnapshot !== undefined && !refreshError);
+  // A background refresh is enough to invalidate an open confirmation.
+  // The backend still independently locks and checks the precise version.
+  useEffect(() => {
+    if (approvalTarget && !approvalCurrent) setApprovalTarget(null);
+  }, [approvalTarget, approvalCurrent]);
 
   const reviewRevision = (action: NewsReviewAction) => {
-    if (reviewDisabled || !onReview || !initialNews?.revisionVersion) return;
+    if (reviewDisabled || !onReview || !displayedNews?.revisionVersion ||
+        displayedNews.revisionVersion !== initialNews?.revisionVersion) return;
+    if (action !== "submit" && !canReview) return;
+    if (action === "return" && !returnReason.trim()) return;
     if (action !== "return") {
       setPublishAttempted(true);
       if (!publicationReadiness.ready) return;
     }
-    if (action === "approve" && !window.confirm(`Approve and publish revision ${initialNews.revisionVersion}?`)) return;
-    void onReview(action, initialNews.revisionVersion, action === "return" ? returnReason.trim() : undefined);
+    if (action === "approve") {
+      if (displayedNews.liveSnapshot === undefined || refreshError || displayedNews.reviewState !== "SUBMITTED") return;
+      setApprovalTarget({ id: displayedNews.id, version: displayedNews.revisionVersion, title: displayedNews.title });
+      return;
+    }
+    void onReview(action, displayedNews.revisionVersion, action === "return" ? returnReason.trim() : undefined);
   };
 
   const confirmUnpublish = () => {
@@ -415,9 +442,9 @@ export function NewsForm({
             </h2>
             {mode === "edit" && initialNews ? (
               <Tag className="!m-0 !rounded-full !border-0 !bg-[#f0f2f5] !px-3 !py-0.5 !text-xs !font-semibold !text-[#7a8190]">
-                {initialNews.publicationStatus === "PUBLISHED"
+                {(displayedNews ?? initialNews).publicationStatus === "PUBLISHED"
                   ? "Published"
-                  : "Draft"}
+                  : "Not public"}
               </Tag>
             ) : null}
           </div>
@@ -460,42 +487,60 @@ export function NewsForm({
         </div>
       </div>
 
-      {initialNews?.reviewState && onReview ? (
-        <div className="grid gap-3 rounded-lg bg-white p-5">
-          <Text strong>Revision {initialNews.revisionVersion} · {initialNews.reviewState.toLowerCase()}</Text>
-          {initialNews.reviewReason ? <Text>{initialNews.reviewReason}</Text> : null}
-          {initialNews.gallery?.map((photo, index) => (
-            <a key={index} href={photo.url} target="_blank" rel="noreferrer">
-              {photo.altText} · {photo.caption} · {photo.credit}
-            </a>
-          ))}
-          {newerDataAvailable ? <Text>Reload the current revision before reviewing it.</Text> : null}
+      {displayedNews?.reviewState && onReview ? (
+        <section aria-label="Editorial review" className="grid min-w-0 gap-3 rounded-lg bg-white p-5">
+          <Text strong>Revision {displayedNews.revisionVersion} · {newsReviewLabel[displayedNews.reviewState]}</Text>
+          {displayedNews.reviewReason ? <Alert type="info" showIcon message="Reviewer feedback" description={displayedNews.reviewReason} /> : null}
+          {displayedNews.reviewState === "SUBMITTED" && canReview ? <NewsReviewSnapshotPanel news={displayedNews} /> : null}
+          {needsRecovery ? <Text>Reload the current revision before reviewing it. The snapshot above remains the version you opened.</Text> : null}
           {formState.isDirty ? <Text>Save your edits before submitting or reviewing this revision.</Text> : null}
-          {initialNews.reviewState === "DRAFT" ? (
+          {displayedNews.reviewState === "DRAFT" ? (
             <Button disabled={reviewDisabled}
               onClick={() => reviewRevision("submit")}>
               Submit for review
             </Button>
           ) : null}
-          {initialNews.reviewState === "SUBMITTED" && canReview ? (
+          {displayedNews.reviewState === "RETURNED" ? (
+            <Text>Make the requested changes and save a new draft before resubmitting.</Text>
+          ) : null}
+          {displayedNews.reviewState === "SUBMITTED" && canReview ? (
             <>
-              <Input.TextArea aria-label="Return explanation" maxLength={2000}
-                value={returnReason} onChange={event => setReturnReason(event.target.value)} />
+              <label className="grid gap-1">
+                <span className="font-semibold">Return explanation (required to return)</span>
+                <Input.TextArea aria-label="Return explanation" maxLength={2000}
+                  value={returnReason} onChange={event => setReturnReason(event.target.value)} disabled={isSubmitting || reloading} />
+              </label>
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline"
                   disabled={reviewDisabled || !returnReason.trim()}
                   onClick={() => reviewRevision("return")}>
                   Return for changes
                 </Button>
-                <Button disabled={reviewDisabled}
+                <Button disabled={reviewDisabled || displayedNews.liveSnapshot === undefined || Boolean(refreshError)}
                   onClick={() => reviewRevision("approve")}>
                   Approve and publish
                 </Button>
               </div>
             </>
           ) : null}
-        </div>
+        </section>
       ) : null}
+
+      {approvalTarget ? <ConfirmModal
+        open={approvalCurrent}
+        intent="approve"
+        title={`Approve “${approvalTarget.title}” (revision ${approvalTarget.version})?`}
+        description="Review the exact saved snapshot and live comparison. Confirm the facts, quotes, sources, and attribution yourself. Approval publishes this revision immediately; it does not schedule a release."
+        confirmText="Approve and publish now"
+        cancelText="Keep reviewing"
+        initialFocus="cancel"
+        onCancel={() => setApprovalTarget(null)}
+        onConfirmed={() => setApprovalTarget(null)}
+        onConfirm={async () => {
+          if (!approvalCurrent || !onReview) throw new Error("Revision changed. Reload it before reviewing.");
+          await onReview("approve", approvalTarget.version);
+        }}
+      /> : null}
       <div className="grid gap-4 rounded-lg bg-white px-5 py-5 md:px-6">
         {apiError ? (
           <Alert type="error" showIcon message={apiError.message} />
