@@ -10,7 +10,8 @@ import { NewsCard } from "@repo/ui/news-card";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { Suspense } from "react";
-import { getPublicNewsArticle, getPublicNewsPage } from "@/lib/publicApi";
+import { getPublicNewsArticle, getPublicNewsPage, getPublicAuthorProfile } from "@/lib/publicApi";
+import { authorPageHref } from "@/lib/authorPage";
 import { imageResizerDimension } from "@repo/ui/utils/image";
 import { plainTextFromRichText, renderableArticleBody } from "@/lib/richText";
 import { IconLogoUrl } from "@repo/ui/assets/icons";
@@ -136,6 +137,10 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
 
   if (!isPublicArticle(article)) notFound();
   const seo = articleSeo(article);
+  // The article data cache can retain an old author record. Link only after
+  // a fresh current-profile check succeeds; on outage leave the frozen byline.
+  const identity = article.publicAuthor ? await getPublicAuthorProfile(article.publicAuthor.slug).catch(()=>null) : null;
+  const authorHref = identity ? authorPageHref(identity.slug) : null;
   const contentHtml = renderableArticleBody(article.content);
   // Only the approved public DTO is consumed. Preserve its array order and
   // avoid sending registry identities or invalid asset URLs to the browser.
@@ -172,7 +177,7 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
               </h1>
               {summary ? <p className="mt-4 break-words text-[18px] leading-relaxed text-[#617186]">{summary}</p> : null}
               <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-body-sm leading-relaxed text-[#617186]">
-                {author ? <span className="inline-flex min-w-0 items-center gap-2 break-words"><UserOutlined aria-hidden="true" /> By {author}</span> : null}
+                {author ? <span className="inline-flex min-w-0 items-center gap-2 break-words"><UserOutlined aria-hidden="true" /> By {authorHref ? <Link href={authorHref} className="rounded font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{author}</Link> : author}</span> : null}
                 <span>{article.publishedAt ? "Published" : "Article date"} <time dateTime={articleDate}>{formatDate(articleDate)}</time></span>
                 {updatedAt ? <span>Updated <time dateTime={updatedAt}>{formatDate(updatedAt)}</time></span> : null}
                 {categoryHref && category ? (

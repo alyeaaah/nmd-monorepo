@@ -10,6 +10,7 @@ The current column describes GitHub main at `d4100c6`. The launch column describ
 | `/news` | Reader | Searchable and paginated listing | Same URL. Keep `q`, `categoryId` and `page` links as filtered listings, including bookmarked combinations. | Portal QA |
 | — | Reader | `/section/:slug` has no page | New section URL for each active category. Renames preserve the old slug link through a direct redirect to the current slug. Unknown sections return 404. | Portal QA |
 | `/news/:slug` | Reader | Published article by slug or numeric ID. Missing article reaches the not-found page. | Keep both URL forms and the canonical story URL. Show only the live revision. Drafts and withdrawn stories are unavailable publicly. | Portal QA |
+| — | Reader | No general author archive | `/authors/:slug`, active profile and published stories only; missing/deactivated profile returns 404; pagination canonical. | Portal QA |
 | `/products` | Reader | Catalog with `q`, `categoryId` and `page` filters | Same listing when enabled. 404 when hidden. See B01. | Catalog QA |
 | `/products/:id` | Reader | Published product detail or not-found page | Same URL for eligible products when enabled. 404 for hidden catalog or ineligible records. See B01. | Catalog QA |
 | `/about` | Reader | About page | Same URL, including relevant content from Our Purpose. | Portal QA |
@@ -25,7 +26,7 @@ The current column describes GitHub main at `d4100c6`. The launch column describ
 | `/accessibility` | Reader | Accessibility page | Same URL, with reviewed policy copy. | Portal QA |
 | `/nmd-access` | Professional or prospective applicant | Professional access information and sign-in links | Retired (owner approved #69): clear noindex retirement response, news/sign-in/support links only. Exclude from discovery and sitemap. | Accounts QA |
 | `/robots.txt` | Crawler | Generated crawl instructions | Keep endpoint and keep account, staff and other private URLs out of search discovery. | Portal QA |
-| `/sitemap.xml` | Crawler | Static public URLs and published news and product URLs | Include live news and active sections. Apply B01 to products. Exclude search results, previews, drafts, withdrawals, retired routes, accounts and CMS. | Portal and catalog QA |
+| `/sitemap.xml` | Crawler | Static public URLs and published news and product URLs | Include live news, active author profiles and active sections. Apply B01 to products. Exclude search results, previews, drafts, withdrawals, retired routes, accounts and CMS. | Portal and catalog QA |
 | `POST /api/revalidate` | Backend service | Secret-protected Next cache refresh | Same endpoint. Refresh affected news and catalog surfaces on changes, including sitemap and catalog visibility. | API QA |
 | Unmatched public path | Reader | Not-found page | Keep a not-found response. | Portal QA |
 
@@ -139,7 +140,7 @@ The proposed initial state is off, pending product-owner confirmation. A visibil
 ### S03-04 sitemap capacity and crawler contract
 
 - `/sitemap.xml` is a single canonical URL set for the approved static routes,
-  active sections, approved live news and eligible products only when the
+  active sections, active author profiles, approved live news and eligible products only when the
   catalog is enabled. No search/preview/account/dashboard/redirect URLs. The
   canonical origin is the same configured origin as article sharing and SEO.
   Numeric-only or malformed legacy slugs fall back to the owning story ID;
@@ -147,9 +148,9 @@ The proposed initial state is off, pending product-owner confirmation. A visibil
   deduplicated and counted in a structured warning.
 - The reader sitemap reads complete 100-row pages using the API's stable
   ordering (published time/created time/ID for news, published time/created
-  time/ID for products, name/ID for sections). Its explicit safety limit is
-  **10,000 rows per collection** (100 requests, batches of four); the three
-  collections combined stay below 30,000 URLs plus static pages. Each URL is
+  time/ID for products, name/ID for sections, slug/ID for authors). Its explicit safety limit is
+  **10,000 rows per collection** (100 requests, batches of four); the four
+  collections combined stay below 40,000 URLs plus static pages. Each URL is
   bounded to 1,024 bytes, leaving ample room below 50 MiB and 50,000 URLs.
   Between 8,000 and 10,000 entries, log `sitemap.capacity_near` with count.
   Above 10,000, log `sitemap.capacity_exceeded` with actual count and cap,
@@ -160,12 +161,12 @@ The proposed initial state is off, pending product-owner confirmation. A visibil
   guards are for operations, not normal pagination. Next 14's static
   metadata XML can persist after tag/path invalidation. The sitemap therefore
   assembles XML on request from news-tagged API fetches (one-hour cache)
-  and fresh product queries. Warm requests reuse news responses only;
+  and fresh product and author queries. Warm requests reuse news responses only;
   publication revalidation changes the XML without a fresh deployment.
 - **Scale plan:** monitor the structured warnings in deployment logs. Before
   any collection reaches 8,000, implement an XML index at the same
   `/sitemap.xml` endpoint, with one static child and stable paginated news,
-  sections and (if enabled) product child files, <=10,000 URLs each.
+  sections, authors and (if enabled) product child files, <=10,000 URLs each.
   Verify each indexed child in the actual production build, bounded requests,
   no duplicate/omitted boundary rows and partial failure isolation. Use a
   stable cursor/snapshot rather than request-time shifting offsets for

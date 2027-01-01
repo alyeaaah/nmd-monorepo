@@ -1,4 +1,4 @@
-import type { CreateNewsAuthor, NewsAuthorDto, NewsAuthorListQuery, PublicNewsAuthor, UpdateNewsAuthor } from "@repo/shared-schema";
+import { RESERVED_NEWS_AUTHOR_SLUG, type CreateNewsAuthor, type NewsAuthorDto, type NewsAuthorListQuery, type PublicNewsAuthor, type UpdateNewsAuthor } from "@repo/shared-schema";
 import { Prisma } from "../../../generated/prisma/client";
 import { prisma } from "../../../config/prisma";
 import { runInTransaction } from "../../../config/transaction";
@@ -20,7 +20,7 @@ export function staffAuthor(profile: AuthorProfile): NewsAuthorDto {
     photoUrl: profile.photoUrl, isPublic: profile.isPublic, version: profile.version };
 }
 export function liveAuthor(profile: AuthorProfile | null): PublicNewsAuthor | undefined {
-  if (!profile?.isPublic) return undefined;
+  if (!profile?.isPublic || profile.slug === RESERVED_NEWS_AUTHOR_SLUG) return undefined;
   return { slug: profile.slug, displayName: profile.displayName, bio: profile.bio, photoUrl: profile.photoUrl };
 }
 

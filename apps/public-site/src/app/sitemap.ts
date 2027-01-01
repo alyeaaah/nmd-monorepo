@@ -1,9 +1,10 @@
 import type { MetadataRoute } from "next";
 import { normalizeNewsId } from "@repo/shared-schema";
-import { getPublicNewsPage, getPublicNewsCategoriesPage, getPublicProductsPage } from "@/lib/publicApi";
+import { getPublicNewsPage, getPublicNewsCategoriesPage, getPublicProductsPage, getPublicAuthorProfilesPage } from "@/lib/publicApi";
 import { absoluteUrl } from "@/lib/seo";
 import { getCatalogVisibility } from "@/lib/catalogVisibility";
 import { newsHref } from "@/lib/newsArchive";
+import { authorPageHref } from "@/lib/authorPage";
 
 // Next 14's prerendered metadata route can retain the old XML even after
 // revalidateTag/revalidatePath. Generate XML from the tagged API responses
@@ -22,7 +23,7 @@ const SPLIT_WARNING_ROWS = 8_000;
 const MAX_URL_BYTES = 1024;
 const ID = /^\d{1,20}$/;
 
-type Collection = "news" | "sections" | "products";
+type Collection = "news" | "sections" | "products" | "authors";
 type Page<T> = { data: T[]; meta: { page: number; pageSize: number; total: number } };
 type SitemapEntry = MetadataRoute.Sitemap[number];
 
@@ -40,7 +41,7 @@ class CollectionLimit extends Error {
  * changed total or inconsistent pagination means the snapshot is incomplete;
  * fail only that collection and retry after the tagged cache refresh.
  *
- * At most 100 pages per collection. All three combined are <=30,000 URLs
+ * At most 100 pages per collection. All four combined are <=40,000 URLs
  * plus a small static set. See docs/sitemap.md for split/monitoring plan.
  */
 async function allPages<T>(collection: Collection, load: (page: number) => Promise<Page<T>>) {
@@ -114,6 +115,11 @@ async function sectionEntries() {
   ));
 }
 
+async function authorEntries() {
+  const rows = await allPages("authors", page => getPublicAuthorProfilesPage(page, PAGE_SIZE));
+  return uniqueEntries("authors", rows.map(author => entry(authorPageHref(author.slug))));
+}
+
 async function productEntries() {
   const rows = await allPages("products", page => getPublicProductsPage({ page, pageSize: PAGE_SIZE }));
   return uniqueEntries("products", rows.map(product =>
@@ -138,13 +144,14 @@ async function orEmpty(collection: Collection, load: () => Promise<MetadataRoute
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const showProducts = await getCatalogVisibility();
-  const [news, sections, products] = await Promise.all([
+  const [news, sections, products, authors] = await Promise.all([
     orEmpty("news", newsEntries),
     orEmpty("sections", sectionEntries),
     showProducts ? orEmpty("products", productEntries) : Promise.resolve([]),
+    orEmpty("authors", authorEntries),
   ]);
   return [
     ...[...STATIC_PATHS, ...(showProducts ? ["/products"] : [])].map(path => ({ url: absoluteUrl(path), changeFrequency: path === "/" || path === "/news" ? "daily" as const : "monthly" as const })),
-    ...sections, ...news, ...products,
+    ...sections, ...news, ...products, ...authors,
   ];
 }

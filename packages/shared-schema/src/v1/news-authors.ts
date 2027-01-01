@@ -3,9 +3,10 @@ import { z } from "zod";
 import { dataResponseSchema } from "../common";
 
 export const newsAuthorIdSchema = z.string().uuid();
+export const RESERVED_NEWS_AUTHOR_SLUG = "nmdc-ai-desk";
 export const newsAuthorSlugSchema = z.string().trim().min(1).max(100)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
-  .refine(value => !/^\d+$/.test(value), "Numeric-only slugs are not allowed");
+  .refine(value => !/^\d+$/.test(value) && value !== RESERVED_NEWS_AUTHOR_SLUG, "Slug is reserved or numeric-only");
 const authorNameSchema = z.string().trim().min(1).max(120)
   .refine(value => !/[\u0000-\u001f\u007f]/.test(value), "Use a single-line display name");
 const authorBioSchema = z.string().trim().max(2000)
@@ -70,3 +71,13 @@ export type NewsAuthorDto = z.infer<typeof newsAuthorDtoSchema>;
 export type CreateNewsAuthor = z.infer<typeof createNewsAuthorSchema>;
 export type UpdateNewsAuthor = z.infer<typeof updateNewsAuthorSchema>;
 export type NewsAuthorListQuery = z.infer<typeof newsAuthorListQuerySchema>;
+
+export const publicNewsAuthorListQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).max(1000).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(12),
+}).strict();
+export const publicNewsAuthorListResponseSchema = z.object({
+  data: z.array(publicNewsAuthorSchema),
+  meta: z.object({page:z.number().int().positive(),pageSize:z.number().int().positive(),total:z.number().int().nonnegative()}),
+}).strict();
+export type PublicNewsAuthorListQuery = z.infer<typeof publicNewsAuthorListQuerySchema>;

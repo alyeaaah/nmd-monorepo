@@ -7,12 +7,12 @@ import { deriveNewsExcerpt } from "../../../lib/news-excerpt";
 import { readNewsUtc, runNewsUtc, newsDatabaseNow } from "./news-utc";
 import { sanitizeRichText, sanitizeStoredRichText, htmlToPlainText } from "../../../lib/rich-text";
 import { Prisma } from "../../../generated/prisma/client";
-import { decodeStoredRichText, isMeaningfulCoverAltText, newsGallerySchema, newsAiDisclosure, type NewsReviewState } from "@repo/shared-schema";
+import { decodeStoredRichText, isMeaningfulCoverAltText, newsGallerySchema, newsAiDisclosure, RESERVED_NEWS_AUTHOR_SLUG, type NewsReviewState } from "@repo/shared-schema";
 import { resolveAuthContextForUserId } from "../../../middlewares/require-auth";
 import type { SessionClaims } from "../auth/session";
 import type {
   CreateNewsRequest,
-  NewsAuthorDto, PublicNewsAuthor,
+  NewsAuthorDto, PublicNewsAuthor, PublicNewsAuthorListQuery,
   NewsDto,
   NewsListItemDto,
   NewsListQuery,
@@ -566,6 +566,46 @@ export const newsService = {
         reviewCounts: { DRAFT: 0, SUBMITTED: 0, RETURNED: 0, APPROVED: 0, ...counts },
       };
     }, { isolationLevel: "RepeatableRead" });
+  },
+
+  async findPublicAuthorProfiles(query: PublicNewsAuthorListQuery) {
+    // No non-public identities or staff identifiers in either the array or count.
+    const where = { isPublic: true, slug: { not: RESERVED_NEWS_AUTHOR_SLUG } };
+    return readNewsUtc(async tx => {
+      const rows = await tx.newsAuthorProfile.findMany({
+        where, select: authorProfileSelect, orderBy: { slug: "asc" },
+        skip: (query.page - 1)*query.pageSize, take: query.pageSize,
+      });
+      const total = await tx.newsAuthorProfile.count({ where });
+      return { data: rows.flatMap(row=>{const author=liveAuthor(row);return author?[author]:[];}),
+        meta: { page: query.page, pageSize: query.pageSize, total } };
+    }, {isolationLevel:"RepeatableRead"});
+  },
+
+  async findPublicAuthorProfile(slug: string) {
+    if (slug === RESERVED_NEWS_AUTHOR_SLUG) return null;
+    return readNewsUtc(async tx => {
+      const row = await tx.newsAuthorProfile.findUnique({ where:{slug},select:authorProfileSelect });
+      return row ? liveAuthor(row) ?? null : null;
+    });
+  },
+
+  async findPublicAuthorArchive(slug: string, query: PublicNewsAuthorListQuery) {
+    if (slug === RESERVED_NEWS_AUTHOR_SLUG) return null;
+    return readNewsUtc(async tx => {
+      // Same snapshot for active identity, approved live revisions and totals.
+      const profile = await tx.newsAuthorProfile.findUnique({ where:{slug}, select:authorProfileSelect });
+      const author = profile ? liveAuthor(profile) : undefined;
+      if (!profile || !author) return null;
+      const where:Prisma.NewsWhereInput = { AND: [publicNewsWhere(DEFAULT_NEWS_LIST_QUERY),
+        { liveRevision: { is: { authorProfileId: profile.id, status: "APPROVED" } } }] };
+      const rows = await tx.news.findMany({ where, select: publicListSelect,
+        orderBy: newsOrderBy({ ...DEFAULT_NEWS_LIST_QUERY, sortBy:"publishedAt", sortOrder:"desc" }),
+        skip: (query.page-1)*query.pageSize,take:query.pageSize });
+      const total = await tx.news.count({ where });
+      return { author, data: rows.flatMap(row=>{const story=publicListStory(row);return story?[toNewsListItemDto(story)]:[];}),
+        meta:{page:query.page,pageSize:query.pageSize,total} };
+    }, {isolationLevel:"RepeatableRead"});
   },
 
   async findPublicPage(

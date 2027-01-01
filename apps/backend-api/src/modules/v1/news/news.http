@@ -385,3 +385,12 @@ Cookie: dx_session={{sessionCookie}}
 
 {"expectedRevisionVersion":{{revisionVersion}},"authorProfileId":"{{authorProfileId}}"}
 # Public article responds with publicAuthor only for approved live active link.
+
+### Active public author sitemap listing
+GET {{baseUrl}}/api/v1/public/news/authors?page=1&pageSize=100
+
+### Active public author and approved live story archive
+GET {{baseUrl}}/api/v1/public/news/authors/synthetic-reporter-one?page=1&pageSize=12
+
+### Current public profile for article byline eligibility (no-store)
+GET {{baseUrl}}/api/v1/public/news/authors/synthetic-reporter-one/profile
