@@ -14,6 +14,7 @@ export function snapshotFromNews(news: NewsDto): NewsReviewSnapshot | null {
     title: news.title,
     author: news.author,
     ...(news.authorProfile !== undefined ? {authorProfile:news.authorProfile} : {}),
+    ...(news.topics !== undefined ? {topics:news.topics,topicIds:news.topicIds} : {}),
     category: news.category ? { id: news.category.id, name: news.category.name } : null,
     thumbnailUrl: news.thumbnailUrl,
     thumbnailAltText: news.thumbnailAltText ?? null,
@@ -30,6 +31,7 @@ const storedContent = (value: string | null) => value === null ? null : decodeSt
 const fields = [
   { key: "title", label: "Title", get: (s: NewsReviewSnapshot) => s.title },
   { key: "author", label: "Byline", get: (s: NewsReviewSnapshot) => s.author },
+  { key: "topics", label: "Story topics", get: (s: NewsReviewSnapshot) => (s.topics??[]).map(topic=>topic.name).join(", ")||null },
   { key: "authorProfile", label: "Author identity", get: (s: NewsReviewSnapshot) => s.authorProfile ? `/${s.authorProfile.slug}` : null },
   { key: "category", label: "Category", get: (s: NewsReviewSnapshot) => s.category ? `${s.category.name} (#${s.category.id})` : null },
   { key: "thumbnailUrl", label: "Cover image URL", get: (s: NewsReviewSnapshot) => s.thumbnailUrl },

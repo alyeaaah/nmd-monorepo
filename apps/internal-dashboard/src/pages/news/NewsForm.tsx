@@ -1,3 +1,4 @@
+import { NewsTopicPicker } from "./NewsTopicPicker";
 import { NewsAuthorPicker } from "./NewsAuthorPicker";
 import { Button } from "@repo/ui/button";
 import {
@@ -959,6 +960,12 @@ export function NewsForm({
                 setValue("author",profile.displayName,{shouldDirty:true,shouldValidate:true});
               }}
               onClear={()=>setValue("authorProfileId",null,{shouldDirty:true,shouldValidate:true})}
+            /> : null}
+            {authStatus === "authenticated" && user && can("news.view") ? <NewsTopicPicker
+              userId={String(user.id)} disabled={formDisabled} canManage={can("news.publish")}
+              selectedIds={formValues.topicIds??[]}
+              initialTopics={displayedNews?.topics?.flatMap((topic,index)=>displayedNews.topicIds?.[index]?[{...topic,id:displayedNews.topicIds[index]}]:[])}
+              onChange={ids=>setValue("topicIds",ids,{shouldDirty:true,shouldValidate:true})}
             /> : null}
             <Controller
               control={control}

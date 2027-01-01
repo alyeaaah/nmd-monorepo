@@ -1,3 +1,4 @@
+import { NewsTopicError, resolveTopicAssignments, topicAssignmentRelation, type TopicSnapshot } from "../news-topics/news-topics.service";
 import { assignPublicAuthor, authorProfileSelect, liveAuthor, staffAuthor } from "../news-authors/news-authors.service";
 import { clearBreakingPlacementForNews } from "./news-breaking.service";
 import { carryAiLineage, readAiAssistance, readAiAssistanceByVersions, readAiSourceContext } from "./news-ai-provenance";
@@ -34,7 +35,7 @@ import {
   toNewsCategoryOptionDto,
 } from "../news-categories/news-categories.service";
 
-const revisionInclude = { category: true, authorProfile: { select: authorProfileSelect }, decision: { select: { reason: true, aiEvidenceReviewed: true } }, _count: { select: { aiSources: true } } } satisfies Prisma.NewsRevisionInclude;
+const revisionInclude = { topics: topicAssignmentRelation, category: true, authorProfile: { select: authorProfileSelect }, decision: { select: { reason: true, aiEvidenceReviewed: true } }, _count: { select: { aiSources: true } } } satisfies Prisma.NewsRevisionInclude;
 type Revision = Prisma.NewsRevisionGetPayload<{ include: typeof revisionInclude }>;
 const staffInclude = {
   revisions: { orderBy: { version: "desc" }, take: 1, include: revisionInclude },
@@ -58,6 +59,7 @@ export type NewsModel = Prisma.NewsGetPayload<object> & {
   aiDisclosure?: typeof newsAiDisclosure;
   authorProfile?: NewsAuthorDto | null;
   publicAuthor?: PublicNewsAuthor;
+  topics?: TopicSnapshot[];
 };
 // Identity and metadata only: neither the legacy news row nor its revision
 // content/gallery/decision payload is fetched for a paginated list.
@@ -68,7 +70,7 @@ const listStorySelect = {
 const listRevisionSelect = {
   version: true, status: true, categoryId: true,
   category: { select: { id: true, slug: true, name: true, status: true } },
-  title: true, author: true, authorProfile: { select: authorProfileSelect }, thumbnailUrl: true, thumbnailAltText: true,
+  topics: topicAssignmentRelation, title: true, author: true, authorProfile: { select: authorProfileSelect }, thumbnailUrl: true, thumbnailAltText: true,
   thumbnailCredit: true, metaDescription: true, excerpt: true, updatedAt: true,
   _count: { select: { aiSources: true } },
 } satisfies Prisma.NewsRevisionSelect;
@@ -79,12 +81,13 @@ const staffListSelect = {
 const publicListSelect = { ...listStorySelect, liveRevision: { select: listRevisionSelect } } satisfies Prisma.NewsSelect;
 type ListStory = Prisma.NewsGetPayload<{ select: typeof listStorySelect }>;
 type ListRevision = Prisma.NewsRevisionGetPayload<{ select: typeof listRevisionSelect }>;
-export type NewsListRow = ListStory & Omit<ListRevision, "version" | "status" | "excerpt" | "_count" | "authorProfile"> & {
+export type NewsListRow = ListStory & Omit<ListRevision, "version" | "status" | "excerpt" | "_count" | "authorProfile" | "topics"> & {
   excerpt: string; revisionVersion?: number; reviewState?: NewsReviewState;
   aiDisclosure?: typeof newsAiDisclosure;
   scheduledRelease?: NewsScheduledRelease;
   authorProfile?: NewsAuthorDto | null;
   publicAuthor?: PublicNewsAuthor;
+  topics?: TopicSnapshot[];
 };
 
 function projectListStory(story: ListStory, revision: ListRevision, staff = false): NewsListRow {
@@ -121,6 +124,7 @@ function projectRevision(story: Prisma.NewsGetPayload<object>, revision: Revisio
     categoryId: revision.categoryId,
     title: revision.title,
     author: revision.author,
+    topics: revision.topics,
     ...(staff ? { authorProfile: revision.authorProfile ? staffAuthor(revision.authorProfile) : null } : publicIdentity ? { publicAuthor: publicIdentity } : {}),
     thumbnailUrl: revision.thumbnailUrl,
     thumbnailPublicId: revision.thumbnailPublicId,
@@ -143,6 +147,8 @@ function reviewSnapshot(revision: Revision): NewsReviewSnapshot {
     title: revision.title,
     author: revision.author,
     authorProfile: revision.authorProfile ? staffAuthor(revision.authorProfile) : null,
+    topics: revision.topics.map(({slug,name})=>({slug,name})),
+    topicIds: revision.topics.map(topic=>topic.topicId),
     category: revision.category ? { id: String(revision.category.id), name: revision.category.name } : null,
     thumbnailUrl: revision.thumbnailUrl,
     thumbnailAltText: revision.thumbnailAltText,
@@ -338,6 +344,8 @@ export function toNewsDto(news: NewsModel): NewsDto {
     author: news.author ?? null,
     ...(news.authorProfile !== undefined ? { authorProfile: news.authorProfile } : {}),
     ...(news.publicAuthor ? { publicAuthor: news.publicAuthor } : {}),
+    topics: (news.topics ?? []).map(({slug,name})=>({slug,name})),
+    ...(news.revisionVersion !== undefined ? { topicIds:(news.topics ?? []).map(topic=>topic.topicId) } : {}),
     thumbnailUrl: news.thumbnailUrl ?? null,
     thumbnailAltText: news.thumbnailAltText,
     thumbnailCredit: news.thumbnailCredit,
@@ -375,6 +383,8 @@ export function toNewsListItemDto(news: NewsListRow): NewsListItemDto {
     author: news.author ?? null,
     ...(news.authorProfile !== undefined ? { authorProfile: news.authorProfile } : {}),
     ...(news.publicAuthor ? { publicAuthor: news.publicAuthor } : {}),
+    topics: (news.topics ?? []).map(({slug,name})=>({slug,name})),
+    ...(news.revisionVersion !== undefined ? { topicIds:(news.topics ?? []).map(topic=>topic.topicId) } : {}),
     excerpt: news.excerpt,
     thumbnailUrl: news.thumbnailUrl ?? null,
     thumbnailAltText: news.thumbnailAltText ?? null,
@@ -437,6 +447,7 @@ export async function updateNewsInTransaction(tx:Prisma.TransactionClient,id:big
     ? (await assignPublicAuthor(tx, nextAuthorId)).displayName
     : nextAuthorId ? current.author : input.author === undefined ? current.author : input.author;
 
+  const topics=await resolveTopicAssignments(tx,input.topicIds??current.topics?.map(topic=>topic.topicId)??[]);
   await cancelPendingSchedules(tx, id, "superseded", authorUserId);
   const revision = await tx.newsRevision.create({
     data: {
@@ -450,6 +461,7 @@ export async function updateNewsInTransaction(tx:Prisma.TransactionClient,id:big
       title: input.title ?? current.title,
       author: nextAuthor,
       authorProfileId: nextAuthorId,
+      topics: {createMany:{data:topics}},
       thumbnailUrl,
       thumbnailPublicId,
       content: nextContent,
@@ -726,6 +738,7 @@ export const newsService = {
         await assertCategoryAssignable(tx, input.categoryId);
         const slug = await uniqueNewsSlug(tx, input.slug ?? input.title);
         const profile = input.authorProfileId ? await assignPublicAuthor(tx, input.authorProfileId) : null;
+        const topics=await resolveTopicAssignments(tx,input.topicIds??[]);
         const content = {
           title: input.title,
           author: profile ? profile.displayName : input.author ?? null,
@@ -744,6 +757,7 @@ export const newsService = {
             revisions: { create: {
               ...content, excerpt: deriveNewsExcerpt(content.metaDescription, content.content), version: 1, authorUserId, categoryId: category,
               authorProfileId: profile?.id ?? null,
+              topics: {createMany:{data:topics}},
               thumbnailAltText: input.thumbnailAltText ?? null, thumbnailCredit: input.thumbnailCredit ?? null, gallery,
             } },
           },
@@ -786,6 +800,9 @@ export const newsService = {
         data: {
           newsId: id, version: target.expectedRevisionVersion + 1, authorUserId: auth.user.id,
           title: current.title, author: current.author, categoryId: current.categoryId,
+          authorProfileId: current.authorProfile?.id??null,
+          // Withdrawal is always allowed; preserve private historic tags even if retired.
+          topics: {createMany:{data:current.topics??[]}},
           thumbnailUrl: current.thumbnailUrl, thumbnailAltText: current.thumbnailAltText,
           thumbnailCredit: current.thumbnailCredit,
           thumbnailPublicId: current.thumbnailPublicId, content: current.content,
@@ -1056,6 +1073,8 @@ async function assertReviewCandidate(tx: Prisma.TransactionClient, candidate: Ne
     throw new NewsServiceError(400, "Publication requires a title, byline, active category and HTTPS cover with alt text");
   }
   await assertCategoryAssignable(tx, String(candidate.categoryId));
+  try { await resolveTopicAssignments(tx,candidate.topics?.map(topic=>topic.topicId)??[]); }
+  catch(error){ if(error instanceof NewsTopicError)throw new NewsServiceError(error.status,error.message); throw error; }
   const sanitized = sanitizeStoredRichText(candidate.content);
   if (sanitized !== candidate.content) {
     throw new NewsServiceError(400, "Save and resubmit sanitized content before publication");

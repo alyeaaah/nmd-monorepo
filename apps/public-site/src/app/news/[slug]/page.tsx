@@ -186,6 +186,7 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
                   </Link>
                 ) : null}
               </div>
+              {article.topics?.length?<ul aria-label="Story topics" className="mt-3 flex list-none flex-wrap gap-2 p-0">{article.topics.map(topic=><li key={topic.slug} className="rounded border border-slate-200 px-3 py-1 text-body-sm text-navy-500">{topic.name}</li>)}</ul>:null}
               {article.aiDisclosure?<aside aria-label="AI assistance disclosure" className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-body-sm text-navy-500">
                 <span className="font-semibold">{article.aiDisclosure.label}</span> · Drafting contribution by <Link className="font-semibold underline underline-offset-4" href="/authors/nmdc-ai-desk">{article.aiDisclosure.contributor}</Link>. A human editor reviewed and approved this article for publication.
               </aside>:null}

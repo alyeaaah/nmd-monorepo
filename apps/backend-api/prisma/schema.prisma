@@ -270,6 +270,34 @@ model NewsAuthorProfile {
   @@map("news_author_profiles")
 }
 
+model NewsTopic {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug           String   @unique @db.VarChar(80)
+  name           String   @db.VarChar(120)
+  normalizedName String   @unique @map("normalized_name") @db.VarChar(240)
+  isActive       Boolean  @default(true) @map("is_active")
+  version        Int      @default(0)
+  createdAt      DateTime @default(dbgenerated("clock_timestamp()")) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @default(dbgenerated("clock_timestamp()")) @map("updated_at") @db.Timestamptz(6)
+  assignments    NewsRevisionTopic[]
+
+  @@map("news_topics")
+}
+
+model NewsRevisionTopic {
+  newsId   BigInt @map("news_id")
+  version  Int
+  topicId  String @map("topic_id") @db.Uuid
+  name     String @db.VarChar(120)
+  slug     String @db.VarChar(80)
+  revision NewsRevision @relation(fields: [newsId, version], references: [newsId, version], onDelete: Restrict, onUpdate: NoAction, map: "fk_news_revision_topic_revision")
+  topic    NewsTopic @relation(fields: [topicId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "fk_news_revision_topic_topic")
+
+  @@id([newsId, version, topicId], map: "pk_news_revision_topics")
+  @@index([topicId, newsId, version], map: "idx_news_revision_topics_topic")
+  @@map("news_revision_topics")
+}
+
 model NewsRevision {
   newsId             BigInt             @map("news_id")
   version            Int
@@ -305,6 +333,7 @@ model NewsRevision {
   baseAiGenerations NewsAiGeneration[] @relation("AiBaseRevision")
   acceptedAiGenerations NewsAiGeneration[] @relation("AiAcceptedRevision")
   aiSources NewsAiRevisionSource[]
+  topics NewsRevisionTopic[]
 
   @@index([authorProfileId], map: "idx_news_revision_author_profile")
   @@id([newsId, version], map: "pk_news_revisions")

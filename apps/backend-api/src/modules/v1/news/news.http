@@ -394,3 +394,28 @@ GET {{baseUrl}}/api/v1/public/news/authors/synthetic-reporter-one?page=1&pageSiz
 
 ### Current public profile for article byline eligibility (no-store)
 GET {{baseUrl}}/api/v1/public/news/authors/synthetic-reporter-one/profile
+
+### List active topics (staff)
+GET {{baseUrl}}/api/v1/admin/news/topics?status=active&page=1&pageSize=20
+Cookie: dx_session={{sessionCookie}}
+
+### Create normalized topic (publisher)
+POST {{baseUrl}}/api/v1/admin/news/topics
+Content-Type: application/json
+Cookie: dx_session={{sessionCookie}}
+
+{"slug":"urban-transport","name":"Urban transport","isActive":true}
+
+### Deactivate topic (publisher; does not mutate released tags)
+PUT {{baseUrl}}/api/v1/admin/news/topics/{{topicId}}
+Content-Type: application/json
+Cookie: dx_session={{sessionCookie}}
+
+{"expectedVersion":0,"name":"Urban transport","isActive":false}
+
+### Replace working revision topics; duplicates collapse, empty array clears
+PATCH {{baseUrl}}/api/v1/admin/news/{{newsId}}
+Content-Type: application/json
+Cookie: dx_session={{sessionCookie}}
+
+{"expectedRevisionVersion":{{revisionVersion}},"topicIds":["{{topicId}}"]}

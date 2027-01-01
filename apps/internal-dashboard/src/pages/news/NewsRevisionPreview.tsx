@@ -32,6 +32,7 @@ function PreviewArticle({ revision }: { revision: NewsRevisionPreview }) {
         <p className="m-0 text-sm font-semibold text-brand-500">{revision.category?.name ?? "Uncategorized"}</p>
         <h1 className="m-0 break-words !text-2xl sm:!text-4xl font-display text-navy-500">{revision.title}</h1>
         <p className="m-0 text-sm break-words">{revision.author ?? "Byline not set"} · {newsReviewLabel[revision.reviewState]}</p>
+        {revision.topics?.length?<p className="m-0 text-sm break-words">Topics: {revision.topics.map(topic=>topic.name).join(", ")}</p>:null}
         <p className="m-0 text-xs text-slate-600">Saved {new Date(revision.updatedAt).toLocaleString()} · Revision {revision.version}</p>
         {revision.metaDescription ? <p className="m-0 text-base break-words">{revision.metaDescription}</p> : <p className="m-0 text-slate-500">No meta description</p>}
       </header>
