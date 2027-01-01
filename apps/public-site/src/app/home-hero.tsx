@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BreakingNewsBanner } from "@/components/BreakingNewsBanner";
 import { DiscoveryArticleLink } from "@/components/discovery/DiscoveryArticleLink";
 import { ArrowRightOutlined } from "@ant-design/icons";
 import { NewsCard, type NewsCardProps } from "@repo/ui/news-card";
@@ -25,6 +26,7 @@ export function HomeHero({
 }: HomeHeroProps) {
   return (
     <div className="bg-white">
+      <BreakingNewsBanner />
       <section aria-labelledby="home-title" className="bg-[#061f35] text-white">
         <LayoutWrapper className={`grid gap-8 py-16 md:py-20 ${lead ? "md:grid-cols-[2fr_3fr] md:items-center" : ""}`}>
           <div>
