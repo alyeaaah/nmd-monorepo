@@ -4,6 +4,7 @@
 @newsId = 1
 @newsCategoryId = 1
 @revisionVersion = 1
+@authorProfileId = replace-with-local-author-id
 
 ### List news (bounded plain-text excerpt, no content property)
 GET {{baseUrl}}/api/v1/admin/news?page=1&pageSize=20
@@ -346,3 +347,41 @@ Cookie: dx_session={{sessionCookie}}
 
 ### Public active placement; null outside [start, expiry) or after withdrawal
 GET {{baseUrl}}/api/v1/public/news/breaking
+
+### Create a public author identity (publisher interactive session)
+POST {{baseUrl}}/api/v1/admin/news/authors
+Content-Type: application/json
+Cookie: dx_session={{sessionCookie}}
+
+{
+  "slug": "synthetic-reporter-one",
+  "displayName": "Synthetic Reporter",
+  "bio": "Editorial biography.",
+  "photoUrl": null,
+  "isPublic": true
+}
+
+### Explicit searchable profiles (staff session)
+GET {{baseUrl}}/api/v1/admin/news/authors?page=1&pageSize=20&status=public&q=Synthetic
+Cookie: dx_session={{sessionCookie}}
+
+### Update profile status, never slug (publisher, replace example id/version)
+PUT {{baseUrl}}/api/v1/admin/news/authors/{{authorProfileId}}
+Content-Type: application/json
+Cookie: dx_session={{sessionCookie}}
+
+{
+  "expectedVersion": 0,
+  "displayName": "Synthetic Reporter",
+  "bio": "Editorial biography.",
+  "photoUrl": null,
+  "isPublic": false
+}
+
+### Select the authorProfileId on a working news revision, or null for free text.
+PATCH {{baseUrl}}/api/v1/admin/news/{{newsId}}
+Content-Type: application/json
+Cookie: dx_session={{sessionCookie}}
+
+{"expectedRevisionVersion":{{revisionVersion}},"authorProfileId":"{{authorProfileId}}"}
+# Public article responds with publicAuthor only for approved live active link.

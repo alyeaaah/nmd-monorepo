@@ -1,3 +1,4 @@
+import { assignPublicAuthor, authorProfileSelect, liveAuthor, staffAuthor } from "../news-authors/news-authors.service";
 import { clearBreakingPlacementForNews } from "./news-breaking.service";
 import { carryAiLineage, readAiAssistance, readAiAssistanceByVersions, readAiSourceContext } from "./news-ai-provenance";
 import { MediaRegistryError, assertGalleryRevisionReady, indexRevisionMedia, normalizeGalleryForWrite } from "../media/media-registry.service";
@@ -11,6 +12,7 @@ import { resolveAuthContextForUserId } from "../../../middlewares/require-auth";
 import type { SessionClaims } from "../auth/session";
 import type {
   CreateNewsRequest,
+  NewsAuthorDto, PublicNewsAuthor,
   NewsDto,
   NewsListItemDto,
   NewsListQuery,
@@ -31,7 +33,7 @@ import {
   toNewsCategoryOptionDto,
 } from "../news-categories/news-categories.service";
 
-const revisionInclude = { category: true, decision: { select: { reason: true, aiEvidenceReviewed: true } }, _count: { select: { aiSources: true } } } satisfies Prisma.NewsRevisionInclude;
+const revisionInclude = { category: true, authorProfile: { select: authorProfileSelect }, decision: { select: { reason: true, aiEvidenceReviewed: true } }, _count: { select: { aiSources: true } } } satisfies Prisma.NewsRevisionInclude;
 type Revision = Prisma.NewsRevisionGetPayload<{ include: typeof revisionInclude }>;
 const staffInclude = {
   revisions: { orderBy: { version: "desc" }, take: 1, include: revisionInclude },
@@ -53,6 +55,8 @@ export type NewsModel = Prisma.NewsGetPayload<object> & {
   liveSnapshot?: NewsReviewSnapshot | null;
   aiAssisted?: true;
   aiDisclosure?: typeof newsAiDisclosure;
+  authorProfile?: NewsAuthorDto | null;
+  publicAuthor?: PublicNewsAuthor;
 };
 // Identity and metadata only: neither the legacy news row nor its revision
 // content/gallery/decision payload is fetched for a paginated list.
@@ -63,7 +67,7 @@ const listStorySelect = {
 const listRevisionSelect = {
   version: true, status: true, categoryId: true,
   category: { select: { id: true, slug: true, name: true, status: true } },
-  title: true, author: true, thumbnailUrl: true, thumbnailAltText: true,
+  title: true, author: true, authorProfile: { select: authorProfileSelect }, thumbnailUrl: true, thumbnailAltText: true,
   thumbnailCredit: true, metaDescription: true, excerpt: true, updatedAt: true,
   _count: { select: { aiSources: true } },
 } satisfies Prisma.NewsRevisionSelect;
@@ -74,17 +78,21 @@ const staffListSelect = {
 const publicListSelect = { ...listStorySelect, liveRevision: { select: listRevisionSelect } } satisfies Prisma.NewsSelect;
 type ListStory = Prisma.NewsGetPayload<{ select: typeof listStorySelect }>;
 type ListRevision = Prisma.NewsRevisionGetPayload<{ select: typeof listRevisionSelect }>;
-export type NewsListRow = ListStory & Omit<ListRevision, "version" | "status" | "excerpt" | "_count"> & {
+export type NewsListRow = ListStory & Omit<ListRevision, "version" | "status" | "excerpt" | "_count" | "authorProfile"> & {
   excerpt: string; revisionVersion?: number; reviewState?: NewsReviewState;
   aiDisclosure?: typeof newsAiDisclosure;
   scheduledRelease?: NewsScheduledRelease;
+  authorProfile?: NewsAuthorDto | null;
+  publicAuthor?: PublicNewsAuthor;
 };
 
 function projectListStory(story: ListStory, revision: ListRevision, staff = false): NewsListRow {
   const { id, slug, publicationStatus, publishedAt, createdAt, deletedAt } = story;
-  const { version, status, excerpt, _count, ...fields } = revision;
+  const { version, status, excerpt, _count, authorProfile, ...fields } = revision;
+  const publicIdentity = staff ? undefined : liveAuthor(authorProfile);
   return {
     id, slug, publicationStatus, publishedAt, createdAt, deletedAt, ...fields,
+    ...(staff ? { authorProfile: authorProfile ? staffAuthor(authorProfile) : null } : publicIdentity ? { publicAuthor: publicIdentity } : {}),
     // Degrade to the bounded description during additive rollout, never
     // select or reconstruct the full body on a list request.
     excerpt: excerpt ?? deriveNewsExcerpt(revision.metaDescription, null),
@@ -105,12 +113,14 @@ function publicListStory(story: Prisma.NewsGetPayload<{ select: typeof publicLis
 
 
 function projectRevision(story: Prisma.NewsGetPayload<object>, revision: Revision, staff = false): NewsModel {
+  const publicIdentity = staff ? undefined : liveAuthor(revision.authorProfile);
   return {
     ...story,
     category: revision.category,
     categoryId: revision.categoryId,
     title: revision.title,
     author: revision.author,
+    ...(staff ? { authorProfile: revision.authorProfile ? staffAuthor(revision.authorProfile) : null } : publicIdentity ? { publicAuthor: publicIdentity } : {}),
     thumbnailUrl: revision.thumbnailUrl,
     thumbnailPublicId: revision.thumbnailPublicId,
     content: revision.content,
@@ -131,6 +141,7 @@ function reviewSnapshot(revision: Revision): NewsReviewSnapshot {
     version: revision.version,
     title: revision.title,
     author: revision.author,
+    authorProfile: revision.authorProfile ? staffAuthor(revision.authorProfile) : null,
     category: revision.category ? { id: String(revision.category.id), name: revision.category.name } : null,
     thumbnailUrl: revision.thumbnailUrl,
     thumbnailAltText: revision.thumbnailAltText,
@@ -319,6 +330,8 @@ export function toNewsDto(news: NewsModel): NewsDto {
     category: news.category ? toNewsCategoryDto(news.category) : null,
     title: news.title,
     author: news.author ?? null,
+    ...(news.authorProfile !== undefined ? { authorProfile: news.authorProfile } : {}),
+    ...(news.publicAuthor ? { publicAuthor: news.publicAuthor } : {}),
     thumbnailUrl: news.thumbnailUrl ?? null,
     thumbnailAltText: news.thumbnailAltText,
     thumbnailCredit: news.thumbnailCredit,
@@ -354,6 +367,8 @@ export function toNewsListItemDto(news: NewsListRow): NewsListItemDto {
     ...(news.scheduledRelease ? { scheduledRelease: news.scheduledRelease } : {}),
     title: news.title,
     author: news.author ?? null,
+    ...(news.authorProfile !== undefined ? { authorProfile: news.authorProfile } : {}),
+    ...(news.publicAuthor ? { publicAuthor: news.publicAuthor } : {}),
     excerpt: news.excerpt,
     thumbnailUrl: news.thumbnailUrl ?? null,
     thumbnailAltText: news.thumbnailAltText ?? null,
@@ -407,6 +422,15 @@ export async function updateNewsInTransaction(tx:Prisma.TransactionClient,id:big
   const gallery = input.gallery === undefined ? (Array.isArray(current.gallery) ? current.gallery : []) : await normalizeGalleryForWrite(tx,input.gallery);
   const nextContent = input.content === undefined ? current.content : sanitizeStoredRichText(input.content);
   const nextDescription = input.metaDescription === undefined ? current.metaDescription : input.metaDescription;
+  const oldAuthorId = current.authorProfile?.id ?? null;
+  const nextAuthorId = input.authorProfileId === undefined ? oldAuthorId : input.authorProfileId;
+  // Reusing an already linked identity preserves the approved/working snapshot.
+  // Explicitly selecting another active record snapshots its current name;
+  // explicitly clearing the link allows a free-text byline without guessing.
+  const nextAuthor = nextAuthorId && nextAuthorId !== oldAuthorId
+    ? (await assignPublicAuthor(tx, nextAuthorId)).displayName
+    : nextAuthorId ? current.author : input.author === undefined ? current.author : input.author;
+
   await cancelPendingSchedules(tx, id, "superseded", authorUserId);
   const revision = await tx.newsRevision.create({
     data: {
@@ -418,7 +442,8 @@ export async function updateNewsInTransaction(tx:Prisma.TransactionClient,id:big
       authorUserId,
       categoryId: effectiveCategory,
       title: input.title ?? current.title,
-      author: input.author === undefined ? current.author : input.author,
+      author: nextAuthor,
+      authorProfileId: nextAuthorId,
       thumbnailUrl,
       thumbnailPublicId,
       content: nextContent,
@@ -658,9 +683,10 @@ export const newsService = {
       async (tx) => {
         await assertCategoryAssignable(tx, input.categoryId);
         const slug = await uniqueNewsSlug(tx, input.slug ?? input.title);
+        const profile = input.authorProfileId ? await assignPublicAuthor(tx, input.authorProfileId) : null;
         const content = {
           title: input.title,
-          author: input.author ?? null,
+          author: profile ? profile.displayName : input.author ?? null,
           thumbnailUrl: input.thumbnailUrl ?? null,
           thumbnailPublicId: input.thumbnailPublicId ?? null,
           content: sanitizeStoredRichText(input.content ?? null),
@@ -675,6 +701,7 @@ export const newsService = {
             slug,
             revisions: { create: {
               ...content, excerpt: deriveNewsExcerpt(content.metaDescription, content.content), version: 1, authorUserId, categoryId: category,
+              authorProfileId: profile?.id ?? null,
               thumbnailAltText: input.thumbnailAltText ?? null, thumbnailCredit: input.thumbnailCredit ?? null, gallery,
             } },
           },

@@ -7,6 +7,7 @@ import { NewsApiHooks } from "../../hooks/news";
 import { newsReviewLabel } from "../news/newsReviewSnapshot";
 import { HomepageLeadPanel } from "./HomepageLeadPanel";
 import { BreakingPlacementPanel } from "./BreakingPlacementPanel";
+import { AuthorProfilesPanel } from "./AuthorProfilesPanel";
 import { useAuthSession } from "../../hooks/useAuth";
 import {
   DEFAULT_DASHBOARD_RANGE,
@@ -127,6 +128,7 @@ export function DashboardOverviewPage() {
       </div>
       {can("news.view") ? <HomepageLeadPanel canPublish={can("news.publish")} /> : null}
       {status === "authenticated" && user && can("news.view") && can("news.publish") ? <BreakingPlacementPanel key={user.id} userId={String(user.id)} /> : null}
+      {status === "authenticated" && user && can("news.view") && can("news.publish") ? <AuthorProfilesPanel key={user.id} userId={String(user.id)} /> : null}
       {queues.length ? (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
           {queues.map((queue) => <NewsroomQueueCard key={queue.key} queue={queue} createdFrom={createdFrom} canEdit={can("news.update")} />)}
