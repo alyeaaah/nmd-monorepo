@@ -1,7 +1,8 @@
 import { Prisma } from "../../../generated/prisma/client";
 import { resolveAuthContextForUserId } from "../../../middlewares/require-auth";
 import type { SessionClaims } from "../auth/session";
-import type { NewsAiAssistance } from "@repo/shared-schema";
+import {htmlToPlainText} from "../../../lib/rich-text";
+import {decodeStoredRichText,newsAiSourceContextSchema,type NewsAiAssistance,type NewsAiSourceContext} from "@repo/shared-schema";
 
 /** Internal foundation for #99. No provider or route can publish through this module. */
 export class NewsAiProvenanceError extends Error {
@@ -37,6 +38,7 @@ export const AI_SUGGESTION_TTL_MS = 24 * 60 * 60 * 1000;
  */
 export async function beginAiGeneration(tx:Prisma.TransactionClient,session:SessionClaims,input:{
   newsId:bigint; baseVersion:number; provider:string; model:string; templateVersion:string; requestId:string;
+  requestHash?:string;reservedCostMicros?:bigint;
 }) {
   const {actorId}=await requireGenerationAccess(tx,session,input.newsId,input.baseVersion);
   const createdAt=new Date();
@@ -58,14 +60,14 @@ export async function carryAiLineage(tx:Prisma.TransactionClient,newsId:bigint,f
  * back on failure. It does not modify the revision, approve or publish.
  */
 export async function recordAiAcceptance(
-  tx:Prisma.TransactionClient, session:SessionClaims, newsId:bigint, generationId:string, newVersion:number,
+  tx:Prisma.TransactionClient, session:SessionClaims, newsId:bigint, generationId:string, newVersion:number, acceptedFields:string[]=[],
 ) {
   const {actorId,revision}=await requireGenerationAccess(tx,session,newsId,newVersion);
   if(revision.status!=="DRAFT")throw new NewsAiProvenanceError(409,"Acceptance requires a new private revision");
   const acceptedAt=new Date();
   const result=await tx.newsAiGeneration.updateMany({
     where:{id:generationId,newsId,requesterId:actorId,baseVersion:newVersion-1,outcome:"SUCCEEDED",expiresAt:{gt:acceptedAt}},
-    data:{outcome:"ACCEPTED",acceptedVersion:newVersion,acceptedAt,suggestion:Prisma.DbNull},
+    data:{outcome:"ACCEPTED",acceptedVersion:newVersion,acceptedAt,acceptedFields,suggestion:Prisma.DbNull},
   });
   if(result.count!==1)throw new NewsAiProvenanceError(409,"Suggestion is unavailable, expired, or belongs to a different revision");
   await carryAiLineage(tx,newsId,newVersion-1,newVersion);
@@ -76,7 +78,7 @@ export async function recordAiAcceptance(
 export async function expireUnusedAiSuggestions(tx:Prisma.TransactionClient,now=new Date()) {
   return tx.newsAiGeneration.updateMany({
     where:{outcome:{in:["PENDING","SUCCEEDED"]},expiresAt:{lte:now}},
-    data:{outcome:"EXPIRED",suggestion:Prisma.DbNull},
+    data:{outcome:"EXPIRED",suggestion:Prisma.DbNull,sourceEvidence:Prisma.DbNull},
   });
 }
 
@@ -107,4 +109,27 @@ export async function readAiAssistance(
   tx:Pick<Prisma.TransactionClient,"newsAiRevisionSource">,newsId:bigint,version:number,
 ):Promise<NewsAiAssistance[]> {
   return (await readAiAssistanceByVersions(tx,newsId,[version])).get(version)??[];
+}
+
+
+/** Source details for the no-store staff exact-revision preview only. */
+export async function readAiSourceContext(
+  tx:Pick<Prisma.TransactionClient,"newsAiRevisionSource">,newsId:bigint,version:number,
+):Promise<NewsAiSourceContext[]> {
+  const rows=await tx.newsAiRevisionSource.findMany({
+    where:{newsId,version,generation:{outcome:"ACCEPTED"}},
+    select:{generation:{select:{id:true,acceptedVersion:true,acceptedFields:true,sourceEvidence:true,requester:{select:{name:true}},acceptedRevision:{select:{title:true,metaDescription:true,content:true}}}}},
+    orderBy:{generationId:"asc"},
+  });
+  return rows.flatMap(({generation:g})=>{
+    const accepted=g.acceptedRevision;
+    const values=accepted?{
+      ...(g.acceptedFields.includes("title")?{title:accepted.title}:{}),
+      ...(g.acceptedFields.includes("summary")?{summary:accepted.metaDescription??""}:{}),
+      ...(g.acceptedFields.includes("body")?{body:htmlToPlainText(decodeStoredRichText(accepted.content??""))}:{}),
+    }:undefined;
+    const result=newsAiSourceContextSchema.safeParse({generationId:g.id,acceptedVersion:g.acceptedVersion,
+      acceptedFields:g.acceptedFields,sourceReferences:g.sourceEvidence??[],acceptedValues:values,requesterName:g.requester?.name??null});
+    return result.success?[result.data]:[];
+  });
 }

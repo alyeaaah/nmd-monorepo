@@ -178,6 +178,9 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
                   </Link>
                 ) : null}
               </div>
+              {article.aiDisclosure?<aside aria-label="AI assistance disclosure" className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-body-sm text-navy-500">
+                <span className="font-semibold">{article.aiDisclosure.label}</span> · Drafting contribution by <Link className="font-semibold underline underline-offset-4" href="/authors/nmdc-ai-desk">{article.aiDisclosure.contributor}</Link>. A human editor reviewed and approved this article for publication.
+              </aside>:null}
               <ShareArticleButton title={seo.title} url={seo.url} />
               <Link href={`/contact?topic=correction&articleUrl=${encodeURIComponent(seo.url)}#contact-form`}
                 className="mt-4 inline-block text-sm font-semibold text-navy-500 underline underline-offset-4 focus-visible:outline focus-visible:outline-2">
@@ -265,6 +268,7 @@ async function RelatedNews({
       <div className="grid grid-cols-3 gap-6 max-lg:grid-cols-1">
         {related.map((item) => (
           <NewsCard
+              aiAssisted={Boolean(item.aiDisclosure)}
             date={formatDate(item.publishedAt ?? item.createdAt)}
             excerpt={excerptFromArticle(item)}
             href={newsHref(item)}

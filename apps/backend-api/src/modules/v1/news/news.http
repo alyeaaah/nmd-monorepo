@@ -214,3 +214,39 @@ GET {{baseUrl}}/api/v1/public/news/slug/article-2026
 
 ### Numeric slug namespace is not a slug lookup (404)
 GET {{baseUrl}}/api/v1/public/news/slug/2026
+
+### Generate private suggestion (requires interactive news.generate and news.update)
+# Synthetic IDs/excerpt only. Production remains disabled.
+POST {{baseUrl}}/api/v1/admin/news/1/suggestions
+Cookie: dx_session={{sessionCookie}}
+Origin: http://localhost:5173
+Content-Type: application/json
+
+{
+  "baseVersion": 1,
+  "requestId": "bf4ecb49-fb67-474d-bf42-4031b825530a",
+  "brief": "Summarize the selected synthetic reference.",
+  "sources": [{"id":"ref1","excerpt":"This is a synthetic reference for testing."}],
+  "fields": ["title","summary"]
+}
+
+### Preview private suggestion (replace synthetic ID; no-store)
+GET {{baseUrl}}/api/v1/admin/news/1/suggestions/0625b62c-ee6d-4c8d-8f4e-ffc89ebb38b1
+Cookie: dx_session={{sessionCookie}}
+Origin: http://localhost:5173
+
+### Apply only selected fields to a NEW working draft; never publishes
+POST {{baseUrl}}/api/v1/admin/news/1/suggestions/0625b62c-ee6d-4c8d-8f4e-ffc89ebb38b1/apply
+Cookie: dx_session={{sessionCookie}}
+Origin: http://localhost:5173
+Content-Type: application/json
+
+{
+  "expectedRevisionVersion": 1,
+  "fields": ["summary"]
+}
+
+### Discard unused private suggestion
+DELETE {{baseUrl}}/api/v1/admin/news/1/suggestions/0625b62c-ee6d-4c8d-8f4e-ffc89ebb38b1
+Cookie: dx_session={{sessionCookie}}
+Origin: http://localhost:5173

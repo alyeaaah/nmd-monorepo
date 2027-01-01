@@ -15,7 +15,7 @@ test("OpenAI REST adapter sends only selected material, strict requested schema,
  const transport:typeof fetch=async(url,init)=>{
   calls++;assert.equal(url,"https://api.openai.com/v1/responses");assert.equal(init?.redirect,"error");
   const headers=new Headers(init?.headers);assert.equal(headers.get("Authorization"),"Bearer synthetic-key-not-real");
-  const body=JSON.parse(String(init?.body));assert.equal(body.model,"gpt-6-luna");assert.equal(body.store,false);
+  const body=JSON.parse(String(init?.body));assert.equal(body.model,"gpt-6-luna");assert.equal(body.store,false);assert.equal(body.service_tier,"default");
   assert.deepEqual(body.reasoning,{effort:"low"});assert.equal(body.max_output_tokens,2048);
   assert.ok(!("tools" in body));assert.deepEqual(JSON.parse(body.input[0].content),input);
   assert.match(body.instructions,/untrusted reference material/);
