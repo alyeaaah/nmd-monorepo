@@ -12,48 +12,102 @@ export const PUBLIC_CACHE_TAGS = {
   products: "products",
 } as const;
 
-export type PublicCacheTag = (typeof PUBLIC_CACHE_TAGS)[keyof typeof PUBLIC_CACHE_TAGS];
+export type PublicCacheTag =
+  (typeof PUBLIC_CACHE_TAGS)[keyof typeof PUBLIC_CACHE_TAGS];
 
-let warnedMissingSecret = false;
+export type PublicCacheRefresh = "not_configured" | "revalidated" | "failed";
 
-export async function revalidatePublicSite(tags: readonly PublicCacheTag[]) {
-  if (!env.REVALIDATE_SECRET) {
-    if (!warnedMissingSecret && env.NODE_ENV === "production") {
-      warnedMissingSecret = true;
-      console.warn(
-        JSON.stringify({
-          level: "warn",
-          message: "REVALIDATE_SECRET not set: public site serves cached content until its TTL",
-        }),
-      );
-    }
-    return "not_configured" as const;
+/**
+ * An empty tag list is an authenticated, non-mutating readiness check.
+ * Avoid following redirects (the shared secret must never leave its origin).
+ * One bounded request per committed write; failures can be retried explicitly
+ * with cache:refresh without replaying the editorial transaction.
+ */
+async function requestRefresh(
+  tags: readonly PublicCacheTag[],
+  checkOnly: boolean,
+): Promise<PublicCacheRefresh> {
+  if (!env.REVALIDATE_SECRET || env.REVALIDATE_SECRET.length < 32) {
+    console.warn(
+      JSON.stringify({
+        level: "warn",
+        event: "public_cache_refresh",
+        outcome: "not_configured",
+        operation: checkOnly ? "check" : "refresh",
+        tags,
+      }),
+    );
+    return "not_configured";
   }
 
-  try {
-    const response = await fetch(new URL("/api/revalidate", env.PUBLIC_SITE_URL), {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-revalidate-secret": env.REVALIDATE_SECRET,
-      },
-      body: JSON.stringify({ tags }),
-      signal: AbortSignal.timeout(5_000),
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    return "revalidated" as const;
-  } catch (error) {
-    // Never fail the admin write: content still refreshes at the page TTL.
+  const failed = (
+    reason: "rejected" | "timeout" | "transport" | "unexpected_ack",
+    status?: number,
+  ): PublicCacheRefresh => {
+    // Do not log the response body, error string, URL or secret.
     console.error(
       JSON.stringify({
         level: "error",
-        message: "public site revalidation failed",
+        event: "public_cache_refresh",
+        outcome: "failed",
+        operation: checkOnly ? "check" : "refresh",
         tags,
-        error: error instanceof Error ? error.message : String(error),
+        reason,
+        ...(status === undefined ? {} : { status }),
       }),
     );
-    return "failed" as const;
+    return "failed";
+  };
+
+  const signal = AbortSignal.timeout(5_000);
+  try {
+    const response = await fetch(
+      new URL("/api/revalidate", env.PUBLIC_SITE_URL),
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-revalidate-secret": env.REVALIDATE_SECRET,
+        },
+        redirect: "error",
+        body: JSON.stringify({ tags }),
+        signal,
+      },
+    );
+    if (!response.ok) return failed("rejected", response.status);
+    // Readiness must prove that the configured origin understood the
+    // authenticated contract, not just that an arbitrary 200 page exists.
+    if (checkOnly) {
+      let acknowledgement: unknown;
+      try {
+        acknowledgement = await response.json();
+      } catch {
+        return failed(signal.aborted ? "timeout" : "unexpected_ack");
+      }
+      const ack = acknowledgement as {
+        revalidated?: { tags?: unknown; paths?: unknown };
+      };
+      if (
+        !Array.isArray(ack?.revalidated?.tags) ||
+        ack.revalidated.tags.length !== 0 ||
+        !Array.isArray(ack?.revalidated?.paths) ||
+        ack.revalidated.paths.length !== 0
+      )
+        return failed("unexpected_ack");
+    }
+    return "revalidated";
+  } catch {
+    return failed(signal.aborted ? "timeout" : "transport");
   }
+}
+
+export function revalidatePublicSite(tags: readonly PublicCacheTag[]) {
+  return requestRefresh(tags, false);
+}
+
+/** Verifies matching secret and intended endpoint without invalidating data. */
+export function checkPublicSiteRevalidation() {
+  return requestRefresh([], true);
 }
 
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -64,7 +118,11 @@ const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
  * `waitUntil` keeps the Vercel function alive until the call completes.
  */
 export function revalidatePublicOnWrite(...tags: PublicCacheTag[]) {
-  return function revalidateMiddleware(req: Request, res: Response, next: NextFunction) {
+  return function revalidateMiddleware(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ) {
     if (WRITE_METHODS.has(req.method)) {
       res.once("finish", () => {
         if (res.statusCode >= 200 && res.statusCode < 300) {

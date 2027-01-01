@@ -2,6 +2,8 @@ import { Button } from "@repo/ui/button";
 import { useQueryClient } from "@tanstack/react-query";
 import { Alert, Spin, Typography, message } from "antd";
 import { useRef } from "react";
+import type { ProductCategoryDto } from "@repo/shared-schema";
+import { useCatalogVisibility } from "../../hooks/catalog/visibility";
 import {
   Link,
   useNavigate,
@@ -26,11 +28,20 @@ const { Paragraph, Title } = Typography;
 
 export function ProductCategoryEditPage() {
   const { id } = useParams();
+  return <ProductCategoryEditor key={id} id={id} />;
+}
+
+function ProductCategoryEditor({ id }: { id?: string }) {
   const [searchParams] = useSearchParams();
   const returnPath = productCategoryListReturnPath(searchParams);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { visible } = useCatalogVisibility();
   const category = useProductCategoryDetail(id);
+  const latest = useRef<ProductCategoryDto>();
+  if (visible && category.isSuccess && category.data.data.id === id) latest.current = category.data.data;
+  const categoryData = latest.current;
+  const fresh = visible && category.isSuccess && !category.isFetching && category.data?.data.id === id;
   const updateCategory = useUpdateProductCategory(id ?? "0");
   const isSubmittingRef = useRef(false);
   const apiError = category.error ? toDashboardApiError(category.error) : null;
@@ -45,7 +56,8 @@ export function ProductCategoryEditPage() {
     );
   }
 
-  if (category.isLoading) {
+  if (!categoryData && !visible) return <Alert type="info" showIcon message="Catalog unavailable" description="This category cannot be opened while the catalog is hidden." />;
+  if (!categoryData && category.isLoading) {
     return (
       <div className="route-loader !min-h-[320px]">
         <Spin size="large" />
@@ -53,7 +65,7 @@ export function ProductCategoryEditPage() {
     );
   }
 
-  if (apiError?.kind === "notFound") {
+  if (!categoryData && apiError?.kind === "notFound") {
     return (
       <ProductCategoryNotFoundState
         message="The requested category was not found."
@@ -62,7 +74,7 @@ export function ProductCategoryEditPage() {
     );
   }
 
-  if (category.isError) {
+  if (!categoryData && category.isError) {
     return (
       <Alert
         type="error"
@@ -72,7 +84,7 @@ export function ProductCategoryEditPage() {
     );
   }
 
-  if (!category.data) {
+  if (!categoryData) {
     return (
       <ProductCategoryNotFoundState
         message="The requested category was not found."
@@ -81,15 +93,13 @@ export function ProductCategoryEditPage() {
     );
   }
 
-  const categoryData = category.data.data;
-
-  const handleSubmit = async (values: ProductCategoryFormValues) => {
-    if (!id || isSubmittingRef.current) return;
+  const handleSubmit = async (values: ProductCategoryFormValues, version: string | null) => {
+    if (!id || !version || !visible || !fresh || isSubmittingRef.current) throw new Error("Review the latest saved category before submitting.");
     isSubmittingRef.current = true;
 
     try {
       const response = await updateCategory.mutateAsync(
-        toUpdateProductCategoryRequest(values),
+        toUpdateProductCategoryRequest(values, version),
       );
       queryClient.setQueryData(productCategoriesKeys.detail(id), response);
       message.success(`${response.data.name} updated.`);
@@ -107,6 +117,13 @@ export function ProductCategoryEditPage() {
     }
   };
 
+  const reload = async () => {
+    if (!visible) return undefined;
+    const result = await category.refetch();
+    if (!result.isSuccess || result.data?.data.id !== id) return undefined;
+    latest.current = result.data.data;
+    return result.data.data;
+  };
   return (
     <div className="grid gap-5">
       <div>
@@ -118,11 +135,14 @@ export function ProductCategoryEditPage() {
         </Paragraph>
       </div>
 
+      {visible && category.isError && <Alert showIcon type="warning" message="Unable to verify the latest saved category. Unsaved changes are retained." description={<Button onClick={() => void category.refetch()}>Retry</Button>} />}
       <ProductCategoryForm
         mode="edit"
         title="Edit Category"
         initialCategory={categoryData}
-        returnPath={returnPath}
+        available={visible}
+        fresh={fresh}
+        onReload={reload}
         isSubmitting={updateCategory.isLoading}
         submitError={updateCategory.error}
         onBack={goBack}

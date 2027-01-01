@@ -169,6 +169,11 @@ const server = createServer(async (request, response) => {
   response.setHeader("content-type", "application/json; charset=utf-8");
   response.setHeader("cache-control", "no-store");
 
+  if (path === "/api/v1/public/catalog-settings") {
+    response.writeHead(200).end(JSON.stringify({ data: { showProducts: process.env.NEXT_PUBLIC_TEST_SHOW_PRODUCTS === "1" } }));
+    return;
+  }
+
   if (/^\/fixtures\/upload\/(?:c_fill,w_(?:300|1200)\/)?v1\/cover\.png$/.test(path)) {
     response.setHeader("content-type", "image/png");
     response.writeHead(200).end(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j0WQAAAAASUVORK5CYII=", "base64"));

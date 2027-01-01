@@ -3,7 +3,7 @@ import type { PublicProductListItemDto } from "@repo/shared-schema";
 import { getPublicHomepageLead, getPublicNewsPage, getPublicProductsPage } from "@/lib/publicApi";
 import { loadHomepageNews, loadOptionalProducts } from "@/lib/homepage";
 import type { ProductCardProps } from "@repo/ui";
-import { SHOW_PRODUCTS } from "@/lib/catalogVisibility";
+import { getCatalogVisibility } from "@/lib/catalogVisibility";
 
 function productSlug(product: Pick<PublicProductListItemDto, "name">) {
   return product.name
@@ -29,12 +29,13 @@ async function getHomepageProducts(): Promise<ProductCardProps[]> {
 export const revalidate = 3600;
 
 export default async function HomePage() {
+  const showProducts = await getCatalogVisibility();
   const [products, news] = await Promise.all([
-    loadOptionalProducts(SHOW_PRODUCTS, getHomepageProducts),
+    loadOptionalProducts(showProducts, getHomepageProducts),
     loadHomepageNews({
       getLead: getPublicHomepageLead,
       getFeed: async () => (await getPublicNewsPage({ page: 1, pageSize: 4, sortBy: "publishedAt" })).data,
     }),
   ]);
-  return <HomeHero products={products ?? undefined} newsState={news.state} lead={news.lead} news={news.latest} showProducts={SHOW_PRODUCTS} />;
+  return <HomeHero products={products ?? undefined} newsState={news.state} lead={news.lead} news={news.latest} showProducts={showProducts} />;
 }

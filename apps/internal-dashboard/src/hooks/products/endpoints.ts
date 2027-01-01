@@ -1,14 +1,14 @@
 import { makeEndpoint, parametersBuilder } from "@zodios/core";
 import { z } from "zod";
 import {
-  createProductRequestSchema,
+  createGeneralProductRequestSchema,
   dataResponseSchema,
   productCategoryOptionDtoSchema,
   productDtoSchema,
   productListQuerySchema,
   productListResponseSchema,
-  publishProductRequestSchema,
-  updateProductRequestSchema,
+  publishGeneralProductRequestSchema,
+  updateGeneralProductRequestSchema,
 } from "@repo/shared-schema";
 
 const productIdSchema = z.string().regex(/^\d+$/, "Expected numeric id");
@@ -20,6 +20,7 @@ const ListProductsApi = makeEndpoint({
   alias: "listProducts",
   parameters: parametersBuilder()
     .addQuery("q", productListQueryShape.q)
+    .addQuery("type", productListQueryShape.type)
     .addQuery("categoryId", productListQueryShape.categoryId)
     .addQuery("publicationStatus", productListQueryShape.publicationStatus)
     .addQuery("createdFrom", productListQueryShape.createdFrom)
@@ -40,30 +41,30 @@ const GetProductApi = makeEndpoint({
 
 const CreateProductApi = makeEndpoint({
   method: "post",
-  path: "/api/v1/admin/products",
+  path: "/api/v1/admin/products/general",
   alias: "createProduct",
-  parameters: parametersBuilder().addBody(createProductRequestSchema).build(),
+  parameters: parametersBuilder().addBody(createGeneralProductRequestSchema).build(),
   response: dataResponseSchema(productDtoSchema),
 });
 
 const UpdateProductApi = makeEndpoint({
   method: "put",
-  path: "/api/v1/admin/products/:id",
+  path: "/api/v1/admin/products/general/:id",
   alias: "updateProduct",
   parameters: parametersBuilder()
     .addPath("id", productIdSchema)
-    .addBody(updateProductRequestSchema)
+    .addBody(updateGeneralProductRequestSchema)
     .build(),
   response: dataResponseSchema(productDtoSchema),
 });
 
 const PublishProductApi = makeEndpoint({
   method: "post",
-  path: "/api/v1/admin/products/:id/publish",
+  path: "/api/v1/admin/products/general/:id/publish",
   alias: "publishProduct",
   parameters: parametersBuilder()
     .addPath("id", productIdSchema)
-    .addBody(publishProductRequestSchema)
+    .addBody(publishGeneralProductRequestSchema)
     .build(),
   response: dataResponseSchema(productDtoSchema),
 });

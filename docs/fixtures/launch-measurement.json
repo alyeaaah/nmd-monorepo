@@ -1,0 +1,153 @@
+{
+  "backend": {
+    "period": {
+      "from": "2026-12-31T17:56:07.610Z",
+      "to": "2026-12-31T17:56:08.271Z"
+    },
+    "publication": {
+      "terminalAttempts": 14,
+      "success": 3,
+      "validation": 2,
+      "denied": 6,
+      "conflict": 2,
+      "service": 1,
+      "unfinished": 1,
+      "successRate": 0.21428571428571427,
+      "cacheRefresh": {
+        "revalidated": 1,
+        "failed": 1,
+        "notConfigured": 1,
+        "unobserved": 0
+      }
+    },
+    "feedback": {
+      "acceptedSubmissions": 5,
+      "outboxRows": 4,
+      "missingOutbox": 1,
+      "smtpAccepted": 1,
+      "pending": 1,
+      "sending": 0,
+      "failed": 1,
+      "needsReview": 1,
+      "blocked": 0,
+      "unresolvedDeliveries": 3,
+      "smtpAcceptanceRate": 0.2,
+      "attempts": {
+        "total": 4,
+        "claimed": 0,
+        "accepted": 1,
+        "retryable": 1,
+        "failed": 1,
+        "ambiguous": 1
+      }
+    }
+  },
+  "emptyBackend": {
+    "period": {
+      "from": "2000-01-01T00:00:00.000Z",
+      "to": "2000-01-02T00:00:00.000Z"
+    },
+    "publication": {
+      "terminalAttempts": 0,
+      "success": 0,
+      "validation": 0,
+      "denied": 0,
+      "conflict": 0,
+      "service": 0,
+      "unfinished": 0,
+      "successRate": null,
+      "cacheRefresh": {
+        "revalidated": 0,
+        "failed": 0,
+        "notConfigured": 0,
+        "unobserved": 0
+      }
+    },
+    "feedback": {
+      "acceptedSubmissions": 0,
+      "outboxRows": 0,
+      "missingOutbox": 0,
+      "smtpAccepted": 0,
+      "pending": 0,
+      "sending": 0,
+      "failed": 0,
+      "needsReview": 0,
+      "blocked": 0,
+      "unresolvedDeliveries": 0,
+      "smtpAcceptanceRate": null,
+      "attempts": {
+        "total": 0,
+        "claimed": 0,
+        "accepted": 0,
+        "retryable": 0,
+        "failed": 0,
+        "ambiguous": 0
+      }
+    }
+  },
+  "discoveryEvents": [
+    {
+      "type": "search_completed"
+    },
+    {
+      "type": "search_empty"
+    },
+    {
+      "type": "search_completed"
+    },
+    {
+      "type": "article_open",
+      "source": "search"
+    },
+    {
+      "type": "article_open",
+      "source": "section"
+    },
+    {
+      "type": "article_open",
+      "source": "homepage_lead"
+    }
+  ],
+  "cacheObservations": [
+    {
+      "label": "publish",
+      "elapsedMs": 1078,
+      "pathCount": 8
+    },
+    {
+      "label": "lead",
+      "elapsedMs": 64,
+      "pathCount": 1
+    },
+    {
+      "label": "approved edit",
+      "elapsedMs": 440,
+      "pathCount": 8
+    },
+    {
+      "label": "missing recovery",
+      "elapsedMs": 1742,
+      "pathCount": 8
+    },
+    {
+      "label": "missing republish",
+      "elapsedMs": 150,
+      "pathCount": 8
+    },
+    {
+      "label": "reject recovery",
+      "elapsedMs": 1412,
+      "pathCount": 8
+    },
+    {
+      "label": "reject republish",
+      "elapsedMs": 215,
+      "pathCount": 8
+    },
+    {
+      "label": "timeout recovery",
+      "elapsedMs": 1740,
+      "pathCount": 8
+    }
+  ]
+}
