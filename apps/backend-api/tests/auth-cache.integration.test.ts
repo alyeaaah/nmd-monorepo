@@ -1,3 +1,4 @@
+import { enableCatalogForTest } from "./catalog-setting.fixtures";
 import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
@@ -14,6 +15,7 @@ test(
         : "Set RBAC_TEST_DATABASE=1 with a localhost database to run this suite.",
   },
   async (t) => {
+    await enableCatalogForTest(t);
     const server = createApp().listen(0, "127.0.0.1");
     await new Promise<void>((resolve) => server.once("listening", resolve));
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

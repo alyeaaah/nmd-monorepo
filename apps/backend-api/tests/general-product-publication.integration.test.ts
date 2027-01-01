@@ -1,3 +1,4 @@
+import { enableCatalogForTest } from "./catalog-setting.fixtures";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test, mock } from "node:test";
@@ -12,6 +13,7 @@ import { publicProductDtoSchema, publicProductListItemDtoSchema, openProductList
 test("general product resulting-record validation, explicit publication and public allowlist",{
   skip:process.env.RBAC_TEST_DATABASE!=="1",
 },async t=>{
+  await enableCatalogForTest(t);
   assert.equal(new URL(process.env.DATABASE_URL??"").hostname,"127.0.0.1");
   const [runtime]=await prisma.$queryRaw<{current_user:string;rolsuper:boolean;rolbypassrls:boolean}[]>`SELECT current_user,rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user`;
   assert.deepEqual(runtime,{current_user:"app_role",rolsuper:false,rolbypassrls:false});

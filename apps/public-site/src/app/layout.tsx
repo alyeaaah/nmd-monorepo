@@ -7,7 +7,7 @@ import { SiteNavbar } from "@/components/SiteNavbar";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { NavigationProgress } from "@/components/NavigationProgress";
 import { SITE_NAME, SITE_URL } from "@/lib/seo";
-import { SHOW_PRODUCTS } from "@/lib/catalogVisibility";
+import { getCatalogVisibility } from "@/lib/catalogVisibility";
 
 // Poppins is the body font: the only family preloaded. Inter, Manrope and
 // Raleway are variable fonts, so one file each covers every weight instead of
@@ -53,11 +53,12 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children
 }: {
   children: React.ReactNode;
 }) {
+  const showProducts = await getCatalogVisibility();
   return (
     <html
       lang="en"
@@ -71,12 +72,12 @@ export default function RootLayout({
         <link rel="manifest" href="/site.webmanifest" />
       </head>
       <body style={{ fontFamily: "var(--font-poppins), sans-serif" }}>
-        <Providers>
+        <Providers showProducts={showProducts}>
           <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[100] focus:rounded focus:bg-white focus:px-4 focus:py-3 focus:font-semibold focus:text-navy-500 focus:outline focus:outline-2 focus:outline-offset-2">
             Skip to main content
           </a>
           <NavigationProgress />
-          <SiteNavbar showProducts={SHOW_PRODUCTS} />
+          <SiteNavbar showProducts={showProducts} />
           <ScrollReveal />
           <main id="main-content" tabIndex={-1} className="scroll-mt-20">{children}</main>
         </Providers>

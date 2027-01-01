@@ -131,7 +131,7 @@ The proposed initial state is off, pending product-owner confirmation. A visibil
 ### S07-01 route implementation
 - `/our-impact` and `/science-quality` send a direct permanent (308) redirect to `/about` and `/about/editorial`; the two existing About aliases retain their direct 307 redirects. The destination incorporates the relevant old copy. Only approved destinations appear in links and the XML route list.
 - No no-replacement retirement is approved yet; retain the existing NMD professional and registration routes pending the decision, and keep unmatched paths as 404. Staff authentication/recovery/invitation routes are unchanged.
-- Before #62 connects the persisted administrator **Show products** setting, the public portal is deliberately fail-closed: no catalog links or fetches and listing/detail return 404. The local-only fixture build flag `NEXT_PUBLIC_TEST_SHOW_PRODUCTS=1` (requires loopback public and API URLs) exists solely to rehearse enabled routes; it is not a production toggle. #62/#63/#64/#67 remain responsible for the actual shared setting, eligible general-product records and full API/cache enforcement.
+- The persisted administrator **Show products** setting defaults off. The site resolves it through a fresh read-only API request, hides catalog on failure, and leaves news available. The local mock API accepts `NEXT_PUBLIC_TEST_SHOW_PRODUCTS=1` solely as synthetic fixture input, not a site override. #64 remains responsible for direct catalog API enforcement; #67 validates the integrated change.
 
 ### S03-04 sitemap capacity and crawler contract
 

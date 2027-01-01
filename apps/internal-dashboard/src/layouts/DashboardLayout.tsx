@@ -8,12 +8,14 @@ import {
   useLocation,
   useNavigate,
 } from "react-router-dom";
-import { SiteFooter, TopNavbar } from "@repo/ui";
+import { SiteFooter, TopNavbar, buildDefaultTopNavItems } from "@repo/ui";
 import {
   ViteIconLogo,
   ViteIconLogoUrl,
 } from "@repo/ui/assets/icons-vite";
 import { SideMenuNavbar } from "../components/SideMenuNavbar";
+import { useQueryClient } from "@tanstack/react-query";
+import { useCatalogVisibility } from "../hooks/catalog/visibility";
 import { useAuthSession } from "../hooks/useAuth";
 import { env } from "../config/env";
 import { publicLoginUrl } from "../lib/authRedirect";
@@ -22,6 +24,16 @@ const { Sider, Content } = Layout;
 
 export function DashboardLayout() {
   const location = useLocation();
+  const catalog = useCatalogVisibility();
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (!catalog.visible) {
+      void queryClient.cancelQueries({ predicate: query => {
+        const key = query.queryKey[0] as { api?: string } | undefined;
+        return ["products", "product-categories", "dosage-forms"].includes(key?.api ?? "");
+      } });
+    }
+  }, [catalog.visible, queryClient]);
   const { user, can } = useAuthSession();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -38,6 +50,7 @@ export function DashboardLayout() {
     <Layout style={{ minHeight: "100vh" }}>
       <TopNavbar
         publicUrl={env.PUBLIC_URL}
+        items={buildDefaultTopNavItems(env.PUBLIC_URL).filter(item => item.key !== "/products" || catalog.visible)}
         logo={
           <Link
             to={env.PUBLIC_URL}
@@ -109,6 +122,7 @@ export function DashboardLayout() {
         <SiteFooter
           logoSrc={ViteIconLogoUrl}
           baseUrl={new URL(env.PUBLIC_URL).origin}
+          showProducts={catalog.visible}
         />
       ) : null}
     </Layout>

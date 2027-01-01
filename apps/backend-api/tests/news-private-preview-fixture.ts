@@ -26,22 +26,28 @@ async function main() {
   const credentials = users.map(({user})=>({email:user.email,password}));
   // Approvals exercise local revalidation only; preview must never call it.
   env.PUBLIC_SITE_URL = "http://127.0.0.1:8185";
-  env.REVALIDATE_SECRET = "synthetic-preview-revalidation-secret-53-only";
+  const fixtureRevalidationSecret = "synthetic-preview-revalidation-secret-53-only";
+  env.REVALIDATE_SECRET = fixtureRevalidationSecret;
   const app=createApp();
   let revalidations=0, forwardedRevalidations=0, previews=0, failPreview=false, forwardRevalidation=false, failNextRevalidation=false;
+  let cacheFault: "none" | "missing" | "reject" | "timeout" = "none";
   const server=createServer(async(req,res)=>{
     const path=new URL(req.url??"/","http://127.0.0.1:8185").pathname;
     const json=(status:number,data:unknown)=>{
       res.writeHead(status,{"Content-Type":"application/json","Access-Control-Allow-Origin":"http://127.0.0.1:4185","Access-Control-Allow-Credentials":"true","Access-Control-Allow-Headers":"content-type","Access-Control-Allow-Methods":"GET,POST,PUT,OPTIONS"});
       res.end(JSON.stringify(data));
     };
-    if(path==="/__preview50" && req.method==="GET") return json(200,{credentials,categoryId:String(category.id),revalidations,forwardedRevalidations,previews});
+    if(path==="/__preview50" && req.method==="GET") return json(200,{credentials,categoryId:String(category.id),categorySlug:category.slug,revalidations,forwardedRevalidations,previews});
     if(path==="/__preview50" && req.method==="POST") {
       const chunks=[];for await(const chunk of req)chunks.push(chunk);
       const command=JSON.parse(Buffer.concat(chunks).toString());
       failPreview=Boolean(command.failPreview);
       if (command.enableRealRevalidation === true) forwardRevalidation=true;
       if (command.failNextRevalidation === true) failNextRevalidation=true;
+      if (["none","missing","reject","timeout"].includes(command.cacheFault)) {
+        cacheFault=command.cacheFault;
+        env.REVALIDATE_SECRET=cacheFault==="missing" ? undefined : fixtureRevalidationSecret;
+      }
       return json(200,{ok:true});
     }
     if(path==="/api/revalidate"&&req.method==="POST") {
@@ -49,7 +55,13 @@ async function main() {
       revalidations++;
       const chunks=[];for await(const chunk of req) chunks.push(chunk);
       const payload=JSON.parse(Buffer.concat(chunks).toString());
-      assert.deepEqual(payload,{tags:["news"]});
+      assert.ok(JSON.stringify(payload)==='{"tags":["news"]}' || JSON.stringify(payload)==='{"tags":[]}');
+      if(cacheFault==="reject") return json(401,{error:"Synthetic rejected refresh"});
+      if(cacheFault==="timeout") {
+        // Do not mutate Next after the caller times out.
+        setTimeout(()=>{if(!res.destroyed)json(504,{error:"Synthetic timeout"});},6500).unref();
+        return;
+      }
       if (failNextRevalidation) {
         failNextRevalidation=false;
         return json(503,{error:"Synthetic public cache purge failure"});

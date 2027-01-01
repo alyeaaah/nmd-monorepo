@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
+import { catalogNoStore, requireCatalogEnabled } from "../catalog-settings/catalog-availability";
 import { createGeneralProductRequestSchema, updateGeneralProductRequestSchema, publishGeneralProductRequestSchema } from "@repo/shared-schema";
 import { generalProductsService } from "./general-products.service";
 import { requirePermissions } from "../../../middlewares/require-auth";
@@ -19,6 +20,7 @@ import {
 } from "./products.service";
 
 export const productsRouter = Router();
+productsRouter.use(catalogNoStore);
 
 function validationError(res: Response, issues: unknown) {
   return res.status(400).json({ error: "Validation failed", issues });
@@ -51,6 +53,7 @@ function handleProductError(err: unknown, res: Response, next: NextFunction) {
 productsRouter.get(
   "/",
   requirePermissions("products.view"),
+  requireCatalogEnabled,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const parsed = productListQuerySchema.safeParse(req.query);
@@ -74,6 +77,7 @@ productsRouter.get(
 productsRouter.get(
   "/:id",
   requirePermissions("products.view"),
+  requireCatalogEnabled,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const product = await findProductOr404(req.params.id, res);
@@ -88,7 +92,7 @@ productsRouter.get(
 
 // Separate explicit general writes. Never reinterpret historical clinical
 // rows or let the legacy dashboard publish an eligible general product.
-productsRouter.post("/general", requirePermissions("products.create"), async(req,res,next)=>{
+productsRouter.post("/general", requirePermissions("products.create"), requireCatalogEnabled, async(req,res,next)=>{
   try{
     const parsed=createGeneralProductRequestSchema.safeParse(req.body);
     if(!parsed.success)return validationError(res,parsed.error.issues);
@@ -96,7 +100,7 @@ productsRouter.post("/general", requirePermissions("products.create"), async(req
     return res.status(201).json({data:toProductDto(row)});
   }catch(err){return handleProductError(err,res,next);}
 });
-productsRouter.put("/general/:id", requirePermissions("products.update"), async(req,res,next)=>{
+productsRouter.put("/general/:id", requirePermissions("products.update"), requireCatalogEnabled, async(req,res,next)=>{
   try{
     const id=productIdParamSchema.safeParse(req.params.id),parsed=updateGeneralProductRequestSchema.safeParse(req.body);
     if(!id.success)return validationError(res,id.error.issues);
@@ -105,7 +109,7 @@ productsRouter.put("/general/:id", requirePermissions("products.update"), async(
     return res.json({data:toProductDto(row)});
   }catch(err){return handleProductError(err,res,next);}
 });
-productsRouter.post("/general/:id/publish", requirePermissions("products.update"), async(req,res,next)=>{
+productsRouter.post("/general/:id/publish", requirePermissions("products.update"), requireCatalogEnabled, async(req,res,next)=>{
   try{
     const id=productIdParamSchema.safeParse(req.params.id),parsed=publishGeneralProductRequestSchema.safeParse(req.body);
     if(!id.success)return validationError(res,id.error.issues);
@@ -118,6 +122,7 @@ productsRouter.post("/general/:id/publish", requirePermissions("products.update"
 productsRouter.post(
   "/",
   requirePermissions("products.create"),
+  requireCatalogEnabled,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const parsed = createProductSchema.safeParse(req.body);
@@ -134,6 +139,7 @@ productsRouter.post(
 productsRouter.put(
   "/:id",
   requirePermissions("products.update"),
+  requireCatalogEnabled,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const product = await findProductOr404(req.params.id, res);
@@ -153,6 +159,7 @@ productsRouter.put(
 productsRouter.post(
   "/:id/publish",
   requirePermissions("products.update"),
+  requireCatalogEnabled,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const product = await findProductOr404(req.params.id, res);
@@ -175,6 +182,7 @@ productsRouter.post(
 productsRouter.post(
   "/:id/images",
   requirePermissions("products.update"),
+  requireCatalogEnabled,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const product = await findProductOr404(req.params.id, res);
@@ -197,6 +205,7 @@ productsRouter.post(
 productsRouter.delete(
   "/:id",
   requirePermissions("products.delete"),
+  requireCatalogEnabled,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const product = await findProductOr404(req.params.id, res);

@@ -28,11 +28,14 @@ test("create and edit child routes keep parent selection", () => {
   assert.equal(sidebarPathForLocation("/products/12/edit"), "/products");
 });
 
-test("management menus require write access beyond view permission", () => {
-  assert.deepEqual(visibleDashboardSidebarSections(can("products.view")), []);
-  const sections = visibleDashboardSidebarSections(can("products.view", "products.update"));
-  assert.equal(sections.length, 1);
-  assert.equal(sections[0].title, "Content Management");
+test("catalog sidebar is fail-closed and viewers can see the read-only list only when enabled", () => {
+  const flatten = (sections: ReturnType<typeof visibleDashboardSidebarSections>) => sections.flatMap(section => section.nodes.flatMap(node => node.type === "leaf" ? [node.path] : node.children.map(child => child.path)));
+  assert.deepEqual(visibleDashboardSidebarSections(can("products.view","products.update")), []);
+  assert.deepEqual(flatten(visibleDashboardSidebarSections(can("products.view"), false, true)), ["/products"]);
+  assert.deepEqual(flatten(visibleDashboardSidebarSections(can("products.view","products.update","product_categories.view","product_categories.update"), false, false)), []);
+  assert.equal(firstAccessibleDashboardPath(can("products.view"), false, true), "/products");
+  assert.equal(firstAccessibleDashboardPath(can("products.view"), false, false), null);
+  assert.deepEqual(flatten(visibleDashboardSidebarSections(can("news.view","products.view"), false, false)), ["/news"]);
 });
 
 test("NMD access retains profile and overview only", () => {
@@ -54,4 +57,13 @@ test("newsroom overview is the first accessible staff route, without adding gran
   assert.equal(firstAccessibleDashboardPath(can("cms_staff.view", "roles.view")), "/users");
   assert.equal(firstAccessibleDashboardPath(can("nmd_profile.view", "news.view")), "/news");
   assert.equal(firstAccessibleDashboardPath(can("news.publish")), null);
+});
+
+test("catalog settings remain reachable to administrators independent of catalog grants", () => {
+  const paths = (admin: boolean) => visibleDashboardSidebarSections(can("dashboard.view","roles.view","roles.update"), admin)
+    .flatMap(section => section.nodes.flatMap(node => node.type === "leaf" ? [node.path] : node.children.map(child => child.path)));
+  assert.ok(paths(true).includes("/settings"));
+  assert.ok(!paths(false).includes("/settings"));
+  assert.equal(firstAccessibleDashboardPath(can(), true), "/settings");
+  assert.equal(sidebarPathForLocation("/settings"), "/settings");
 });

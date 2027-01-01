@@ -11,6 +11,7 @@ import {
   productCategoryListResponseSchema,
   productCategoryOptionDtoSchema,
   productCategoryPayloadSchema,
+  updateProductCategoryRequestSchema,
 } from "@repo/shared-schema";
 import { toProductCategoryDto } from "../src/modules/v1/product-categories/product-categories.service";
 import { toProductDto } from "../src/modules/v1/products/products.service";
@@ -302,4 +303,12 @@ test("public categories only include categories with a visible product", async (
   // The admin list still returns empty categories when no type is given.
   await productCategoriesService.findPage({ page: 1, pageSize: 20 });
   assert.equal("products" in (wheres.at(-1) as object), false);
+});
+
+test("category edits require the observed version and at least one editable field", () => {
+  const version = "2026-09-30T00:00:00.000Z";
+  assert.equal(updateProductCategoryRequestSchema.safeParse({name:"General"}).success,false);
+  assert.equal(updateProductCategoryRequestSchema.safeParse({expectedUpdatedAt:version}).success,false);
+  assert.deepEqual(updateProductCategoryRequestSchema.parse({name:" General ",expectedUpdatedAt:version}),{name:"General",expectedUpdatedAt:version});
+  assert.equal(updateProductCategoryRequestSchema.safeParse({status:false,expectedUpdatedAt:"bad"}).success,false);
 });

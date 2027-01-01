@@ -1,3 +1,4 @@
+import { catalogApiNotFoundSchema } from "./catalog-settings";
 import { makeApi } from "@zodios/core";
 import { z } from "zod";
 import { dataResponseSchema, isoDateStringSchema } from "../common";
@@ -34,8 +35,9 @@ export const productCategoryListQuerySchema = z.object({
 export const createProductCategoryRequestSchema = productCategoryPayloadSchema;
 export const updateProductCategoryRequestSchema = productCategoryPayloadSchema
   .partial()
+  .extend({ expectedUpdatedAt: isoDateStringSchema })
   .refine(
-    (value) => Object.keys(value).length > 0,
+    (value) => value.name !== undefined || value.description !== undefined || value.status !== undefined,
     "At least one field is required",
   );
 
@@ -82,6 +84,7 @@ export const productCategoriesApi = makeApi([
     parameters: [
       { name: "query", type: "Query", schema: productCategoryListQuerySchema },
     ],
+    errors: [{ status: 404, schema: catalogApiNotFoundSchema }],
     response: productCategoryListResponseSchema,
   },
   {
@@ -91,12 +94,14 @@ export const productCategoriesApi = makeApi([
     parameters: [
       { name: "query", type: "Query", schema: productCategoryListQuerySchema },
     ],
+    errors: [{ status: 404, schema: catalogApiNotFoundSchema }],
     response: dataResponseSchema(z.array(productCategoryOptionDtoSchema)),
   },
   {
     method: "get",
     path: "/api/v1/admin/product-categories/:id",
     alias: "getProductCategory",
+    errors: [{ status: 404, schema: catalogApiNotFoundSchema }],
     response: dataResponseSchema(productCategoryDtoSchema),
   },
   {
@@ -110,6 +115,7 @@ export const productCategoriesApi = makeApi([
         schema: createProductCategoryRequestSchema,
       },
     ],
+    errors: [{ status: 404, schema: catalogApiNotFoundSchema }],
     response: dataResponseSchema(productCategoryDtoSchema),
   },
   {
@@ -123,12 +129,14 @@ export const productCategoriesApi = makeApi([
         schema: updateProductCategoryRequestSchema,
       },
     ],
+    errors: [{ status: 404, schema: catalogApiNotFoundSchema }],
     response: dataResponseSchema(productCategoryDtoSchema),
   },
   {
     method: "delete",
     path: "/api/v1/admin/product-categories/:id",
     alias: "deleteProductCategory",
+    errors: [{ status: 404, schema: catalogApiNotFoundSchema }],
     response: dataResponseSchema(productCategoryDtoSchema),
   },
 ]);
@@ -141,6 +149,7 @@ export const publicProductCategoriesApi = makeApi([
     parameters: [
       { name: "query", type: "Query", schema: productCategoryListQuerySchema },
     ],
+    errors: [{ status: 404, schema: catalogApiNotFoundSchema }],
     response: publicProductCategoryListResponseSchema,
   },
 ]);

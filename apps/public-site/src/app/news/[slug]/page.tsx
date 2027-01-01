@@ -23,21 +23,10 @@ type NewsDetailPageProps = {
   params: { slug: string };
 };
 
-// Rendered on demand, then served from cache until the backend revalidates the
-// "news" tag (or the fallback TTL in lib/publicApi passes).
+// Catalog visibility in the shared layout is request-scoped. Do not
+// prerender article HTML with a stale navigation setting; news data still
+// uses its explicit tagged fetch cache and the live-revision visibility read.
 export const revalidate = 3600;
-
-/** Pre-render the most recent articles at build; others render on first hit. */
-export async function generateStaticParams() {
-  try {
-    const latest = await getPublicNewsPage({ page: 1, pageSize: 30 });
-    return latest.data.filter(item => item.publicationStatus === "PUBLISHED" && item.deletedAt === null)
-      .map(item => ({ slug: decodeURIComponent(newsHref(item).slice("/news/".length)) }));
-  } catch {
-    // API unreachable during build: fall back to on-demand rendering.
-    return [];
-  }
-}
 
 function formatDate(value: string | null) {
   if (!value) return "Recently";

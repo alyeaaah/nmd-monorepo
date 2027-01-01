@@ -1,3 +1,4 @@
+import { assertCatalogWritable } from "../catalog-settings/catalog-availability";
 import { Prisma } from "../../../generated/prisma/client";
 import { runInTransaction } from "../../../config/transaction";
 import type {
@@ -87,6 +88,7 @@ async function syncImages(tx:Tx,productId:bigint,images:ValidImage[]){
 
 async function edit(id:string,input:UpdateGeneralProductRequest|PublishGeneralProductRequest,actorId:string,publish:boolean){
   return runInTransaction(async tx=>{
+    await assertCatalogWritable(tx);
     const current=await lockedGeneral(tx,id,input.expectedUpdatedAt);
     const candidate=await resultingRecord(tx,input,current,actorId,publish);
     const now=new Date(Math.max(Date.now(),current.updatedAt.getTime()+1));
@@ -104,6 +106,7 @@ async function edit(id:string,input:UpdateGeneralProductRequest|PublishGeneralPr
 export const generalProductsService={
   create(input:CreateGeneralProductRequest,actorId:string){
     return runInTransaction(async tx=>{
+    await assertCatalogWritable(tx);
       const {images,...fields}=await resultingRecord(tx,input,null,actorId,false);
       const row=await tx.product.create({data:{...fields,type:"internal",catalogEligible:true}});
       await syncImages(tx,row.id,images);

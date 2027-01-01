@@ -1,3 +1,4 @@
+import { assertCatalogWritable } from "../catalog-settings/catalog-availability";
 import type {
   CreateDosageFormRequest,
   DosageFormDto,
@@ -62,37 +63,41 @@ export const dosageFormsService = {
   },
 
   async create(input: CreateDosageFormRequest): Promise<DosageFormModel> {
-    const name = input.name.trim();
-    const existing = await prisma.dosageForm.findFirst({
-      where: {
-        deletedAt: null,
-        name: { equals: name, mode: Prisma.QueryMode.insensitive },
-      },
-      select: { id: true },
-    });
-    if (existing) throw new DosageFormServiceError(409, DUPLICATE_NAME);
-
-    try {
-      return await prisma.dosageForm.create({
-        data: {
-          name,
-          iconUrl: input.iconUrl,
-          iconPublicId: input.iconPublicId ?? null,
+    return runInTransaction(async tx => {
+      await assertCatalogWritable(tx);
+      const name = input.name.trim();
+      const existing = await tx.dosageForm.findFirst({
+        where: {
+          deletedAt: null,
+          name: { equals: name, mode: Prisma.QueryMode.insensitive },
         },
+        select: { id: true },
       });
-    } catch (error) {
-      // uq_dosage_forms_name_active catches a concurrent create.
-      if (isUniqueViolation(error)) {
-        throw new DosageFormServiceError(409, DUPLICATE_NAME);
+      if (existing) throw new DosageFormServiceError(409, DUPLICATE_NAME);
+
+      try {
+        return await tx.dosageForm.create({
+          data: {
+            name,
+            iconUrl: input.iconUrl,
+            iconPublicId: input.iconPublicId ?? null,
+          },
+        });
+      } catch (error) {
+        // uq_dosage_forms_name_active catches a concurrent create.
+        if (isUniqueViolation(error)) {
+          throw new DosageFormServiceError(409, DUPLICATE_NAME);
+        }
+        throw error;
       }
-      throw error;
-    }
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   },
 
   /** Soft delete; refused while a live product still uses the form. */
   async softDelete(dosageForm: DosageFormModel): Promise<DosageFormModel> {
     return runInTransaction(
       async (tx) => {
+        await assertCatalogWritable(tx);
         const liveProductCount = await tx.product.count({
           where: { dosageFormId: dosageForm.id, deletedAt: null },
         });

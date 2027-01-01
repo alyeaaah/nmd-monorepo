@@ -1,3 +1,4 @@
+import { assertCatalogWritable } from "../catalog-settings/catalog-availability";
 import { runInTransaction } from "../../../config/transaction";
 import crypto from "node:crypto";
 import { Prisma } from "../../../generated/prisma/client";
@@ -481,6 +482,7 @@ export const productsService = {
 
     return runInTransaction(
       async (tx) => {
+        await assertCatalogWritable(tx);
         await assertCategoryAssignable(tx, input.categoryId);
         await assertDosageFormAssignable(tx, input.dosageFormId);
 
@@ -521,6 +523,7 @@ export const productsService = {
   ): Promise<ProductModel> {
     return runInTransaction(
       async (tx) => {
+        await assertCatalogWritable(tx);
         await assertCategoryAssignable(tx, input.categoryId);
         await assertDosageFormAssignable(tx, input.dosageFormId);
         await atomicProductUpdate(tx, product, input, productData(input));
@@ -537,6 +540,7 @@ export const productsService = {
   ): Promise<ProductModel> {
     return runInTransaction(
       async (tx) => {
+        await assertCatalogWritable(tx);
         await assertCategoryAssignable(tx, input.categoryId);
         await assertDosageFormAssignable(tx, input.dosageFormId);
         await atomicProductUpdate(tx, product, input, {
@@ -552,10 +556,13 @@ export const productsService = {
   },
 
   async softDelete(product: ProductModel): Promise<ProductModel> {
-    return prisma.product.update({
-      where: { id: product.id },
-      data: { deletedAt: new Date() },
-      include: productInclude,
+    return runInTransaction(async tx => {
+      await assertCatalogWritable(tx);
+      return tx.product.update({
+        where: { id: product.id },
+        data: { deletedAt: new Date() },
+        include: productInclude,
+      });
     });
   },
 
@@ -570,6 +577,7 @@ export const productsService = {
   ): Promise<ProductModel> {
     return runInTransaction(
       async (tx) => {
+        await assertCatalogWritable(tx);
         await tx.$queryRaw`SELECT id FROM public.products WHERE id=${product.id} AND deleted_at IS NULL FOR UPDATE`;
         const current = await tx.product.findFirst({where:{id:product.id,deletedAt:null}});
         if (!current || current.catalogEligible) {

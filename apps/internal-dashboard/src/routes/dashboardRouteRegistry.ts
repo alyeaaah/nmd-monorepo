@@ -12,6 +12,7 @@ export type DashboardRouteItem = {
   label: string;
   title: string;
   permission: PermissionCode;
+  adminOnly?: boolean;
   group: DashboardRouteGroup;
 };
 
@@ -49,6 +50,14 @@ export const dashboardRouteItems = [
     title: "Dashboard",
     permission: "dashboard.view",
     group: "Admin Management",
+  },
+  {
+    path: "/settings",
+    label: "Site settings",
+    title: "Site settings",
+    permission: "dashboard.view",
+    group: "Admin Management",
+    adminOnly: true,
   },
   {
     path: "/nmd/overview",
@@ -234,6 +243,7 @@ export const dashboardSidebarSections: SidebarSection[] = [
         children: [
           { type: "leaf", path: "/users" },
           { type: "leaf", path: "/roles" },
+          { type: "leaf", path: "/settings" },
         ],
       },
       {
@@ -273,7 +283,7 @@ function hasWriteAccessForRoute(
   route: DashboardRouteItem,
   canAccess: (permission: PermissionCode) => boolean,
 ) {
-  if (["/overview", "/news", "/users", "/roles"].includes(route.path)) return true;
+  if (["/overview", "/news", "/users", "/roles", "/settings", "/products"].includes(route.path)) return true;
   const resource = resourceForPermission(route.permission);
   return (["create", "update", "delete"] as const).some((action) =>
     canAccess(`${resource}.${action}` as PermissionCode),
@@ -282,6 +292,8 @@ function hasWriteAccessForRoute(
 
 export function visibleDashboardSidebarSections(
   canAccess: (permission: PermissionCode) => boolean,
+  isAdministrator = false,
+  showProducts = false,
 ): SidebarSection[] {
   return dashboardSidebarSections.flatMap((section) => {
     const isManagementSection =
@@ -304,7 +316,8 @@ export function visibleDashboardSidebarSections(
         const route = routeByPath.get(child.path);
         return (
           route &&
-          canAccess(route.permission) &&
+          (route.group !== "Product Management" || showProducts) &&
+          (route.path === "/settings" ? isAdministrator : canAccess(route.permission)) &&
           (!isManagementSection || hasWriteAccessForRoute(route, canAccess))
         );
       });
@@ -317,13 +330,15 @@ export function visibleDashboardSidebarSections(
 
 export function firstAccessibleDashboardPath(
   canAccess: (permission: PermissionCode) => boolean,
+  isAdministrator = false,
+  showProducts = false,
 ) {
-  for (const section of visibleDashboardSidebarSections(canAccess)) {
+  for (const section of visibleDashboardSidebarSections(canAccess, isAdministrator, showProducts)) {
     for (const node of section.nodes) {
       const leaves = node.type === "leaf" ? [node] : node.children;
       for (const leaf of leaves) {
         const route = routeByPath.get(leaf.path);
-        if (route && canAccess(route.permission)) return route.path;
+        if (route && (route.path === "/settings" ? isAdministrator : canAccess(route.permission))) return route.path;
       }
     }
   }
