@@ -161,29 +161,63 @@ def receive(stream, temp_dir):
             require(len(configs) == 1 and configs[0].isfile() and configs[0].size < 2 * 1024 * 1024,
                     "invalid image config")
             config_id = "sha256:" + hashlib.sha256(tar.extractfile(configs[0]).read()).hexdigest()
-            # Docker classic image stores identify the config; Engine 29's
-            # containerd store identifies the OCI image manifest instead.
+            # Docker classic stores identify the image config. Containerd
+            # stores can identify the manifest or a BuildKit OCI index with a
+            # single runnable platform and its non-runnable attestations.
             image_ids = {config_id}
+            image_types = {"application/vnd.oci.image.manifest.v1+json",
+                           "application/vnd.docker.distribution.manifest.v2+json"}
+            index_types = {"application/vnd.oci.image.index.v1+json",
+                           "application/vnd.docker.distribution.manifest.list.v2+json"}
+            def descriptor_blob(desc):
+                identity = desc.get("digest", "")
+                require(re.fullmatch(r"sha256:[0-9a-f]{64}", identity), "invalid OCI descriptor digest")
+                blobs = [x for x in members if x.name == "blobs/sha256/" + identity.split(":")[1]]
+                require(len(blobs) == 1 and blobs[0].isfile() and blobs[0].size == desc.get("size") and blobs[0].size < 2*1024*1024, "OCI descriptor blob missing")
+                blob = tar.extractfile(blobs[0]).read()
+                require("sha256:" + hashlib.sha256(blob).hexdigest() == identity, "OCI descriptor digest mismatch")
+                return identity, json.loads(blob)
             indexes = [x for x in members if x.name == "index.json"]
             if indexes:
                 require(len(indexes) == 1 and indexes[0].isfile() and indexes[0].size < 65536, "invalid OCI index")
                 index = json.load(tar.extractfile(indexes[0]))
                 descriptors = index.get("manifests", [])
-                require(len(descriptors) == 1, "one single-platform image required")
+                require(len(descriptors) == 1, "exactly one tagged image required")
                 desc = descriptors[0]
-                manifest_id = desc.get("digest", "")
-                require(re.fullmatch(r"sha256:[0-9a-f]{64}",manifest_id), "invalid OCI manifest digest")
-                require(desc.get("mediaType") in ("application/vnd.oci.image.manifest.v1+json","application/vnd.docker.distribution.manifest.v2+json"), "unsupported image manifest type")
                 annotations = desc.get("annotations", {})
                 ref = annotations.get("org.opencontainers.image.ref.name","")
                 name = annotations.get("io.containerd.image.name","")
                 require(ref in (sha, f"nmdc-backend:{sha}") or name in (f"nmdc-backend:{sha}",f"docker.io/library/nmdc-backend:{sha}"), "OCI tag mismatch")
-                blobs = [x for x in members if x.name == "blobs/sha256/" + manifest_id.split(":")[1]]
-                require(len(blobs) == 1 and blobs[0].isfile() and blobs[0].size == desc.get("size") and blobs[0].size < 2*1024*1024, "OCI manifest blob missing")
-                blob = tar.extractfile(blobs[0]).read()
-                require("sha256:" + hashlib.sha256(blob).hexdigest() == manifest_id, "OCI manifest digest mismatch")
-                require(json.loads(blob).get("config", {}).get("digest") == config_id, "OCI manifest and config mismatch")
-                image_ids.add(manifest_id)
+                outer_id, outer = descriptor_blob(desc)
+                if desc.get("mediaType") in image_types:
+                    require(outer.get("config", {}).get("digest") == config_id, "OCI manifest and config mismatch")
+                    image_ids.add(outer_id)
+                elif desc.get("mediaType") in index_types:
+                    nested = outer.get("manifests", [])
+                    require(1 <= len(nested) <= 8, "invalid nested image index")
+                    candidates = []
+                    extras = []
+                    for entry in nested:
+                        require(entry.get("mediaType") in image_types, "unsupported nested manifest type")
+                        mid, contents = descriptor_blob(entry)
+                        if contents.get("config", {}).get("digest") == config_id:
+                            platform = entry.get("platform", {})
+                            require(platform.get("os") == "linux" and platform.get("architecture") == "amd64", "runnable manifest not linux/amd64")
+                            candidates.append(mid)
+                        else:
+                            extras.append(entry)
+                    require(len(candidates) == 1, "exactly one runnable image must match config")
+                    runnable = candidates[0]
+                    for entry in extras:
+                        annotation = entry.get("annotations", {})
+                        platform = entry.get("platform", {})
+                        require(annotation.get("vnd.docker.reference.type") == "attestation-manifest"
+                            and annotation.get("vnd.docker.reference.digest") == runnable
+                            and platform.get("os") == "unknown" and platform.get("architecture") == "unknown",
+                            "unrelated or runnable extra manifest forbidden")
+                    image_ids.update({outer_id, runnable})
+                else:
+                    raise Rejected("unsupported image manifest type")
     except (OSError, tarfile.TarError, ValueError, EOFError):
         raise Rejected("invalid image archive") from None
     return sha, env, tar_path, image_ids

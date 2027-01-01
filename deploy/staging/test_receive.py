@@ -27,7 +27,7 @@ def encoded(env=None, extra=""):
     text = "\n".join(f"{k}={v}" for k,v in (env or ENV).items())+"\n"+extra
     return base64.b64encode(text.encode())
 
-def archive(tags=None, attack=False, oci=False, wrong_config=False):
+def archive(tags=None, attack=False, oci=False, wrong_config=False, nested=False, unrelated=False):
     b=io.BytesIO()
     with tarfile.open(fileobj=b,mode="w") as t:
         config=b'{"config":{"User":"node"}}'
@@ -37,8 +37,20 @@ def archive(tags=None, attack=False, oci=False, wrong_config=False):
             digest="sha256:"+hashlib.sha256(config).hexdigest()
             blob=json.dumps({"config":{"digest":("sha256:"+"f"*64 if wrong_config else digest)}}).encode()
             md=hashlib.sha256(blob).hexdigest()
-            idx=json.dumps({"manifests":[{"digest":"sha256:"+md,"size":len(blob),"mediaType":"application/vnd.oci.image.manifest.v1+json","annotations":{"org.opencontainers.image.ref.name":SHA}}]}).encode()
-            for name,data in [("index.json",idx),("blobs/sha256/"+md,blob)]:
+            blobs=[("blobs/sha256/"+md,blob)]
+            desc={"digest":"sha256:"+md,"size":len(blob),"mediaType":"application/vnd.oci.image.manifest.v1+json"}
+            if nested:
+                runnable={**desc,"platform":{"os":"linux","architecture":"amd64"}}
+                attestation_blob=json.dumps({"config":{"digest":"sha256:"+"f"*64}}).encode()
+                attd=hashlib.sha256(attestation_blob).hexdigest()
+                attestation={"digest":"sha256:"+attd,"size":len(attestation_blob),"mediaType":"application/vnd.oci.image.manifest.v1+json","platform":{"os":"unknown","architecture":"unknown"},"annotations":{"vnd.docker.reference.type":"attestation-manifest","vnd.docker.reference.digest":("sha256:"+"e"*64 if unrelated else "sha256:"+md)}}
+                nested_blob=json.dumps({"manifests":[runnable,attestation]}).encode()
+                nested_md=hashlib.sha256(nested_blob).hexdigest()
+                blobs.extend([("blobs/sha256/"+attd,attestation_blob),("blobs/sha256/"+nested_md,nested_blob)])
+                desc={"digest":"sha256:"+nested_md,"size":len(nested_blob),"mediaType":"application/vnd.oci.image.index.v1+json"}
+            desc["annotations"]={"org.opencontainers.image.ref.name":SHA}
+            idx=json.dumps({"manifests":[desc]}).encode()
+            for name,data in [("index.json",idx),*blobs]:
                 f=tarfile.TarInfo(name);f.size=len(data);t.addfile(f,io.BytesIO(data))
         if attack:
             f=tarfile.TarInfo("../escape");f.size=1;t.addfile(f,io.BytesIO(b"x"))
@@ -64,6 +76,13 @@ class ProtocolTest(unittest.TestCase):
         self.assertEqual(len(ids),2)
         invalid,_=archive(oci=True,wrong_config=True)
         with self.assertRaises(receive.Rejected): self.parse(payload(invalid))
+    def test_buildkit_index_attestation(self):
+        a,id_=archive(oci=True,nested=True)
+        _,_,_,ids=self.parse(payload(a))
+        self.assertIn(id_,ids)
+        self.assertEqual(len(ids),3)
+        bad,_=archive(oci=True,nested=True,unrelated=True)
+        with self.assertRaises(receive.Rejected): self.parse(payload(bad))
     def test_bad_checksum(self):
         a,_=archive()
         with self.assertRaises(receive.Rejected): self.parse(payload(a,digest="b"*64))
