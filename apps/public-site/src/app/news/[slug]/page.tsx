@@ -16,6 +16,7 @@ import { plainTextFromRichText, renderableArticleBody } from "@/lib/richText";
 import { IconLogoUrl } from "@repo/ui/assets/icons";
 import { PUBLICATION_LOCALE, SITE_NAME, absoluteUrl, jsonLd, publicImageUrl, socialImageUrl } from "@/lib/seo";
 import { ShareArticleButton } from "./ShareArticleButton";
+import { ArticleGallery } from "./ArticleGallery";
 
 type NewsDetailPageProps = {
   params: { slug: string };
@@ -152,6 +153,12 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
   if (!isPublicArticle(article)) notFound();
   const seo = articleSeo(article);
   const contentHtml = renderableArticleBody(article.content);
+  // Only the approved public DTO is consumed. Preserve its array order and
+  // avoid sending registry identities or invalid asset URLs to the browser.
+  const gallery = (article.gallery ?? []).map(({ url, altText, caption, credit }) => {
+    const safeUrl = publicImageUrl(url);
+    return { url: safeUrl?.startsWith("https://") ? safeUrl : undefined, altText, caption, credit };
+  });
   const { summary, author, articleDate, updatedAt, cover, imageAlt } = seo;
   const corrections = article.publishedCorrections ?? (article.materialCorrection && article.correctionNote
     ? [{ note: article.correctionNote, publishedAt: article.updatedAt }]
@@ -221,6 +228,7 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
               <div className="news-detail-content mt-8 min-w-0 max-w-full"
                 dangerouslySetInnerHTML={{ __html: contentHtml }} />
             ) : null}
+            {gallery.length ? <ArticleGallery key={`${article.id}:${article.updatedAt}`} photos={gallery} /> : null}
           </article>
 
           {/* Streams in after the article: never blocks the main content. */}
