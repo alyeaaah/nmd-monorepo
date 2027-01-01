@@ -59,13 +59,29 @@ function upstreamOrigin(url, name) {
   return origin;
 }
 
-if (process.env.VERCEL && !optionalUrl.parse(process.env.DASHBOARD_UPSTREAM_URL)) {
+// Private staging routes the browser via the existing Access-protected
+// edge proxy. Never expose or use the service-only upstream as browser URL.
+const edgeRouting = process.env.NMDC_EDGE_ROUTING === "true";
+if (edgeRouting) {
+  if (ownOrigin !== "https://staging.nmdc-feed.id" ||
+      nextEnv.API_UPSTREAM_URL !== "https://staging-api-internal.nmdc-feed.id" ||
+      !process.env.NMDC_CF_ACCESS_CLIENT_ID?.trim() ||
+      !process.env.NMDC_CF_ACCESS_CLIENT_SECRET?.trim()) {
+    throw new Error("[next.config] Private staging edge routing requires the pinned public/API origins and server service credentials.");
+  }
+  for (const key of ["NEXT_PUBLIC_API_URL", "NEXT_PUBLIC_DASHBOARD_URL", "NEXT_PUBLIC_PUBLIC_URL"]) {
+    if (process.env[key] !== "https://staging.nmdc-feed.id") {
+      throw new Error("[next.config] Private staging browser URL must use the protected staging alias.");
+    }
+  }
+}
+if (process.env.VERCEL && !edgeRouting && !optionalUrl.parse(process.env.DASHBOARD_UPSTREAM_URL)) {
   throw new Error(
     "[next.config] DASHBOARD_UPSTREAM_URL is required on Vercel: the dashboard project's own URL.",
   );
 }
 
-const dashboardOrigin = upstreamOrigin(
+const dashboardOrigin = edgeRouting ? null : upstreamOrigin(
   nextEnv.DASHBOARD_UPSTREAM_URL,
   "DASHBOARD_UPSTREAM_URL",
 );
@@ -155,7 +171,7 @@ const nextConfig = {
       { source: "/news", has: [{ type: "query", key: "categoryId" }], headers: privateIndex },
       { source: "/products", has: [{ type: "query", key: "q" }], headers: privateIndex },
       { source: "/products", has: [{ type: "query", key: "categoryId" }], headers: privateIndex },
-      ...(process.env.VERCEL_ENV === "preview" ? [{ source: "/:path*", headers: privateIndex }] : []),
+      ...((edgeRouting || process.env.VERCEL_ENV === "preview") ? [{ source: "/:path*", headers: privateIndex }] : []),
       {
         source: "/:path*",
         headers: [
@@ -191,6 +207,7 @@ const nextConfig = {
    * send the browser to the upstream host instead: never use it here.)
    */
   async rewrites() {
+    if (edgeRouting) return { beforeFiles: [] };
     return {
       // beforeFiles: these prefixes never reach Next pages. /api/revalidate
       // stays local because only /api/v1/* is proxied.
