@@ -30,3 +30,4 @@ export { mediaApi } from "./media";
 export { publicContactApi } from "./contact";
 
 export * from "./contact-delivery";
+export * from "./discovery-metrics";
