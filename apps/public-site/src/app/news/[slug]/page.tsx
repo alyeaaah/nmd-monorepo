@@ -15,6 +15,7 @@ import { imageResizerDimension } from "@repo/ui/utils/image";
 import { plainTextFromRichText, renderableArticleBody } from "@/lib/richText";
 import { IconLogoUrl } from "@repo/ui/assets/icons";
 import { PUBLICATION_LOCALE, SITE_NAME, absoluteUrl, jsonLd, publicImageUrl, socialImageUrl } from "@/lib/seo";
+import { DiscoveryArticleArrival } from "@/components/discovery/DiscoveryArticleLink";
 import { ShareArticleButton } from "./ShareArticleButton";
 import { newsHref, excerptFromArticle } from "@/lib/newsArchive";
 
@@ -22,21 +23,10 @@ type NewsDetailPageProps = {
   params: { slug: string };
 };
 
-// Rendered on demand, then served from cache until the backend revalidates the
-// "news" tag (or the fallback TTL in lib/publicApi passes).
+// Catalog visibility in the shared layout is request-scoped. Do not
+// prerender article HTML with a stale navigation setting; news data still
+// uses its explicit tagged fetch cache and the live-revision visibility read.
 export const revalidate = 3600;
-
-/** Pre-render the most recent articles at build; others render on first hit. */
-export async function generateStaticParams() {
-  try {
-    const latest = await getPublicNewsPage({ page: 1, pageSize: 30 });
-    return latest.data.filter(item => item.publicationStatus === "PUBLISHED" && item.deletedAt === null)
-      .map(item => ({ slug: decodeURIComponent(newsHref(item).slice("/news/".length)) }));
-  } catch {
-    // API unreachable during build: fall back to on-demand rendering.
-    return [];
-  }
-}
 
 function formatDate(value: string | null) {
   if (!value) return "Recently";
@@ -157,6 +147,7 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
 
   return (
     <div className="overflow-hidden bg-white">
+      <DiscoveryArticleArrival href={newsHref(article)} />
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(newsArticleJsonLd(seo))} />
       <LayoutWrapper className="py-9 pb-[80px]">
           <nav aria-label="Breadcrumb" className="mb-7 flex min-w-0 flex-wrap items-center gap-2 font-sans text-[13px] font-medium leading-none tracking-normal text-[#8b9bb0]">

@@ -35,7 +35,7 @@ const envSchema = z
     PUBLIC_SITE_URL: z.string().url().default("http://localhost:5173"),
     // Shared with apps/public-site (REVALIDATE_SECRET). When set, admin writes
     // to public content trigger on-demand revalidation of the public site.
-    REVALIDATE_SECRET: z.string().min(16).optional(),
+    REVALIDATE_SECRET: z.string().min(32).optional(),
     SMTP_HOST: z.string().min(1).optional(),
     SMTP_PORT: z.coerce.number().int().positive().default(465),
     SMTP_SECURE: z
