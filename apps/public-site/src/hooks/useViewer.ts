@@ -6,6 +6,11 @@ import { isRetiredNmdPermission } from "@repo/shared-schema/v1/permissions";
 import { hasSessionHint } from "@repo/ui/auth";
 import { clientEnv } from "@/config/env";
 
+const VIEWER_SESSION_CHANGED = "nmdc:viewer-session-changed";
+export function notifyViewerSessionChanged() {
+  window.dispatchEvent(new Event(VIEWER_SESSION_CHANGED));
+}
+
 export type Viewer = { name: string; avatarUrl?: string; staffAccess: boolean };
 
 // Minimal projection of authUserDtoSchema: importing the full DTO would pull
@@ -25,25 +30,34 @@ export function useViewer(): Viewer | null {
   const [viewer, setViewer] = useState<Viewer | null>(null);
 
   useEffect(() => {
-    if (!hasSessionHint()) return;
-    const controller = new AbortController();
-    fetch(new URL("/api/v1/auth/me", clientEnv.API_URL), {
-      credentials: "include",
-      signal: controller.signal,
-    })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((json) => {
-        const parsed = meResponseSchema.safeParse(json);
-        if (parsed.success) {
-          setViewer({
+    let controller: AbortController | undefined;
+    function refresh() {
+      controller?.abort();
+      if (!hasSessionHint()) { setViewer(null); return; }
+      const request = new AbortController();
+      controller = request;
+      fetch(new URL("/api/v1/auth/me", clientEnv.API_URL), {
+        credentials: "include",
+        signal: request.signal,
+      })
+        .then(response => response.ok ? response.json() : null)
+        .then(json => {
+          if (request.signal.aborted) return;
+          const parsed = meResponseSchema.safeParse(json);
+          setViewer(parsed.success ? {
             name: parsed.data.data.name,
             avatarUrl: parsed.data.data.avatarUrl ?? undefined,
             staffAccess: parsed.data.data.permissions.some(code => !isRetiredNmdPermission(code)),
-          });
-        }
-      })
-      .catch(() => undefined);
-    return () => controller.abort();
+          } : null);
+        })
+        .catch(() => { if (!request.signal.aborted) setViewer(null); });
+    }
+    refresh();
+    window.addEventListener(VIEWER_SESSION_CHANGED, refresh);
+    return () => {
+      controller?.abort();
+      window.removeEventListener(VIEWER_SESSION_CHANGED, refresh);
+    };
   }, []);
 
   return viewer;

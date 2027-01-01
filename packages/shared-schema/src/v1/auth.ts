@@ -100,6 +100,9 @@ export const googleAuthRequestSchema = z.object({
   idToken: z.string().min(1),
 });
 
+export const publicAccountStatusSchema = z.enum(["PENDING", "APPROVED", "REJECTED"]);
+export type PublicAccountStatus = z.infer<typeof publicAccountStatusSchema>;
+
 export const authUserDtoSchema = z.object({
   id: z.string().uuid(),
   email: z.string().email(),
@@ -119,6 +122,7 @@ export const authUserDtoSchema = z.object({
     .nullable()
     .default(null),
   emailVerifiedAt: isoDateStringSchema.nullable(),
+  publicAccountStatus: publicAccountStatusSchema.nullable().default(null),
 });
 
 // The session itself travels in an HttpOnly cookie set by the API; it is

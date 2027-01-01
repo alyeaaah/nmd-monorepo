@@ -45,7 +45,7 @@ export class AuthError extends Error {
 
 // Public registration creates only an identity, never a staff or legacy role.
 async function createPublicIdentity(data: Prisma.UserCreateInput) {
-  return prisma.user.create({ data, include: userAuthInclude });
+  return prisma.user.create({ data: { ...data, publicAccountStatus: "PENDING" }, include: userAuthInclude });
 }
 
 async function createAuthResponse(
@@ -177,7 +177,7 @@ export const authService = {
     try {
       const retryAfterSeconds = await issueEmailVerification(user);
       return {
-        message: "Registration successful. Check your email to verify your account.",
+        message: "Registration successful. Verify your email; administrator approval is required before account access.",
         retryAfterSeconds,
       };
     } catch (error) {
