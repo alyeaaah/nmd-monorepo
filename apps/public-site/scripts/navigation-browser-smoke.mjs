@@ -1329,6 +1329,105 @@ async function verifySitemapContract() {
   }
 }
 
+const discoveryEvents=[];
+async function verifyDiscoveryBrowser(disabled=false) {
+  await cdp("Runtime.addBinding",{name:"__nmdcDiscoveryCapture"});
+  await cdp("Page.addScriptToEvaluateOnNewDocument",{source:
+    'window.__NMDC_DISCOVERY_TEST__={synthetic:true,consent:false,record(event){window.__nmdcDiscoveryCapture(JSON.stringify(event));}};'});
+  await setViewport(1440,900);
+  await navigate("/news");
+  const ready=()=>evaluate('!!document.querySelector("input[name=q][data-search-ready=true]")');
+  await waitFor(ready,"hydrated search box");
+  const edit=async(value)=>{
+    await waitFor(ready,"hydrated search");
+    await evaluate('document.querySelector("input[name=q]").focus(); document.querySelector("input[name=q]").select()');
+    await cdp("Input.insertText",{text:value});
+  };
+  const waitSearch=async(q,needle)=>{
+    await waitFor(async()=>await evaluate('new URL(location.href).searchParams.get("q")')===q && await evaluate('document.querySelector("main").innerText.includes('+JSON.stringify(needle)+')'),"committed search results");
+  };
+  const count=(type,source)=>discoveryEvents.filter(e=>e.type===type&&(!source||e.source===source)).length;
+  const assertCounts=(searches,empty,opens,label)=>{
+    check(count("search_completed")===searches&&count("search_empty")===empty&&count("article_open","search")===opens,label);
+  };
+  // The synthetic adapter is injected but requires explicit consent.
+  await edit("private-consent-off-73");await waitSearch("private-consent-off-73","No published news found.");
+  await delay(200);assertCounts(0,0,0,"no events while consent is absent");
+  await evaluate("window.__NMDC_DISCOVERY_TEST__.consent=true");
+  await edit("private-empty-health-73");
+  assertCounts(0,0,0,"typing alone does not emit a search");
+  await waitSearch("private-empty-health-73","No published news found.");
+  if(!disabled)await waitFor(()=>count("search_completed")===1&&count("search_empty")===1,"empty search measured");
+  await edit("sum");
+  await edit("summary"); // two input edits before one committed result
+  await waitFor(async()=>await evaluate('new URL(location.href).searchParams.get("q")==="summary" && document.querySelectorAll("#news-search-results article").length>=2'),"successful search has two results");
+  if(!disabled)await waitFor(()=>count("search_completed")===2,"successful search measured");
+  const expected=disabled?0:2;
+  assertCounts(expected,disabled?0:1,0,"two committed searches, only one empty");
+  await screenshot(disabled?"discovery-disabled":"discovery-results");
+
+  const directSearch=await fetch(baseUrl+"/news?q=summary");
+  check(directSearch.ok,"direct search HTTP route remains functional");
+  assertCounts(expected,disabled?0:1,0,"direct SSR/API request does not emit browser analytics");
+  const firstPageLinks=await evaluate('Array.from(document.querySelectorAll("#news-search-results article a"),a=>a.getAttribute("href"))');
+  // Pagination and Back do not create a new search.
+  await evaluate('document.querySelector(\'[aria-label="News pagination"] a[aria-label="Next page"]\').click()');
+  await waitFor(()=>evaluate('new URL(location.href).searchParams.get("page")==="2"'),"page two");
+  await evaluate("history.back()");
+  await waitFor(async()=>await evaluate('new URL(location.href).searchParams.get("page")===null')&&JSON.stringify(await evaluate('Array.from(document.querySelectorAll("#news-search-results article a"),a=>a.getAttribute("href"))'))===JSON.stringify(firstPageLinks),"Back to first page");
+  await delay(200);assertCounts(expected,disabled?0:1,0,"pagination and Back add no search events");
+  const links=await evaluate('Array.from(document.querySelectorAll("#news-search-results article a"),a=>a.getAttribute("href"))');
+  assert.ok(links.length>=2 && links[0]!==links[1]);
+  async function open(index){
+    await evaluate('document.querySelectorAll("#news-search-results article a")['+index+'].click()');
+    await waitFor(async()=>await evaluate("location.pathname")===links[index]&&await evaluate('!!document.querySelector("#article-headline")'),"live article opened");
+    await delay(150);
+  }
+  await open(0);
+  if(!disabled)await waitFor(()=>count("article_open","search")===1,"first search result credited");
+  await evaluate("history.back()");
+  await waitFor(()=>evaluate('location.pathname==="/news" && new URL(location.href).searchParams.get("q")==="summary" && document.querySelectorAll("#news-search-results article").length>=2'),"Back restores search results");
+  await open(1);
+  assertCounts(expected,disabled?0:1,disabled?0:1,"two result opens count at most one search with an open");
+  await cdp("Page.reload",{ignoreCache:true});
+  await waitFor(()=>evaluate('document.readyState==="complete" && !!document.querySelector("#article-headline")'),"reloaded article");
+  await delay(200);assertCounts(expected,disabled?0:1,disabled?0:1,"reload and direct article render add no open");
+
+  // Other referral sources are distinct and only count a completed live article.
+  await navigate("/section/synthetic-section");
+  await evaluate("window.__NMDC_DISCOVERY_TEST__.consent=true");
+  await evaluate('document.querySelector("#section-stories a").click()');
+  await waitFor(()=>evaluate('location.pathname.startsWith("/news/") && !!document.querySelector("#article-headline")'),"section article opened");
+  if(!disabled)await waitFor(()=>count("article_open","section")===1,"section referral measured");
+  await navigate("/");
+  await evaluate("window.__NMDC_DISCOVERY_TEST__.consent=true");
+  await evaluate('document.querySelector("#lead-story-title a").click()');
+  await waitFor(()=>evaluate('location.pathname==="/news/synthetic-homepage-lead" && !!document.querySelector("#article-headline")'),"lead article opened");
+  if(!disabled)await waitFor(()=>count("article_open","homepage_lead")===1,"lead referral measured");
+  check(count("article_open","section")===(disabled?0:1)&&count("article_open","homepage_lead")===(disabled?0:1),"section and lead attribution separated");
+
+  // The actual API outage route is not an empty search.
+  await navigate("/news");
+  await evaluate("window.__NMDC_DISCOVERY_TEST__.consent=true");
+  await edit("synthetic reader outage");
+  await waitSearch("synthetic reader outage","News is temporarily unavailable.");
+  assertCounts(expected,disabled?0:1,disabled?0:1,"API outage is not an empty or completed search");
+
+  // Exclude any signed-in session conservatively; then preview/token URLs.
+  await cdp("Network.setCookie",{name:"dx_signed_in",value:"1",url:baseUrl,path:"/"});
+  await edit("private-staff-search-73");await waitSearch("private-staff-search-73","No published news found.");
+  assertCounts(expected,disabled?0:1,disabled?0:1,"signed-in/staff traffic excluded");
+  await cdp("Network.deleteCookies",{name:"dx_signed_in",url:baseUrl});
+  await navigate("/news?preview=1");
+  await evaluate("window.__NMDC_DISCOVERY_TEST__.consent=true");
+  await edit("private-preview-73");await waitSearch("private-preview-73","No published news found.");
+  assertCounts(expected,disabled?0:1,disabled?0:1,"preview traffic excluded");
+  const serialized=JSON.stringify(discoveryEvents);
+  check(!/private-|summary|https?:|categoryId|referrer|token|userId|searchId/i.test(serialized),"all captured payloads contain only allowlisted event types and source");
+  check(discoveryEvents.every(event=>JSON.stringify(Object.keys(event).sort())===JSON.stringify(event.type==="article_open"?["source","type"]:["type"])),"no identifiers or additional event fields");
+  console.log("DISCOVERY_SYNTHETIC_EVENTS",serialized);
+}
+
 async function main() {
   app = spawn("pnpm", diagnosticDev ? ["--filter", "public-site", "exec", "next", "dev", "-p", "5175"] : ["--filter", "public-site", "start"], {
     stdio: ["ignore", "inherit", "inherit"],
@@ -1364,12 +1463,12 @@ async function main() {
       return;
     }
     if (process.argv.includes("--verify-sitemap-only")) { await verifySitemapContract(); return; }
-    if (!process.argv.includes("--verify-route-map-only") && !process.argv.includes("--verify-contact-only") && !process.argv.includes("--verify-policy-only") && !process.argv.includes("--verify-numeric-slugs-only") && !process.argv.includes("--diagnose-reader-a11y-before") && !process.argv.includes("--verify-reader-a11y")) {
+    if (!process.argv.includes("--verify-discovery-only") && !process.argv.includes("--verify-discovery-disabled") && !process.argv.includes("--verify-route-map-only") && !process.argv.includes("--verify-contact-only") && !process.argv.includes("--verify-policy-only") && !process.argv.includes("--verify-numeric-slugs-only") && !process.argv.includes("--diagnose-reader-a11y-before") && !process.argv.includes("--verify-reader-a11y")) {
       await verifyArticleMetadata();
       await verifyArticleSeoContract();
       await verifySectionRoutes();
     }
-    if (!process.argv.includes("--verify-contact-only") && !process.argv.includes("--verify-policy-only") && !process.argv.includes("--verify-numeric-slugs-only") && !process.argv.includes("--diagnose-reader-a11y-before") && !process.argv.includes("--verify-reader-a11y")) await verifyLegacyRouteMatrix();
+    if (!process.argv.includes("--verify-discovery-only") && !process.argv.includes("--verify-discovery-disabled") && !process.argv.includes("--verify-contact-only") && !process.argv.includes("--verify-policy-only") && !process.argv.includes("--verify-numeric-slugs-only") && !process.argv.includes("--diagnose-reader-a11y-before") && !process.argv.includes("--verify-reader-a11y")) await verifyLegacyRouteMatrix();
     console.log("Creating Chrome page target.");
     const created = await fetch(
       `http://127.0.0.1:${cdpPort}/json/new?${encodeURIComponent(baseUrl + "/about")}`,
@@ -1389,6 +1488,7 @@ async function main() {
     socket.addEventListener("message", (event) => {
       const message = JSON.parse(event.data);
       if (message.method) {
+        if(message.method==="Runtime.bindingCalled"&&message.params.name==="__nmdcDiscoveryCapture") discoveryEvents.push(JSON.parse(message.params.payload));
         recordCdpEvent(message);
         return;
       }
@@ -1404,6 +1504,14 @@ async function main() {
     await cdp("Runtime.enable");
     await cdp("Network.enable");
     await cdp("Log.enable");
+    if (process.argv.includes("--verify-discovery-only") || process.argv.includes("--verify-discovery-disabled")) {
+      const disabled=process.argv.includes("--verify-discovery-disabled");
+      await verifyDiscoveryBrowser(disabled);
+      if(disabled){await verifyNewsSearchBrowser();check(discoveryEvents.length===0,"normal build stays inert across existing search regression");}
+      check(!pageExceptions.some(e=>e.source==="runtime"),"no uncaught browser runtime errors during discovery");
+      return;
+    }
+    if (process.argv.includes("--verify-search-only")) { await verifyNewsSearchBrowser(); return; }
     if (process.argv.includes("--diagnose-reader-a11y-before")) { await diagnoseReaderA11yBefore(); return; }
     if (process.argv.includes("--verify-reader-a11y")) { await verifyReaderA11y(); return; }
     if (process.argv.includes("--verify-numeric-slugs-only")) { await verifyNumericSlugBrowser(); return; }
