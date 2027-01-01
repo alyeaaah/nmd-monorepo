@@ -36,6 +36,10 @@ const envSchema = z
     // Shared with apps/public-site (REVALIDATE_SECRET). When set, admin writes
     // to public content trigger on-demand revalidation of the public site.
     REVALIDATE_SECRET: z.string().min(32).optional(),
+    // Only the verified staging public project may receive the server-only
+    // Vercel protection credential; browser/public links use PUBLIC_SITE_URL.
+    REVALIDATE_UPSTREAM_URL: z.literal("https://nmdc-staging-public.vercel.app").optional(),
+    REVALIDATE_VERCEL_BYPASS_SECRET: z.string().min(32).optional(),
     SMTP_HOST: z.string().min(1).optional(),
     SMTP_PORT: z.coerce.number().int().positive().default(465),
     SMTP_SECURE: z
@@ -69,6 +73,11 @@ const envSchema = z
       .default(5 * 1024 * 1024),
   })
   .superRefine((value, ctx) => {
+    if (Boolean(value.REVALIDATE_UPSTREAM_URL) !== Boolean(value.REVALIDATE_VERCEL_BYPASS_SECRET) ||
+        (value.REVALIDATE_UPSTREAM_URL && (!value.REVALIDATE_SECRET || value.PUBLIC_SITE_URL !== "https://staging.nmdc-feed.id"))) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["REVALIDATE_UPSTREAM_URL"],
+        message: "Protected staging revalidation requires its pinned public URL and both server secrets" });
+    }
     if (
       value.NODE_ENV === "production" &&
       value.CAPTCHA_ENABLED &&

@@ -61,13 +61,20 @@ async function requestRefresh(
 
   const signal = AbortSignal.timeout(5_000);
   try {
+    const protectedUpstream = Boolean(env.REVALIDATE_UPSTREAM_URL || env.REVALIDATE_VERCEL_BYPASS_SECRET);
+    // Fail closed even if configuration was modified by runtime/test code.
+    if (protectedUpstream && (env.REVALIDATE_UPSTREAM_URL !== "https://nmdc-staging-public.vercel.app" ||
+        env.PUBLIC_SITE_URL !== "https://staging.nmdc-feed.id" || !env.REVALIDATE_VERCEL_BYPASS_SECRET)) {
+      return failed("transport");
+    }
     const response = await fetch(
-      new URL("/api/revalidate", env.PUBLIC_SITE_URL),
+      new URL("/api/revalidate", env.REVALIDATE_UPSTREAM_URL ?? env.PUBLIC_SITE_URL),
       {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "x-revalidate-secret": env.REVALIDATE_SECRET,
+          ...(protectedUpstream ? { "x-vercel-protection-bypass": env.REVALIDATE_VERCEL_BYPASS_SECRET! } : {}),
         },
         redirect: "error",
         body: JSON.stringify({ tags }),

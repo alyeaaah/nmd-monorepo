@@ -15,6 +15,7 @@ import {
   publicProductListResponseSchema,
 } from "@repo/shared-schema";
 import { clientEnv } from "@/config/env";
+import { publicApiRequest } from "./serverApiRequest";
 import { normalizeCatalogProductId, PUBLIC_CATALOG_TYPES } from "@/utils/product";
 
 /**
@@ -51,7 +52,7 @@ async function publicGet<S extends z.ZodTypeAny>(
   }
 
   const response = await fetch(url, {
-    headers: { Accept: "application/json" },
+    ...publicApiRequest(url),
     ...(options.timeoutMs ? { signal: AbortSignal.timeout(options.timeoutMs) } : {}),
     ...(options.fresh
       ? { cache: "no-store" as const }
