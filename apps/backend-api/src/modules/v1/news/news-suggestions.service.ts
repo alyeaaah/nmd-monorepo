@@ -16,6 +16,7 @@ import {
   beginAiGeneration,expireUnusedAiSuggestions,recordAiAcceptance,requireGenerationAccess,NewsAiProvenanceError,
 } from "./news-ai-provenance";
 import { updateNewsInTransaction } from "./news.service";
+import { runNewsUtc } from "./news-utc";
 
 export class NewsSuggestionError extends Error {
   constructor(public readonly status:number,message:string){super(message);}
@@ -191,7 +192,7 @@ export function createNewsSuggestionService(settings?:Settings) {
       return result;
     },
     async apply(newsId:bigint,session:SessionClaims,suggestionId:string,request:ApplyNewsSuggestion) {
-      const result=await runInTransaction(async tx=>{
+      const result=await runNewsUtc(async tx=>{
         const {actorId,revision}=await authorizeCurrent(tx,session,newsId);
         const row=await owned(tx,actorId,newsId,suggestionId);
         const fields=[...request.fields].sort();
