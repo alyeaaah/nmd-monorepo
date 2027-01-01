@@ -65,7 +65,7 @@ export function createOpenAiDraftProvider(
       method:"POST",redirect:"error",signal,
       headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},
       body:JSON.stringify({
-        model,store:false,reasoning:{effort:"low"},max_output_tokens:maxTokens,
+        model,store:false,service_tier:"default",reasoning:{effort:"low"},max_output_tokens:maxTokens,
         instructions,input:[{role:"user",content:JSON.stringify(input)}],
         text:{format:{type:"json_schema",name:"private_news_draft",strict:true,schema:resultSchema(input.fields)}},
       }),

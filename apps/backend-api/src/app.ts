@@ -1,3 +1,4 @@
+import { privateSuggestionHeaders } from "./modules/v1/news/news-suggestions.router";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -23,6 +24,8 @@ export function createApp() {
       credentials: true,
     }),
   );
+  // Even malformed/oversize JSON and auth failures on AI routes remain private.
+  app.use("/api/v1/admin/news/:id/suggestions",privateSuggestionHeaders);
   app.use(express.json({ limit: "1mb" }));
   app.use(requireTrustedOriginForCookieAuth);
 

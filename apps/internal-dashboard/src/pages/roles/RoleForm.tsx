@@ -43,12 +43,13 @@ const { Paragraph, Text } = Typography;
 const permissionActionLabels: Record<string, string> = {
   publish: "Publish",
   upload: "Upload images",
+  generate: "Generate AI draft",
   create: "Add",
   update: "Update",
   delete: "Delete",
   view: "View",
 };
-const permissionActionOrder = ["create", "update", "delete", "view", "publish", "upload"] as const;
+const permissionActionOrder = ["create", "update", "delete", "view", "publish", "upload", "generate"] as const;
 
 type RoleFormProps = {
   mode: "create" | "edit";
@@ -467,7 +468,7 @@ function PermissionMatrix({
     parentGroup: "administrator-dashboard" | "nmd-dashboard";
     grouping: string;
     displayOrder: number;
-    actions: Array<"view" | "create" | "update" | "delete" | "publish" | "upload">;
+    actions: Array<"view" | "create" | "update" | "delete" | "publish" | "upload" | "generate">;
     codes: PermissionCode[];
   }>;
 }) {
@@ -528,7 +529,7 @@ function PermissionRow({
   resource: {
     resource: string;
     label: string;
-    actions: Array<"view" | "create" | "update" | "delete" | "publish" | "upload">;
+    actions: Array<"view" | "create" | "update" | "delete" | "publish" | "upload" | "generate">;
     codes: PermissionCode[];
   };
 }) {
