@@ -34,6 +34,7 @@ const permissions = [
   ["news.delete", "news", "delete"],
   ["news.publish", "news", "publish"],
   ["news.upload", "news", "upload"],
+  ["news.generate", "news", "generate"],
   ["media_assets.view", "media_assets", "view"],
   ["media_assets.update", "media_assets", "update"],
   ["media_assets.delete", "media_assets", "delete"],
@@ -85,8 +86,16 @@ async function main() {
       FROM "roles"
       CROSS JOIN "permissions"
       WHERE "roles"."name" IN ('admin', 'superadmin')
-        AND "permissions"."code" <> 'news.publish'
+        AND "permissions"."code" NOT IN ('news.publish', 'news.generate')
       ON CONFLICT ("role_id", "permission_code") DO NOTHING
+    `);
+
+    // Dedicated grant bootstrap: only the existing superadmin can delegate
+    // generation; it never adds publishing or management grants.
+    await client.query(`
+      INSERT INTO "role_permissions" ("role_id", "permission_code")
+      SELECT id, 'news.generate' FROM roles WHERE name='superadmin'
+      ON CONFLICT DO NOTHING
     `);
 
     await client.query(`
