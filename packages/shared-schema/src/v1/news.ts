@@ -203,9 +203,18 @@ export const newsAiAssistanceSchema = z.object({
 });
 export type NewsAiAssistance = z.infer<typeof newsAiAssistanceSchema>;
 
+/** Private, bounded source evidence tied to the exact saved revision. */
+export const newsAiSourceContextSchema=z.object({
+  generationId:z.string().uuid(),acceptedVersion:z.number().int().positive(),
+  acceptedFields:z.array(z.enum(["title","summary","body"])),
+  sourceReferences:z.array(z.object({id:z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/),excerpt:z.string().max(6000)})).max(8),
+});
+export type NewsAiSourceContext=z.infer<typeof newsAiSourceContextSchema>;
+
 export const newsRevisionPreviewSchema = newsReviewSnapshotSchema.extend({
   newsId: newsPreviewIdParamSchema,
   aiAssistance: z.array(newsAiAssistanceSchema).optional(),
+  aiSourceContext: z.array(newsAiSourceContextSchema).optional(),
   reviewState: newsReviewStateSchema,
   createdAt: isoDateStringSchema,
   updatedAt: isoDateStringSchema,
@@ -395,6 +404,19 @@ export const newsSuggestionDiscardedSchema=z.object({suggestionId:z.string().uui
 const suggestionIdParam={name:"suggestionId",type:"Path",schema:z.string().uuid()} as const;
 const suggestionNewsIdParam={name:"id",type:"Path",schema:newsIdParamSchema} as const;
 
+export const newsSuggestionApi = makeApi([
+  {method:"post",path:"/api/v1/admin/news/:id/suggestions",alias:"generateNewsSuggestion",
+    parameters:[suggestionNewsIdParam,{name:"body",type:"Body",schema:generateNewsSuggestionSchema}],
+    response:dataResponseSchema(newsSuggestionDataSchema)},
+  {method:"get",path:"/api/v1/admin/news/:id/suggestions/:suggestionId",alias:"previewNewsSuggestion",
+    parameters:[suggestionNewsIdParam,suggestionIdParam],response:dataResponseSchema(newsSuggestionDataSchema)},
+  {method:"post",path:"/api/v1/admin/news/:id/suggestions/:suggestionId/apply",alias:"applyNewsSuggestion",
+    parameters:[suggestionNewsIdParam,suggestionIdParam,{name:"body",type:"Body",schema:applyNewsSuggestionSchema}],
+    response:dataResponseSchema(newsSuggestionAppliedSchema)},
+  {method:"delete",path:"/api/v1/admin/news/:id/suggestions/:suggestionId",alias:"discardNewsSuggestion",
+    parameters:[suggestionNewsIdParam,suggestionIdParam],response:dataResponseSchema(newsSuggestionDiscardedSchema)},
+]);
+
 export const newsApi = makeApi([
   {
     method: "post",
@@ -493,16 +515,7 @@ export const newsApi = makeApi([
   newsRevisionPreviewEndpoint,
   newsHistoryEndpoint,
   newsWithdrawalEndpoint,
-  {method:"post",path:"/api/v1/admin/news/:id/suggestions",alias:"generateNewsSuggestion",
-    parameters:[suggestionNewsIdParam,{name:"body",type:"Body",schema:generateNewsSuggestionSchema}],
-    response:dataResponseSchema(newsSuggestionDataSchema)},
-  {method:"get",path:"/api/v1/admin/news/:id/suggestions/:suggestionId",alias:"previewNewsSuggestion",
-    parameters:[suggestionNewsIdParam,suggestionIdParam],response:dataResponseSchema(newsSuggestionDataSchema)},
-  {method:"post",path:"/api/v1/admin/news/:id/suggestions/:suggestionId/apply",alias:"applyNewsSuggestion",
-    parameters:[suggestionNewsIdParam,suggestionIdParam,{name:"body",type:"Body",schema:applyNewsSuggestionSchema}],
-    response:dataResponseSchema(newsSuggestionAppliedSchema)},
-  {method:"delete",path:"/api/v1/admin/news/:id/suggestions/:suggestionId",alias:"discardNewsSuggestion",
-    parameters:[suggestionNewsIdParam,suggestionIdParam],response:dataResponseSchema(newsSuggestionDiscardedSchema)},
+  ...newsSuggestionApi,
 ]);
 
 export const publicNewsApi = makeApi([

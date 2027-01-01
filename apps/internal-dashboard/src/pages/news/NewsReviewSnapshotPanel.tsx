@@ -51,7 +51,7 @@ export function NewsReviewSnapshotPanel({ news }: { news: NewsDto }) {
         </section>
       )}
       <p className="m-0 text-sm text-slate-600">
-        Source material and AI-assistance metadata are not available in the current editorial record. Verify sources and attribution independently; no human or AI authorship is inferred.
+        Open the private saved-revision preview for any recorded AI source context. Verify sources and attribution independently before human approval.
       </p>
     </section>
   );

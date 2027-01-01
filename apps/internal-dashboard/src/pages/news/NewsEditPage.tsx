@@ -15,6 +15,7 @@ import { toDashboardApiError } from "../../hooks/roles/apiError";
 import {
   newsKeys,
   NewsApiClient,
+  NewsSuggestionApiClient,
   NewsWithdrawalApiClient,
   refreshAfterNewsMutation,
   useNewsDetail,
@@ -182,6 +183,39 @@ export function NewsEditPage() {
         key={id}
         initialNews={newsData}
         onPreview={openPreview}
+        initialAiOpen={Boolean(location.state?.openAiDraft)}
+        onSaveForAi={async(values,expectedRevisionVersion)=>{
+          if(!id||isSubmittingRef.current)throw new Error("A save is already in progress.");
+          isSubmittingRef.current=true;
+          try{
+            const response=await updateNews.mutateAsync(toUpdateNewsRequest(values,{expectedRevisionVersion}));
+            return response.data;
+          }catch(error){if(toDashboardApiError(error).kind==="conflict")setConflictId(id);throw error;}
+          finally{isSubmittingRef.current=false;}
+        }}
+        onApplyAi={async(suggestion,fields)=>{
+          if(!id||isSubmittingRef.current||suggestion.newsId!==id)throw new Error("The working revision changed.");
+          isSubmittingRef.current=true;
+          try{
+            const applied=await NewsSuggestionApiClient.applyNewsSuggestion({
+              expectedRevisionVersion:suggestion.baseVersion,fields,
+            },{params:{id,suggestionId:suggestion.suggestionId},timeout:15000});
+            if(applied.data.newsId!==id||applied.data.suggestionId!==suggestion.suggestionId||
+              applied.data.revisionVersion!==suggestion.baseVersion+1)throw new Error("Apply result did not match the requested revision.");
+            const latest=await NewsApiClient.getNews({params:{id},timeout:15000});
+            if(latest.data.revisionVersion!==applied.data.revisionVersion||latest.data.reviewState!=="DRAFT"){
+              setConflictId(id);throw new Error("A newer revision exists. Your local changes are preserved.");
+            }
+            return latest.data;
+          }catch(error){if(toDashboardApiError(error).kind==="conflict")setConflictId(id);throw error;}
+          finally{isSubmittingRef.current=false;}
+        }}
+        onAiRevisionSaved={latest=>{
+          queryClient.setQueryData(newsKeys.detail(id),{data:latest});
+          review.reset();withdrawal.reset();updateNews.reset();
+          setConflictId(null);
+          void refreshAfterNewsMutation(queryClient,{newsId:id}).catch(()=>message.warning("Draft saved. Refresh the newsroom if needed."));
+        }}
         versionConflict={conflictId === id}
         refreshError={news.isError ? apiError?.message : undefined}
         onReloadLatest={async () => {

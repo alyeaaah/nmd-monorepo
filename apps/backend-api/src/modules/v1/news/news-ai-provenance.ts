@@ -1,7 +1,7 @@
 import { Prisma } from "../../../generated/prisma/client";
 import { resolveAuthContextForUserId } from "../../../middlewares/require-auth";
 import type { SessionClaims } from "../auth/session";
-import type { NewsAiAssistance } from "@repo/shared-schema";
+import {newsAiSourceContextSchema,type NewsAiAssistance,type NewsAiSourceContext} from "@repo/shared-schema";
 
 /** Internal foundation for #99. No provider or route can publish through this module. */
 export class NewsAiProvenanceError extends Error {
@@ -108,4 +108,21 @@ export async function readAiAssistance(
   tx:Pick<Prisma.TransactionClient,"newsAiRevisionSource">,newsId:bigint,version:number,
 ):Promise<NewsAiAssistance[]> {
   return (await readAiAssistanceByVersions(tx,newsId,[version])).get(version)??[];
+}
+
+
+/** Source details for the no-store staff exact-revision preview only. */
+export async function readAiSourceContext(
+  tx:Pick<Prisma.TransactionClient,"newsAiRevisionSource">,newsId:bigint,version:number,
+):Promise<NewsAiSourceContext[]> {
+  const rows=await tx.newsAiRevisionSource.findMany({
+    where:{newsId,version,generation:{outcome:"ACCEPTED"}},
+    select:{generation:{select:{id:true,acceptedVersion:true,acceptedFields:true,sourceEvidence:true}}},
+    orderBy:{generationId:"asc"},
+  });
+  return rows.flatMap(({generation:g})=>{
+    const result=newsAiSourceContextSchema.safeParse({generationId:g.id,acceptedVersion:g.acceptedVersion,
+      acceptedFields:g.acceptedFields,sourceReferences:g.sourceEvidence??[]});
+    return result.success?[result.data]:[];
+  });
 }

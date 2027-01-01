@@ -1,4 +1,4 @@
-import { carryAiLineage, readAiAssistance, readAiAssistanceByVersions } from "./news-ai-provenance";
+import { carryAiLineage, readAiAssistance, readAiAssistanceByVersions, readAiSourceContext } from "./news-ai-provenance";
 import { indexRevisionMedia } from "../media/media-registry.service";
 import { newsCategoryReferencePredicate } from "../news-categories/news-category-references";
 import { runInTransaction } from "../../../config/transaction";
@@ -495,6 +495,7 @@ export const newsService = {
       ...reviewSnapshot(revision),
       newsId: String(revision.newsId),
       aiAssistance: await readAiAssistance(prisma,revision.newsId,revision.version),
+      aiSourceContext: await readAiSourceContext(prisma,revision.newsId,revision.version),
       reviewState: revision.status,
       createdAt: revision.createdAt.toISOString(),
       updatedAt: revision.updatedAt.toISOString(),
