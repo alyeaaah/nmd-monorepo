@@ -295,6 +295,7 @@ newsRouter.get(
     try {
       const id = newsIdParamSchema.safeParse(req.params.id);
       if (!id.success) return validationError(res, id.error.issues);
+      res.setHeader("Cache-Control", "private, no-store, max-age=0");
       return res.json({ data: await newsService.getSchedule(BigInt(id.data)) });
     } catch (err) { return handleNewsError(err, res, next); }
   },

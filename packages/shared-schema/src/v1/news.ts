@@ -88,6 +88,8 @@ export const newsScheduledReleaseSchema = newsReleaseScheduleSchema.extend({
   version: z.number().int().positive(),
   state: z.enum(["PENDING", "CANCELLED", "FAILED", "COMPLETED"]),
   attempts: z.number().int().nonnegative(),
+  approvingEditor: z.string().nullable(),
+  approvedAt: isoDateStringSchema,
   finishedAt: isoDateStringSchema.nullable(),
   resultCode: z.string().nullable(),
 }).strict();
@@ -401,6 +403,8 @@ export function boundNewsExcerpt(text: string): string {
 }
 
 export const newsListItemDtoSchema = z.object({
+  /** Staff queue only; never emitted by public list projections. */
+  scheduledRelease: newsScheduledReleaseSchema.optional(),
   aiDisclosure:newsAiDisclosureSchema.optional(),
   id: z.string(),
   revisionVersion: z.number().int().positive().optional(),
@@ -484,6 +488,29 @@ export const newsSuggestionApi = makeApi([
     response:dataResponseSchema(newsSuggestionAppliedSchema)},
   {method:"delete",path:"/api/v1/admin/news/:id/suggestions/:suggestionId",alias:"discardNewsSuggestion",
     parameters:[suggestionNewsIdParam,suggestionIdParam],response:dataResponseSchema(newsSuggestionDiscardedSchema)},
+]);
+
+export const newsSchedulingApi = makeApi([
+  {
+    method: "post",
+    path: "/api/v1/admin/news/:id/schedule",
+    alias: "approveScheduledNews",
+    parameters: [{ name: "body", type: "Body", schema: approveScheduledNewsSchema }],
+    response: dataResponseSchema(newsDtoSchema),
+  },
+  {
+    method: "get",
+    path: "/api/v1/admin/news/:id/schedule",
+    alias: "getNewsSchedule",
+    response: dataResponseSchema(newsScheduledReleaseSchema.nullable()),
+  },
+  {
+    method: "post",
+    path: "/api/v1/admin/news/:id/schedule/cancel",
+    alias: "cancelNewsSchedule",
+    parameters: [{ name: "body", type: "Body", schema: cancelNewsScheduleSchema }],
+    response: dataResponseSchema(newsScheduledReleaseSchema),
+  },
 ]);
 
 export const newsApi = makeApi([
@@ -585,26 +612,7 @@ export const newsApi = makeApi([
   newsHistoryEndpoint,
   newsWithdrawalEndpoint,
   ...newsSuggestionApi,
-  {
-    method: "post",
-    path: "/api/v1/admin/news/:id/schedule",
-    alias: "approveScheduledNews",
-    parameters: [{ name: "body", type: "Body", schema: approveScheduledNewsSchema }],
-    response: dataResponseSchema(newsDtoSchema),
-  },
-  {
-    method: "get",
-    path: "/api/v1/admin/news/:id/schedule",
-    alias: "getNewsSchedule",
-    response: dataResponseSchema(newsScheduledReleaseSchema.nullable()),
-  },
-  {
-    method: "post",
-    path: "/api/v1/admin/news/:id/schedule/cancel",
-    alias: "cancelNewsSchedule",
-    parameters: [{ name: "body", type: "Body", schema: cancelNewsScheduleSchema }],
-    response: dataResponseSchema(newsScheduledReleaseSchema),
-  },
+  ...newsSchedulingApi,
 ]);
 
 export const publicNewsApi = makeApi([
