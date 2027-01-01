@@ -1,5 +1,5 @@
 import { carryAiLineage, readAiAssistance, readAiAssistanceByVersions, readAiSourceContext } from "./news-ai-provenance";
-import { assertGalleryRevisionReady, indexRevisionMedia, normalizeGalleryForWrite } from "../media/media-registry.service";
+import { MediaRegistryError, assertGalleryRevisionReady, indexRevisionMedia, normalizeGalleryForWrite } from "../media/media-registry.service";
 import { newsCategoryReferencePredicate } from "../news-categories/news-category-references";
 import { deriveNewsExcerpt } from "../../../lib/news-excerpt";
 import { runInTransaction } from "../../../config/transaction";
@@ -21,6 +21,7 @@ import type {
   PublishedCorrection,
   UpdateNewsRequest,
   WithdrawNewsRequest,
+  NewsReleaseSchedule, NewsScheduledRelease,
 } from "@repo/shared-schema";
 import {
   lockNewsCategoryForUpdate,
@@ -269,6 +270,49 @@ async function lockWorkingStory(tx: Prisma.TransactionClient, id: bigint, versio
   return workingStory(story);
 }
 
+async function databaseNow(tx: Prisma.TransactionClient): Promise<Date> {
+  const [{ at }] = await tx.$queryRaw<{ at: Date }[]>`SELECT clock_timestamp() AS at`;
+  return at;
+}
+
+async function cancelPendingSchedules(tx: Prisma.TransactionClient, newsId: bigint, code: string, actorId?: string) {
+  await tx.newsScheduledRelease.updateMany({
+    where: { newsId, state: "PENDING" },
+    data: { state: "CANCELLED", finishedAt: await databaseNow(tx), resultCode: code, cancelledBy: actorId ?? null },
+  });
+}
+
+function scheduledDto(job: Prisma.NewsScheduledReleaseGetPayload<object>): NewsScheduledRelease {
+  return { id: job.id, newsId: String(job.newsId), version: job.version,
+    scheduledFor: job.scheduledFor.toISOString(), sourceTimeZone: job.sourceTimeZone,
+    state: job.state, attempts: job.attempts, finishedAt: job.finishedAt?.toISOString() ?? null,
+    resultCode: job.resultCode };
+}
+
+async function lockSchedule(tx: Prisma.TransactionClient, jobId: string, newsId: bigint) {
+  await tx.$queryRaw`SELECT id FROM public.news_scheduled_releases WHERE id=${jobId}::uuid AND news_id=${newsId} FOR UPDATE`;
+  return tx.newsScheduledRelease.findUnique({ where: { id: jobId } });
+}
+
+async function releaseApprovedRevision(tx: Prisma.TransactionClient, current: NewsModel, version: number,
+  releaseAt: Date, actorId: string | null, actorKind: "HUMAN_REVIEWER" | "SCHEDULER") {
+  await tx.newsPublicationEvent.create({ data: {
+    newsId: current.id, version,
+    kind: current.publishedAt && current.publicationStatus === "DRAFT" ? "REPUBLISHED" : "RELEASED",
+    actorKind, actorId, occurredAt: releaseAt,
+  } });
+  const revision = await tx.newsRevision.update({
+    where: { newsId_version: { newsId: current.id, version } },
+    data: { status: "APPROVED", excerpt: deriveNewsExcerpt(current.metaDescription, current.content), updatedAt: releaseAt },
+    include: revisionInclude,
+  });
+  const story = await tx.news.update({
+    where: { id: current.id },
+    data: { publicationStatus: "PUBLISHED", liveRevisionVersion: version, publishedAt: current.publishedAt ?? releaseAt },
+  });
+  return { ...projectRevision(story, revision, true), liveSnapshot: reviewSnapshot(revision) };
+}
+
 export function toNewsDto(news: NewsModel): NewsDto {
   return {
     id: newsId(news.id) ?? "",
@@ -366,6 +410,7 @@ export async function updateNewsInTransaction(tx:Prisma.TransactionClient,id:big
   const gallery = input.gallery === undefined ? (Array.isArray(current.gallery) ? current.gallery : []) : await normalizeGalleryForWrite(tx,input.gallery);
   const nextContent = input.content === undefined ? current.content : sanitizeStoredRichText(input.content);
   const nextDescription = input.metaDescription === undefined ? current.metaDescription : input.metaDescription;
+  await cancelPendingSchedules(tx, id, "superseded", authorUserId);
   const revision = await tx.newsRevision.create({
     data: {
       newsId: id,
@@ -652,6 +697,7 @@ export const newsService = {
           !auth.permissions.includes("news.update") || !auth.permissions.includes("news.publish")) {
         throw new NewsServiceError(403, "An eligible human publishing editor is required");
       }
+      await cancelPendingSchedules(tx, id, "withdrawn", auth.user.id);
       const preserveProposal = current.reviewState !== "APPROVED";
       // Copy the latest saved WORKING revision, not the old public body.
       // A new private DRAFT version invalidates previously queued approvals
@@ -692,6 +738,7 @@ export const newsService = {
     session: SessionClaims,
     reason?: string,
     aiEvidenceReviewed?: boolean,
+    schedule?: NewsReleaseSchedule,
   ): Promise<NewsModel> {
     return runInTransaction(async (tx) => {
       const current = await lockWorkingStory(tx, id, version);
@@ -722,51 +769,127 @@ export const newsService = {
         await assertReviewCandidate(tx, current);
       }
       if (action !== "return") await assertGalleryRevisionReady(tx,id,version,current.gallery);
-      let releaseAt: Date | undefined;
       const status = action === "submit" ? "SUBMITTED" : action === "return" ? "RETURNED" : "APPROVED";
+      if (schedule && status !== "APPROVED") throw new NewsServiceError(400, "Only a human approval may schedule publication");
       if (status === "SUBMITTED") {
         await recordPublicationEvent(tx, id, version, "SUBMITTED", auth.user.id);
       } else {
-        // Read the wall-clock time after acquiring the story lock. The
-        // transaction's start time can precede an earlier committed transition.
-        const [{ at }] = await tx.$queryRaw<{ at: Date }[]>`SELECT clock_timestamp() AS at`;
+        const at = await databaseNow(tx);
+        const scheduledFor = schedule ? new Date(schedule.scheduledFor) : undefined;
+        if (scheduledFor && (!Number.isFinite(scheduledFor.getTime()) || scheduledFor <= at)) {
+          throw new NewsServiceError(400, "Scheduled release must be in the future");
+        }
         const decision = await tx.newsReviewDecision.create({
-          data: { newsId: id, version, outcome: status, actorId: auth.user.id, reason: reason ?? null, aiEvidenceReviewed:status==="APPROVED"&&current.aiAssisted===true&&aiEvidenceReviewed===true, decidedAt: at },
+          data: { newsId: id, version, outcome: status, actorId: auth.user.id, reason: reason ?? null,
+            aiEvidenceReviewed: status === "APPROVED" && current.aiAssisted === true && aiEvidenceReviewed === true, decidedAt: at },
         });
         await tx.newsPublicationEvent.create({ data: {
           newsId: id, version, kind: status, actorKind: "HUMAN_REVIEWER",
           actorId: decision.actorId, occurredAt: decision.decidedAt, feedback: decision.reason,
         } });
         if (status === "APPROVED") {
-          releaseAt = decision.decidedAt;
-          // Immediate release is performed by the approving human, not a
-          // scheduler or a generation requester. Future workers need distinct events.
-          await tx.newsPublicationEvent.create({ data: {
-            newsId: id, version,
-            kind: current.publishedAt && current.publicationStatus === "DRAFT" ? "REPUBLISHED" : "RELEASED",
-            actorKind: "HUMAN_REVIEWER", actorId: decision.actorId, occurredAt: decision.decidedAt,
+          if (!schedule || !scheduledFor) {
+            return releaseApprovedRevision(tx, current, version, decision.decidedAt, decision.actorId, "HUMAN_REVIEWER");
+          }
+          await tx.newsScheduledRelease.create({ data: {
+            newsId: id, version, approvedActorId: decision.actorId, approvedAt: decision.decidedAt,
+            approvedTokenVersion: auth.user.tokenVersion, scheduledFor, sourceTimeZone: schedule.sourceTimeZone,
           } });
         }
       }
       const revision = await tx.newsRevision.update({
         where: { newsId_version: { newsId: id, version } },
-        // Only approval makes a draft's edits publicly effective. Use the
-        // decision time, not the earlier draft-save time, for dateModified.
-        data: { status, excerpt: deriveNewsExcerpt(current.metaDescription, current.content), ...(releaseAt ? { updatedAt: releaseAt } : {}) },
+        data: { status, excerpt: deriveNewsExcerpt(current.metaDescription, current.content) },
         include: revisionInclude,
       });
-      if (status === "APPROVED") {
-        const story = await tx.news.update({
-          where: { id },
-          data: {
-            publicationStatus: "PUBLISHED",
-            liveRevisionVersion: version,
-            publishedAt: current.publishedAt ?? releaseAt!,
-          },
-        });
-        return { ...projectRevision(story, revision, true), liveSnapshot: reviewSnapshot(revision) };
+      return { ...projectRevision(current, revision, true), liveSnapshot: current.liveSnapshot };
+    });
+  },
+
+  async getSchedule(id: bigint): Promise<NewsScheduledRelease | null> {
+    const job = await prisma.newsScheduledRelease.findFirst({ where: { newsId: id }, orderBy: { version: "desc" } });
+    return job ? scheduledDto(job) : null;
+  },
+
+  async cancelSchedule(id: bigint, version: number, scheduleId: string, session: SessionClaims): Promise<NewsScheduledRelease> {
+    return runInTransaction(async tx => {
+      await lockWorkingStory(tx, id, version);
+      await tx.$queryRaw`SELECT epoch FROM public.authz_state WHERE id=1 FOR SHARE`;
+      const auth = await resolveAuthContextForUserId(session.userId, tx);
+      if (!session.interactive || !auth?.staffEligible || auth.user.tokenVersion !== session.ver ||
+          !["credentials","google"].includes(auth.user.authProvider) || !auth.permissions.includes("news.publish")) {
+        throw new NewsServiceError(403, "An eligible human publishing editor is required");
       }
-      return projectRevision(current, revision, true);
+      const job = await lockSchedule(tx, scheduleId, id);
+      if (!job || job.newsId !== id || job.version !== version || job.state !== "PENDING") {
+        throw new NewsServiceError(409, "Schedule changed or is no longer pending");
+      }
+      return scheduledDto(await tx.newsScheduledRelease.update({ where: { id: job.id }, data: {
+        state: "CANCELLED", finishedAt: await databaseNow(tx), resultCode: "cancelled", cancelledBy: auth.user.id,
+      } }));
+    });
+  },
+
+  // Called only by the local operator worker; no HTTP or browser approval path.
+  async runDueSchedule(jobId: string, newsId: bigint) {
+    return runInTransaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM public.news WHERE id=${newsId} FOR UPDATE`;
+      await tx.$queryRaw`SELECT epoch FROM public.authz_state WHERE id=1 FOR SHARE`;
+      const job = await lockSchedule(tx, jobId, newsId);
+      const now = await databaseNow(tx);
+      if (!job || job.newsId !== newsId || job.state !== "PENDING" || job.scheduledFor > now) return { outcome: "skipped" as const };
+      const fail = async (code: string) => {
+        await tx.newsScheduledRelease.update({ where: { id: job.id }, data: {
+          state: "FAILED", attempts: { increment: 1 }, lastAttemptAt: now, finishedAt: now, resultCode: code,
+        } });
+        return { outcome: "failed" as const, code };
+      };
+      if (job.attempts >= 3) return { outcome: "skipped" as const };
+      const story = await tx.news.findFirst({ where: { id: newsId, deletedAt: null }, include: staffDetailInclude });
+      if (!story || story.revisions[0]?.version !== job.version || story.revisions[0]?.status !== "APPROVED" ||
+          story.liveRevisionVersion === job.version) return fail("stale_revision");
+      const decision = await tx.newsReviewDecision.findUnique({ where: { newsId_version: { newsId, version: job.version } } });
+      if (!decision || decision.outcome !== "APPROVED" || decision.actorId !== job.approvedActorId ||
+          decision.decidedAt.getTime() !== job.approvedAt.getTime()) return fail("missing_approval");
+      const auth = await resolveAuthContextForUserId(decision.actorId, tx);
+      if (!auth?.staffEligible || auth.user.tokenVersion !== job.approvedTokenVersion ||
+          !["credentials","google"].includes(auth.user.authProvider) || !auth.permissions.includes("news.publish")) return fail("approval_revoked");
+      const current = workingStory(story);
+      if (current.aiAssisted && !decision.aiEvidenceReviewed) return fail("missing_ai_review");
+      const previousRelease = await tx.newsPublicationEvent.findFirst({
+        where: { newsId, version: job.version, kind: { in: ["RELEASED","REPUBLISHED"] } }, select: { id: true },
+      });
+      if (previousRelease) return fail("already_released");
+      try {
+        await assertReviewCandidate(tx, current);
+        await assertGalleryRevisionReady(tx, newsId, job.version, current.gallery);
+        if (current.materialCorrection && (!current.publishedAt || !current.correctionNote?.trim())) return fail("invalid_correction");
+      } catch (error) {
+        if (error instanceof NewsServiceError || error instanceof MediaRegistryError) return fail("ineligible_revision");
+        throw error;
+      }
+      const releasedAt = await databaseNow(tx);
+      await releaseApprovedRevision(tx, current, job.version, releasedAt, null, "SCHEDULER");
+      await tx.newsScheduledRelease.update({ where: { id: job.id }, data: {
+        state: "COMPLETED", attempts: { increment: 1 }, lastAttemptAt: now, finishedAt: releasedAt, resultCode: "released",
+      } });
+      return { outcome: "released" as const, lateMs: releasedAt.getTime() - job.scheduledFor.getTime() };
+    });
+  },
+
+  // If the release transaction rolled back or the connection failed, record a
+  // bounded retry only after rechecking the job under the same locks.
+  async recordScheduleFailure(jobId: string, newsId: bigint) {
+    return runInTransaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM public.news WHERE id=${newsId} FOR UPDATE`;
+      const job = await lockSchedule(tx, jobId, newsId);
+      const now = await databaseNow(tx);
+      if (!job || job.newsId !== newsId || job.state !== "PENDING" || job.scheduledFor > now) return;
+      const attempts = Math.min(3, job.attempts + 1);
+      await tx.newsScheduledRelease.update({ where: { id: job.id }, data: {
+        attempts, lastAttemptAt: now, resultCode: "worker_error",
+        ...(attempts === 3 ? { state: "FAILED", finishedAt: now } : {}),
+      } });
     });
   },
 
@@ -776,6 +899,7 @@ export const newsService = {
     }
     return runInTransaction(async (tx) => {
       const current = await lockWorkingStory(tx, news.id, expectedVersion);
+      await cancelPendingSchedules(tx, news.id, "deleted", actorId);
       if (current.publicationStatus !== news.publicationStatus) {
         throw new NewsServiceError(409, "Publication changed; reload and retry");
       }

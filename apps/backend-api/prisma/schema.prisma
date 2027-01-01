@@ -418,9 +418,42 @@ model NewsReviewDecision {
   aiEvidenceReviewed Boolean @default(false) @map("ai_evidence_reviewed")
   decidedAt DateTime          @default(now()) @map("decided_at") @db.Timestamptz(6)
   revision  NewsRevision      @relation(fields: [newsId, version], references: [newsId, version], onDelete: Restrict, onUpdate: NoAction, map: "fk_news_review_revision")
+  scheduledRelease NewsScheduledRelease?
 
   @@id([newsId, version], map: "pk_news_review_decisions")
   @@map("news_review_decisions")
+}
+
+
+enum NewsScheduledReleaseState {
+  PENDING
+  CANCELLED
+  FAILED
+  COMPLETED
+
+  @@map("news_scheduled_release_state")
+}
+
+model NewsScheduledRelease {
+  id                 String                    @id @default(uuid()) @db.Uuid
+  newsId             BigInt                    @map("news_id")
+  version            Int
+  approvedActorId    String                    @map("approved_actor_id") @db.Uuid
+  approvedAt         DateTime                  @map("approved_at") @db.Timestamptz(6)
+  approvedTokenVersion Int                     @map("approved_token_version")
+  scheduledFor       DateTime                  @map("scheduled_for") @db.Timestamptz(6)
+  sourceTimeZone     String                    @map("source_time_zone") @db.VarChar(100)
+  state              NewsScheduledReleaseState @default(PENDING)
+  attempts           Int                       @default(0)
+  lastAttemptAt      DateTime?                 @map("last_attempt_at") @db.Timestamptz(6)
+  finishedAt         DateTime?                 @map("finished_at") @db.Timestamptz(6)
+  resultCode         String?                   @map("result_code") @db.VarChar(64)
+  cancelledBy        String?                   @map("cancelled_by") @db.Uuid
+  decision NewsReviewDecision @relation(fields:[newsId, version], references:[newsId, version], onDelete: Restrict, onUpdate: NoAction, map:"fk_news_scheduled_release_decision")
+
+  @@unique([newsId, version], map: "uq_news_scheduled_release_decision")
+  // Partial pending/story and due-job indexes are migration-owned.
+  @@map("news_scheduled_releases")
 }
 
 enum NewsPublicationEventKind {
@@ -442,6 +475,7 @@ enum NewsPublicationActorKind {
   HUMAN_REVIEWER
   STAFF_ACCOUNT
   UNKNOWN
+  SCHEDULER
 
   @@map("news_publication_actor_kind")
 }
