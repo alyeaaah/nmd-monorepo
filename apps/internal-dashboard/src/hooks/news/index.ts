@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useQuery, type Query, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { ZodiosHooks } from "@zodios/react";
-import { newsWithdrawalEndpoint, newsSuggestionApi, newsSchedulingApi, type NewsListQuery } from "@repo/shared-schema/v1";
+import { newsWithdrawalEndpoint, newsSuggestionApi, newsSchedulingApi, newsBreakingPlacementApi, type NewsListQuery } from "@repo/shared-schema/v1";
 import { createAuthenticatedZodiosClient } from "../../lib/apiClient";
 import { editorialMediaKeys } from "../media/editorial";
 import { NewsApiEndpoints } from "./endpoints";
@@ -11,6 +11,7 @@ export const NewsApiClient = createAuthenticatedZodiosClient(NewsApiEndpoints);
 // contracts distinct and avoids expanding the large list/detail hook tuple.
 export const NewsSuggestionApiClient = createAuthenticatedZodiosClient(newsSuggestionApi);
 export const NewsSchedulingApiClient = createAuthenticatedZodiosClient(newsSchedulingApi);
+export const NewsBreakingPlacementApiClient = createAuthenticatedZodiosClient(newsBreakingPlacementApi);
 export const newsScheduleKey = (id: string, userId: string) => ["news-schedule", userId, id] as const;
 export function useNewsSchedule(id: string | undefined, userId: string | undefined) {
   return useQuery(newsScheduleKey(id ?? "", userId ?? ""), () => NewsSchedulingApiClient.getNewsSchedule({ params: { id: id! }, timeout: 15000 }), { enabled: Boolean(id && userId), retry: false, refetchOnWindowFocus: true, refetchInterval: 30000 });
