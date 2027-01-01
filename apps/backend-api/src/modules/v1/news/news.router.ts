@@ -1,6 +1,7 @@
+import { createNewsSuggestionsRouter } from "./news-suggestions.router";
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
-import { newsHistoryQuerySchema, newsPreviewIdParamSchema, withdrawNewsRequestSchema, newsPreviewVersionParamSchema, newsRevisionTargetSchema, returnNewsRevisionSchema, setHomepageLeadRequestSchema } from "@repo/shared-schema";
+import { newsHistoryQuerySchema, newsPreviewIdParamSchema, withdrawNewsRequestSchema, newsPreviewVersionParamSchema, newsRevisionTargetSchema, approveNewsRevisionSchema, returnNewsRevisionSchema, setHomepageLeadRequestSchema } from "@repo/shared-schema";
 import { readCookie, SESSION_COOKIE, verifySession } from "../auth/session";
 import { MediaRegistryError } from "../media/media-registry.service";
 import { requirePermissions } from "../../../middlewares/require-auth";
@@ -17,9 +18,11 @@ import {
   toNewsListItemDto,
 } from "./news.service";
 
+import { refreshApprovedPublication } from "../metrics/publication-attempts";
 import { PUBLIC_CACHE_TAGS, revalidatePublicOnWrite, revalidatePublicSite } from "../../../lib/public-site-revalidation";
 
 export const newsRouter = Router();
+newsRouter.use(createNewsSuggestionsRouter());
 const refreshNews = revalidatePublicOnWrite(PUBLIC_CACHE_TAGS.news);
 
 function canPublish(req: Request): boolean {
@@ -281,14 +284,14 @@ for (const action of ["submit", "return", "approve"] as const) {
         }
         const id = newsIdParamSchema.safeParse(req.params.id);
         if (!id.success) return validationError(res, id.error.issues);
-        const body = (action === "return" ? returnNewsRevisionSchema : newsRevisionTargetSchema).safeParse(req.body);
+        const body = (action === "return" ? returnNewsRevisionSchema : action === "approve" ? approveNewsRevisionSchema : newsRevisionTargetSchema).safeParse(req.body);
         if (!body.success) return validationError(res, body.error.issues);
         if (body.data.newsId !== id.data) {
           return res.status(409).json({ error: "Revision belongs to a different story" });
         }
         const reason = "reason" in body.data ? body.data.reason as string : undefined;
-        const news = await newsService.review(BigInt(id.data), body.data.version, action, session, reason);
-        if (action === "approve") refreshNews(req, res, () => {});
+        const news = await newsService.review(BigInt(id.data), body.data.version, action, session, reason, "aiEvidenceReviewed" in body.data && body.data.aiEvidenceReviewed === true);
+        if (action === "approve") refreshApprovedPublication(res);
         return res.json({ data: toNewsDto(news) });
       } catch (err) {
         return handleNewsError(err, res, next);

@@ -1,13 +1,15 @@
 import { useMemo } from "react";
 import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
 import { ZodiosHooks } from "@zodios/react";
-import { newsWithdrawalEndpoint, type NewsListQuery } from "@repo/shared-schema/v1";
+import { newsWithdrawalEndpoint, newsSuggestionApi, type NewsListQuery } from "@repo/shared-schema/v1";
 import { createAuthenticatedZodiosClient } from "../../lib/apiClient";
+import { editorialMediaKeys } from "../media/editorial";
 import { NewsApiEndpoints } from "./endpoints";
 
 export const NewsApiClient = createAuthenticatedZodiosClient(NewsApiEndpoints);
 // Separate explicit publication-action client keeps draft-save and withdrawal
 // contracts distinct and avoids expanding the large list/detail hook tuple.
+export const NewsSuggestionApiClient = createAuthenticatedZodiosClient(newsSuggestionApi);
 export const NewsWithdrawalApiClient = createAuthenticatedZodiosClient([newsWithdrawalEndpoint]);
 export const NewsApiHooks = new ZodiosHooks("news", NewsApiClient);
 
@@ -119,5 +121,5 @@ export async function refreshAfterNewsMutation(
     }
   }
 
-  await Promise.all([refreshNewsLists(queryClient), queryClient.invalidateQueries({ queryKey: newsKeys.lead() }), queryClient.invalidateQueries({ queryKey: newsKeys.candidates() })]);
+  await Promise.all([queryClient.invalidateQueries({ queryKey: editorialMediaKeys.all }), refreshNewsLists(queryClient), queryClient.invalidateQueries({ queryKey: newsKeys.lead() }), queryClient.invalidateQueries({ queryKey: newsKeys.candidates() })]);
 }

@@ -12,7 +12,7 @@ import { ContactForm } from "./_components/ContactForm";
 
 export const metadata: Metadata = {
   title: "Contact | NMDC Feed",
-  description: "Contact NMDC Feed for editorial, general, and professional access enquiries."
+  description: "Contact NMDC Feed for editorial, general, and account enquiries."
 };
 
 const contactChannels = [
@@ -23,10 +23,10 @@ const contactChannels = [
     links: [{ label: "Send us a message", href: "#contact-form" }]
   },
   {
-    title: "Healthcare Professional Access",
-    body: "Questions about professional profile verification and access.",
+    title: "Account enquiries",
+    body: "Questions about your account or staff invitation; do not include sensitive credentials.",
     icon: <SafetyCertificateOutlined />,
-    links: [{ label: "Go to NMD Access", href: "/nmd-access" }]
+    links: [{ label: "Ask about your account", href: "#contact-form" }]
   }
 ];
 
@@ -50,8 +50,7 @@ export default function ContactPage({ searchParams }: { searchParams: Record<str
             Get in touch with NMDC Feed.
           </h1>
           <p className={`${paragraph} text-white/75 mt-4`}>
-            Choose the channel that fits your enquiry. NMD access is handled on its
-            own dedicated page; everything else can be sent through the form below.
+            Choose the channel that fits your enquiry. Send editorial, general and account enquiries through the form below.
           </p>
 
           <div className="mt-12 grid grid-cols-2 gap-[38px] border-y border-white/10 py-[26px] pb-[34px] max-md:grid-cols-1">
@@ -87,8 +86,7 @@ export default function ContactPage({ searchParams }: { searchParams: Record<str
             <div>
               <h2 className={h2}>Send us a message</h2>
               <p className={`${paragraph} mt-[22px]`}>
-                For general and business enquiries. For professional access, please
-                use the NMD Access page.
+                For editorial, general, business and account enquiries.
               </p>
             </div>
             <ContactForm initialTopic={correction ? "correction" : undefined} initialArticleUrl={articleUrl} />

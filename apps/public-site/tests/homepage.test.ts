@@ -14,7 +14,7 @@ function story(
     category: null,
     title: `Story ${id}`,
     author: null,
-    content: null,
+    excerpt: `Summary ${id}`,
     thumbnailUrl: null,
     metaDescription: `Summary ${id}`,
     slug: `story-${id}`,
@@ -123,4 +123,13 @@ test("each refreshed homepage resolves replacement, clear and withdrawal without
   assert.equal((await loadHomepageNews(fetchers)).lead?.title, "Story 11");
   selected = lead({ ...feed[2], publicationStatus: "DRAFT" });
   assert.equal((await loadHomepageNews(fetchers)).lead?.title, "Story 11");
+});
+
+
+test("homepage uses bounded list excerpt; explicit detail lead has a bounded sanitized fallback", () => {
+  const item=story("11","2026-01-01T00:00:00.000Z",{excerpt:"Legacy body excerpt",metaDescription:null});
+  assert.equal(resolveHomepageStories(null,[item]).lead?.excerpt,"Legacy body excerpt");
+  const { excerpt: _unused, ...detailBase }=item;
+  const detail={...detailBase,content:"<p>"+"x".repeat(600)+"</p>",thumbnailPublicId:null,gallery:[]} as NewsDto;
+  assert.equal(resolveHomepageStories(detail,[]).lead?.excerpt.length,320);
 });

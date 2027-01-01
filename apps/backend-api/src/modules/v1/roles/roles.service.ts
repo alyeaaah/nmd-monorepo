@@ -3,6 +3,9 @@ import { Prisma } from "../../../generated/prisma/client";
 import { prisma } from "../../../config/prisma";
 import {
   permissionAssignmentSchema,
+  isRetiredNmdPermission,
+  retiredNmdPermissionCodes,
+  retiredNmdRoleName,
   type PermissionCode,
   type RoleDto,
 } from "@repo/shared-schema";
@@ -17,23 +20,13 @@ import {
   type RoleWithPermissions,
 } from "../rbac/prisma-rbac";
 
-export const DEFAULT_ROLE_NAME = "nmd_access";
-export const DEFAULT_ROLE_ID = "a30ef455-dda7-41fc-a440-7474e1ea755c";
 export const ADMIN_ROLE_NAME = "admin";
 export const SUPER_ADMIN_ROLE_NAME = "superadmin";
-export const DEFAULT_NMD_PERMISSIONS = [
-  "nmd_dashboard.view",
-  "nmd_profile.view",
-  "nmd_profile.update",
-] as const satisfies readonly PermissionCode[];
-export const DEFAULT_ROLES = [
-  { name: ADMIN_ROLE_NAME, label: "Admin" },
-  { name: DEFAULT_ROLE_NAME, label: "NMD Access" },
-] as const;
 
 const RESERVED_ROLE_NAMES = new Set([
   ADMIN_ROLE_NAME,
   SUPER_ADMIN_ROLE_NAME,
+  retiredNmdRoleName,
 ]);
 
 export class RoleServiceError extends Error {
@@ -57,6 +50,9 @@ function assertCanManageGrants(
   targetPermissions: PermissionCode[],
   actorPermissions: PermissionCode[],
 ) {
+  if (targetPermissions.some(isRetiredNmdPermission)) {
+    throw new RoleServiceError(400, "Professional access permissions are retired");
+  }
   const actorPermissionSet = new Set(actorPermissions);
   const hasAllPermissions = targetPermissions.every((permission) =>
     actorPermissionSet.has(permission),
@@ -72,7 +68,7 @@ function assertCanManageGrants(
 
 function rolePermissions(role: RoleWithPermissions): PermissionCode[] {
   return permissionAssignmentSchema.parse(
-    role.rolePermissions?.map((grant) => grant.permissionCode) ?? [],
+    (role.rolePermissions?.map((grant) => grant.permissionCode) ?? []).filter(code => !isRetiredNmdPermission(code)),
   );
 }
 
@@ -101,6 +97,7 @@ async function loadRoleForUpdate(tx: PrismaTx, id: string) {
 export const rolesService = {
   findAll(): Promise<RoleWithPermissions[]> {
     return prisma.role.findMany({
+      where: { name: { not: retiredNmdRoleName } },
       include: roleWithPermissionsInclude,
       orderBy: { name: "asc" },
     });
@@ -110,6 +107,7 @@ export const rolesService = {
     query: RoleListQuery,
   ): Promise<{ roles: RoleWithPermissions[]; total: number }> {
     const where: Prisma.RoleWhereInput = {
+      name: { not: retiredNmdRoleName },
       ...(typeof query.isActive === "boolean"
         ? { isActive: query.isActive }
         : {}),
@@ -146,8 +144,8 @@ export const rolesService = {
   },
 
   findById(id: string): Promise<RoleWithPermissions | null> {
-    return prisma.role.findUnique({
-      where: { id },
+    return prisma.role.findFirst({
+      where: { id, name: { not: retiredNmdRoleName } },
       include: roleWithPermissionsInclude,
     });
   },
@@ -213,7 +211,7 @@ export const rolesService = {
         assertCanManageGrants(rolePermissions(role), actorPermissions);
         if (input.permissions !== undefined) {
           assertCanManageGrants(input.permissions, actorPermissions);
-          await tx.rolePermission.deleteMany({ where: { roleId } });
+          await tx.rolePermission.deleteMany({ where: { roleId, permissionCode: { notIn: [...retiredNmdPermissionCodes] } } });
         }
 
         return tx.role.update({
@@ -269,51 +267,4 @@ export const rolesService = {
     );
   },
 
-  async getDefaultRole(): Promise<RoleWithPermissions> {
-    return runInTransaction(async (tx) => {
-      let role = await tx.role.findUnique({
-        where: { name: DEFAULT_ROLE_NAME },
-      });
-
-      if (!role) {
-        const defaultIdIsAvailable = !(await tx.role.findUnique({
-          where: { id: DEFAULT_ROLE_ID },
-          select: { id: true },
-        }));
-        role = await tx.role.create({
-          data: {
-            ...(defaultIdIsAvailable ? { id: DEFAULT_ROLE_ID } : {}),
-            name: DEFAULT_ROLE_NAME,
-            label: "NMD Access",
-            isActive: true,
-            isSystem: true,
-          },
-        });
-      } else if (!role.isActive || !role.isSystem || role.label !== "NMD Access") {
-        role = await tx.role.update({
-          where: { id: role.id },
-          data: { label: "NMD Access", isActive: true, isSystem: true },
-        });
-      }
-
-      await tx.rolePermission.deleteMany({
-        where: {
-          roleId: role.id,
-          permissionCode: { notIn: [...DEFAULT_NMD_PERMISSIONS] },
-        },
-      });
-      await tx.rolePermission.createMany({
-        data: DEFAULT_NMD_PERMISSIONS.map((permissionCode) => ({
-          roleId: role.id,
-          permissionCode,
-        })),
-        skipDuplicates: true,
-      });
-
-      return tx.role.findUniqueOrThrow({
-        where: { id: role.id },
-        include: roleWithPermissionsInclude,
-      });
-    });
-  },
 };

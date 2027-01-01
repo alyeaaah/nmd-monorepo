@@ -50,7 +50,7 @@ const permissionResources = {
     label: "News & Insight",
     grouping: "News & Insight",
     displayOrder: 120,
-    actions: ["view", "create", "update", "delete", "publish", "upload"] as const,
+    actions: ["view", "create", "update", "delete", "publish", "upload", "generate"] as const,
   },
   media_assets: {
     parentGroup: "administrator-dashboard",
@@ -154,7 +154,7 @@ export const permissionCatalogue: PermissionCatalogue = {
   news: {
     ...permissionResources.news,
     resource: "news",
-    codes: ["news.view", "news.create", "news.update", "news.delete", "news.publish", "news.upload"],
+    codes: ["news.view", "news.create", "news.update", "news.delete", "news.publish", "news.upload", "news.generate"],
   },
   media_assets: {
     ...permissionResources.media_assets,
@@ -197,7 +197,7 @@ export const permissionCatalogueItemSchema = z.object({
   label: z.string(),
   grouping: z.string(),
   displayOrder: z.number().int(),
-  actions: z.array(z.enum(["view", "create", "update", "delete", "publish", "upload"])),
+  actions: z.array(z.enum(["view", "create", "update", "delete", "publish", "upload", "generate"])),
   codes: z.array(permissionCodeSchema),
 });
 
@@ -248,3 +248,13 @@ export type PermissionCatalogueItem = z.infer<
  * Eligible staff are unaffected.
  */
 export const nmdVerificationGatedPermissions = [] as const satisfies readonly PermissionCode[];
+
+/** Historical professional grants remain readable but cannot authorize or be assigned. */
+export const retiredNmdRoleName = "nmd_access";
+export const retiredNmdPermissionCodes = [
+  "nmd_requests.view", "nmd_requests.update", "nmd_dashboard.view",
+  "nmd_profile.view", "nmd_profile.update",
+] as const satisfies readonly PermissionCode[];
+export function isRetiredNmdPermission(code: string): boolean {
+  return (retiredNmdPermissionCodes as readonly string[]).includes(code);
+}

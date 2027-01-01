@@ -1,6 +1,8 @@
+import { privateSuggestionHeaders } from "./modules/v1/news/news-suggestions.router";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
+import { measureExplicitPublication, measureLegacyPublication } from "./modules/v1/metrics/publication-attempts";
 import { v1Router } from "./modules/v1/routes";
 import { errorHandler } from "./middlewares/error-handler";
 import { env } from "./config/env";
@@ -23,7 +25,11 @@ export function createApp() {
       credentials: true,
     }),
   );
+  // Even malformed/oversize JSON and auth failures on AI routes remain private.
+  app.use("/api/v1/admin/news/:id/suggestions",privateSuggestionHeaders);
+  app.use(measureExplicitPublication);
   app.use(express.json({ limit: "1mb" }));
+  app.use(measureLegacyPublication);
   app.use(requireTrustedOriginForCookieAuth);
 
   app.get("/health", (_req, res) => {

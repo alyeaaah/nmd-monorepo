@@ -28,6 +28,8 @@ pnpm --filter backend-api prisma:generate
 pnpm type-check
 pnpm --filter backend-api prisma:preflight
 pnpm --filter backend-api prisma:migrate:deploy
+pnpm --filter backend-api news:backfill-excerpts --apply
+pnpm --filter backend-api news:backfill-excerpts --check
 pnpm --filter backend-api prisma:seed
 pnpm --filter backend-api prisma:preflight --require-migrated
 pnpm --filter backend-api prisma:migrate:deploy

@@ -15,6 +15,7 @@ import { toDashboardApiError } from "../../hooks/roles/apiError";
 import {
   newsKeys,
   NewsApiClient,
+  NewsSuggestionApiClient,
   NewsWithdrawalApiClient,
   refreshAfterNewsMutation,
   useNewsDetail,
@@ -56,13 +57,13 @@ export function NewsEditPage() {
     if (!id || target.newsId !== id) throw new Error("Missing or mismatched news ID");
     return NewsWithdrawalApiClient.withdrawNews(target, { params: { id } });
   });
-  const review = useMutation(async (input: { action: NewsReviewAction; version: number; reason?: string }) => {
+  const review = useMutation(async (input: { action: NewsReviewAction; version: number; reason?: string; aiEvidenceReviewed?:boolean }) => {
     if (!id) throw new Error("Missing news ID");
     const target = { newsId: id, version: input.version };
     const config = { params: { id } };
     if (input.action === "submit") return NewsApiClient.submitNewsRevision(target, config);
     if (input.action === "return") return NewsApiClient.returnNewsRevision({ ...target, reason: input.reason ?? "" }, config);
-    return NewsApiClient.approveNewsRevision(target, config);
+    return NewsApiClient.approveNewsRevision({...target,...(input.aiEvidenceReviewed?{aiEvidenceReviewed:true as const}:{})}, config);
   });
   const isSubmittingRef = useRef(false);
   const [conflictId, setConflictId] = useState<string | null>(null);
@@ -146,7 +147,7 @@ export function NewsEditPage() {
 
     try {
       const response = await updateNews.mutateAsync(
-        toUpdateNewsRequest(values, { expectedRevisionVersion }),
+        toUpdateNewsRequest(values, { expectedRevisionVersion, originalGallery: newsData.gallery }),
       );
       queryClient.setQueryData(newsKeys.detail(id), response);
       message.success("Draft saved.");
@@ -182,6 +183,39 @@ export function NewsEditPage() {
         key={id}
         initialNews={newsData}
         onPreview={openPreview}
+        initialAiOpen={Boolean(location.state?.openAiDraft)}
+        onSaveForAi={async(values,expectedRevisionVersion)=>{
+          if(!id||isSubmittingRef.current)throw new Error("A save is already in progress.");
+          isSubmittingRef.current=true;
+          try{
+            const response=await updateNews.mutateAsync(toUpdateNewsRequest(values,{expectedRevisionVersion,originalGallery:newsData.gallery}));
+            return response.data;
+          }catch(error){if(toDashboardApiError(error).kind==="conflict")setConflictId(id);throw error;}
+          finally{isSubmittingRef.current=false;}
+        }}
+        onApplyAi={async(suggestion,fields)=>{
+          if(!id||isSubmittingRef.current||suggestion.newsId!==id)throw new Error("The working revision changed.");
+          isSubmittingRef.current=true;
+          try{
+            const applied=await NewsSuggestionApiClient.applyNewsSuggestion({
+              expectedRevisionVersion:suggestion.baseVersion,fields,
+            },{params:{id,suggestionId:suggestion.suggestionId},timeout:15000});
+            if(applied.data.newsId!==id||applied.data.suggestionId!==suggestion.suggestionId||
+              applied.data.revisionVersion!==suggestion.baseVersion+1)throw new Error("Apply result did not match the requested revision.");
+            const latest=await NewsApiClient.getNews({params:{id},timeout:15000});
+            if(latest.data.revisionVersion!==applied.data.revisionVersion||latest.data.reviewState!=="DRAFT"){
+              setConflictId(id);throw new Error("A newer revision exists. Your local changes are preserved.");
+            }
+            return latest.data;
+          }catch(error){if(toDashboardApiError(error).kind==="conflict")setConflictId(id);throw error;}
+          finally{isSubmittingRef.current=false;}
+        }}
+        onAiRevisionSaved={latest=>{
+          queryClient.setQueryData(newsKeys.detail(id),{data:latest});
+          review.reset();withdrawal.reset();updateNews.reset();
+          setConflictId(null);
+          void refreshAfterNewsMutation(queryClient,{newsId:id}).catch(()=>message.warning("Draft saved. Refresh the newsroom if needed."));
+        }}
         versionConflict={conflictId === id}
         refreshError={news.isError ? apiError?.message : undefined}
         onReloadLatest={async () => {
@@ -195,11 +229,11 @@ export function NewsEditPage() {
         }}
         isSubmitting={updateNews.isLoading || review.isLoading || withdrawal.isLoading}
         canReview={can("news.publish")}
-        onReview={async (action, version, reason) => {
+        onReview={async (action, version, reason, aiEvidenceReviewed) => {
           if (isSubmittingRef.current) return;
           isSubmittingRef.current = true;
           try {
-            const response = await review.mutateAsync({ action, version, reason });
+            const response = await review.mutateAsync({ action, version, reason, aiEvidenceReviewed });
             queryClient.setQueryData(newsKeys.detail(id), response);
             message.success(action === "submit" ? "Submitted for review." : action === "return" ? "Returned for changes." : "Revision approved and published.");
             await refreshAfterNewsMutation(queryClient, { newsId: id }).catch(() => {
@@ -207,7 +241,8 @@ export function NewsEditPage() {
             });
           } catch (error) {
             if (toDashboardApiError(error).kind === "conflict") setConflictId(id);
-            // The form displays the mutation error.
+            // The form displays mutation errors; the approval modal must also stay open on failure.
+            if(action==="approve")throw error;
           } finally {
             isSubmittingRef.current = false;
           }

@@ -17,7 +17,8 @@ import { IconLogoUrl } from "@repo/ui/assets/icons";
 import { PUBLICATION_LOCALE, SITE_NAME, absoluteUrl, jsonLd, publicImageUrl, socialImageUrl } from "@/lib/seo";
 import { DiscoveryArticleArrival } from "@/components/discovery/DiscoveryArticleLink";
 import { ShareArticleButton } from "./ShareArticleButton";
-import { newsHref } from "@/lib/newsArchive";
+import { ArticleGallery } from "./ArticleGallery";
+import { newsHref, excerptFromArticle } from "@/lib/newsArchive";
 
 type NewsDetailPageProps = {
   params: { slug: string };
@@ -35,10 +36,6 @@ function formatDate(value: string | null) {
     month: "short",
     year: "numeric",
   }).format(new Date(value));
-}
-
-function excerptFromArticle(article: NewsListItemDto) {
-  return plainTextFromRichText(article.metaDescription) || plainTextFromRichText(article.content).slice(0, 155);
 }
 
 type NewsArticle = NonNullable<Awaited<ReturnType<typeof getPublicNewsArticle>>>;
@@ -140,6 +137,12 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
   if (!isPublicArticle(article)) notFound();
   const seo = articleSeo(article);
   const contentHtml = renderableArticleBody(article.content);
+  // Only the approved public DTO is consumed. Preserve its array order and
+  // avoid sending registry identities or invalid asset URLs to the browser.
+  const gallery = (article.gallery ?? []).map(({ url, altText, caption, credit }) => {
+    const safeUrl = publicImageUrl(url);
+    return { url: safeUrl?.startsWith("https://") ? safeUrl : undefined, altText, caption, credit };
+  });
   const { summary, author, articleDate, updatedAt, cover, imageAlt } = seo;
   const corrections = article.publishedCorrections ?? (article.materialCorrection && article.correctionNote
     ? [{ note: article.correctionNote, publishedAt: article.updatedAt }]
@@ -178,6 +181,9 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
                   </Link>
                 ) : null}
               </div>
+              {article.aiDisclosure?<aside aria-label="AI assistance disclosure" className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-body-sm text-navy-500">
+                <span className="font-semibold">{article.aiDisclosure.label}</span> · Drafting contribution by <Link className="font-semibold underline underline-offset-4" href="/authors/nmdc-ai-desk">{article.aiDisclosure.contributor}</Link>. A human editor reviewed and approved this article for publication.
+              </aside>:null}
               <ShareArticleButton title={seo.title} url={seo.url} />
               <Link href={`/contact?topic=correction&articleUrl=${encodeURIComponent(seo.url)}#contact-form`}
                 className="mt-4 inline-block text-sm font-semibold text-navy-500 underline underline-offset-4 focus-visible:outline focus-visible:outline-2">
@@ -214,6 +220,7 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
               <div className="news-detail-content mt-8 min-w-0 max-w-full"
                 dangerouslySetInnerHTML={{ __html: contentHtml }} />
             ) : null}
+            {gallery.length ? <ArticleGallery key={`${article.id}:${article.updatedAt}`} photos={gallery} /> : null}
           </article>
 
           {/* Streams in after the article: never blocks the main content. */}
@@ -265,6 +272,7 @@ async function RelatedNews({
       <div className="grid grid-cols-3 gap-6 max-lg:grid-cols-1">
         {related.map((item) => (
           <NewsCard
+              aiAssisted={Boolean(item.aiDisclosure)}
             date={formatDate(item.publishedAt ?? item.createdAt)}
             excerpt={excerptFromArticle(item)}
             href={newsHref(item)}

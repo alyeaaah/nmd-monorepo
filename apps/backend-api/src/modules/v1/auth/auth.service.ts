@@ -18,12 +18,10 @@ import type {
 } from "./auth.schema";
 import { toAuthUser, type AuthSession } from "./auth.models";
 import { signSession, verifySession } from "./session";
-import { DEFAULT_ROLE_NAME, rolesService } from "../roles/roles.service";
 import { env } from "../../../config/env";
 import { resolveAuthContextForUserId } from "../../../middlewares/require-auth";
 import {
   userAuthInclude,
-  userRoles,
   type UserWithAuth,
 } from "../rbac/prisma-rbac";
 import {
@@ -45,15 +43,9 @@ export class AuthError extends Error {
   }
 }
 
-async function createUserWithDefaultRole(data: Prisma.UserCreateInput) {
-  const defaultRole = await rolesService.getDefaultRole();
-  return prisma.user.create({
-    data: {
-      ...data,
-      roles: { create: { roleId: defaultRole.id } },
-    },
-    include: userAuthInclude,
-  });
+// Public registration creates only an identity, never a staff or legacy role.
+async function createPublicIdentity(data: Prisma.UserCreateInput) {
+  return prisma.user.create({ data: { ...data, publicAccountStatus: "PENDING" }, include: userAuthInclude });
 }
 
 async function createAuthResponse(
@@ -68,37 +60,6 @@ async function createAuthResponse(
     user: toAuthUser(context.user, context.permissions, context),
     token: signSession(context.user, true),
   };
-}
-
-async function ensureUserHasRole(
-  user: UserWithAuth,
-  roleName = DEFAULT_ROLE_NAME,
-) {
-  if (userRoles(user).some((role) => role.name === roleName)) {
-    return user;
-  }
-
-  const role =
-    roleName === DEFAULT_ROLE_NAME
-      ? await rolesService.getDefaultRole()
-      : await rolesService.findByName(roleName);
-
-  if (!role) return user;
-
-  await prisma.userRole.upsert({
-    where: {
-      userId_roleId: { userId: user.id, roleId: role.id },
-    },
-    create: { userId: user.id, roleId: role.id },
-    update: {
-      startedAt: new Date(),
-      expiredAt: null,
-    },
-  });
-  return prisma.user.findUniqueOrThrow({
-    where: { id: user.id },
-    include: userAuthInclude,
-  });
 }
 
 function hashOpaqueToken(token: string) {
@@ -204,7 +165,7 @@ export const authService = {
     }
 
     const passwordHash = await bcrypt.hash(input.password, 12);
-    const created = await createUserWithDefaultRole({
+    const created = await createPublicIdentity({
       email: input.email,
       name: input.name,
       passwordHash,
@@ -216,7 +177,7 @@ export const authService = {
     try {
       const retryAfterSeconds = await issueEmailVerification(user);
       return {
-        message: "Registration successful. Check your email to verify your account.",
+        message: "Registration successful. Verify your email; administrator approval is required before account access.",
         retryAfterSeconds,
       };
     } catch (error) {
@@ -229,7 +190,7 @@ export const authService = {
   },
 
   async login(input: LoginInput): Promise<AuthSession> {
-    let user = await prisma.user.findUnique({
+    const user = await prisma.user.findUnique({
       where: { email: input.email },
       include: userAuthInclude,
     });
@@ -248,7 +209,6 @@ export const authService = {
       throw new AuthError(403, "Please verify your email before signing in");
     }
 
-    user = await ensureUserHasRole(user);
     return createAuthResponse(user);
   },
 
@@ -549,7 +509,7 @@ export const authService = {
         include: userAuthInclude,
       });
     } else {
-      user = await createUserWithDefaultRole({
+      user = await createPublicIdentity({
         email,
         name: payload.name ?? email.split("@")[0],
         avatarUrl: payload.picture ?? null,
@@ -559,7 +519,6 @@ export const authService = {
       });
     }
 
-    user = await ensureUserHasRole(user);
     return createAuthResponse(user);
   },
 

@@ -1,5 +1,7 @@
 import { Router } from "express";
+import { contactDeliveryWorkerRouter, contactDeliveryAdminRouter } from "./contact-delivery/contact-delivery.router";
 import { adminCatalogSettingsRouter, publicCatalogSettingsRouter } from "./catalog-settings/catalog-settings.router";
+import { adminPublicAccountsRouter, publicAccountRouter } from "./public-accounts/public-accounts.router";
 import { authRouter } from "./auth/auth.router";
 import { mediaRouter } from "./media/media.router";
 import { permissionsRouter } from "./permissions/permissions.router";
@@ -16,8 +18,6 @@ import { publicContactRouter } from "./public/contact.router";
 import { openProductsRouter } from "./open/products.router";
 import { rolesRouter } from "./roles/roles.router";
 import { hardDeleteUsersRouter, usersRouter } from "./users/users.router";
-import { nmdProfileRouter } from "./nmd/profile.router";
-import { nmdRequestsRouter } from "./nmd-requests/nmd-requests.router";
 
 import {
   PUBLIC_CACHE_TAGS,
@@ -27,6 +27,10 @@ import {
 export const v1Router = Router();
 
 v1Router.use("/auth", authRouter);
+v1Router.use("/auth/public-account", publicAccountRouter);
+v1Router.use("/admin/public-accounts", adminPublicAccountsRouter);
+v1Router.use("/internal/contact-delivery", contactDeliveryWorkerRouter);
+v1Router.use("/admin/contact-delivery", contactDeliveryAdminRouter);
 v1Router.use("/public/catalog-settings", publicCatalogSettingsRouter);
 v1Router.use("/admin/catalog-settings", adminCatalogSettingsRouter);
 v1Router.use("/permissions", permissionsRouter);
@@ -55,9 +59,7 @@ v1Router.use(
   revalidatePublicOnWrite(PUBLIC_CACHE_TAGS.products),
   productsRouter,
 );
-v1Router.use("/admin/nmd-requests", nmdRequestsRouter);
 v1Router.use("/admin/media", mediaRouter);
-v1Router.use("/nmd/profile", nmdProfileRouter);
 v1Router.use("/public/product-categories", publicProductCategoriesRouter);
 v1Router.use("/public/products", publicProductsRouter);
 v1Router.use("/public/news-categories", publicNewsCategoriesRouter);

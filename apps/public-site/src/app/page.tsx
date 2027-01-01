@@ -1,20 +1,10 @@
 import { HomeHero } from "./home-hero";
-import type { PublicProductListItemDto } from "@repo/shared-schema";
 import { getPublicHomepageLead, getPublicNewsPage, getPublicProductsPage } from "@/lib/publicApi";
 import { loadHomepageNews, loadOptionalProducts } from "@/lib/homepage";
 import type { ProductCardProps } from "@repo/ui";
 import { getCatalogVisibility } from "@/lib/catalogVisibility";
 
-function productSlug(product: Pick<PublicProductListItemDto, "name">) {
-  return product.name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-}
-
-function productHref(product: Pick<PublicProductListItemDto, "id" | "name">) {
-  return `/products/${product.id}?name=${productSlug(product)}`;
-}
+import { productHref } from "@/utils/product";
 
 async function getHomepageProducts(): Promise<ProductCardProps[]> {
   const products = await getPublicProductsPage({ page: 1, pageSize: 4 });
@@ -37,5 +27,5 @@ export default async function HomePage() {
       getFeed: async () => (await getPublicNewsPage({ page: 1, pageSize: 4, sortBy: "publishedAt" })).data,
     }),
   ]);
-  return <HomeHero products={products ?? undefined} newsState={news.state} lead={news.lead} news={news.latest} showProducts={showProducts} />;
+  return <HomeHero products={products ?? undefined} newsState={news.state} lead={news.lead} news={news.latest} showProducts={showProducts} productsUnavailable={showProducts && products === null} />;
 }

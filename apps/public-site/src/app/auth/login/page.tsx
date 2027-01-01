@@ -1,6 +1,8 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Button } from "@repo/ui/button";
+import { isRetiredNmdPermission } from "@repo/shared-schema/v1/permissions";
 import { Alert } from "antd";
 import Link from "next/link";
 import Script from "next/script";
@@ -9,9 +11,12 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import type {
+  AuthUserDto,
+  PublicAccountStatus,
   LoginRequest,
   RegisterRequest,
 } from "@repo/shared-schema/v1/auth";
+import { notifyViewerSessionChanged } from "@/hooks/useViewer";
 import { AuthApiClient, AuthApiHooks } from "@/hooks/auth";
 import { endpoints as authEndpoints } from "@/hooks/auth/endpoints";
 import {
@@ -74,6 +79,8 @@ export default function LoginPage() {
 
 function LoginForm() {
   const searchParams = useSearchParams();
+  const [authReady, setAuthReady] = useState(false);
+  useEffect(() => setAuthReady(true), []);
   const {
     control,
     reset,
@@ -137,6 +144,12 @@ function LoginForm() {
     document.title = `${activeTab === "register" ? "Create Account" : "Sign In"} | NMDC Feed`;
   }, [activeTab]);
   const [registerSuccess, setRegisterSuccess] = useState(false);
+  const [noStaffAccess, setNoStaffAccess] = useState(false);
+  const [reviewStatus, setReviewStatus] = useState<PublicAccountStatus | null>(null);
+  const [approvedAccount, setApprovedAccount] = useState<{ name: string; email: string } | null>(null);
+  const [checkingStatus, setCheckingStatus] = useState(false);
+  const [statusError, setStatusError] = useState(false);
+  const statusRequest = useRef(0);
   const [registeredEmail, setRegisteredEmail] = useState("");
   const [resendMessage, setResendMessage] = useState("");
   const [resendAvailableAt, setResendAvailableAt] = useState<number | null>(null);
@@ -173,7 +186,22 @@ function LoginForm() {
   // dashboard is served from the same alias (<public-site>/dashboard/*), so it
   // picks the session up without any handoff. DASHBOARD_URL is that alias:
   // only its origin is used, the /dashboard/... path comes from `next`.
-  const redirectToDashboard = useCallback(() => {
+  const redirectToDashboard = useCallback(async (user: AuthUserDto) => {
+    notifyViewerSessionChanged();
+    const requestId = ++statusRequest.current;
+    if (!user.permissions.some(code => !isRetiredNmdPermission(code))) {
+      setNoStaffAccess(true);
+      setReviewStatus(user.publicAccountStatus ?? null);
+      setApprovedAccount(null);
+      setStatusError(false);
+      if (user.publicAccountStatus === "APPROVED") {
+        try {
+          const { data } = await AuthApiClient.getPublicAccount();
+          if (requestId === statusRequest.current) setApprovedAccount(data);
+        } catch { if (requestId === statusRequest.current) setStatusError(true); }
+      }
+      return;
+    }
     window.location.replace(
       dashboardUrlForReturnPath(next, clientEnv.DASHBOARD_URL),
     );
@@ -184,8 +212,8 @@ function LoginForm() {
       if (!response.credential) return;
 
       await googleAuth({ idToken: response.credential })
-        .then(() => {
-          redirectToDashboard();
+        .then((response) => {
+          void redirectToDashboard(response.data.user);
         })
         .catch((error) => {
           console.error("Google authentication failed:", error);
@@ -201,7 +229,7 @@ function LoginForm() {
     const endSession = () =>
       AuthApiClient.logout(undefined)
         .catch(() => undefined)
-        .finally(clearSessionHint);
+        .finally(() => { clearSessionHint(); notifyViewerSessionChanged(); });
 
     if (resetSession) {
       void endSession();
@@ -213,8 +241,8 @@ function LoginForm() {
     // expired session is cleared server-side (the hint cookie is domain-scoped,
     // so JS alone cannot remove it reliably).
     AuthApiClient.me()
-      .then(() => {
-        if (!cancelled) redirectToDashboard();
+      .then((response) => {
+        if (!cancelled) void redirectToDashboard(response.data);
       })
       .catch(() => {
         if (!cancelled) void endSession();
@@ -227,9 +255,9 @@ function LoginForm() {
 
   const onSubmit = async (values: LoginRequest) => {
     await login(values)
-      .then(() => {
+      .then((response) => {
         reset();
-        redirectToDashboard();
+        void redirectToDashboard(response.data.user);
       })
       .catch((error) => {
         console.error("Login failed:", error);
@@ -269,31 +297,61 @@ function LoginForm() {
   ).padStart(2, "0")}`;
 
   return (
-    <div className="min-h-[calc(100vh-64px)] bg-white text-[#0d1b2f]">
+    <div data-auth-ready={authReady} className="min-h-[calc(100vh-64px)] bg-white text-[#0d1b2f]">
       <Script
         src="https://accounts.google.com/gsi/client?hl=en"
         strategy="afterInteractive"
         onLoad={() => setGoogleScriptReady(true)}
       />
       <section className="border-b border-[#e2e8f0] bg-white">
-        <div className="mx-auto grid max-w-[1540px] gap-12 px-6 py-24 md:grid-cols-[1.15fr_0.85fr] md:px-16 lg:px-24">
+        <div className={`mx-auto grid max-w-[1540px] gap-8 px-6 md:grid-cols-[1.15fr_0.85fr] md:px-16 lg:px-24 ${noStaffAccess ? "py-10" : "py-24"}`}>
           <div>
             <p className={`${kicker} text-[#5f6f80]`}>
-              Healthcare Professional Area
+              NMDC account
             </p>
             <h1 className="m-0 max-w-[720px] text-heading-2 font-bold text-[#0d1b2f]">
-              Sign in to your NMDC account.
+              {noStaffAccess ? "You’re signed in." : "Sign in to your NMDC account."}
             </h1>
           </div>
           <p className="max-w-[570px] self-center text-[16px] font-normal leading-6 tracking-[0.15px] text-[#333333]">
-            Professional access is available to verified healthcare professionals.
-            Creating an account does not grant access to professional product
-            information - access is granted only after our team verifies your
-            registration.
+            Read the news without an account. Public registration requires administrator approval and never grants access to the NMDC CMS; only authorized staff can use its modules.
           </p>
         </div>
       </section>
 
+      {noStaffAccess ? (
+        <section className="mx-auto max-w-2xl space-y-5 px-6 py-12">
+          <Alert type={reviewStatus === "REJECTED" ? "warning" : reviewStatus === "APPROVED" && approvedAccount ? "success" : "info"} showIcon
+            message={reviewStatus === "PENDING" ? "Account approval pending" : reviewStatus === "REJECTED" ? "Account not approved" : reviewStatus === "APPROVED" && approvedAccount ? "Account approved" : "Signed in"}
+            description={reviewStatus === "PENDING" ? "A human administrator must approve your public account. You can still read the news." : reviewStatus === "REJECTED" ? "Your public account was not approved. You can still read the news and recover your login." : reviewStatus === "APPROVED" && approvedAccount ? "Your public account is active. Your account has no staff dashboard access." : "Your account has no staff dashboard access. Public news is available without a staff account."} />
+          {approvedAccount && (
+            <section aria-label="Public account details" className="space-y-1 text-body-sm">
+              <h2 className="text-heading-5">Your account</h2>
+              <p>{approvedAccount.name}</p><p>{approvedAccount.email}</p>
+            </section>
+          )}
+          {statusError && <Alert type="error" showIcon message="Unable to confirm account access. Check status again." />}
+          <div className="flex flex-wrap items-center gap-3">
+          <Button type="button" variant="outline" loading={checkingStatus} onClick={async () => {
+            setCheckingStatus(true);
+            setStatusError(false);
+            try { const { data } = await AuthApiClient.me(); await redirectToDashboard(data); }
+            catch { setApprovedAccount(null); setStatusError(true); }
+            finally { setCheckingStatus(false); }
+          }}>Check account status</Button>
+          <Link className="font-semibold text-brand-500" href="/news">Read the news</Link>
+          <Button type="button" variant="text" size="sm" disabled={checkingStatus} className="!text-body-sm underline" onClick={async () => {
+            ++statusRequest.current;
+            await AuthApiClient.logout(undefined).catch(() => undefined);
+            clearSessionHint();
+            notifyViewerSessionChanged();
+            setNoStaffAccess(false);
+            setApprovedAccount(null);
+            setReviewStatus(null);
+          }}>Sign out</Button>
+          </div>
+        </section>
+      ) : (
       <section className="mx-auto grid max-w-[1540px] gap-20 px-6 py-20 md:grid-cols-[0.95fr_1.05fr] md:px-16 lg:px-24">
         <div className="max-w-[560px] rounded-lg border border-[#dbe3ec] bg-white p-8 shadow-[0_10px_30px_rgba(13,27,47,0.06)]">
           <div className="mb-8 grid rounded-full bg-[#edf1f5] p-1">
@@ -396,7 +454,7 @@ function LoginForm() {
 
               <button
                 className="ds-btn ds-btn-md ds-btn-primary w-full"
-                disabled={loginIsPending || isSubmitting}
+                disabled={!authReady || loginIsPending || isSubmitting}
                 type="submit"
               >
                 {loginIsPending || isSubmitting ? "Signing in..." : "Sign in"}
@@ -426,7 +484,7 @@ function LoginForm() {
                   type="success"
                   showIcon
                   message="Please check your email to verify your account"
-                  description={registeredEmail}
+                  description={<>Verification email sent to {registeredEmail}. Your public account will remain pending until an administrator approves it.</>}
                 />
               ) : null}
 
@@ -535,7 +593,7 @@ function LoginForm() {
 
               <button
                 className="ds-btn ds-btn-md ds-btn-primary w-full"
-                disabled={registerIsPending || registerIsSubmitting}
+                disabled={!authReady || registerIsPending || registerIsSubmitting}
                 type="submit"
               >
                 {registerIsPending || registerIsSubmitting
@@ -575,22 +633,19 @@ function LoginForm() {
             </li>
             <li>
               <strong className="font-semibold text-[#b92b26]">
-                2. Request professional access.
+                2. Verify your email.
               </strong>{" "}
-              Submit your professional title, institution and registration
-              number from your account page.
+              Verification confirms your identity, not staff access.
             </li>
             <li>
               <strong className="font-semibold text-[#b92b26]">
-                3. Wait for review.
+                3. Account access requires approval.
               </strong>{" "}
-              Our team reviews every request before any professional product
-              information is released.
+              Public account access requires administrator approval. Staff onboarding uses a separate invitation.
             </li>
           </ol>
           <p className={`${paragraph} mt-8`}>
-            Requests are held pending until reviewed. Pending accounts never see
-            professional-only content. See our{" "}
+            Public news remains available to everyone. See our{" "}
             <Link className="font-semibold text-brand-500" href="/privacy-notice">
               privacy notice
             </Link>{" "}
@@ -598,6 +653,7 @@ function LoginForm() {
           </p>
         </aside>
       </section>
+      )}
       <SiteFooter />
     </div>
   );

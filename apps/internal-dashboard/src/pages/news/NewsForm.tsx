@@ -17,10 +17,14 @@ import {
 } from "antd";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import type { NewsCategoryOptionDto, NewsDto, WithdrawNewsRequest } from "@repo/shared-schema/v1";
+import type { NewsCategoryOptionDto, NewsDto, WithdrawNewsRequest, NewsSuggestionData } from "@repo/shared-schema/v1";
 import { ConfirmModal } from "../../components/confirm/ConfirmModal";
+import { NewsGalleryEditor } from "./NewsGalleryEditor";
+import { AiDraftPanel } from "./AiDraftPanel";
+import { unrelatedLocalEdits, type AiDraftField } from "./aiDraftState";
 import { NewsReviewSnapshotPanel } from "./NewsReviewSnapshotPanel";
 import { newsReviewLabel } from "./newsReviewSnapshot";
+import { MediaPicker } from "../../components/media/MediaPicker";
 import { RichTextEditor } from "../../components/RichTextEditor";
 import { FileUploadDropzone } from "../../components/upload/FileUploadDropzone";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
@@ -35,6 +39,8 @@ import { useNewsCategoryOptions } from "../../hooks/news-categories";
 import {
   assessPublishReadiness,
   createSlug,
+  galleryChanged,
+  galleryValidationIssues,
   serializeUnsavedNews,
   newsFormSchema,
   valuesFromNews,
@@ -47,7 +53,7 @@ export type NewsReviewAction = "submit" | "return" | "approve";
 
 type NewsFormProps = {
   canReview?: boolean;
-  onReview?: (action: NewsReviewAction, version: number, reason?: string) => Promise<void>;
+  onReview?: (action: NewsReviewAction, version: number, reason?: string, aiEvidenceReviewed?: boolean) => Promise<void>;
   mode: "create" | "edit";
   title: string;
   initialNews?: NewsDto;
@@ -60,6 +66,10 @@ type NewsFormProps = {
   refreshError?: string;
   onReloadLatest?: () => Promise<NewsDto>;
   onPreview?: (version: number) => void;
+  initialAiOpen?: boolean;
+  onSaveForAi?: (values: NewsFormValues, expectedVersion?: number) => Promise<NewsDto | void>;
+  onApplyAi?: (suggestion: NewsSuggestionData, fields: AiDraftField[]) => Promise<NewsDto>;
+  onAiRevisionSaved?: (news: NewsDto) => void;
   onBack: () => void;
   onCancel: () => void;
   onSubmit: (
@@ -102,12 +112,19 @@ export function NewsForm({
   refreshError,
   onReloadLatest,
   onPreview,
+  initialAiOpen=false,
+  onSaveForAi,
+  onApplyAi,
+  onAiRevisionSaved,
   onBack,
   onCancel,
   onSubmit,
 }: NewsFormProps) {
-  const { can } = useAuthSession();
+  const { can, user, status:authStatus } = useAuthSession();
+  const canGenerate=authStatus==="authenticated" && can("news.generate") && can("news.update") && (mode==="edit"||can("news.create"));
   const canUpload = can("news.upload");
+  const canPickMedia = can("news.view") && can("media_assets.view");
+  const [coverPickerOpen, setCoverPickerOpen] = useState(false);
   const categoryOptions = useNewsCategoryOptions(100);
   const form = useForm<NewsFormValues>({
     resolver: zodResolver(newsFormSchema),
@@ -119,6 +136,14 @@ export function NewsForm({
   const submitLock = useRef(false);
   const uploadToken = useRef(0);
   const [publishAttempted, setPublishAttempted] = useState(false);
+  const [galleryAttempted, setGalleryAttempted] = useState(false);
+  const [aiOpen,setAiOpen]=useState(initialAiOpen);
+  const [aiSaving,setAiSaving]=useState(false);
+  const [aiApplying,setAiApplying]=useState(false);
+  const [aiSavedNotice,setAiSavedNotice]=useState("");
+  const aiLock=useRef(false);
+  const alive=useRef(true);
+  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
   const [copyText, setCopyText] = useState<string | null>(null);
   const [copyStatus, setCopyStatus] = useState("");
   const [reloading, setReloading] = useState(false);
@@ -126,6 +151,9 @@ export function NewsForm({
   const [returnReason, setReturnReason] = useState("");
   const [displayedNews, setDisplayedNews] = useState(initialNews);
   const [withdrawalTarget, setWithdrawalTarget] = useState<(WithdrawNewsRequest & { title: string }) | null>(null);
+  const evidenceKey=`${user?.id??""}:${displayedNews?.id??""}:${displayedNews?.revisionVersion??0}:${displayedNews?.reviewState??""}`;
+  const [aiEvidenceKey,setAiEvidenceKey]=useState<string|null>(null);
+  const aiEvidenceReady=authStatus==="authenticated"&&aiEvidenceKey===evidenceKey;
   const [approvalTarget, setApprovalTarget] = useState<{ id: string; version: number; title: string } | null>(null);
   const workingVersion = useRef(initialNews?.revisionVersion);
   const displayedReviewState = useRef(initialNews?.reviewState);
@@ -155,7 +183,6 @@ export function NewsForm({
   const needsRecovery = versionConflict || newerDataAvailable;
   const formValues = watch();
   const publicationReadiness = assessPublishReadiness(formValues, {
-    gallery: initialNews?.gallery,
     categoryActive: categoryItems.some(category => category.id === formValues.categoryId && category.status),
   });
   const publicationError = (field: keyof NewsFormValues) =>
@@ -171,14 +198,15 @@ export function NewsForm({
     const invalid = Boolean(fieldError(field, draftError));
     return { "aria-invalid": invalid, "aria-describedby": invalid ? errorId(field) : undefined };
   };
+  const aiWorking=aiSaving||aiApplying;
   const formDisabled =
-    isSubmitting ||
+    aiWorking || isSubmitting ||
     reloading ||
     isUploading ||
     categoryOptions.isLoading ||
     hasUnsafeCategoryState;
   const saveDisabled =
-    isSubmitting ||
+    aiWorking || isSubmitting ||
     reloading ||
     needsRecovery ||
     Boolean(pendingUpload) ||
@@ -214,6 +242,7 @@ export function NewsForm({
       hydratedNewsId.current = initialNews.id;
       setNewerDataAvailable(false);
       setPublishAttempted(false);
+      setGalleryAttempted(false);
       return;
     }
 
@@ -221,12 +250,15 @@ export function NewsForm({
       if (initialNews.reviewState === "APPROVED" && displayedReviewState.current !== "APPROVED" && !formState.isDirty) {
         reset(valuesFromNews(initialNews));
         setPublishAttempted(false);
+        setGalleryAttempted(false);
       }
       displayedReviewState.current = initialNews.reviewState;
       setDisplayedNews(initialNews);
       return;
     }
-    if (versionConflict || newerDataAvailable || formState.isDirty || pendingUploadRef.current || (canReview && displayedReviewState.current === "SUBMITTED")) {
+    // An older cached response must never replace an explicitly adopted revision.
+    if (initialNews.revisionVersion && workingVersion.current && initialNews.revisionVersion < workingVersion.current) return;
+    if (aiWorking || versionConflict || newerDataAvailable || formState.isDirty || pendingUploadRef.current || (canReview && displayedReviewState.current === "SUBMITTED")) {
       setNewerDataAvailable(true);
       return;
     }
@@ -236,8 +268,9 @@ export function NewsForm({
     setDisplayedNews(initialNews);
     setReturnReason("");
     reset(valuesFromNews(initialNews));
+    setGalleryAttempted(false);
     setNewerDataAvailable(false);
-  }, [canReview, formState.isDirty, initialNews, reset, versionConflict, newerDataAvailable]);
+  }, [canReview, formState.isDirty, initialNews, reset, versionConflict, newerDataAvailable, aiWorking]);
 
   useEffect(() => {
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -251,13 +284,14 @@ export function NewsForm({
   }, [formState.isDirty, isSubmitting, pendingUpload]);
 
   const confirmIfDirty = (next: () => void) => {
+    if(aiLock.current)return;
     if ((!formState.isDirty && !pendingUpload) || window.confirm("Discard unsaved news changes?")) {
       next();
     }
   };
 
   const reloadLatestNews = async () => {
-    if (!initialNews || reloading || !onReloadLatest) return;
+    if (!initialNews || reloading || aiLock.current || !onReloadLatest) return;
     if (!window.confirm("Reload the latest saved revision? This replaces your unsaved edits. Copy them first if needed.")) return;
     setReloading(true);
     setReloadError(null);
@@ -273,6 +307,7 @@ export function NewsForm({
       setReturnReason("");
       setApprovalTarget(null);
       reset(valuesFromNews(latest));
+      setGalleryAttempted(false);
       hydratedNewsId.current = latest.id;
       setNewerDataAvailable(false);
       setPublishAttempted(false);
@@ -298,12 +333,13 @@ export function NewsForm({
     }
   };
 
-  const reviewDisabled = formState.isDirty || isSubmitting || reloading ||
+  const reviewDisabled = aiWorking || formState.isDirty || isSubmitting || reloading ||
     needsRecovery || Boolean(pendingUpload) || categoryOptions.isLoading || categoryOptions.isError ||
     workingVersion.current !== initialNews?.revisionVersion || !initialNews?.revisionVersion;
   const approvalCurrent = Boolean(approvalTarget && canReview && !needsRecovery && !formState.isDirty &&
     initialNews?.id === approvalTarget.id && initialNews.revisionVersion === approvalTarget.version &&
-    initialNews.reviewState === "SUBMITTED" && initialNews.liveSnapshot !== undefined && !refreshError);
+    initialNews.reviewState === "SUBMITTED" && initialNews.liveSnapshot !== undefined && !refreshError &&
+    (!displayedNews?.aiAssisted||aiEvidenceReady));
   // A background refresh is enough to invalidate an open confirmation.
   // The backend still independently locks and checks the precise version.
   useEffect(() => {
@@ -320,14 +356,14 @@ export function NewsForm({
       if (!publicationReadiness.ready) return;
     }
     if (action === "approve") {
-      if (displayedNews.liveSnapshot === undefined || refreshError || displayedNews.reviewState !== "SUBMITTED") return;
+      if (displayedNews.liveSnapshot === undefined || refreshError || displayedNews.reviewState !== "SUBMITTED" || (displayedNews.aiAssisted&&!aiEvidenceReady)) return;
       setApprovalTarget({ id: displayedNews.id, version: displayedNews.revisionVersion, title: displayedNews.title });
       return;
     }
     void onReview(action, displayedNews.revisionVersion, action === "return" ? returnReason.trim() : undefined);
   };
 
-  const withdrawalUnavailable = !canWithdraw || !onWithdraw || reloading ||
+  const withdrawalUnavailable = aiWorking || !canWithdraw || !onWithdraw || reloading ||
     needsRecovery || Boolean(refreshError) || formState.isDirty || Boolean(pendingUpload) ||
     initialNews?.publicationStatus !== "PUBLISHED" || !initialNews?.liveSnapshot ||
     !initialNews.revisionVersion || workingVersion.current !== initialNews.revisionVersion;
@@ -352,6 +388,23 @@ export function NewsForm({
 
   const submit = async (intent: NewsSubmitIntent) => {
     if (submitLock.current || saveDisabled) return;
+    const currentValues = getValues();
+    // Unchanged historical gallery remains omitted for an article-only edit.
+    // New/reordered galleries must pass the API's complete placement contract.
+    if (galleryChanged(currentValues.gallery, displayedNews?.gallery) || (currentValues.photoStory && !currentValues.gallery.length)) {
+      const problems = galleryValidationIssues(currentValues.gallery,currentValues.photoStory);
+      if (problems.length) {
+        setGalleryAttempted(true);
+        requestAnimationFrame(() => {
+          const section = document.getElementById("news-gallery-editor");
+          const invalid = section?.querySelector<HTMLElement>('[aria-invalid="true"]') ??
+            section?.querySelector<HTMLElement>('button:not([disabled])');
+          (invalid ?? section)?.scrollIntoView({ block: "center" });
+          invalid?.focus();
+        });
+        return;
+      }
+    }
     submitLock.current = true;
     try {
       await handleSubmit(async (values) => {
@@ -363,6 +416,56 @@ export function NewsForm({
     } finally {
       submitLock.current = false;
     }
+  };
+
+  /** Update local editor only when the server returned the exact new revision.
+   * Preserve unrelated unsaved fields rather than silently resetting them. */
+  const adoptAiRevision=(latest:NewsDto,localEdits:ReturnType<typeof unrelatedLocalEdits>=[])=>{
+    workingVersion.current=latest.revisionVersion;
+    displayedReviewState.current=latest.reviewState;
+    setDisplayedNews(latest);
+    hydratedNewsId.current=latest.id;
+    setApprovalTarget(null);
+    setWithdrawalTarget(null);
+    setReturnReason("");
+    setPublishAttempted(false);
+    setGalleryAttempted(false);
+    setNewerDataAvailable(false);
+    reset(valuesFromNews(latest));
+    for(const {key,value} of localEdits)setValue(key,value,{shouldDirty:true,shouldValidate:true});
+    onAiRevisionSaved?.(latest);
+  };
+
+  const saveForAi=async()=>{
+    if(!canGenerate||!onSaveForAi||aiLock.current||saveDisabled)return;
+    aiLock.current=true;
+    setAiSaving(true);
+    try{
+      await handleSubmit(async values=>{
+        const latest=await onSaveForAi(values,workingVersion.current);
+        if(latest&&alive.current){adoptAiRevision(latest);setAiSavedNotice("Private draft saved. You can generate a suggestion now.");}
+      })();
+    }finally{aiLock.current=false;if(alive.current)setAiSaving(false);}
+  };
+  const applyAi=async(suggestion:NewsSuggestionData,fields:AiDraftField[])=>{
+    if(!canGenerate||!onApplyAi||aiLock.current||needsRecovery||pendingUploadRef.current||refreshError||
+      !displayedNews||suggestion.newsId!==displayedNews.id||suggestion.baseVersion!==workingVersion.current)
+      throw new Error("Reload the working revision before applying this suggestion.");
+    const local=getValues();
+    const edits=unrelatedLocalEdits(valuesFromNews(displayedNews),local,fields);
+    const expected=workingVersion.current;
+    aiLock.current=true;
+    setAiApplying(true);
+    try{
+      const latest=await onApplyAi(suggestion,fields);
+      if(!alive.current)return;
+      if(workingVersion.current!==expected || latest.id!==suggestion.newsId || latest.revisionVersion!==suggestion.baseVersion+1 || latest.reviewState!=="DRAFT"){
+        setNewerDataAvailable(true);
+        throw new Error("The saved revision changed. Your local edits remain; copy them or reload the latest revision.");
+      }
+      adoptAiRevision(latest,edits);
+      setAiSavedNotice(`AI fields saved to private revision ${latest.revisionVersion} · Needs review.`);
+    }finally{aiLock.current=false;if(alive.current)setAiApplying(false);}
   };
 
   const clearCoverAttribution = () => {
@@ -463,6 +566,7 @@ export function NewsForm({
             className="font-sans !font-bold text-body-md text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-9 !w-9 !rounded !border-0 !bg-[#b82a24] !text-white"
             icon={<ArrowLeftOutlined />}
             aria-label="Back to news"
+            disabled={aiWorking}
             onClick={() => confirmIfDirty(onBack)}
           />
           <div className="flex min-w-0 items-center gap-3">
@@ -479,8 +583,9 @@ export function NewsForm({
           </div>
         </div>
         <div className="grid gap-3 sm:flex sm:flex-wrap sm:justify-end">
+          {canGenerate&&(onSaveForAi||onApplyAi)?<Button id="news-generate-draft" variant="outline" disabled={aiWorking} aria-expanded={aiOpen} onClick={()=>setAiOpen(value=>!value)}>Generate draft</Button>:null}
           {onPreview && workingVersion.current ? <Button id="news-preview-saved" variant="outline"
-            onClick={() => onPreview(workingVersion.current!)} disabled={isSubmitting || reloading}>
+            onClick={() => onPreview(workingVersion.current!)} disabled={isSubmitting || reloading || aiWorking}>
             Preview saved revision
           </Button> : null}
           <Button
@@ -488,6 +593,7 @@ export function NewsForm({
             size="lg"
             shape="round"
             className="font-sans text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-9 !min-w-[110px] !rounded-full !border-[#b82a24] !font-semibold !text-[#b82a24]"
+            disabled={aiWorking}
             onClick={() => confirmIfDirty(onCancel)}
           >
             Cancel
@@ -512,6 +618,16 @@ export function NewsForm({
           ) : null}
         </div>
       </div>
+
+      {aiSavedNotice?<Alert type="success" showIcon message={aiSavedNotice}/>:null}
+      {canGenerate&&aiOpen&&(onSaveForAi||onApplyAi)?(
+        <AiDraftPanel key={`${user?.id??""}:${displayedNews?.id??"new"}:${workingVersion.current??0}`}
+          story={displayedNews?.id&&workingVersion.current?{id:displayedNews.id,version:workingVersion.current}:undefined}
+          current={formValues} dirty={formState.isDirty}
+          blocked={Boolean(needsRecovery||refreshError||pendingUpload||isSubmitting||categoryOptions.isLoading||categoryOptions.isError||hasUnsafeCategoryState)}
+          saving={aiSaving} applying={aiApplying}
+          onSave={saveForAi} onApply={applyAi} onClose={()=>{setAiOpen(false);document.getElementById("news-generate-draft")?.focus();}}/>
+      ):null}
 
       {initialNews?.publicationStatus === "PUBLISHED" && canWithdraw && (formState.isDirty || pendingUpload) ? (
         <p role="status" className="m-0 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">Save or discard your unsaved edits before withdrawing. Saving a draft never removes the public copy.</p>
@@ -540,7 +656,7 @@ export function NewsForm({
         <section aria-label="Editorial review" className="grid min-w-0 gap-3 rounded-lg bg-white p-5">
           <Text strong>Revision {displayedNews.revisionVersion} · {newsReviewLabel[displayedNews.reviewState]}</Text>
           {displayedNews.reviewReason ? <Alert type="info" showIcon message="Reviewer feedback" description={displayedNews.reviewReason} /> : null}
-          {displayedNews.reviewState === "SUBMITTED" && canReview ? <NewsReviewSnapshotPanel news={displayedNews} /> : null}
+          {displayedNews.reviewState === "SUBMITTED" && canReview ? <NewsReviewSnapshotPanel news={displayedNews} evidenceKey={evidenceKey} acknowledged={aiEvidenceReady} onAcknowledge={setAiEvidenceKey} /> : null}
           {needsRecovery ? <Text>Reload the current revision before reviewing it. The snapshot above remains the version you opened.</Text> : null}
           {formState.isDirty ? <Text>Save your edits before submitting or reviewing this revision.</Text> : null}
           {displayedNews.reviewState === "DRAFT" ? (
@@ -566,7 +682,7 @@ export function NewsForm({
                   onClick={() => reviewRevision("return")}>
                   Return for changes
                 </Button>
-                <Button disabled={reviewDisabled || displayedNews.liveSnapshot === undefined || Boolean(refreshError)}
+                <Button disabled={reviewDisabled || displayedNews.liveSnapshot === undefined || Boolean(refreshError) || (displayedNews.aiAssisted&&!aiEvidenceReady)}
                   onClick={() => reviewRevision("approve")}>
                   Approve and publish
                 </Button>
@@ -588,7 +704,7 @@ export function NewsForm({
         onConfirmed={() => setApprovalTarget(null)}
         onConfirm={async () => {
           if (!approvalCurrent || !onReview) throw new Error("Revision changed. Reload it before reviewing.");
-          await onReview("approve", approvalTarget.version);
+          await onReview("approve", approvalTarget.version,undefined,displayedNews?.aiAssisted===true&&aiEvidenceReady);
         }}
       /> : null}
       <div className="grid gap-4 rounded-lg bg-white px-5 py-5 md:px-6">
@@ -645,6 +761,8 @@ export function NewsForm({
             {reloadError ? <Alert type="error" showIcon message={reloadError} /> : null}
           </div>
         ) : null}
+        {galleryAttempted && galleryValidationIssues(formValues.gallery,formValues.photoStory).length > 0 &&
+          <Alert type="warning" showIcon message="Complete the highlighted photo story fields before saving." />}
         {publishAttempted && !publicationReadiness.ready ? (
           <Alert type="warning" showIcon message="Complete the highlighted publication fields before review."
             description="You can still save an incomplete article as a draft." />
@@ -724,6 +842,17 @@ export function NewsForm({
                       }}
                     />
                   )}
+                  {canPickMedia && !pendingUpload && <Button variant="outline" type="button" disabled={formDisabled}
+                    onClick={() => setCoverPickerOpen(true)}>Choose existing cover image</Button>}
+                  <MediaPicker open={coverPickerOpen && canPickMedia} placement="cover" onCancel={() => setCoverPickerOpen(false)}
+                    onSelect={({ asset, altText, credit }) => {
+                      if (formDisabled || !canPickMedia || pendingUploadRef.current) return;
+                      setValue("thumbnailUrl", asset.url, { shouldDirty: true, shouldValidate: true });
+                      setValue("thumbnailPublicId", asset.publicId, { shouldDirty: true, shouldValidate: true });
+                      setValue("thumbnailAltText", altText || null, { shouldDirty: true, shouldValidate: true });
+                      setValue("thumbnailCredit", credit, { shouldDirty: true, shouldValidate: true });
+                      setCoverPickerOpen(false);
+                    }} />
                   {field.value && !pendingUpload && canUpload ? (
                     <div className="mt-3">
                       <FileUploadDropzone compact accept="image/png,image/jpeg"
@@ -872,6 +1001,10 @@ export function NewsForm({
               </div>
             </> : null}
 
+            <SectionHeader title="Photo story" />
+            <NewsGalleryEditor form={form} disabled={formDisabled} canPickMedia={canPickMedia}
+              showValidation={galleryAttempted || publishAttempted}
+              serverIssues={apiError?.issues} serverMessage={apiError?.message} />
             <SectionHeader title="Content" />
             <Controller
               control={control}
@@ -885,6 +1018,7 @@ export function NewsForm({
                 >
                   <RichTextEditor
                     uploadImage={uploadNewsImage}
+                    enableMediaPicker={canPickMedia}
                     imageUploadDisabled={!canUpload}
                     value={field.value}
                     ariaLabel="News content"

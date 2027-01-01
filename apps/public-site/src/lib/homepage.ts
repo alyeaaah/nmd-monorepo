@@ -1,6 +1,7 @@
 import type { NewsDto, NewsListItemDto } from "@repo/shared-schema";
 import type { NewsCardProps } from "@repo/ui";
 import { newsArticlePath } from "@repo/shared-schema";
+import { excerptFromArticle } from "./newsArchive";
 
 export type HomepageStory = NewsDto | NewsListItemDto;
 
@@ -36,10 +37,11 @@ function asCard(story: HomepageStory): NewsCardProps {
       year: "numeric",
     }).format(new Date(story.publishedAt ?? story.createdAt)),
     title: story.title,
-    excerpt: story.metaDescription ?? "",
+    excerpt: excerptFromArticle(story),
     href: newsArticlePath(story),
     imageUrl: story.thumbnailUrl ?? undefined,
     imageAlt: story.thumbnailAltText ?? null,
+    ...(story.aiDisclosure?{aiAssisted:true}:{}),
   };
 }
 

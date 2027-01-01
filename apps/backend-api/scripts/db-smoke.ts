@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 function requireCheck(condition:unknown,message:string):asserts condition {
   if(!condition)throw new Error(message);
 }
-const requiredRuntimeTables=["users","roles","permissions","user_profiles","user_roles","role_permissions","news","news_categories","product_categories","products","product_images","product_warnings","dosage_forms","contact-submissions","authz_state","news_revisions","news_review_decisions","news_publication_events","homepage_lead","media_assets","media_registry_state","news_media_references","catalog_settings"];
+const requiredRuntimeTables=["users","roles","permissions","user_profiles","user_roles","role_permissions","news","news_categories","product_categories","products","product_images","product_warnings","dosage_forms","contact-submissions","authz_state","news_revisions","news_review_decisions","news_publication_events","homepage_lead","media_assets","media_registry_state","news_media_references","catalog_settings","public_account_decisions","contact_deliveries","contact_delivery_attempts","contact_delivery_resolutions","publication_attempts","news_ai_generations","news_ai_revision_sources"];
 
 async function main(){
   const directUrl=process.env.DIRECT_URL, runtimeUrl=process.env.DATABASE_URL, role=process.env.DB_RUNTIME_ROLE;
@@ -53,6 +53,24 @@ async function main(){
           OR has_any_column_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES'))`);
     requireCheck(!api.rows.length,"Data API roles retain access to: "+api.rows.map(r=>r.role+":"+r.name).join(", "));
     console.log("Runtime is non-bypass, all app tables RLS-enabled, public Data API roles denied.");
+    // Preserve narrow, migration-owned domain ACLs, including column-only updates.
+    const immutable = ["public_account_decisions","contact_delivery_resolutions","news_ai_revision_sources","news_review_decisions","news_publication_events"];
+    for (const name of immutable) {
+      const {rows:[acl]}=await direct.query("SELECT has_table_privilege($1,$2,'INSERT') AS ins, has_any_column_privilege($1,$2,'UPDATE') AS upd, has_table_privilege($1,$2,'DELETE,TRUNCATE') AS destructive",[role,"public."+name]);
+      requireCheck(acl.ins&&!acl.upd&&!acl.destructive,"Append-only ACL mismatch: "+name);
+    }
+    for (const name of ["contact_deliveries","contact_delivery_attempts","news_ai_generations"]) {
+      const {rows:[acl]}=await direct.query("SELECT has_table_privilege($1,$2,'INSERT') AS ins, has_table_privilege($1,$2,'UPDATE') AS upd, has_table_privilege($1,$2,'DELETE,TRUNCATE') AS destructive",[role,"public."+name]);
+      requireCheck(acl.ins&&acl.upd&&!acl.destructive,"Lifecycle ACL mismatch: "+name);
+    }
+    const {rows:metricColumns}=await direct.query<{name:string}>(`
+      SELECT attname AS name FROM pg_attribute WHERE attrelid='public.publication_attempts'::regclass
+      AND attnum>0 AND NOT attisdropped AND has_column_privilege($1,attrelid,attnum,'UPDATE')
+      ORDER BY attname`,[role]);
+    requireCheck(metricColumns.map(row=>row.name).join(",")==="cache_outcome,completed_at,http_status,outcome","Publication attempt update columns are not exact.");
+    const {rows:[metricAcl]}=await direct.query("SELECT has_table_privilege($1,'public.publication_attempts','INSERT') AS ins, has_table_privilege($1,'public.publication_attempts','UPDATE,DELETE,TRUNCATE') AS broad",[role]);
+    requireCheck(metricAcl.ins&&!metricAcl.broad,"Publication attempt table ACL too broad or missing.");
+    console.log("Append-only, lifecycle and column-level publication grants passed.");
     const tag="__release_smoke_"+randomUUID().slice(0,16);
     // Real runtime, no commit. Verify both connection identity and that the API role can write/read.
     await runtime.query("BEGIN");

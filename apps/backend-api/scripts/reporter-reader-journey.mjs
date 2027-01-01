@@ -74,6 +74,7 @@ const synthetic = {
       .map((k) => [k, process.env[k]]),
   ),
   NODE_ENV: "test",
+  CHECKPOINT_DISABLE: "1",
   JOURNEY23_FIXTURE_FONT: fixtureFont,
   NEXT_FONT_GOOGLE_MOCKED_RESPONSES: join(
     root,
@@ -169,17 +170,8 @@ async function withDatabase(suffix, task) {
       env,
       suffix + "-preflight",
     );
-    const owner = new pg.Client({ connectionString: env.DIRECT_URL });
-    await owner.connect();
-    try {
-      // Normal scratch runtime-role setup, not repair or migration bypass.
-      await owner.query(`GRANT USAGE ON SCHEMA public TO app_role;
-        GRANT SELECT,INSERT,UPDATE,DELETE ON TABLE public.users,public.roles,public.permissions,public.user_profiles,public.user_roles,public.role_permissions,public.news,public.news_categories,public.product_categories,public.products,public.product_images,public.product_warnings,public.dosage_forms,public."contact-submissions" TO app_role;
-        GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA public TO app_role;
-        GRANT SELECT,UPDATE ON public.authz_state TO app_role;`);
-    } finally {
-      await owner.end();
-    }
+    // Exercise the real migration-owned restricted role, without fixture grants.
+    await run("pnpm", ["--filter", "backend-api", "test:smoke"], {...env, DB_RUNTIME_ROLE:"app_role"}, suffix+"-restricted-role-smoke");
     await task(env);
   } finally {
     if (made) {

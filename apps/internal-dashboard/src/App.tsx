@@ -25,7 +25,6 @@ import {
   redirectToPublicLogin,
 } from "./lib/authRedirect";
 import { SessionHandoffPage } from "./pages/SessionHandoffPage";
-import { VerificationRequired } from "./components/VerificationRequired";
 
 function PublicLoginRedirect() {
   const location = useLocation();
@@ -69,7 +68,7 @@ function PermissionRoute({
 }: {
   permissions: readonly PermissionCode[];
 }) {
-  const { can, awaitsVerification, nmdVerificationStatus, isLoading, status } =
+  const { can, isLoading, status } =
     useAuthSession();
 
   if (isLoading || status === "loading") {
@@ -82,10 +81,6 @@ function PermissionRoute({
 
   const missing = permissions.filter((permission) => !can(permission));
   if (missing.length > 0) {
-    // Granted by the role, withheld until professional access is approved.
-    if (missing.every((permission) => awaitsVerification(permission))) {
-      return <VerificationRequired status={nmdVerificationStatus} />;
-    }
     return <ForbiddenPage />;
   }
 
@@ -174,7 +169,7 @@ function NoAccessPage() {
         type="warning"
         showIcon
         message="No dashboard access"
-        description="Your account is signed in, but no dashboard modules are available to your role."
+        description="Your account is signed in, but this CMS is for authorized staff only. You can read the news without dashboard access."
       />
       <Button
         variant="primary"
@@ -224,7 +219,7 @@ export default function App() {
           {dashboardRoutes.map((route) => (
             <Route
               key={route.path}
-              element={"adminOnly" in route && route.adminOnly ? <AdministratorRoute /> : <PermissionRoute permissions={[route.permission]} />}
+              element={"adminOnly" in route && route.adminOnly ? <AdministratorRoute /> : <PermissionRoute permissions={route.path === "/media" ? ["news.view", route.permission] : [route.permission]} />}
             >
               <Route path={route.path} element={route.group === "Product Management" ? <CatalogRoute>{route.element}</CatalogRoute> : route.element} />
             </Route>
