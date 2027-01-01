@@ -6,6 +6,7 @@ export type DashboardApiErrorKind =
   | "unauthorized"
   | "forbidden"
   | "notFound"
+  | "catalogUnavailable"
   | "conflict"
   | "retryable"
   | "schema"
@@ -14,6 +15,7 @@ export type DashboardApiErrorKind =
 export type DashboardApiError = {
   kind: DashboardApiErrorKind;
   status?: number;
+  code?: string;
   message: string;
   issues?: unknown;
 };
@@ -81,6 +83,10 @@ export function toDashboardApiError(error: unknown): DashboardApiError {
       };
     }
 
+    if (status === 404 && body?.code === "CATALOG_UNAVAILABLE") {
+      return { kind: "catalogUnavailable", status, message: "The catalog is hidden or unavailable. Your unsaved changes have not been submitted." };
+    }
+
     if (status === 404) {
       return {
         kind: "notFound",
@@ -93,6 +99,7 @@ export function toDashboardApiError(error: unknown): DashboardApiError {
       return {
         kind: "conflict",
         status,
+        code: typeof body?.code === "string" ? body.code : undefined,
         message: message ?? "This role is protected or assigned and cannot be changed."
       };
     }

@@ -1,3 +1,4 @@
+import { enableCatalogForTest } from "./catalog-setting.fixtures";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type { AddressInfo } from "node:net";
@@ -13,6 +14,7 @@ import { extractMediaPlacements,inventoryRevisionMedia } from "../src/modules/v1
 test("editorial asset registry is idempotent and protects all revision uses",{
   skip:process.env.RBAC_TEST_DATABASE!=="1",
 },async t=>{
+  await enableCatalogForTest(t);
   assert.equal(new URL(process.env.DATABASE_URL??"").hostname,"127.0.0.1");
   const suffix=randomUUID().slice(0,8), providerHost="media55-"+suffix+".example.invalid";
   const [role,viewRole,noNewsRole,newsRole,productRole]=await Promise.all([

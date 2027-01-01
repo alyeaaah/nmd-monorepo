@@ -2,11 +2,14 @@ import { randomUUID } from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
 import { ZodError } from "zod";
 import { Prisma } from "../generated/prisma/client";
+import { catalogUnavailableResponse } from "@repo/shared-schema";
+import { CatalogUnavailableError } from "../modules/v1/catalog-settings/catalog-availability";
 import { isRetryableTransactionError } from "../config/transaction";
 
 type HttpErrorShape = { status: number; body: Record<string, unknown>; headers?: Record<string, string> };
 
 function knownError(err: unknown): HttpErrorShape | null {
+  if (err instanceof CatalogUnavailableError) return { status: 404, body: catalogUnavailableResponse, headers: { "Cache-Control": "no-store" } };
   if (isRetryableTransactionError(err)) {
     return {
       status: 409,

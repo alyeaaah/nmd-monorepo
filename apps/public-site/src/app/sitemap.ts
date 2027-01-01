@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { normalizeNewsId } from "@repo/shared-schema";
 import { getPublicNewsPage, getPublicNewsCategoriesPage, getPublicProductsPage } from "@/lib/publicApi";
 import { absoluteUrl } from "@/lib/seo";
-import { SHOW_PRODUCTS } from "@/lib/catalogVisibility";
+import { getCatalogVisibility } from "@/lib/catalogVisibility";
 import { newsHref } from "@/lib/newsArchive";
 
 // Next 14's prerendered metadata route can retain the old XML even after
@@ -14,7 +14,6 @@ export const revalidate = 0;
 const STATIC_PATHS = [
   "/", "/about", "/about/editorial", "/news", "/contact", "/nmd-access",
   "/privacy-notice", "/cookie-notice", "/terms-of-use", "/accessibility",
-  ...(SHOW_PRODUCTS ? ["/products"] : []),
 ];
 
 const PAGE_SIZE = 100;
@@ -138,13 +137,14 @@ async function orEmpty(collection: Collection, load: () => Promise<MetadataRoute
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const showProducts = await getCatalogVisibility();
   const [news, sections, products] = await Promise.all([
     orEmpty("news", newsEntries),
     orEmpty("sections", sectionEntries),
-    SHOW_PRODUCTS ? orEmpty("products", productEntries) : Promise.resolve([]),
+    showProducts ? orEmpty("products", productEntries) : Promise.resolve([]),
   ]);
   return [
-    ...STATIC_PATHS.map(path => ({ url: absoluteUrl(path), changeFrequency: path === "/" || path === "/news" ? "daily" as const : "monthly" as const })),
+    ...[...STATIC_PATHS, ...(showProducts ? ["/products"] : [])].map(path => ({ url: absoluteUrl(path), changeFrequency: path === "/" || path === "/news" ? "daily" as const : "monthly" as const })),
     ...sections, ...news, ...products,
   ];
 }

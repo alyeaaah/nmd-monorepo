@@ -28,6 +28,10 @@
       "types": "./src/v1/roles.ts",
       "default": "./dist/v1/roles.js"
     },
+    "./v1/discovery-metrics": {
+      "types": "./src/v1/discovery-metrics.ts",
+      "default": "./dist/v1/discovery-metrics.js"
+    },
     "./v1/users": {
       "types": "./src/v1/users.ts",
       "default": "./dist/v1/users.js"

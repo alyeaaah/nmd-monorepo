@@ -1,3 +1,4 @@
+import { enableCatalogForTest } from "./catalog-setting.fixtures";
 import { nmdVerificationGatedPermissions } from "@repo/shared-schema";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -46,6 +47,7 @@ test(
     );
     assert.equal(process.env.RBAC_TEST_DATABASE, "1");
     await prisma.$connect();
+    await enableCatalogForTest(t);
     const server = createApp().listen(0, "127.0.0.1");
     await new Promise<void>((resolve) => server.once("listening", resolve));
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

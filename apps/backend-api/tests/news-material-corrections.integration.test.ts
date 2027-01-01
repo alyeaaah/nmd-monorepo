@@ -19,7 +19,7 @@ test("material correction releases note/body/metadata atomically; retains URL, f
   let revalidations=0, publicVersionAtRefresh: number|null = null, trackedId: bigint|undefined;
   const cache=createServer(async(req,res)=>{
     assert.equal(req.url,"/api/revalidate");
-    assert.equal(req.headers["x-revalidate-secret"],"synthetic-correction-only-secret");
+    assert.equal(req.headers["x-revalidate-secret"],"synthetic-correction-only-secret-fixture-only");
     const chunks=[];for await(const c of req) chunks.push(c);
     assert.deepEqual(JSON.parse(Buffer.concat(chunks).toString()),{tags:["news"]});
     if(trackedId) publicVersionAtRefresh=(await prisma.news.findUniqueOrThrow({where:{id:trackedId}})).liveRevisionVersion;
@@ -27,7 +27,7 @@ test("material correction releases note/body/metadata atomically; retains URL, f
   }).listen(0,"127.0.0.1");
   await new Promise<void>(resolve=>cache.once("listening",resolve));
   env.PUBLIC_SITE_URL=`http://127.0.0.1:${(cache.address() as AddressInfo).port}`;
-  env.REVALIDATE_SECRET="synthetic-correction-only-secret";
+  env.REVALIDATE_SECRET="synthetic-correction-only-secret-fixture-only";
   const api=createApp().listen(0,"127.0.0.1");
   await new Promise<void>(resolve=>api.once("listening",resolve));
   t.after(async()=>{ api.close();cache.close();env.PUBLIC_SITE_URL=oldUrl;env.REVALIDATE_SECRET=oldSecret;env.CORS_ORIGINS.splice(0,env.CORS_ORIGINS.length,...oldOrigins);await prisma.$disconnect(); });

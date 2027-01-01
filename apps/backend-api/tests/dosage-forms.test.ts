@@ -48,6 +48,10 @@ test("dosage forms list A-Z, reject duplicates, and refuse deleting a form in us
 
   await t.test("create trims the name and rejects a live duplicate", async () => {
     let created: { name: string } | undefined;
+    prisma.$transaction = (async (callback: (client: unknown) => unknown) => callback({
+      $queryRaw: async () => [{ showProducts: true }],
+      dosageForm: prisma.dosageForm,
+    })) as never;
     prisma.dosageForm.findFirst = (async () => null) as never;
     prisma.dosageForm.create = (async (args: { data: { name: string } }) => {
       created = args.data;
@@ -88,6 +92,7 @@ test("dosage forms list A-Z, reject duplicates, and refuse deleting a form in us
   await t.test("delete is refused while a live product uses the form", async () => {
     let updated = false;
     const tx = (count: number) => ({
+      $queryRaw: async () => [{ showProducts: true }],
       product: { count: async () => count },
       dosageForm: {
         updateMany: async () => {

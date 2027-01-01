@@ -7,6 +7,7 @@ import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { getPublicNewsCategories, getPublicNewsPage } from "@/lib/publicApi";
 import { newsHref, formatDate, excerptFromArticle, paginationPages } from "@/lib/newsArchive";
+import { DiscoveryArticleLink } from "@/components/discovery/DiscoveryArticleLink";
 import { NewsSearchBox } from "./NewsSearchBox";
 import { newsPageHref as pageHref } from "@/lib/newsSearch";
 
@@ -75,7 +76,7 @@ export default async function NewsPage({ searchParams }: NewsPageProps) {
       <section data-motion="up">
         <LayoutWrapper className="py-[74px] pb-[94px]">
           <div className="mb-8 flex flex-wrap items-center justify-between gap-5 border-b border-[#15314e17] pb-5">
-            <NewsSearchBox categoryId={categoryId} defaultValue={q} />
+            <NewsSearchBox categoryId={categoryId} defaultValue={q} page={page} resultTotal={newsResponse?.meta.total ?? null} />
             <nav aria-label="News categories" className="flex max-w-full flex-wrap gap-3">
               <Link
                 className={`min-h-10 rounded-full border px-4 py-2 text-[13px] font-inter font-semibold uppercase ${!categoryId
@@ -122,6 +123,7 @@ export default async function NewsPage({ searchParams }: NewsPageProps) {
                   key={article.id}
                   tag={article.category?.name ?? "News"}
                   title={article.title}
+                  renderLink={q ? props => <DiscoveryArticleLink {...props} source="search" /> : undefined}
                 />
               ))}
             </div>

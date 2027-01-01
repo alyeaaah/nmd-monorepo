@@ -4,6 +4,8 @@ import { ZodiosHooks } from "@zodios/react";
 import { z } from "zod";
 import type { ProductCategoryListQuery } from "@repo/shared-schema";
 import { createAuthenticatedZodiosClient } from "../../lib/apiClient";
+import { useCatalogVisibility } from "../catalog/visibility";
+import { catalogVisibilityKey } from "../../lib/catalogVisibilityKey";
 import { ProductCategoriesApiEndpoints } from "./endpoints";
 
 export const productCategoriesKeys = {
@@ -44,6 +46,7 @@ export function normalizeProductCategoryListQuery(
 export function useProductCategoryList(
   query: Partial<ProductCategoryListQuery> = {},
 ) {
+  const { visible } = useCatalogVisibility();
   const normalizedQuery = useMemo(
     () => normalizeProductCategoryListQuery(query),
     [query.page, query.pageSize, query.q, query.status],
@@ -51,24 +54,26 @@ export function useProductCategoryList(
 
   return ProductCategoriesApiHooks.useListProductCategories(
     { queries: normalizedQuery },
-    { keepPreviousData: false },
+    { keepPreviousData: false, enabled: visible, retry: false },
   );
 }
 
 export function useProductCategoryDetail(id: string | undefined) {
+  const { visible } = useCatalogVisibility();
   const parsedId = id ? productCategoryIdSchema.safeParse(id) : undefined;
   const categoryId = parsedId?.success ? parsedId.data : undefined;
 
   return ProductCategoriesApiHooks.useGetProductCategory(
     { params: { id: categoryId ?? "0" } },
-    { enabled: Boolean(categoryId) },
+    { enabled: Boolean(categoryId) && visible, retry: false, staleTime: 0, refetchOnWindowFocus: "always" },
   );
 }
 
 export function useProductCategoryOptions(pageSize = 100) {
+  const { visible } = useCatalogVisibility();
   return ProductCategoriesApiHooks.useListProductCategoryOptions(
     { queries: { pageSize } },
-    { staleTime: 1000 * 60 * 5 },
+    { staleTime: 0, enabled: visible, retry: false },
   );
 }
 
@@ -100,8 +105,12 @@ export function isProductCategoryListQuery(query: Query) {
   return isProductCategoryQueryPath(query.queryKey, "/api/v1/admin/product-categories");
 }
 
+function catalogRefetchType(queryClient: QueryClient) {
+  const setting = queryClient.getQueryState<{ showProducts: boolean }>(catalogVisibilityKey);
+  return setting?.status === "success" && setting.data?.showProducts === true ? "active" as const : "none" as const;
+}
 export async function refreshProductCategoryLists(queryClient: QueryClient) {
-  await queryClient.invalidateQueries({ predicate: isProductCategoryListQuery });
+  await queryClient.invalidateQueries({ predicate: isProductCategoryListQuery, refetchType: catalogRefetchType(queryClient) });
 }
 
 export async function refreshAfterProductCategoryMutation(
@@ -116,9 +125,18 @@ export async function refreshAfterProductCategoryMutation(
     } else {
       await queryClient.invalidateQueries({
         queryKey: productCategoriesKeys.detail(options.categoryId),
+        refetchType: catalogRefetchType(queryClient),
       });
     }
   }
-
-  await refreshProductCategoryLists(queryClient);
+  // Category label/status changes affect both category-option hooks and the
+  // product list/detail projection (but never the news section caches).
+  await queryClient.invalidateQueries({
+    predicate: query => {
+      const key = query.queryKey[0];
+      if (!key || typeof key !== "object" || !("api" in key)) return false;
+      return key.api === "products" || isProductCategoryQueryPath(query.queryKey, "/api/v1/admin/product-categories/options") || isProductCategoryListQuery(query);
+    },
+    refetchType: catalogRefetchType(queryClient),
+  });
 }

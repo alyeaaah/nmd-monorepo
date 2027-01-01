@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
+import { catalogNoStore, catalogEnabled, requireCatalogEnabled, CatalogUnavailableError } from "../catalog-settings/catalog-availability";
 import Busboy from "busboy";
 import { requireAnyPermissions, requirePermissions } from "../../../middlewares/require-auth";
 import { env } from "../../../config/env";
@@ -133,7 +134,9 @@ function parseSingleFile(
 
 mediaRouter.post(
   "/",
+  catalogNoStore,
   requirePermissions("products.update"),
+  requireCatalogEnabled,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { filename, buffer } = await parseSingleFile(
@@ -141,6 +144,8 @@ mediaRouter.post(
         env.MEDIA_MAX_BYTES,
       );
 
+      // Multipart upload may have been admitted before a slow request body.
+      if (!await catalogEnabled()) throw new CatalogUnavailableError();
       const asset = await mediaService.upload(filename || undefined, buffer);
 
       return res.status(201).json({ data: toMediaAssetDto(asset) });
@@ -179,9 +184,18 @@ function authorizeDirectUploadKind(req: Request, res: Response, next: NextFuncti
   return guard(req, res, next);
 }
 
+function gateDirectUploadKind(req: Request, res: Response, next: NextFunction) {
+  // authorizeDirectUploadKind rejects unknown kinds and establishes permission
+  // before this guard. Signed claims are checked independently in the service.
+  if (req.body?.kind === "news-image") return next();
+  return requireCatalogEnabled(req, res, next);
+}
+
 mediaRouter.post(
   "/direct-uploads",
+  catalogNoStore,
   authorizeDirectUploadKind,
+  gateDirectUploadKind,
   (req: Request, res: Response, next: NextFunction) => {
     try {
       const parsed = createDirectUploadRequestSchema.safeParse(req.body);
@@ -197,7 +211,9 @@ mediaRouter.post(
 
 mediaRouter.post(
   "/direct-uploads/finalize",
+  catalogNoStore,
   authorizeDirectUploadKind,
+  gateDirectUploadKind,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const parsed = finalizeDirectUploadRequestSchema.safeParse(req.body);
