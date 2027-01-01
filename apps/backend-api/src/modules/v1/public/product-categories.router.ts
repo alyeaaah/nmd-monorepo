@@ -1,11 +1,13 @@
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
+import { catalogNoStore, requireCatalogEnabled } from "../catalog-settings/catalog-availability";
 import { productCategoryListQuerySchema } from "../product-categories/product-categories.schema";
 import {
   productCategoriesService,
 } from "../product-categories/product-categories.service";
 
 export const publicProductCategoriesRouter = Router();
+publicProductCategoriesRouter.use(catalogNoStore, requireCatalogEnabled);
 
 function validationError(res: Response, issues: unknown) {
   return res.status(400).json({ error: "Validation failed", issues });

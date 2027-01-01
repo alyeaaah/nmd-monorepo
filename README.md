@@ -225,6 +225,8 @@ disposable localhost database and `RBAC_TEST_DATABASE=1`.
 Both package scripts use Node's test runner with tsx loaded as a module. This
 works in environments that prevent the tsx CLI from opening its IPC socket.
 
+For the two-run isolated editorial acceptance flow, see the [reporter-to-reader rehearsal](docs/reporter-reader-acceptance.md), including scratch PostgreSQL setup, actual CMS/public browser checks and cleanup.
+
 ## Kenapa bukan Module Federation?
 
 Kedua app di-_build_ dan di-_deploy_ sebagai artifact terpisah sepenuhnya

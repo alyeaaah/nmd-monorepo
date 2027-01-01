@@ -1,7 +1,9 @@
+"use client";
+
 import { SiteFooter as SharedSiteFooter, type SiteFooterProps } from "@repo/ui/site-footer";
 import { IconLogoUrl } from "@repo/ui/assets/icons";
-import { SHOW_PRODUCTS } from "@/lib/catalogVisibility";
+import { useCatalogVisibility } from "@/app/providers";
 
 export function SiteFooter(props: SiteFooterProps) {
-  return <SharedSiteFooter privacyNoticeHref="/privacy-notice" logoSrc={IconLogoUrl} {...props} showProducts={SHOW_PRODUCTS && (props.showProducts ?? true)} />;
+  return <SharedSiteFooter privacyNoticeHref="/privacy-notice" logoSrc={IconLogoUrl} {...props} showProducts={useCatalogVisibility() && (props.showProducts ?? true)} />;
 }

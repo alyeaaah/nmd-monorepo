@@ -55,7 +55,7 @@ function ProductCategoryActions({
       intent: "delete",
       title: `Delete ${category.name}?`,
       description:
-        "This removes the product category. This action cannot be undone.",
+        "This removes the category only if no existing product is assigned to it. This action cannot be undone.",
       confirmText: "Delete",
       onConfirm: async () => {
         try {
