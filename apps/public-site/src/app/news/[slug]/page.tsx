@@ -28,8 +28,8 @@ type NewsDetailPageProps = {
 };
 
 // Catalog visibility in the shared layout is request-scoped. Do not
-// prerender article HTML with a stale navigation setting; news data still
-// uses its explicit tagged fetch cache and the live-revision visibility read.
+// prerender article HTML with stale navigation or article metadata. The
+// request-scoped detail fetch is fresh even if cache refresh failed.
 export const revalidate = 3600;
 
 function formatDate(value: string | null) {
