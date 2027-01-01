@@ -39,16 +39,6 @@ const nextEnv = z
     API_UPSTREAM_URL: process.env.API_UPSTREAM_URL,
   });
 
-// The temporary route QA switch may only be used with a local synthetic API.
-// Do not permit it on Vercel or with a remote upstream.
-if (process.env.NEXT_PUBLIC_TEST_SHOW_PRODUCTS === "1") {
-  const isLocal = (value) => value && ["localhost", "127.0.0.1", "[::1]"].includes(new URL(value).hostname);
-  if (process.env.VERCEL || !isLocal(nextEnv.PUBLIC_URL) || !isLocal(process.env.NEXT_PUBLIC_API_URL) ||
-      (nextEnv.API_UPSTREAM_URL && !isLocal(nextEnv.API_UPSTREAM_URL))) {
-    throw new Error("NEXT_PUBLIC_TEST_SHOW_PRODUCTS is restricted to local fixture builds");
-  }
-}
-
 const ownOrigin = nextEnv.PUBLIC_URL
   ? new URL(nextEnv.PUBLIC_URL).origin
   : null;

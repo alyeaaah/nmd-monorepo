@@ -1,3 +1,4 @@
+import { enableCatalogForTest } from "./catalog-setting.fixtures";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type { AddressInfo } from "node:net";
@@ -12,6 +13,7 @@ import type { DirectUploadKind } from "@repo/shared-schema";
 test("editorial media uses distinct grants and actor-bound signed uploads", {
   skip: process.env.RBAC_TEST_DATABASE !== "1",
 }, async t => {
+  await enableCatalogForTest(t);
   assert.equal(new URL(process.env.DATABASE_URL ?? "").hostname, "127.0.0.1");
   const suffix = randomUUID().slice(0,8);
   const role = await fixtureRole("news_media_" + suffix, ["news.view","news.create","news.update","news.upload"]);

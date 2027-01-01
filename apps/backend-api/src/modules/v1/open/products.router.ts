@@ -1,14 +1,17 @@
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
+import { catalogNoStore, requireCatalogEnabled } from "../catalog-settings/catalog-availability";
 import { openProductListQuerySchema } from "@repo/shared-schema";
 import { requirePermissions } from "../../../middlewares/require-auth";
 import { openProductsService } from "./products.service";
 
 export const openProductsRouter = Router();
+openProductsRouter.use(catalogNoStore);
 
 openProductsRouter.get(
   "/",
   requirePermissions("products.view"),
+  requireCatalogEnabled,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const query = openProductListQuerySchema.safeParse(req.query);

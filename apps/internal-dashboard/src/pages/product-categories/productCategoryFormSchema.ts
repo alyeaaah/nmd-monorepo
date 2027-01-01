@@ -47,8 +47,9 @@ export function toCreateProductCategoryRequest(values: ProductCategoryFormValues
   });
 }
 
-export function toUpdateProductCategoryRequest(values: ProductCategoryFormValues) {
+export function toUpdateProductCategoryRequest(values: ProductCategoryFormValues, expectedUpdatedAt: string) {
   return updateProductCategoryRequestSchema.parse({
+    expectedUpdatedAt,
     name: values.name,
     description: normalizeDescription(values.description),
     status: values.status,

@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { SHOW_PRODUCTS } from "@/lib/catalogVisibility";
+import { getCatalogVisibility } from "@/lib/catalogVisibility";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
-import { getPublicProduct, getPublicProductsPage } from "@/lib/publicApi";
+import { getPublicProduct } from "@/lib/publicApi";
 import { plainTextFromRichText, renderableRichText } from "@/lib/richText";
 import { ProductGallery } from "./_components/ProductGallery";
 import { ChevronRight } from "react-feather";
@@ -15,20 +15,10 @@ type ProductDetailPageProps = {
 
 export const revalidate = 3600;
 
-export async function generateStaticParams() {
-  if (!SHOW_PRODUCTS) return [];
-  try {
-    const latest = await getPublicProductsPage({ page: 1, pageSize: 50 });
-    return latest.data.map((item) => ({ id: item.id }));
-  } catch {
-    return [];
-  }
-}
-
 export async function generateMetadata({
   params,
 }: ProductDetailPageProps): Promise<Metadata> {
-  if (!SHOW_PRODUCTS) return { title: "Product catalog unavailable | NMDC Feed", robots: { index: false, follow: false } };
+  if (!await getCatalogVisibility()) return { title: "Product catalog unavailable | NMDC Feed", robots: { index: false, follow: false } };
   const product = await getPublicProduct(params.id);
 
   if (!product) {
@@ -51,7 +41,7 @@ const richTextClass = "prose break-words [&_a]:underline [&_ol]:list-decimal [&_
 export default async function ProductDetailPage({
   params,
 }: ProductDetailPageProps) {
-  if (!SHOW_PRODUCTS) notFound();
+  if (!await getCatalogVisibility()) notFound();
   const product = await getPublicProduct(params.id);
 
   if (!product) notFound();

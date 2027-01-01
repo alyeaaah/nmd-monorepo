@@ -1,3 +1,4 @@
+import { assertCatalogWritable } from "../catalog-settings/catalog-availability";
 import { runInTransaction } from "../../../config/transaction";
 import { Prisma } from "../../../generated/prisma/client";
 import { prisma } from "../../../config/prisma";
@@ -14,7 +15,7 @@ export interface ProductCategoryInput {
   status?: boolean;
 }
 
-export type UpdateProductCategoryInput = Partial<ProductCategoryInput>;
+export type UpdateProductCategoryInput = Partial<ProductCategoryInput> & { expectedUpdatedAt: string };
 export type ProductCategoryModel = Prisma.ProductCategoryGetPayload<object>;
 
 const DEFAULT_CATEGORY_LIST_QUERY: ProductCategoryListQuery = {
@@ -26,14 +27,15 @@ export class ProductCategoryServiceError extends Error {
   constructor(
     public readonly status: number,
     message: string,
+    public readonly code?: string,
   ) {
     super(message);
   }
 }
 
 /** QA #44: names are unique (case-insensitive) among live categories. */
-async function assertNameAvailable(name: string, excludeId?: bigint) {
-  const existing = await prisma.productCategory.findFirst({
+async function assertNameAvailable(tx: Prisma.TransactionClient, name: string, excludeId?: bigint) {
+  const existing = await tx.productCategory.findFirst({
     where: {
       deletedAt: null,
       name: { equals: name.trim(), mode: Prisma.QueryMode.insensitive },
@@ -191,36 +193,51 @@ export const productCategoriesService = {
   },
 
   async create(input: ProductCategoryInput): Promise<ProductCategoryModel> {
-    await assertNameAvailable(input.name);
-    return prisma.productCategory.create({
-      data: {
-        name: input.name,
-        description: input.description ?? null,
-        status: input.status ?? true,
-      },
-    });
+    return runInTransaction(async tx => {
+      await assertCatalogWritable(tx);
+      await assertNameAvailable(tx, input.name);
+      return tx.productCategory.create({
+        data: {
+          name: input.name,
+          description: input.description ?? null,
+          status: input.status ?? true,
+        },
+      });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   },
 
   async update(
     category: ProductCategoryModel,
     input: UpdateProductCategoryInput,
   ): Promise<ProductCategoryModel> {
-    if (input.name !== undefined) await assertNameAvailable(input.name, category.id);
-    return prisma.productCategory.update({
-      where: { id: category.id },
-      data: {
-        ...(input.name !== undefined ? { name: input.name } : {}),
-        ...(input.description !== undefined
-          ? { description: input.description }
-          : {}),
-        ...(input.status !== undefined ? { status: input.status } : {}),
-      },
-    });
+    return runInTransaction(async tx => {
+      await assertCatalogWritable(tx);
+      // The same row lock is used by product assignments and deletion. A
+      // category may be inactive without rewriting the products assigned to it.
+      const current = await lockCategoryForUpdate(tx, category.id.toString());
+      if (!current) throw new ProductCategoryServiceError(404, "Product category not found");
+      if (current.updatedAt.getTime() !== new Date(input.expectedUpdatedAt).getTime()) {
+        throw new ProductCategoryServiceError(409, "This category has changed. Reload the saved version before editing.", "CATEGORY_VERSION_CONFLICT");
+      }
+      if (input.name !== undefined) await assertNameAvailable(tx, input.name, category.id);
+      return tx.productCategory.update({
+        where: { id: category.id },
+        data: {
+          ...(input.name !== undefined ? { name: input.name } : {}),
+          ...(input.description !== undefined
+            ? { description: input.description }
+            : {}),
+          ...(input.status !== undefined ? { status: input.status } : {}),
+          updatedAt: new Date(Math.max(Date.now(), current.updatedAt.getTime() + 1)),
+        },
+      });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   },
 
   async softDelete(category: ProductCategoryModel): Promise<ProductCategoryModel> {
     return runInTransaction(
       async (tx) => {
+        await assertCatalogWritable(tx);
         const lockedCategory = await lockCategoryForUpdate(
           tx,
           catalogId(category.id) ?? "",
@@ -238,7 +255,7 @@ export const productCategoriesService = {
         if (liveProductCount > 0) {
           throw new ProductCategoryServiceError(
             409,
-            "Product category is used by active products and cannot be deleted",
+            "Product category is assigned to existing products and cannot be deleted",
           );
         }
 
