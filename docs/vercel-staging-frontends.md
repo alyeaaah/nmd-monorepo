@@ -8,28 +8,86 @@ this source change.
 
 ## Scope and routing
 
-Retain the staging Cloudflare Tunnel CNAME and required Access JWT validation
-at the tunnel origin. Caddy is the existing private ingress, so DNS need not
-and must not be switched prematurely to a Vercel alias:
+Keep the current staging Tunnel CNAME/18080 Caddy origin as rollback until
+protected hosted deployment and explicit cutover approval. The **target**
+architecture sends the public hostname through Cloudflare Access directly to
+Vercel (no VPS bandwidth for FE), and uses Vercel CDN-native external routes
+for the protected origins. The address bar remains staging.nmdc-feed.id.
 
-- `/api`, `/api/health`, `/api/v1` and `/api/v1/*` remain on the private
-  backend. Preserve the browser session/CSRF origin; do not send Vercel bypass
-  credentials to Express.
-- `/dashboard` and `/dashboard/*` go to the protected CMS Vercel project.
-  The existing Vite base path and Vercel SPA routes handle assets and direct
-  navigation.
-- All reader and auth pages (including Next assets) go to the protected public
-  Next project. `/api/revalidate` is a Next route, never an Express route.
-- Use exact verified project HTTPS hosts with their own Host and TLS SNI. Inject
-  a separately scoped Vercel automation credential at the server proxy only.
-  Remove client-supplied bypass/CF headers; neither frontend needs to receive
-  the browser's session cookie or Access JWT for server rendering. Strip Cookie,
-  Authorization, CF-Access headers and upstream bypass cookies on frontend
-  hops; retain application cookies on API hops. Do not use bypass query params
-  or set a bypass cookie. Keep Vercel All Deployments Protection: verify an
-  anonymous request to every direct alias is denied.
-- Keep direct-origin maintenance refusal. Do not add a public Vercel domain
-  exception or weaken Access.
+- `/api/v1/*` for the browser allowlisted API route families (`auth`, `admin`,
+  `permissions`, `roles`, `users`, `public`) routes only to the pinned
+  `https://staging-api-browser.nmdc-feed.id` service-auth origin. Its
+  separate Access **Service Auth** token, JWT audience and dedicated
+  loopback listener allow only these paths and GET/HEAD/POST/PUT/PATCH/DELETE/
+  OPTIONS. Explicitly deny `/api/v1/internal/*`, the retired/open product
+  feed, unrelated routes, encoded path separators, traversal and other verbs.
+  Preserve the application's Cookie, Authorization, Origin, Content-Type,
+  query, multipart body and response Set-Cookie. Caddy removes service-token
+  headers, frontend bypass credentials/Access cookies and attacker-supplied
+  forwarding headers before Express. Keep the API origin itself non-public.
+  Keep application auth, CSRF and rate-limiter enabled, and avoid trusting
+  browser-supplied IP headers. Use a conservative trusted edge IP if the
+  original client address cannot be independently authenticated.
+- `/dashboard` and `/dashboard/*` route to the protected CMS project's exact
+  verified alias `https://nmdc-staging-cms.vercel.app`. Preserve the prefix
+  and URL query; Vite base and existing SPA rewrites handle assets/deep links.
+  CMS is static: its upstream does not need browser cookies/Authorization.
+  Manifest icons and start URL stay under the dashboard prefix.
+- Reader/auth pages and Next assets stay on Next; `/api/revalidate` stays
+  on Next and is **not** rewritten. Backend health probes remain local to
+  its deployment/operator path rather than widening the browser API.
+- Keep Vercel All Deployments Protection on both projects. Native Vercel
+  routes use runtime env references for header transforms (not literals);
+  the CMS bypass header is separate from the browser API Access credentials.
+  No bypass-cookie request or query parameters: delete them before each
+  upstream hop. No private API caching: force private/no-store at the CDN
+  route and backend proxy. Browser URL/query/body are never allowed to choose
+  any upstream hostname.
+
+To cut over the public hostname directly through Cloudflare:
+
+1. Attach only `staging.nmdc-feed.id` to the public Vercel staging project.
+   Verify the Vercel-recommended DNS target and a publicly trusted origin TLS
+   cert; use Cloudflare Full (strict). Follow Vercel's narrow certificate
+   validation paths (ACME and `/.well-known/vercel/*`), never make the app
+   public, never switch to DNS-only, and do not modify the apex/main domains.
+2. Keep the existing Access app owner-only OTP. With approval, set a
+   Cloudflare request-header Transform Rule scoped to
+   `http.host eq "staging.nmdc-feed.id"` that replaces
+   `x-vercel-protection-bypass` with a dedicated public-project bypass
+   credential and **removes** caller `x-vercel-set-bypass-cookie`. Restrict
+   rule editor access because its header value is readable by authorized
+   Cloudflare rule administrators. Do not expose it in client code/URLs/logs.
+   A separate exact-host URL Rewrite Rule removes both reserved query
+   parameters with `remove_query_args(http.request.uri.query,
+   "x-vercel-set-bypass-cookie","x-vercel-protection-bypass")`; test encoded,
+   duplicate and case variants. Reject any way to request a bypass cookie.
+3. Verify no unauthenticated direct Vercel generated/custom hostname access
+   (including direct Host/SNI); browser receives no Vercel bypass cookies.
+   If the certificate or secret sanitization cannot be safely established,
+   stop before the DNS switch. A thin Access-protected Cloudflare Worker
+   solely forwarding to the Vercel origin with a bound secret is a separately
+   authorized fallback, not an API route replacement. No such Worker is
+   created here.
+4. Change only the exact staging proxied CNAME after protected frontend,
+   service and certificate checks. Keep the old tunnel CNAME/route as a
+   rollback plan. Disable Cloudflare shared caching for staging initially.
+
+Vercel's native external rewrite is used instead of a Next function or
+Routing Middleware because Hobby function requests have a 4.5 MB payload
+limit and the current backend accepts 5 MiB files plus multipart overhead.
+The external proxied request timeout is 120 seconds. Verify a synthetic
+valid 5 MiB upload and over-limit rejection in the actual protected hosted
+environment; no claim of hosted upload success is made by these config
+tests. If native routing cannot pass the existing payload safely, stop
+and choose a direct-upload design or explicitly approve a reduced limit.
+
+Official references: [external rewrites](https://vercel.com/docs/routing/rewrites),
+[route env transforms](https://vercel.com/docs/project-configuration/vercel-json#using-environment-variables-in-routes),
+[reverse proxy/TLS](https://vercel.com/docs/security/reverse-proxy),
+[automation bypass](https://vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection/protection-bypass-automation),
+[Cloudflare transforms](https://developers.cloudflare.com/rules/transform/),
+[Access service auth](https://developers.cloudflare.com/cloudflare-one/access-controls/service-credentials/service-tokens/).
 
 Next server/build fetches require a separate service-only Access application
 on `staging-api-internal.nmdc-feed.id`. Require that app's exact JWT audience
@@ -61,7 +119,11 @@ rotated independently. No Access or Vercel secret is in source or browser JS.
 - Public Next project: `NMDC_EDGE_ROUTING=true`,
   `API_UPSTREAM_URL=https://staging-api-internal.nmdc-feed.id`;
   sensitive server-only `NMDC_CF_ACCESS_CLIENT_ID`,
-  `NMDC_CF_ACCESS_CLIENT_SECRET`, `REVALIDATE_SECRET`. Configure actual
+  `NMDC_CF_ACCESS_CLIENT_SECRET`, `REVALIDATE_SECRET`. Direct staging also
+  requires `NMDC_VERCEL_BROWSER_PROXY=true` and sensitive distinct
+  `NMDC_BROWSER_CF_ACCESS_CLIENT_ID`, `NMDC_BROWSER_CF_ACCESS_CLIENT_SECRET`,
+  `NMDC_CMS_VERCEL_BYPASS_SECRET`. Verify the actual fixed aliases before
+  enabling the flag; no credentials are committed. Configure actual
   staging Google/CAPTCHA settings; synthetic credentials only for private
   smoke where those features are disabled, never for production.
 - Backend runtime: preserve `PUBLIC_SITE_URL=https://staging.nmdc-feed.id`;
@@ -80,14 +142,19 @@ rotated independently. No Access or Vercel secret is in source or browser JS.
 2. Verify project Git access, staging branch gate, environment configuration,
    protected deployment aliases, and service-auth token/path denies.
 3. Deploy only the approved staging commits, verify frontend builds and
-   private upstream health, then apply the Caddy path split atomically with
-   the previous configuration available for rollback.
+   private upstream health, then apply the approved Cloudflare CNAME cutover
+   with the previous tunnel/Caddy configuration available for rollback.
 4. Verify external no-auth requests redirect to Cloudflare Access for public
    pages, CMS and API; authorized browser can visit reader and CMS, load
    static assets and call same-origin API after OTP without prompting again.
    Verify application authentication/authorization separately. Direct Vercel
    aliases and direct origin deny anonymous access; service host denies
-   missing/wrong token and non-public routes. Verify SSR data and warmed cache
+   missing/wrong token, admin/internal paths on the SSR-only origin and
+   internal/open/non-browser paths on the browser API origin. Verify CSRF,
+   login/logout, session rotation, a valid 5 MiB multipart upload and
+   oversize rejection, no-cache behavior and two users cannot see private
+   cached responses, no bypass header/query/cookie in browser data, redirects
+   never leak upstream host. Verify SSR data and warmed cache
    revalidation through the exact protected endpoint; intentionally denied
    redirects, no secrets in client response, no unexpected public routes.
 5. If any gate fails, keep or restore maintenance and old Caddy routing; do
@@ -100,4 +167,7 @@ Run root type-check; public-site tests with Node's react-server condition
 and repo tsx runner; backend public-cache-refresh tests with synthetic env;
 Next and Vite builds with local mock settings. No real network request is
 required for the server-auth tests. Staging config pin tests use synthetic
-values without making requests to the staging host.
+values without making requests to the staging host. Run
+`node --test apps/public-site/tests/vercelBrowserProxy.test.ts` from repo root
+for static route assertions; actual routing, origin protection and uploads
+require the separate hosted #24 rehearsal.

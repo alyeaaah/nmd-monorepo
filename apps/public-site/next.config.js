@@ -62,6 +62,17 @@ function upstreamOrigin(url, name) {
 // Private staging routes the browser via the existing Access-protected
 // edge proxy. Never expose or use the service-only upstream as browser URL.
 const edgeRouting = process.env.NMDC_EDGE_ROUTING === "true";
+// Direct Vercel staging ingress is enabled only after its dedicated browser
+// API service and CMS bypass are configured. The host-specific vercel.json
+// native routes preserve the existing Caddy rollback architecture.
+const directStagingProxy = process.env.NMDC_VERCEL_BROWSER_PROXY === "true";
+if (directStagingProxy && (!edgeRouting ||
+    !process.env.NMDC_BROWSER_CF_ACCESS_CLIENT_ID?.trim() ||
+    !process.env.NMDC_BROWSER_CF_ACCESS_CLIENT_SECRET?.trim() ||
+    !process.env.NMDC_CMS_VERCEL_BYPASS_SECRET?.trim())) {
+  throw new Error("[next.config] Direct staging routing requires the private staging mode and dedicated server-only proxy credentials.");
+}
+
 if (edgeRouting) {
   if (ownOrigin !== "https://staging.nmdc-feed.id" ||
       nextEnv.API_UPSTREAM_URL !== "https://staging-api-internal.nmdc-feed.id" ||

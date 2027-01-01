@@ -38,3 +38,20 @@ test("ordinary deployment keeps prior dashboard and API rewrites",()=>{
     "https://cms.example.invalid/dashboard","https://cms.example.invalid/dashboard/:path*","https://api.example.invalid/api/v1/:path*",
   ]);
 });
+
+test("direct Vercel staging requires dedicated credentials without exposing them",()=>{
+  const proxy = {
+    NMDC_VERCEL_BROWSER_PROXY:"true",
+    NMDC_BROWSER_CF_ACCESS_CLIENT_ID:"test-browser-service-id",
+    NMDC_BROWSER_CF_ACCESS_CLIENT_SECRET:"test-browser-service-secret",
+    NMDC_CMS_VERCEL_BYPASS_SECRET:"test-cms-secret",
+  };
+  const result=run(proxy);
+  assert.equal(result.status,0,result.stderr);
+  assert.doesNotMatch(result.stdout,/test-browser-service|test-cms-secret/);
+  for(const key of ["NMDC_BROWSER_CF_ACCESS_CLIENT_ID","NMDC_BROWSER_CF_ACCESS_CLIENT_SECRET","NMDC_CMS_VERCEL_BYPASS_SECRET","NMDC_EDGE_ROUTING"]) {
+    const bad=run({...proxy,[key]:""});
+    assert.notEqual(bad.status,0,key);
+    assert.doesNotMatch(bad.stderr,/test-browser-service|test-cms-secret/);
+  }
+});

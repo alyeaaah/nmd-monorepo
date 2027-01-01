@@ -1,0 +1,452 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "routes": [
+    {
+      "src": "^/api/v1/((?:auth|admin|permissions|roles|users|public)(?:/(?!\\.{1,2}(?:/|$))[A-Za-z0-9_~.-]+)*/?)$",
+      "has": [
+        {
+          "type": "host",
+          "value": {
+            "eq": "staging.nmdc-feed.id"
+          }
+        }
+      ],
+      "methods": [
+        "GET",
+        "HEAD",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE",
+        "OPTIONS"
+      ],
+      "dest": "https://staging-api-browser.nmdc-feed.id/api/v1/$1",
+      "headers": {
+        "Cache-Control": "private, no-store",
+        "CDN-Cache-Control": "no-store",
+        "Vercel-CDN-Cache-Control": "no-store",
+        "x-vercel-enable-rewrite-caching": "0",
+        "X-Robots-Tag": "noindex, nofollow"
+      },
+      "transforms": [
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-protection-bypass"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-set-bypass-cookie"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": {
+              "pre": "cf-access-"
+            }
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "cf-authorization"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-original-url"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-rewrite-url"
+          }
+        },
+        {
+          "type": "request.query",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-protection-bypass"
+          }
+        },
+        {
+          "type": "request.query",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-set-bypass-cookie"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "set",
+          "target": {
+            "key": "CF-Access-Client-Id"
+          },
+          "args": "$NMDC_BROWSER_CF_ACCESS_CLIENT_ID",
+          "env": [
+            "NMDC_BROWSER_CF_ACCESS_CLIENT_ID"
+          ]
+        },
+        {
+          "type": "request.headers",
+          "op": "set",
+          "target": {
+            "key": "CF-Access-Client-Secret"
+          },
+          "args": "$NMDC_BROWSER_CF_ACCESS_CLIENT_SECRET",
+          "env": [
+            "NMDC_BROWSER_CF_ACCESS_CLIENT_SECRET"
+          ]
+        },
+        {
+          "type": "response.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-protection-bypass"
+          }
+        },
+        {
+          "type": "response.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-set-bypass-cookie"
+          }
+        },
+        {
+          "type": "response.headers",
+          "op": "delete",
+          "target": {
+            "key": {
+              "pre": "cf-access-"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "src": "^/api/v1(?:/.*)?$",
+      "has": [
+        {
+          "type": "host",
+          "value": {
+            "eq": "staging.nmdc-feed.id"
+          }
+        }
+      ],
+      "status": 404,
+      "headers": {
+        "Cache-Control": "private, no-store",
+        "CDN-Cache-Control": "no-store",
+        "Vercel-CDN-Cache-Control": "no-store",
+        "x-vercel-enable-rewrite-caching": "0",
+        "X-Robots-Tag": "noindex, nofollow"
+      }
+    },
+    {
+      "src": "^/dashboard$",
+      "has": [
+        {
+          "type": "host",
+          "value": {
+            "eq": "staging.nmdc-feed.id"
+          }
+        }
+      ],
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "dest": "https://nmdc-staging-cms.vercel.app/dashboard",
+      "headers": {
+        "Cache-Control": "private, no-store",
+        "CDN-Cache-Control": "no-store",
+        "Vercel-CDN-Cache-Control": "no-store",
+        "x-vercel-enable-rewrite-caching": "0",
+        "X-Robots-Tag": "noindex, nofollow"
+      },
+      "transforms": [
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-protection-bypass"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-set-bypass-cookie"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": {
+              "pre": "cf-access-"
+            }
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "cf-authorization"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-original-url"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-rewrite-url"
+          }
+        },
+        {
+          "type": "request.query",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-protection-bypass"
+          }
+        },
+        {
+          "type": "request.query",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-set-bypass-cookie"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "cookie"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "authorization"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "set",
+          "target": {
+            "key": "x-vercel-protection-bypass"
+          },
+          "args": "$NMDC_CMS_VERCEL_BYPASS_SECRET",
+          "env": [
+            "NMDC_CMS_VERCEL_BYPASS_SECRET"
+          ]
+        },
+        {
+          "type": "response.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-protection-bypass"
+          }
+        },
+        {
+          "type": "response.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-set-bypass-cookie"
+          }
+        },
+        {
+          "type": "response.headers",
+          "op": "delete",
+          "target": {
+            "key": {
+              "pre": "cf-access-"
+            }
+          }
+        },
+        {
+          "type": "response.headers",
+          "op": "delete",
+          "target": {
+            "key": "set-cookie"
+          }
+        }
+      ]
+    },
+    {
+      "src": "^/dashboard/(.*)$",
+      "has": [
+        {
+          "type": "host",
+          "value": {
+            "eq": "staging.nmdc-feed.id"
+          }
+        }
+      ],
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "dest": "https://nmdc-staging-cms.vercel.app/dashboard/$1",
+      "headers": {
+        "Cache-Control": "private, no-store",
+        "CDN-Cache-Control": "no-store",
+        "Vercel-CDN-Cache-Control": "no-store",
+        "x-vercel-enable-rewrite-caching": "0",
+        "X-Robots-Tag": "noindex, nofollow"
+      },
+      "transforms": [
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-protection-bypass"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-set-bypass-cookie"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": {
+              "pre": "cf-access-"
+            }
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "cf-authorization"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-original-url"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-rewrite-url"
+          }
+        },
+        {
+          "type": "request.query",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-protection-bypass"
+          }
+        },
+        {
+          "type": "request.query",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-set-bypass-cookie"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "cookie"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "authorization"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "set",
+          "target": {
+            "key": "x-vercel-protection-bypass"
+          },
+          "args": "$NMDC_CMS_VERCEL_BYPASS_SECRET",
+          "env": [
+            "NMDC_CMS_VERCEL_BYPASS_SECRET"
+          ]
+        },
+        {
+          "type": "response.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-protection-bypass"
+          }
+        },
+        {
+          "type": "response.headers",
+          "op": "delete",
+          "target": {
+            "key": "x-vercel-set-bypass-cookie"
+          }
+        },
+        {
+          "type": "response.headers",
+          "op": "delete",
+          "target": {
+            "key": {
+              "pre": "cf-access-"
+            }
+          }
+        },
+        {
+          "type": "response.headers",
+          "op": "delete",
+          "target": {
+            "key": "set-cookie"
+          }
+        }
+      ]
+    },
+    {
+      "src": "^/dashboard(?:/.*)?$",
+      "has": [
+        {
+          "type": "host",
+          "value": {
+            "eq": "staging.nmdc-feed.id"
+          }
+        }
+      ],
+      "status": 405,
+      "headers": {
+        "Cache-Control": "private, no-store",
+        "CDN-Cache-Control": "no-store",
+        "Vercel-CDN-Cache-Control": "no-store",
+        "x-vercel-enable-rewrite-caching": "0",
+        "X-Robots-Tag": "noindex, nofollow"
+      }
+    }
+  ]
+}
