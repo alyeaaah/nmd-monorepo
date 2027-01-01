@@ -1,7 +1,7 @@
 import { readPublicBreakingPlacement, setBreakingNoStore } from "../news/news-breaking.service";
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
-import { newsSlugLookupSchema } from "@repo/shared-schema";
+import { newsSlugLookupSchema, newsAuthorSlugSchema, publicNewsAuthorListQuerySchema } from "@repo/shared-schema";
 import { newsIdParamSchema, newsListQuerySchema } from "../news/news.schema";
 import {
   newsService,
@@ -56,6 +56,35 @@ publicNewsRouter.get(
     }
   },
 );
+
+// No-store: previously public identities or withdrawn articles must not
+// reappear via an upstream/shared cache after an editorial visibility change.
+publicNewsRouter.get("/authors", async (req,res,next)=>{
+  setBreakingNoStore(res);
+  const query=publicNewsAuthorListQuerySchema.safeParse(req.query);
+  if(!query.success)return validationError(res,query.error.issues);
+  try{return res.json(await newsService.findPublicAuthorProfiles(query.data));}
+  catch(error){return next(error);}
+});
+publicNewsRouter.get("/authors/:slug/profile", async (req,res,next)=>{
+  setBreakingNoStore(res);
+  const slug=newsAuthorSlugSchema.safeParse(req.params.slug);
+  if(!slug.success)return res.status(404).json({error:"Author not found"});
+  try{
+    const data=await newsService.findPublicAuthorProfile(slug.data);
+    return data?res.json({data}):res.status(404).json({error:"Author not found"});
+  }catch(error){return next(error);}
+});
+publicNewsRouter.get("/authors/:slug", async (req,res,next)=>{
+  setBreakingNoStore(res);
+  const slug=newsAuthorSlugSchema.safeParse(req.params.slug),query=publicNewsAuthorListQuerySchema.safeParse(req.query);
+  if(!slug.success)return res.status(404).json({error:"Author not found"});
+  if(!query.success)return validationError(res,query.error.issues);
+  try {
+    const archive=await newsService.findPublicAuthorArchive(slug.data,query.data);
+    return archive?res.json(archive):res.status(404).json({error:"Author not found"});
+  } catch(error){return next(error);}
+});
 
 publicNewsRouter.get(
   "/slug/:slug",

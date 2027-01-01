@@ -461,6 +461,13 @@ export const newsListItemDtoSchema = z.object({
   deletedAt: isoDateStringSchema.nullable(),
 });
 
+export const publicNewsAuthorArchiveSchema = z.object({
+  author: publicNewsAuthorSchema,
+  data: z.array(newsListItemDtoSchema),
+  meta: z.object({page:z.number().int().positive(),pageSize:z.number().int().positive(),total:z.number().int().nonnegative()}),
+}).strict();
+export type PublicNewsAuthorArchive = z.infer<typeof publicNewsAuthorArchiveSchema>;
+
 export const newsListResponseSchema = z.object({
   data: z.array(newsListItemDtoSchema),
   meta: z.object({

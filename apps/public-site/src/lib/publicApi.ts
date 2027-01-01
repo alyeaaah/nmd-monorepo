@@ -3,6 +3,7 @@ import { cache } from "react";
 import { z } from "zod";
 import {
   dataResponseSchema,
+  newsAuthorSlugSchema, publicNewsAuthorSchema, publicNewsAuthorArchiveSchema, publicNewsAuthorListResponseSchema,
   newsCategoryDtoSchema,
   newsCategorySlugParamSchema,
   newsCategoryListResponseSchema,
@@ -92,6 +93,26 @@ export type ListQuery = {
 
 /** Comma-separated product types, e.g. "external" or "internal,external". */
 export type ProductTypeQuery = { type?: string };
+
+/** Author identity is a current editorial visibility decision, not cached
+ * article metadata. Fail closed on stale/deactivated profiles. */
+export const getPublicAuthorProfile = cache(async (slug: string) => {
+  if (!newsAuthorSlugSchema.safeParse(slug).success) return null;
+  const body = await publicGet(`/api/v1/public/news/authors/${encodeURIComponent(slug)}/profile`,
+    dataResponseSchema(publicNewsAuthorSchema), { tags:[PUBLIC_CACHE_TAGS.news],fresh:true,timeoutMs:5000 });
+  return body?.data ?? null;
+});
+
+export const getPublicAuthorArchive = cache(async (slug: string, page: number, pageSize: number) => {
+  if (!newsAuthorSlugSchema.safeParse(slug).success) return null;
+  return publicGet(`/api/v1/public/news/authors/${encodeURIComponent(slug)}`,
+    publicNewsAuthorArchiveSchema, { tags:[PUBLIC_CACHE_TAGS.news], query:{page,pageSize},fresh:true, timeoutMs:5000 });
+});
+
+export function getPublicAuthorProfilesPage(page: number, pageSize: number) {
+  return required(publicGet("/api/v1/public/news/authors", publicNewsAuthorListResponseSchema,
+    { tags:[PUBLIC_CACHE_TAGS.news], query:{page,pageSize},fresh:true,timeoutMs:5000 }),"public authors");
+}
 
 export function getPublicNewsPage(
   query: ListQuery & { sortBy?: "publishedAt" | "createdAt" },
