@@ -17,6 +17,7 @@ import {
   toNewsListItemDto,
 } from "./news.service";
 
+import { refreshApprovedPublication } from "../metrics/publication-attempts";
 import { PUBLIC_CACHE_TAGS, revalidatePublicOnWrite, revalidatePublicSite } from "../../../lib/public-site-revalidation";
 
 export const newsRouter = Router();
@@ -288,7 +289,7 @@ for (const action of ["submit", "return", "approve"] as const) {
         }
         const reason = "reason" in body.data ? body.data.reason as string : undefined;
         const news = await newsService.review(BigInt(id.data), body.data.version, action, session, reason);
-        if (action === "approve") refreshNews(req, res, () => {});
+        if (action === "approve") refreshApprovedPublication(res);
         return res.json({ data: toNewsDto(news) });
       } catch (err) {
         return handleNewsError(err, res, next);
