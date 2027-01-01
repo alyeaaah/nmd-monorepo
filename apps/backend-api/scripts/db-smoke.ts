@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 function requireCheck(condition:unknown,message:string):asserts condition {
   if(!condition)throw new Error(message);
 }
-const requiredRuntimeTables=["users","roles","permissions","user_profiles","user_roles","role_permissions","news","news_categories","product_categories","products","product_images","product_warnings","dosage_forms","contact-submissions","authz_state","news_revisions","news_review_decisions","news_publication_events","homepage_lead","media_assets","media_registry_state","news_media_references","catalog_settings","public_account_decisions","contact_deliveries","contact_delivery_attempts","contact_delivery_resolutions","publication_attempts","news_ai_generations","news_ai_revision_sources"];
+const requiredRuntimeTables=["users","roles","permissions","user_profiles","user_roles","role_permissions","news","news_categories","product_categories","products","product_images","product_warnings","dosage_forms","contact-submissions","authz_state","news_revisions","news_review_decisions","news_scheduled_releases","news_publication_events","homepage_lead","media_assets","media_registry_state","news_media_references","catalog_settings","public_account_decisions","contact_deliveries","contact_delivery_attempts","contact_delivery_resolutions","publication_attempts","news_ai_generations","news_ai_revision_sources"];
 
 async function main(){
   const directUrl=process.env.DIRECT_URL, runtimeUrl=process.env.DATABASE_URL, role=process.env.DB_RUNTIME_ROLE;
@@ -70,6 +70,12 @@ async function main(){
     requireCheck(metricColumns.map(row=>row.name).join(",")==="cache_outcome,completed_at,http_status,outcome","Publication attempt update columns are not exact.");
     const {rows:[metricAcl]}=await direct.query("SELECT has_table_privilege($1,'public.publication_attempts','INSERT') AS ins, has_table_privilege($1,'public.publication_attempts','UPDATE,DELETE,TRUNCATE') AS broad",[role]);
     requireCheck(metricAcl.ins&&!metricAcl.broad,"Publication attempt table ACL too broad or missing.");
+    const {rows:scheduleCols}=await direct.query<{name:string}>(`
+      SELECT attname AS name FROM pg_attribute WHERE attrelid='public.news_scheduled_releases'::regclass
+      AND attnum>0 AND NOT attisdropped AND has_column_privilege($1,attrelid,attnum,'UPDATE') ORDER BY attname`,[role]);
+    requireCheck(scheduleCols.map(row=>row.name).join(",")==="attempts,cancelled_by,finished_at,last_attempt_at,result_code,state","Schedule lifecycle update grants are not exact.");
+    const {rows:[scheduleAcl]}=await direct.query("SELECT has_table_privilege($1,'public.news_scheduled_releases','INSERT') AS ins, has_table_privilege($1,'public.news_scheduled_releases','UPDATE,DELETE,TRUNCATE') AS broad",[role]);
+    requireCheck(scheduleAcl.ins&&!scheduleAcl.broad,"Schedule runtime grants too broad or missing.");
     console.log("Append-only, lifecycle and column-level publication grants passed.");
     const tag="__release_smoke_"+randomUUID().slice(0,16);
     // Real runtime, no commit. Verify both connection identity and that the API role can write/read.

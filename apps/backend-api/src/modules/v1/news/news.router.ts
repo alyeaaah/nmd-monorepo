@@ -1,7 +1,7 @@
 import { createNewsSuggestionsRouter } from "./news-suggestions.router";
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
-import { newsHistoryQuerySchema, newsPreviewIdParamSchema, withdrawNewsRequestSchema, newsPreviewVersionParamSchema, newsRevisionTargetSchema, approveNewsRevisionSchema, returnNewsRevisionSchema, setHomepageLeadRequestSchema } from "@repo/shared-schema";
+import { newsHistoryQuerySchema, newsPreviewIdParamSchema, withdrawNewsRequestSchema, newsPreviewVersionParamSchema, newsRevisionTargetSchema, approveNewsRevisionSchema, returnNewsRevisionSchema, setHomepageLeadRequestSchema, cancelNewsScheduleSchema, approveScheduledNewsSchema } from "@repo/shared-schema";
 import { readCookie, SESSION_COOKIE, verifySession } from "../auth/session";
 import { MediaRegistryError } from "../media/media-registry.service";
 import { requirePermissions } from "../../../middlewares/require-auth";
@@ -267,6 +267,52 @@ newsRouter.post(
   "/:id/publish",
   requirePermissions("news.update", "news.publish"),
   (_req, res) => res.status(403).json({ error: "Publication requires human review" }),
+);
+
+// Scheduling executes the same human approval gate but is not a live
+// publication attempt, so it cannot pollute the immediate-release metrics.
+newsRouter.post(
+  "/:id/schedule", requirePermissions("news.publish"),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const session = interactiveSession(req);
+      if (!session) return res.status(403).json({ error: "An interactive staff session is required" });
+      const id = newsIdParamSchema.safeParse(req.params.id);
+      if (!id.success) return validationError(res, id.error.issues);
+      const body = approveScheduledNewsSchema.safeParse(req.body);
+      if (!body.success) return validationError(res, body.error.issues);
+      if (body.data.newsId !== id.data) return res.status(409).json({ error: "Revision belongs to a different story" });
+      const news = await newsService.review(BigInt(id.data), body.data.version, "approve", session,
+        undefined, body.data.aiEvidenceReviewed === true, body.data.schedule);
+      return res.json({ data: toNewsDto(news) });
+    } catch (err) { return handleNewsError(err, res, next); }
+  },
+);
+
+newsRouter.get(
+  "/:id/schedule", requirePermissions("news.view"),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const id = newsIdParamSchema.safeParse(req.params.id);
+      if (!id.success) return validationError(res, id.error.issues);
+      return res.json({ data: await newsService.getSchedule(BigInt(id.data)) });
+    } catch (err) { return handleNewsError(err, res, next); }
+  },
+);
+newsRouter.post(
+  "/:id/schedule/cancel", requirePermissions("news.publish"),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const session = interactiveSession(req);
+      if (!session) return res.status(403).json({ error: "An interactive staff session is required" });
+      const id = newsIdParamSchema.safeParse(req.params.id);
+      if (!id.success) return validationError(res, id.error.issues);
+      const body = cancelNewsScheduleSchema.safeParse(req.body);
+      if (!body.success) return validationError(res, body.error.issues);
+      if (body.data.newsId !== id.data) return res.status(409).json({ error: "Schedule belongs to a different story" });
+      return res.json({ data: await newsService.cancelSchedule(BigInt(id.data), body.data.version, body.data.scheduleId, session) });
+    } catch (err) { return handleNewsError(err, res, next); }
+  },
 );
 
 for (const action of ["submit", "return", "approve"] as const) {

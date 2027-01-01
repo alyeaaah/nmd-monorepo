@@ -100,3 +100,31 @@ test("configured revalidation credential must be at least 32 characters at proce
   assert.ok(!invalid.stderr.includes(short));
   assert.equal(run("synthetic-valid-cache-secret-length").status, 0);
 });
+
+test("protected staging revalidation sends server-only credentials only to the pinned Vercel origin", async t => {
+  const old = { PUBLIC_SITE_URL: env.PUBLIC_SITE_URL, REVALIDATE_SECRET: env.REVALIDATE_SECRET,
+    REVALIDATE_UPSTREAM_URL: env.REVALIDATE_UPSTREAM_URL, REVALIDATE_VERCEL_BYPASS_SECRET: env.REVALIDATE_VERCEL_BYPASS_SECRET };
+  const realFetch=globalThis.fetch;
+  const key="synthetic-revalidation-key-for-staging-only", bypass="synthetic-protection-bypass-only-fixture";
+  const calls: {url:string,init:RequestInit}[]=[];
+  globalThis.fetch=async(input,init)=>{
+    calls.push({url:String(input),init:init??{}});
+    return new Response(JSON.stringify({revalidated:{tags:[],paths:[]}}),{status:200});
+  };
+  t.after(()=>{globalThis.fetch=realFetch;Object.assign(env,old)});
+  env.PUBLIC_SITE_URL="https://staging.nmdc-feed.id";
+  env.REVALIDATE_SECRET=key;
+  env.REVALIDATE_UPSTREAM_URL="https://nmdc-staging-public.vercel.app";
+  env.REVALIDATE_VERCEL_BYPASS_SECRET=bypass;
+  assert.equal(await checkPublicSiteRevalidation(),"revalidated");
+  assert.equal(calls[0].url,"https://nmdc-staging-public.vercel.app/api/revalidate");
+  assert.equal(calls[0].init.redirect,"error");
+  assert.deepEqual(calls[0].init.headers,{"Content-Type":"application/json","x-revalidate-secret":key,"x-vercel-protection-bypass":bypass});
+  env.REVALIDATE_VERCEL_BYPASS_SECRET=undefined;
+  assert.equal(await checkPublicSiteRevalidation(),"failed");
+  assert.equal(calls.length,1);
+  env.REVALIDATE_UPSTREAM_URL=undefined;
+  assert.equal(await checkPublicSiteRevalidation(),"revalidated");
+  assert.equal(calls[1].url,"https://staging.nmdc-feed.id/api/revalidate");
+  assert.equal((calls[1].init.headers as Record<string,string>)["x-vercel-protection-bypass"],undefined);
+});
