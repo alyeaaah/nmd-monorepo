@@ -19,6 +19,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import type { NewsCategoryOptionDto, NewsDto, WithdrawNewsRequest } from "@repo/shared-schema/v1";
 import { ConfirmModal } from "../../components/confirm/ConfirmModal";
+import { NewsGalleryEditor } from "./NewsGalleryEditor";
 import { NewsReviewSnapshotPanel } from "./NewsReviewSnapshotPanel";
 import { newsReviewLabel } from "./newsReviewSnapshot";
 import { MediaPicker } from "../../components/media/MediaPicker";
@@ -36,6 +37,8 @@ import { useNewsCategoryOptions } from "../../hooks/news-categories";
 import {
   assessPublishReadiness,
   createSlug,
+  galleryChanged,
+  galleryValidationIssues,
   serializeUnsavedNews,
   newsFormSchema,
   valuesFromNews,
@@ -122,6 +125,7 @@ export function NewsForm({
   const submitLock = useRef(false);
   const uploadToken = useRef(0);
   const [publishAttempted, setPublishAttempted] = useState(false);
+  const [galleryAttempted, setGalleryAttempted] = useState(false);
   const [copyText, setCopyText] = useState<string | null>(null);
   const [copyStatus, setCopyStatus] = useState("");
   const [reloading, setReloading] = useState(false);
@@ -158,7 +162,6 @@ export function NewsForm({
   const needsRecovery = versionConflict || newerDataAvailable;
   const formValues = watch();
   const publicationReadiness = assessPublishReadiness(formValues, {
-    gallery: initialNews?.gallery,
     categoryActive: categoryItems.some(category => category.id === formValues.categoryId && category.status),
   });
   const publicationError = (field: keyof NewsFormValues) =>
@@ -217,6 +220,7 @@ export function NewsForm({
       hydratedNewsId.current = initialNews.id;
       setNewerDataAvailable(false);
       setPublishAttempted(false);
+      setGalleryAttempted(false);
       return;
     }
 
@@ -224,6 +228,7 @@ export function NewsForm({
       if (initialNews.reviewState === "APPROVED" && displayedReviewState.current !== "APPROVED" && !formState.isDirty) {
         reset(valuesFromNews(initialNews));
         setPublishAttempted(false);
+        setGalleryAttempted(false);
       }
       displayedReviewState.current = initialNews.reviewState;
       setDisplayedNews(initialNews);
@@ -239,6 +244,7 @@ export function NewsForm({
     setDisplayedNews(initialNews);
     setReturnReason("");
     reset(valuesFromNews(initialNews));
+    setGalleryAttempted(false);
     setNewerDataAvailable(false);
   }, [canReview, formState.isDirty, initialNews, reset, versionConflict, newerDataAvailable]);
 
@@ -276,6 +282,7 @@ export function NewsForm({
       setReturnReason("");
       setApprovalTarget(null);
       reset(valuesFromNews(latest));
+      setGalleryAttempted(false);
       hydratedNewsId.current = latest.id;
       setNewerDataAvailable(false);
       setPublishAttempted(false);
@@ -355,6 +362,23 @@ export function NewsForm({
 
   const submit = async (intent: NewsSubmitIntent) => {
     if (submitLock.current || saveDisabled) return;
+    const currentValues = getValues();
+    // Unchanged historical gallery remains omitted for an article-only edit.
+    // New/reordered galleries must pass the API's complete placement contract.
+    if (galleryChanged(currentValues.gallery, displayedNews?.gallery) || (currentValues.photoStory && !currentValues.gallery.length)) {
+      const problems = galleryValidationIssues(currentValues.gallery,currentValues.photoStory);
+      if (problems.length) {
+        setGalleryAttempted(true);
+        requestAnimationFrame(() => {
+          const section = document.getElementById("news-gallery-editor");
+          const invalid = section?.querySelector<HTMLElement>('[aria-invalid="true"]') ??
+            section?.querySelector<HTMLElement>('button:not([disabled])');
+          (invalid ?? section)?.scrollIntoView({ block: "center" });
+          invalid?.focus();
+        });
+        return;
+      }
+    }
     submitLock.current = true;
     try {
       await handleSubmit(async (values) => {
@@ -648,6 +672,8 @@ export function NewsForm({
             {reloadError ? <Alert type="error" showIcon message={reloadError} /> : null}
           </div>
         ) : null}
+        {galleryAttempted && galleryValidationIssues(formValues.gallery,formValues.photoStory).length > 0 &&
+          <Alert type="warning" showIcon message="Complete the highlighted photo story fields before saving." />}
         {publishAttempted && !publicationReadiness.ready ? (
           <Alert type="warning" showIcon message="Complete the highlighted publication fields before review."
             description="You can still save an incomplete article as a draft." />
@@ -886,6 +912,10 @@ export function NewsForm({
               </div>
             </> : null}
 
+            <SectionHeader title="Photo story" />
+            <NewsGalleryEditor form={form} disabled={formDisabled} canPickMedia={canPickMedia}
+              showValidation={galleryAttempted || publishAttempted}
+              serverIssues={apiError?.issues} serverMessage={apiError?.message} />
             <SectionHeader title="Content" />
             <Controller
               control={control}
