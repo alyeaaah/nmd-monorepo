@@ -33,6 +33,7 @@ publicNewsRouter.get(
       const parsed = newsListQuerySchema.safeParse(req.query);
       if (!parsed.success) return validationError(res, parsed.error.issues);
 
+      // Return the approved list projection only. Never log full records or reader queries.
       const { news, total } = await newsService.findPublicPage(parsed.data);
       return res.json({
         data: news.map(toNewsListItemDto),

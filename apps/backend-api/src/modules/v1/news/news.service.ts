@@ -1,6 +1,7 @@
 import { carryAiLineage, readAiAssistance, readAiAssistanceByVersions, readAiSourceContext } from "./news-ai-provenance";
 import { assertGalleryRevisionReady, indexRevisionMedia, normalizeGalleryForWrite } from "../media/media-registry.service";
 import { newsCategoryReferencePredicate } from "../news-categories/news-category-references";
+import { deriveNewsExcerpt } from "../../../lib/news-excerpt";
 import { runInTransaction } from "../../../config/transaction";
 import { sanitizeRichText, sanitizeStoredRichText, htmlToPlainText } from "../../../lib/rich-text";
 import { Prisma } from "../../../generated/prisma/client";
@@ -52,7 +53,54 @@ export type NewsModel = Prisma.NewsGetPayload<object> & {
   aiAssisted?: true;
   aiDisclosure?: typeof newsAiDisclosure;
 };
-export type NewsListRow = NewsModel;
+// Identity and metadata only: neither the legacy news row nor its revision
+// content/gallery/decision payload is fetched for a paginated list.
+const listStorySelect = {
+  id: true, slug: true, publicationStatus: true, publishedAt: true,
+  createdAt: true, deletedAt: true,
+} satisfies Prisma.NewsSelect;
+const listRevisionSelect = {
+  version: true, status: true, categoryId: true,
+  category: { select: { id: true, slug: true, name: true, status: true } },
+  title: true, author: true, thumbnailUrl: true, thumbnailAltText: true,
+  thumbnailCredit: true, metaDescription: true, excerpt: true, updatedAt: true,
+  _count: { select: { aiSources: true } },
+} satisfies Prisma.NewsRevisionSelect;
+const staffListSelect = {
+  ...listStorySelect,
+  revisions: { orderBy: { version: "desc" }, take: 1, select: listRevisionSelect },
+} satisfies Prisma.NewsSelect;
+const publicListSelect = { ...listStorySelect, liveRevision: { select: listRevisionSelect } } satisfies Prisma.NewsSelect;
+type ListStory = Prisma.NewsGetPayload<{ select: typeof listStorySelect }>;
+type ListRevision = Prisma.NewsRevisionGetPayload<{ select: typeof listRevisionSelect }>;
+export type NewsListRow = ListStory & Omit<ListRevision, "version" | "status" | "excerpt" | "_count"> & {
+  excerpt: string; revisionVersion?: number; reviewState?: NewsReviewState;
+  aiDisclosure?: typeof newsAiDisclosure;
+};
+
+function projectListStory(story: ListStory, revision: ListRevision, staff = false): NewsListRow {
+  const { id, slug, publicationStatus, publishedAt, createdAt, deletedAt } = story;
+  const { version, status, excerpt, _count, ...fields } = revision;
+  return {
+    id, slug, publicationStatus, publishedAt, createdAt, deletedAt, ...fields,
+    // Degrade to the bounded description during additive rollout, never
+    // select or reconstruct the full body on a list request.
+    excerpt: excerpt ?? deriveNewsExcerpt(revision.metaDescription, null),
+    ...(!staff && _count.aiSources > 0 ? { aiDisclosure: newsAiDisclosure } : {}),
+    ...(staff ? { revisionVersion: version, reviewState: status } : {}),
+  };
+}
+
+function workingListStory(story: Prisma.NewsGetPayload<{ select: typeof staffListSelect }>): NewsListRow {
+  const revision = story.revisions[0];
+  if (!revision) throw new NewsServiceError(409, "News has no working revision");
+  return projectListStory(story, revision, true);
+}
+
+function publicListStory(story: Prisma.NewsGetPayload<{ select: typeof publicListSelect }>): NewsListRow | null {
+  return story.liveRevision?.status === "APPROVED" ? projectListStory(story, story.liveRevision) : null;
+}
+
 
 function projectRevision(story: Prisma.NewsGetPayload<object>, revision: Revision, staff = false): NewsModel {
   return {
@@ -265,7 +313,7 @@ export function toNewsListItemDto(news: NewsListRow): NewsListItemDto {
     ...(news.reviewState ? { reviewState: news.reviewState } : {}),
     title: news.title,
     author: news.author ?? null,
-    content: news.content ?? null,
+    excerpt: news.excerpt,
     thumbnailUrl: news.thumbnailUrl ?? null,
     thumbnailAltText: news.thumbnailAltText ?? null,
     thumbnailCredit: news.thumbnailCredit,
@@ -316,6 +364,8 @@ export async function updateNewsInTransaction(tx:Prisma.TransactionClient,id:big
   const coverChanged = urlChanged || thumbnailPublicId !== current.thumbnailPublicId;
   // Preserve an omitted gallery, including historic unresolved snapshots. Explicit replacement must be verified.
   const gallery = input.gallery === undefined ? (Array.isArray(current.gallery) ? current.gallery : []) : await normalizeGalleryForWrite(tx,input.gallery);
+  const nextContent = input.content === undefined ? current.content : sanitizeStoredRichText(input.content);
+  const nextDescription = input.metaDescription === undefined ? current.metaDescription : input.metaDescription;
   const revision = await tx.newsRevision.create({
     data: {
       newsId: id,
@@ -329,8 +379,9 @@ export async function updateNewsInTransaction(tx:Prisma.TransactionClient,id:big
       author: input.author === undefined ? current.author : input.author,
       thumbnailUrl,
       thumbnailPublicId,
-      content: input.content === undefined ? current.content : sanitizeStoredRichText(input.content),
-      metaDescription: input.metaDescription === undefined ? current.metaDescription : input.metaDescription,
+      content: nextContent,
+      metaDescription: nextDescription,
+      excerpt: deriveNewsExcerpt(nextDescription, nextContent),
       materialCorrection, correctionNote,
     },
     include: revisionInclude,
@@ -428,8 +479,8 @@ export const newsService = {
             SELECT status, count(*) AS size FROM matching GROUP BY status
           ) state_counts), '{}'::jsonb) AS counts
       `;
-      const rows = await tx.news.findMany({ where: { id: { in: ids } }, include: staffInclude });
-      const byId = new Map(rows.map(row => [row.id, workingStory(row)]));
+      const rows = await tx.news.findMany({ where: { id: { in: ids } }, select: staffListSelect });
+      const byId = new Map(rows.map(row => [row.id, workingListStory(row)]));
       return {
         news: ids.map(id => byId.get(id)!),
         total: Number(total),
@@ -447,7 +498,7 @@ export const newsService = {
     const [news, total] = await prisma.$transaction([
       prisma.news.findMany({
         where,
-        include: publicInclude,
+        select: publicListSelect,
         orderBy: normalizedQuery.sortBy === "title"
           ? [{ liveRevision: { title: normalizedQuery.sortOrder } }, { id: "asc" }]
           : normalizedQuery.sortBy === "updatedAt"
@@ -458,7 +509,7 @@ export const newsService = {
       }),
       prisma.news.count({ where }),
     ], { isolationLevel: "RepeatableRead" });
-    return { news: news.map(publicStory).filter((story) => story !== null), total };
+    return { news: news.map(publicListStory).filter((story) => story !== null), total };
   },
 
   /** The anchor is resolved inside this story and ordering uses the database's
@@ -567,7 +618,7 @@ export const newsService = {
             categoryId: category,
             slug,
             revisions: { create: {
-              ...content, version: 1, authorUserId, categoryId: category,
+              ...content, excerpt: deriveNewsExcerpt(content.metaDescription, content.content), version: 1, authorUserId, categoryId: category,
               thumbnailAltText: input.thumbnailAltText ?? null, thumbnailCredit: input.thumbnailCredit ?? null, gallery,
             } },
           },
@@ -613,6 +664,7 @@ export const newsService = {
           thumbnailCredit: current.thumbnailCredit,
           thumbnailPublicId: current.thumbnailPublicId, content: current.content,
           metaDescription: current.metaDescription,
+          excerpt: deriveNewsExcerpt(current.metaDescription, current.content),
           gallery: Array.isArray(current.gallery) ? current.gallery : [],
           materialCorrection: preserveProposal && current.materialCorrection === true,
           correctionNote: preserveProposal && current.materialCorrection ? current.correctionNote ?? null : null,
@@ -700,7 +752,7 @@ export const newsService = {
         where: { newsId_version: { newsId: id, version } },
         // Only approval makes a draft's edits publicly effective. Use the
         // decision time, not the earlier draft-save time, for dateModified.
-        data: { status, ...(releaseAt ? { updatedAt: releaseAt } : {}) },
+        data: { status, excerpt: deriveNewsExcerpt(current.metaDescription, current.content), ...(releaseAt ? { updatedAt: releaseAt } : {}) },
         include: revisionInclude,
       });
       if (status === "APPROVED") {

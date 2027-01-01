@@ -54,8 +54,10 @@ test("generation provenance is private, survives edits, and never authorizes pub
     await recordAiAcceptance(tx,session(writer),id,generation.id,2);
   });
   const working=await newsService.findById(String(id));assert.ok(working);
-  const updated=await newsService.update(working,{expectedRevisionVersion:2,title:"Manually edited "+tag},manual.user.id);
+  const updated=await newsService.update(working,{expectedRevisionVersion:2,title:"Manually edited "+tag,metaDescription:"Verified bounded summary "+tag},manual.user.id);
   assert.equal(updated.revisionVersion,3);
+  const correctedRevision=await prisma.newsRevision.findUniqueOrThrow({where:{newsId_version:{newsId:id,version:3}}});
+  assert.equal(correctedRevision.excerpt,"Verified bounded summary "+tag);
   const accepted=await prisma.newsAiGeneration.findUniqueOrThrow({where:{id:generation.id}});
   await assert.rejects(()=>prisma.newsAiGeneration.update({where:{id:generation.id},data:{provider:"changed"}}));
   await assert.rejects(()=>prisma.newsAiRevisionSource.create({data:{newsId:id,version:1,generationId:generation.id}}));
@@ -84,4 +86,22 @@ test("generation provenance is private, survives edits, and never authorizes pub
   const publicResponse=await fetch(base+"/api/v1/public/news/"+id);
   assert.equal(publicResponse.status,200);const publicJson=await publicResponse.text();
   assert.ok(!publicJson.includes(generation.id) && !publicJson.includes("aiAssistance") && !publicJson.includes("PRIVATE-SUGGESTION"));
+  const listResponse=await fetch(base+"/api/v1/public/news?categoryId="+category.id);
+  assert.equal(listResponse.status,200);
+  const listJson=await listResponse.json() as any;
+  const listed=listJson.data.find((row:any)=>row.id===String(id));
+  assert.ok(listed);
+  assert.equal(listed.excerpt,"Verified bounded summary "+tag);
+  assert.equal(listed.aiDisclosure.label,"AI-assisted");
+  assert.equal(listed.aiDisclosure.contributor,"NMDC AI Desk");
+  for (const marker of ["_count", "content", "aiAssistance", generation.id]) {
+    assert.ok(!Object.keys(listed).includes(marker));
+    assert.ok(!JSON.stringify(listed).includes(generation.id));
+  }
+  const draft=await newsService.update(live,{expectedRevisionVersion:3,metaDescription:"Unapproved replacement "+tag},writer.user.id);
+  assert.equal(draft.revisionVersion,4);
+  const stillPublic=await (await fetch(base+"/api/v1/public/news?categoryId="+category.id)).json() as any;
+  const current=stillPublic.data.find((row:any)=>row.id===String(id));
+  assert.equal(current.excerpt,"Verified bounded summary "+tag);
+  assert.equal(current.aiDisclosure.label,"AI-assisted");
 });

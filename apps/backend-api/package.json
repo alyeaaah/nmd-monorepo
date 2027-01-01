@@ -20,6 +20,7 @@
     "migration:backup": "tsx scripts/backup.ts",
     "metrics:launch": "node --import tsx scripts/launch-metrics.ts",
     "media:inventory": "node --import tsx scripts/media-inventory.ts",
+    "news:backfill-excerpts": "node --import tsx scripts/backfill-news-excerpts.ts",
     "migration:sanitize-rich-text": "tsx scripts/sanitize-rich-text.ts",
     "smoke": "tsx scripts/smoke.ts",
     "cache:check": "node --import tsx scripts/public-cache.ts check",
