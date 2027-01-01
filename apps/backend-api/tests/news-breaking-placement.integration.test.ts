@@ -27,7 +27,7 @@ test("breaking placement enforces exact boundaries, read visibility, human permi
 }, async t => {
   const db=new URL(process.env.DATABASE_URL!);
   assert.equal(db.hostname,"127.0.0.1");
-  assert.match(db.pathname,/^\/issue78_[a-z0-9_]+$/);
+  assert.match(db.pathname,/^\/(?:issue78_[a-z0-9_]+|catalog67_[a-f0-9]{10}_suite)$/);
   const origin="http://localhost:5173", oldOrigins=[...env.CORS_ORIGINS];
   env.CORS_ORIGINS.splice(0,env.CORS_ORIGINS.length,origin);
   const api=createApp().listen(0,"127.0.0.1");

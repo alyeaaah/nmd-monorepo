@@ -24,7 +24,7 @@ test("topic validation normalizes identity and assignment IDs",()=>{
 test("public topics are immutable approved revision snapshots across sections; invalid/deactivated IDs fail closed",{
   skip:process.env.RBAC_TEST_DATABASE!=="1",
 },async t=>{
-  const db=new URL(process.env.DATABASE_URL!);assert.equal(db.hostname,"127.0.0.1");assert.match(db.pathname,/^\/issue89_[a-z0-9_]+$/);
+  const db=new URL(process.env.DATABASE_URL!);assert.equal(db.hostname,"127.0.0.1");assert.match(db.pathname,/^\/(?:issue89_[a-z0-9_]+|catalog67_[a-f0-9]{10}_suite)$/);
   const origin="http://localhost:5173",oldOrigins=[...env.CORS_ORIGINS];
   env.CORS_ORIGINS.splice(0,env.CORS_ORIGINS.length,origin);
   const api=createApp().listen(0,"127.0.0.1");await new Promise<void>(resolve=>api.once("listening",resolve));

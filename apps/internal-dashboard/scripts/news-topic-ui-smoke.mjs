@@ -92,7 +92,10 @@ try {
   check(true,"reader page renders both approved tags");await screen(reader,"published-topics-mobile");
   await cdp("Page.navigate",{url:cms+"/dashboard/news/"+saved.id+"/edit"},reporter);
   await until(()=>has(reporter,"2 of 10 selected"),"existing selections retained");
-  await evaluate(reporter,`document.querySelector(${JSON.stringify('[aria-label="Remove topic '+nameA+'"]')}).click()`);
+  await cdp("Page.bringToFront",{},reporter);
+  const removeSelector=JSON.stringify('[aria-label="Remove topic '+nameA+'"]');
+  await until(()=>evaluate(reporter,`(()=>{const button=document.querySelector(${removeSelector});return !!button&&!button.disabled})()`),"topic removal available after category hydration");
+  await evaluate(reporter,`(()=>{const button=document.querySelector(${removeSelector});if(!button||button.disabled)throw Error("Remove topic unavailable");button.click()})()`);
   await until(()=>has(reporter,"1 of 10 selected"),"remove one from private revision");
   await click(reporter,"Save As Draft");
   await until(async()=>(await request(admin+"/"+saved.id,"GET",undefined,writer)).body.data?.topicIds?.length===1,"updated private draft");

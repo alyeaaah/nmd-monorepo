@@ -109,7 +109,8 @@ test("actual staff and public list projections remain bounded, private and conte
   assert.equal(legacyAfter.excerpt,"Legacy & readable "+suffix+" Next paragraph");
   // A draft edit must never override the approved public excerpt.
   const draftSummary="Private working summary "+suffix;
-  assert.equal((await http(edit,"PATCH",{expectedRevisionVersion:1,metaDescription:draftSummary,content:"<p>Private proposal "+marker+"</p>"},w)).status,200);
+  const draftMarker="PRIVATE_DRAFT_ONLY_SENTINEL_"+suffix;
+  assert.equal((await http(edit,"PATCH",{expectedRevisionVersion:1,metaDescription:draftSummary,content:"<p>Private proposal "+marker+" "+draftMarker+"</p>"},w)).status,200);
   assert.equal((await http(edit+"/approve","POST",{newsId:id,version:2},w)).status,403);
   assert.equal((await http(admin,"GET")).status,401);
   const logs:string[]=[];
@@ -146,10 +147,20 @@ test("actual staff and public list projections remain bounded, private and conte
     const search=(q:string)=>http(reader+"?q="+encodeURIComponent(q)+"&categoryId="+cat);
     assert.equal((await search(summary)).body.meta.total,1);
     assert.equal((await search(draftSummary)).body.meta.total,0);
-    assert.equal((await search(marker)).body.meta.total,0);
+    // The approved body is now searchable via the bounded private index,
+    // even while direct SELECT on body columns is denied. Working-only
+    // content must not be indexed or projected in the list response.
+    const bodyMatch=await search(marker);
+    assert.equal(bodyMatch.status,200);
+    assert.equal(bodyMatch.body.meta.total,1);
+    assert.deepEqual(bodyMatch.body.data.map((x:any)=>x.id),[id]);
+    assert.ok(!Object.hasOwn(bodyMatch.body.data[0],"content"));
+    assert.ok(!JSON.stringify(bodyMatch.body).includes(marker));
+    assert.equal((await search(draftMarker)).body.meta.total,0);
     assert.equal((await http(reader+"?pageSize=0")).status,400);
     assert.ok(!logs.join("\n").includes(marker));
     assert.ok(!logs.join("\n").includes("NOT_EXCERPT"));
+    assert.ok(!logs.join("\n").includes(draftMarker));
   }finally{
     await owner.query("GRANT SELECT ON public.news,public.news_revisions TO app_role");
     t.mock.restoreAll();
@@ -157,6 +168,6 @@ test("actual staff and public list projections remain bounded, private and conte
   assert.equal((await http(reader+"/"+id)).body.data.content,first.content);
   assert.equal((await http(reader+"/"+legacy.id)).body.data.content,legacyBody);
   const current=(await http(edit,"GET",undefined,w)).body.data;
-  assert.ok(current.content.includes(marker)&&current.liveSnapshot.content===first.content);
-  console.log("PASS bounded lists under denied body-column SELECT, approved/working privacy, legacy backfill date/body parity, full detail and unchanged summary search");
+  assert.ok(current.content.includes(marker)&&current.content.includes(draftMarker)&&current.liveSnapshot.content===first.content);
+  console.log("PASS bounded lists under denied body-column SELECT, approved/working privacy, legacy backfill date/body parity, full detail and approved-body search without draft leakage");
 });

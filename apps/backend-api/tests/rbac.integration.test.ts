@@ -191,7 +191,7 @@ test(
         ]);
         assert.deepEqual(corrections.map(row => row.status).sort(), [200, 409]);
         assert.equal((await request(livePath, editor)).body.data.title, keyword);
-        assert.equal((await request(path, editor)).body.data.find((row: {id: string}) => row.id === String(live.id)).title, keyword);
+        // The full disposable suite creates many unrelated stories, so the\n        // default first page is not an identity lookup. Exercise the staff\n        // search/list contract for this exact unique working revision.\n        const staffMatches = await request(`${path}?q=${encodeURIComponent(keyword)}&page=1&pageSize=20`, editor);\n        assert.equal(staffMatches.status, 200);\n        assert.equal(staffMatches.body.meta.total, 1);\n        assert.equal(staffMatches.body.data.length, 1);\n        assert.equal(staffMatches.body.data[0].id, String(live.id));\n        assert.equal(staffMatches.body.data[0].title, keyword);
         assert.deepEqual(await readPublic(), publicBefore);
         assert.equal((await request(`${publicPath}?q=${keyword}`)).body.meta.total, 0);
         assert.equal((await request(`${publicPath}/${created.body.data.id}`)).status, 404);
