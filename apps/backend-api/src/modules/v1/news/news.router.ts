@@ -1,3 +1,4 @@
+import { NewsTopicError } from "../news-topics/news-topics.service";
 import { NewsAuthorError } from "../news-authors/news-authors.service";
 import { breakingPlacementService, BreakingPlacementError, setBreakingNoStore } from "./news-breaking.service";
 import { createNewsSuggestionsRouter } from "./news-suggestions.router";
@@ -59,7 +60,7 @@ async function findNewsOr404(id: string, res: Response) {
 }
 
 function handleNewsError(err: unknown, res: Response, next: NextFunction) {
-  if (err instanceof NewsServiceError || err instanceof MediaRegistryError || err instanceof BreakingPlacementError || err instanceof NewsAuthorError) {
+  if (err instanceof NewsServiceError || err instanceof MediaRegistryError || err instanceof BreakingPlacementError || err instanceof NewsAuthorError || err instanceof NewsTopicError) {
     return res.status(err.status).json({ error: err.message });
   }
 

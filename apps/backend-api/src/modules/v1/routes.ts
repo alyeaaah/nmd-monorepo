@@ -8,6 +8,7 @@ import { permissionsRouter } from "./permissions/permissions.router";
 import { productCategoriesRouter } from "./product-categories/product-categories.router";
 import { newsCategoriesRouter } from "./news-categories/news-categories.router";
 import { newsRouter } from "./news/news.router";
+import { newsTopicsRouter } from "./news-topics/news-topics.router";
 import { newsAuthorsRouter } from "./news-authors/news-authors.router";
 import { productsRouter } from "./products/products.router";
 import { dosageFormsRouter } from "./dosage-forms/dosage-forms.router";
@@ -52,6 +53,7 @@ v1Router.use(
   newsCategoriesRouter,
 );
 v1Router.use("/admin/news/authors", newsAuthorsRouter);
+v1Router.use("/admin/news/topics", newsTopicsRouter);
 v1Router.use(
   "/admin/news",
   newsRouter,

@@ -9,6 +9,8 @@ import {
 import { publicationStatusSchema } from "./products";
 import { newsAuthorIdSchema, publicNewsAuthorSchema, newsAuthorDtoSchema } from "./news-authors";
 
+import { newsTopicIdsSchema, publicNewsTopicSchema } from "./news-topics";
+
 const MAX_NEWS_ID = "9223372036854775807";
 
 /** Numeric reader routes are always PostgreSQL bigint IDs, including leading zero aliases. */
@@ -169,6 +171,7 @@ const newsBasePayloadSchema = z.object({
   title: z.string().trim().min(1).max(255),
   author: z.string().trim().min(1).max(120).nullable().optional(),
   authorProfileId: newsAuthorIdSchema.nullable().optional(),
+  topicIds: newsTopicIdsSchema.optional(),
   thumbnailUrl: z.string().trim().min(1).nullable().optional(),
   thumbnailPublicId: z.string().trim().min(1).nullable().optional(),
   thumbnailAltText: optionalCoverText,
@@ -254,6 +257,8 @@ export const newsReviewSnapshotSchema = z.object({
   title: z.string(),
   author: z.string().nullable(),
   authorProfile: newsAuthorDtoSchema.nullable().optional(),
+  topics: z.array(publicNewsTopicSchema).optional(),
+  topicIds: newsTopicIdsSchema.optional(),
   category: z.object({ id: z.string(), name: z.string() }).nullable(),
   thumbnailUrl: z.string().nullable(),
   thumbnailAltText: z.string().nullable(),
@@ -381,6 +386,8 @@ export const newsDtoSchema = z.object({
   author: z.string().nullable(),
   publicAuthor: publicNewsAuthorSchema.optional(),
   authorProfile: newsAuthorDtoSchema.nullable().optional(),
+  topics: z.array(publicNewsTopicSchema).optional(),
+  topicIds: newsTopicIdsSchema.optional(),
   thumbnailUrl: z.string().nullable(),
   thumbnailAltText: z.string().nullable().optional(),
   thumbnailCredit: z.string().nullable().optional(),
@@ -448,6 +455,8 @@ export const newsListItemDtoSchema = z.object({
   author: z.string().nullable(),
   publicAuthor: publicNewsAuthorSchema.optional(),
   authorProfile: newsAuthorDtoSchema.nullable().optional(),
+  topics: z.array(publicNewsTopicSchema).optional(),
+  topicIds: newsTopicIdsSchema.optional(),
   excerpt: z.string().max(NEWS_EXCERPT_MAX_LENGTH),
   thumbnailUrl: z.string().nullable(),
   thumbnailAltText: z.string().nullable().optional(),

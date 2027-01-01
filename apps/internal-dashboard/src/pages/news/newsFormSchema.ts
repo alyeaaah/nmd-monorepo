@@ -8,6 +8,7 @@ import {
   type NewsGalleryEntry,
   newsCategoryIdParamSchema,
   newsAuthorIdSchema,
+  newsTopicIdsSchema,
   publishNewsRequestSchema,
   updateNewsRequestSchema,
   type NewsDto,
@@ -28,6 +29,7 @@ export const newsFormSchema = z.object({
     .preprocess(nullishText, z.string().trim().max(120).nullable().optional())
     .transform((value) => value ?? null),
   authorProfileId: newsAuthorIdSchema.nullable().optional(),
+  topicIds: newsTopicIdsSchema.optional(),
   thumbnailUrl: z
     .preprocess(nullishText, z.string().trim().nullable().optional())
     .transform((value) => value ?? null),
@@ -87,6 +89,7 @@ export function valuesFromNews(news?: NewsDto): NewsFormValues {
     title: news.title,
     author: news.author,
     ...(news.authorProfile ? { authorProfileId: news.authorProfile.id } : {}),
+    ...(news.topicIds ? {topicIds:news.topicIds} : {}),
     thumbnailUrl: news.thumbnailUrl,
     thumbnailAltText: news.thumbnailAltText ?? null,
     thumbnailCredit: news.thumbnailCredit ?? null,

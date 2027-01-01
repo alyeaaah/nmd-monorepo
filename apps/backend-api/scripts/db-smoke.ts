@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 function requireCheck(condition:unknown,message:string):asserts condition {
   if(!condition)throw new Error(message);
 }
-const requiredRuntimeTables=["users","roles","permissions","user_profiles","user_roles","role_permissions","news","news_categories","product_categories","products","product_images","product_warnings","dosage_forms","contact-submissions","authz_state","news_revisions","news_review_decisions","news_scheduled_releases","news_breaking_placement","news_author_profiles","news_publication_events","homepage_lead","media_assets","media_registry_state","news_media_references","catalog_settings","public_account_decisions","contact_deliveries","contact_delivery_attempts","contact_delivery_resolutions","publication_attempts","news_ai_generations","news_ai_revision_sources"];
+const requiredRuntimeTables=["users","roles","permissions","user_profiles","user_roles","role_permissions","news","news_categories","product_categories","products","product_images","product_warnings","dosage_forms","contact-submissions","authz_state","news_revisions","news_review_decisions","news_scheduled_releases","news_breaking_placement","news_author_profiles","news_topics","news_revision_topics","news_publication_events","homepage_lead","media_assets","media_registry_state","news_media_references","catalog_settings","public_account_decisions","contact_deliveries","contact_delivery_attempts","contact_delivery_resolutions","publication_attempts","news_ai_generations","news_ai_revision_sources"];
 
 async function main(){
   const directUrl=process.env.DIRECT_URL, runtimeUrl=process.env.DATABASE_URL, role=process.env.DB_RUNTIME_ROLE;
@@ -93,6 +93,12 @@ async function main(){
     const {rows:[authorAcl]}=await direct.query("SELECT has_table_privilege($1,'public.news_author_profiles','SELECT') AS sel,has_table_privilege($1,'public.news_author_profiles','INSERT,UPDATE,DELETE,TRUNCATE') AS broad",[role]);
     requireCheck(authorAcl.sel&&!authorAcl.broad,"Author profile ACL too broad or missing.");
     console.log("Append-only, lifecycle and column-level publication grants passed.");
+    const {rows:[topicAcl]}=await direct.query("SELECT has_table_privilege($1,'public.news_topics','SELECT') AS topic_select,has_table_privilege($1,'public.news_topics','INSERT,UPDATE,DELETE,TRUNCATE') AS topic_broad,has_table_privilege($1,'public.news_revision_topics','SELECT') AS assignment_select,has_table_privilege($1,'public.news_revision_topics','INSERT') AS assignment_insert,has_table_privilege($1,'public.news_revision_topics','UPDATE,DELETE,TRUNCATE') AS assignment_broad",[role]);
+    requireCheck(topicAcl.topic_select&&!topicAcl.topic_broad&&topicAcl.assignment_select&&topicAcl.assignment_insert&&!topicAcl.assignment_broad,"Topic ACLs missing or too broad.");
+    for(const [permission,expectedColumns] of [["INSERT","is_active,name,normalized_name,slug"],["UPDATE","is_active,name,normalized_name,updated_at,version"]] as const){
+      const {rows:cols}=await direct.query<{name:string}>(`SELECT attname AS name FROM pg_attribute WHERE attrelid='public.news_topics'::regclass AND attnum>0 AND NOT attisdropped AND has_column_privilege($1,attrelid,attnum,$2) ORDER BY attname`,[role,permission]);
+      requireCheck(cols.map(row=>row.name).join(",")===expectedColumns,"Topic definition column grants are not exact.");
+    }
     const tag="__release_smoke_"+randomUUID().slice(0,16);
     // Real runtime, no commit. Verify both connection identity and that the API role can write/read.
     await runtime.query("BEGIN");
