@@ -37,6 +37,7 @@ export const AI_SUGGESTION_TTL_MS = 24 * 60 * 60 * 1000;
  */
 export async function beginAiGeneration(tx:Prisma.TransactionClient,session:SessionClaims,input:{
   newsId:bigint; baseVersion:number; provider:string; model:string; templateVersion:string; requestId:string;
+  requestHash?:string;reservedCostMicros?:bigint;
 }) {
   const {actorId}=await requireGenerationAccess(tx,session,input.newsId,input.baseVersion);
   const createdAt=new Date();
@@ -58,14 +59,14 @@ export async function carryAiLineage(tx:Prisma.TransactionClient,newsId:bigint,f
  * back on failure. It does not modify the revision, approve or publish.
  */
 export async function recordAiAcceptance(
-  tx:Prisma.TransactionClient, session:SessionClaims, newsId:bigint, generationId:string, newVersion:number,
+  tx:Prisma.TransactionClient, session:SessionClaims, newsId:bigint, generationId:string, newVersion:number, acceptedFields:string[]=[],
 ) {
   const {actorId,revision}=await requireGenerationAccess(tx,session,newsId,newVersion);
   if(revision.status!=="DRAFT")throw new NewsAiProvenanceError(409,"Acceptance requires a new private revision");
   const acceptedAt=new Date();
   const result=await tx.newsAiGeneration.updateMany({
     where:{id:generationId,newsId,requesterId:actorId,baseVersion:newVersion-1,outcome:"SUCCEEDED",expiresAt:{gt:acceptedAt}},
-    data:{outcome:"ACCEPTED",acceptedVersion:newVersion,acceptedAt,suggestion:Prisma.DbNull},
+    data:{outcome:"ACCEPTED",acceptedVersion:newVersion,acceptedAt,acceptedFields,suggestion:Prisma.DbNull},
   });
   if(result.count!==1)throw new NewsAiProvenanceError(409,"Suggestion is unavailable, expired, or belongs to a different revision");
   await carryAiLineage(tx,newsId,newVersion-1,newVersion);
@@ -76,7 +77,7 @@ export async function recordAiAcceptance(
 export async function expireUnusedAiSuggestions(tx:Prisma.TransactionClient,now=new Date()) {
   return tx.newsAiGeneration.updateMany({
     where:{outcome:{in:["PENDING","SUCCEEDED"]},expiresAt:{lte:now}},
-    data:{outcome:"EXPIRED",suggestion:Prisma.DbNull},
+    data:{outcome:"EXPIRED",suggestion:Prisma.DbNull,sourceEvidence:Prisma.DbNull},
   });
 }
 

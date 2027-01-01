@@ -1,3 +1,4 @@
+import { createNewsSuggestionsRouter } from "./news-suggestions.router";
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
 import { newsHistoryQuerySchema, newsPreviewIdParamSchema, withdrawNewsRequestSchema, newsPreviewVersionParamSchema, newsRevisionTargetSchema, returnNewsRevisionSchema, setHomepageLeadRequestSchema } from "@repo/shared-schema";
@@ -20,6 +21,7 @@ import {
 import { PUBLIC_CACHE_TAGS, revalidatePublicOnWrite, revalidatePublicSite } from "../../../lib/public-site-revalidation";
 
 export const newsRouter = Router();
+newsRouter.use(createNewsSuggestionsRouter());
 const refreshNews = revalidatePublicOnWrite(PUBLIC_CACHE_TAGS.news);
 
 function canPublish(req: Request): boolean {

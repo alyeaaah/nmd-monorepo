@@ -269,6 +269,66 @@ export function toNewsListItemDto(news: NewsListRow): NewsListItemDto {
   };
 }
 
+/** Shared locked write path for normal edits and explicit AI suggestion apply.
+ * This function never modifies published status or live revision pointer. */
+export async function updateNewsInTransaction(tx:Prisma.TransactionClient,id:bigint,input:UpdateNewsRequest,
+  authorUserId?:string,expectedPublicationStatus?:NewsModel["publicationStatus"]):Promise<NewsModel> {
+  // Never interpret a legacy draft-save field as permission to alter the
+  // live story. Explicit human review/withdraw endpoints own visibility.
+  if (input.publicationStatus !== undefined) {
+    throw new NewsServiceError(403, input.publicationStatus === "PUBLISHED"
+      ? "Publication requires human review" : "Use the explicit withdrawal action; draft saves do not change publication status");
+  }
+  const current = await lockWorkingStory(tx, id, input.expectedRevisionVersion);
+  if (expectedPublicationStatus!==undefined && current.publicationStatus !== expectedPublicationStatus) {
+    throw new NewsServiceError(409, "Publication changed; reload and retry");
+  }
+  // A new proposal after approval starts with a clean correction marker.
+  // While editing/resubmitting a private proposal, retain its flag and note
+  // unless the author deliberately changes them. Public prior notices have
+  // their own release-event history, not copied into new corrections.
+  const inherit = current.reviewState !== "APPROVED";
+  const materialCorrection = input.materialCorrection ?? (inherit && current.materialCorrection === true);
+  const suppliedNote = input.correctionNote === undefined ? undefined : input.correctionNote?.trim() || null;
+  const correctionNote = materialCorrection
+    ? (suppliedNote === undefined ? (inherit ? current.correctionNote ?? null : null) : suppliedNote)
+    : null;
+  if (!materialCorrection && suppliedNote) throw new NewsServiceError(400, "Mark the proposal as a material correction before adding its public note");
+  if (materialCorrection && !current.publishedAt) throw new NewsServiceError(400, "Material corrections apply only to previously published news");
+  const effectiveCategory = input.categoryId === undefined ? current.categoryId : categoryId(input.categoryId);
+  // An edit that retains the current category must also acquire the
+  // lock; no new working revision may reference a retired section.
+  await assertCategoryAssignable(tx, effectiveCategory === null ? null : String(effectiveCategory));
+  const thumbnailUrl = input.thumbnailUrl === undefined ? current.thumbnailUrl : input.thumbnailUrl;
+  const urlChanged = thumbnailUrl !== current.thumbnailUrl;
+  const thumbnailPublicId = thumbnailUrl === null ? null :
+    input.thumbnailPublicId === undefined ? (urlChanged ? null : current.thumbnailPublicId) : input.thumbnailPublicId;
+  const coverChanged = urlChanged || thumbnailPublicId !== current.thumbnailPublicId;
+  const revision = await tx.newsRevision.create({
+    data: {
+      newsId: id,
+      version: current.revisionVersion! + 1,
+      gallery: input.gallery ?? (Array.isArray(current.gallery) ? current.gallery : []),
+      thumbnailAltText: input.thumbnailAltText === undefined ? (coverChanged ? null : current.thumbnailAltText) : input.thumbnailAltText,
+      thumbnailCredit: input.thumbnailCredit === undefined ? (coverChanged ? null : current.thumbnailCredit) : input.thumbnailCredit,
+      authorUserId,
+      categoryId: effectiveCategory,
+      title: input.title ?? current.title,
+      author: input.author === undefined ? current.author : input.author,
+      thumbnailUrl,
+      thumbnailPublicId,
+      content: input.content === undefined ? current.content : sanitizeStoredRichText(input.content),
+      metaDescription: input.metaDescription === undefined ? current.metaDescription : input.metaDescription,
+      materialCorrection, correctionNote,
+    },
+    include: revisionInclude,
+  });
+  await indexRevisionMedia(tx,revision);
+  await carryAiLineage(tx,id,current.revisionVersion!,revision.version);
+  if (current.publishedAt) await recordPublicationEvent(tx, id, revision.version, "CORRECTION", authorUserId);
+  return projectRevision(current, revision, true);
+}
+
 export const newsService = {
   async getHomepageLead(): Promise<NewsModel | null> {
     const lead = await prisma.homepageLead.findUnique({
@@ -500,62 +560,7 @@ export const newsService = {
   },
 
   async update(news: NewsModel, input: UpdateNewsRequest, authorUserId?: string): Promise<NewsModel> {
-    // Never interpret a legacy draft-save field as permission to alter the
-    // live story. Explicit human review/withdraw endpoints own visibility.
-    if (input.publicationStatus !== undefined) {
-      throw new NewsServiceError(403, input.publicationStatus === "PUBLISHED"
-        ? "Publication requires human review" : "Use the explicit withdrawal action; draft saves do not change publication status");
-    }
-    return runInTransaction(async (tx) => {
-      const current = await lockWorkingStory(tx, news.id, input.expectedRevisionVersion);
-      if (current.publicationStatus !== news.publicationStatus) {
-        throw new NewsServiceError(409, "Publication changed; reload and retry");
-      }
-      // A new proposal after approval starts with a clean correction marker.
-      // While editing/resubmitting a private proposal, retain its flag and note
-      // unless the author deliberately changes them. Public prior notices have
-      // their own release-event history, not copied into new corrections.
-      const inherit = current.reviewState !== "APPROVED";
-      const materialCorrection = input.materialCorrection ?? (inherit && current.materialCorrection === true);
-      const suppliedNote = input.correctionNote === undefined ? undefined : input.correctionNote?.trim() || null;
-      const correctionNote = materialCorrection
-        ? (suppliedNote === undefined ? (inherit ? current.correctionNote ?? null : null) : suppliedNote)
-        : null;
-      if (!materialCorrection && suppliedNote) throw new NewsServiceError(400, "Mark the proposal as a material correction before adding its public note");
-      if (materialCorrection && !current.publishedAt) throw new NewsServiceError(400, "Material corrections apply only to previously published news");
-      const effectiveCategory = input.categoryId === undefined ? current.categoryId : categoryId(input.categoryId);
-      // An edit that retains the current category must also acquire the
-      // lock; no new working revision may reference a retired section.
-      await assertCategoryAssignable(tx, effectiveCategory === null ? null : String(effectiveCategory));
-      const thumbnailUrl = input.thumbnailUrl === undefined ? current.thumbnailUrl : input.thumbnailUrl;
-      const urlChanged = thumbnailUrl !== current.thumbnailUrl;
-      const thumbnailPublicId = thumbnailUrl === null ? null :
-        input.thumbnailPublicId === undefined ? (urlChanged ? null : current.thumbnailPublicId) : input.thumbnailPublicId;
-      const coverChanged = urlChanged || thumbnailPublicId !== current.thumbnailPublicId;
-      const revision = await tx.newsRevision.create({
-        data: {
-          newsId: news.id,
-          version: current.revisionVersion! + 1,
-          gallery: input.gallery ?? (Array.isArray(current.gallery) ? current.gallery : []),
-          thumbnailAltText: input.thumbnailAltText === undefined ? (coverChanged ? null : current.thumbnailAltText) : input.thumbnailAltText,
-          thumbnailCredit: input.thumbnailCredit === undefined ? (coverChanged ? null : current.thumbnailCredit) : input.thumbnailCredit,
-          authorUserId,
-          categoryId: effectiveCategory,
-          title: input.title ?? current.title,
-          author: input.author === undefined ? current.author : input.author,
-          thumbnailUrl,
-          thumbnailPublicId,
-          content: input.content === undefined ? current.content : sanitizeStoredRichText(input.content),
-          metaDescription: input.metaDescription === undefined ? current.metaDescription : input.metaDescription,
-          materialCorrection, correctionNote,
-        },
-        include: revisionInclude,
-      });
-      await indexRevisionMedia(tx,revision);
-      await carryAiLineage(tx,news.id,current.revisionVersion!,revision.version);
-      if (current.publishedAt) await recordPublicationEvent(tx, news.id, revision.version, "CORRECTION", authorUserId);
-      return projectRevision(current, revision, true);
-    });
+    return runInTransaction(tx=>updateNewsInTransaction(tx,news.id,input,authorUserId,news.publicationStatus));
   },
 
   async withdraw(id: bigint, target: WithdrawNewsRequest, session: SessionClaims): Promise<NewsModel> {
