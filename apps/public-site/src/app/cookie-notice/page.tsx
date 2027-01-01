@@ -22,7 +22,7 @@ const sections: LegalSection[] = [
   {
     id: "analytics-and-advertising",
     title: "Analytics and advertising",
-    body: "First-party analytics and advertising trackers were not identified in the current portal source. That does not establish the production configuration or what third-party services may store. Hosting, Google services, externally loaded fonts and any future analytics or advertising must be reviewed before launch; update this notice and any required preferences before enabling new tracking.",
+    body: "The discovery measurement adapter is disabled in deployed builds; only explicitly opted-in synthetic local tests can record its allowlisted events. No live analytics destination or advertising trackers are configured by this change. That does not establish the production configuration or what third-party services may store. Hosting, Google services, externally loaded fonts and any future analytics or advertising must be reviewed before launch; update this notice and any required preferences before enabling new tracking.",
   },
   {
     id: "managing-cookies",
