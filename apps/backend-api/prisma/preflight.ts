@@ -9,7 +9,7 @@ import { Client } from "pg";
 const tables = [
   "_prisma_migrations", "authz_state", "contact-submissions", "contact_deliveries", "contact_delivery_attempts", "contact_delivery_resolutions", "dosage_forms",
   "catalog_settings", "homepage_lead", "media_assets", "media_registry_state", "news_media_references", "news", "news_categories", "news_revisions", "news_ai_generations", "news_ai_revision_sources", "news_review_decisions", "news_publication_events", "publication_attempts", "permissions", "product_categories", "product_images",
-  "product_warnings", "products", "role_permissions", "roles", "user_profiles",
+  "product_warnings", "products", "role_permissions", "roles", "public_account_decisions", "user_profiles",
   "user_roles", "users",
 ];
 const sequences = [

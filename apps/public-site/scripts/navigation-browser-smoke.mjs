@@ -419,7 +419,7 @@ async function verifyPolicyBrowser() {
     check(await evaluate(`document.querySelector('link[rel=canonical]').href===${JSON.stringify(baseUrl+path)}`),path+" canonical");
     check(await evaluate(`document.documentElement.scrollWidth<=document.documentElement.clientWidth`),path+" fits narrow mobile");
     check(await evaluate(`!/(Dexa|Nigeria|safety forms|fully compliant|does not use advertising cookies)/i.test(document.querySelector('main').innerText)&&![...document.querySelectorAll('main a')].some(a=>/^(mailto|tel):/.test(a.getAttribute("href")??""))`),path+" has no inherited company claim or fabricated contact");
-    check(await evaluate(`!!document.querySelector('footer a[href="/nmd-access"]')&&Boolean(document.querySelector('footer a[href="/products"]'))===${enabled}`),path+" preserves professional access and catalog gate "+state);
+    check(await evaluate(`!document.querySelector('footer a[href="/nmd-access"]')&&Boolean(document.querySelector('footer a[href="/products"]'))===${enabled}`),path+" retires professional discovery and preserves catalog gate "+state);
     if(headings) {
       check(await evaluate(`document.querySelector('main').textContent.includes("Policy status: Draft")`),path+" has explicit draft status");
       check(await evaluate(`${JSON.stringify(headings)}.every(h=>[...document.querySelectorAll('main h2')].some(node=>node.textContent.trim()===h))`),path+" contains required policy sections");
@@ -1132,7 +1132,7 @@ async function verifyLegacyRouteMatrix() {
   const oldLink=/(?:href="\/our-impact"|href="\/science-quality(?:[#?"]))/;
   check(!oldLink.test(about)&&!oldLink.test(editorial),"destination navigation/footer omit obsolete links");
   const nmd=await response("/nmd-access",200);
-  check(nmd.includes("Professional access on NMDC Feed")&&nmd.includes("/auth/login?next=/"),"undecided NMD access and sign-in remain available");
+  check(nmd.includes("Professional access has been retired.")&&nmd.includes("/auth/login")&&nmd.includes("noindex"),"retired NMD direct URL is nonindexed and preserves sign-in");
   const registerPath="/auth/register?next="+encodeURIComponent("/dashboard/news?page=2");
   const registration=await request(registerPath);
   const location=registration.headers.get("location");
@@ -1253,7 +1253,7 @@ async function verifySitemapContract() {
     check(result.urls.every(item=>new URL(item.url).origin===baseUrl&&!new URL(item.url).search&&!new URL(item.url).hash),"sitemap only absolute configured-origin canonical URLs");
     check(result.paths.length===new Set(result.paths).size,"no duplicate canonical URLs");
     check(result.paths.every(path=>!/^\/(auth|dashboard|preview|api)(\/|$)/.test(path))&&!result.paths.some(path=>["/our-impact","/science-quality","/about/dexa-nigeria","/about/dexa-international"].includes(path)),"no account/CMS/preview/API/redirect route in sitemap");
-    check(["/","/news","/about","/about/editorial","/contact","/nmd-access"].every(p=>result.paths.includes(p)),"approved static pages remain discoverable");
+    check(["/","/news","/about","/about/editorial","/contact"].every(p=>result.paths.includes(p))&&!result.paths.includes("/nmd-access"),"approved static pages remain discoverable");
   };
   const expectCatalog = result => {
     const paths=result.paths.filter(path=>path.startsWith("/products"));
@@ -1266,7 +1266,8 @@ async function verifySitemapContract() {
     const statsBefore=await (await fetch(apiOrigin+"/__smoke-stats")).json();
     const warm=await getXml();
     const statsAfter=await (await fetch(apiOrigin+"/__smoke-stats")).json();
-    check(warm.xml===baseline.xml&&["sitemapNewsRequests","sitemapSectionRequests","sitemapProductRequests"].every(k=>statsAfter[k]===statsBefore[k]),"warm sitemap XML reuses tagged API cache without new collection requests");
+    check(warm.xml===baseline.xml&&["sitemapNewsRequests","sitemapSectionRequests"].every(k=>statsAfter[k]===statsBefore[k]),"warm sitemap XML reuses tagged news and section cache");
+    check(enabled ? statsAfter.sitemapProductRequests>statsBefore.sitemapProductRequests : statsAfter.sitemapProductRequests===statsBefore.sitemapProductRequests,"warm sitemap reads eligible products fresh only while enabled");
     check(baseline.paths.includes("/section/synthetic-section")&&!baseline.paths.includes("/section/synthetic-inactive-section")&&!baseline.paths.includes("/section/synthetic-deleted-section"),"active canonical section only");
     await refresh("large");
     const large=await getAfter(paths=>paths.includes("/news/synthetic-sitemap-story-5001")&&paths.includes("/section/synthetic-sitemap-section-102"));
@@ -1463,12 +1464,12 @@ async function main() {
       return;
     }
     if (process.argv.includes("--verify-sitemap-only")) { await verifySitemapContract(); return; }
-    if (!process.argv.includes("--verify-discovery-only") && !process.argv.includes("--verify-discovery-disabled") && !process.argv.includes("--verify-route-map-only") && !process.argv.includes("--verify-contact-only") && !process.argv.includes("--verify-policy-only") && !process.argv.includes("--verify-numeric-slugs-only") && !process.argv.includes("--diagnose-reader-a11y-before") && !process.argv.includes("--verify-reader-a11y")) {
+    if (!process.argv.includes("--verify-professional-retirement") && !process.argv.includes("--verify-discovery-only") && !process.argv.includes("--verify-discovery-disabled") && !process.argv.includes("--verify-route-map-only") && !process.argv.includes("--verify-contact-only") && !process.argv.includes("--verify-policy-only") && !process.argv.includes("--verify-numeric-slugs-only") && !process.argv.includes("--diagnose-reader-a11y-before") && !process.argv.includes("--verify-reader-a11y")) {
       await verifyArticleMetadata();
       await verifyArticleSeoContract();
       await verifySectionRoutes();
     }
-    if (!process.argv.includes("--verify-discovery-only") && !process.argv.includes("--verify-discovery-disabled") && !process.argv.includes("--verify-contact-only") && !process.argv.includes("--verify-policy-only") && !process.argv.includes("--verify-numeric-slugs-only") && !process.argv.includes("--diagnose-reader-a11y-before") && !process.argv.includes("--verify-reader-a11y")) await verifyLegacyRouteMatrix();
+    if (!process.argv.includes("--verify-professional-retirement") && !process.argv.includes("--verify-discovery-only") && !process.argv.includes("--verify-discovery-disabled") && !process.argv.includes("--verify-contact-only") && !process.argv.includes("--verify-policy-only") && !process.argv.includes("--verify-numeric-slugs-only") && !process.argv.includes("--diagnose-reader-a11y-before") && !process.argv.includes("--verify-reader-a11y")) await verifyLegacyRouteMatrix();
     console.log("Creating Chrome page target.");
     const created = await fetch(
       `http://127.0.0.1:${cdpPort}/json/new?${encodeURIComponent(baseUrl + "/about")}`,
@@ -1517,6 +1518,26 @@ async function main() {
     if (process.argv.includes("--verify-numeric-slugs-only")) { await verifyNumericSlugBrowser(); return; }
     if (process.argv.includes("--verify-policy-only")) { await verifyPolicyBrowser(); return; }
     if (process.argv.includes("--verify-contact-only")) { await verifyContactBrowser(); return; }
+    if (process.argv.includes("--verify-professional-retirement")) {
+      await setViewport(390,844);
+      await navigate("/nmd-access");
+      await waitFor(()=>evaluate('document.body.innerText.includes("Professional access has been retired.")'),"retired direct mobile route");
+      check(await evaluate(`document.querySelector('meta[name="robots"]')?.content.includes("noindex") && !document.querySelector('footer a[href="/nmd-access"]')`),"retired professional URL noindex and absent from footer");
+      await screenshot("professional-retirement-mobile");
+      await navigate("/auth/login?mode=register");
+      await waitFor(()=>evaluate('document.body.innerText.includes("Create account") || document.body.innerText.includes("Create Account")'),"public signup still available");
+      check(await evaluate('!document.body.innerText.includes("Request professional access") && document.body.innerText.includes("Account access requires approval")'),"registration copy explains approval without professional flow");
+      await evaluate('document.cookie="dx_signed_in=1; path=/; SameSite=Lax"');
+      await navigate("/auth/login");
+      await waitFor(()=>evaluate('document.body.innerText.includes("Your account has no staff dashboard access")'),"public signed-in state");
+      check(await evaluate('location.pathname==="/auth/login" && !document.body.innerText.includes("NMD Portal")'),"public identity does not redirect to CMS");
+      await screenshot("public-account-no-staff-access");
+      await navigate("/");
+      await waitFor(()=>evaluate('[...document.querySelectorAll("header button")].some(b=>b.innerText.trim()==="Account")'),"public account navbar");
+      check(await evaluate('![...document.querySelectorAll("header button")].some(b=>b.innerText.trim()==="NMDC CMS"||b.innerText.trim()==="NMD Portal")'),"public navbar offers no CMS link");
+      await evaluate('document.cookie="dx_signed_in=;path=/;max-age=0"');
+      return;
+    }
     if (process.argv.includes("--verify-route-map-only")) { await verifyLegacyRouteBrowser(); return; }
     if (process.argv.includes("--verify-article-seo-only")) { await verifyCorrectedArticleBrowser(); return; }
     if (process.argv.includes("--verify-article-share-only")) { await verifyArticleShareBrowser(); return; }
@@ -1548,7 +1569,9 @@ async function main() {
     for (const [path, label] of expected) {
       check(desktop.anchors.some((link) => link.path === path && link.label === label), `desktop link ${label} points to ${path}`);
     }
-    check(!desktop.anchors.some((link) => link.label === "Products") && !desktop.productsInFooter, "Products is absent when the catalog setting is off");
+    const catalogEnabled = process.env.NEXT_PUBLIC_TEST_SHOW_PRODUCTS === "1";
+    check(desktop.anchors.some((link) => link.label === "Products" && link.path === "/products") === catalogEnabled && desktop.productsInFooter === catalogEnabled,
+      "desktop nav and footer catalog links follow configured visibility");
     await screenshot("issue-5-desktop");
 
     await setViewport(390, 844);
@@ -1595,7 +1618,7 @@ async function main() {
     check(homepage.lead === "Synthetic homepage lead" && homepage.leadHref === "/news/synthetic-homepage-lead", "homepage lead uses the existing slug article route");
     check(homepage.latest.length === 3 && homepage.latest.every((story) => story.href.startsWith("/news/")), "homepage renders three unique latest stories with existing article routes");
     check(new Set([homepage.leadHref, ...homepage.latest.map((story) => story.href)]).size === 4, "lead and latest stories contain no duplicate destination");
-    check(!homepage.productSection, "homepage catalog section is hidden when the catalog setting is off");
+    check(homepage.productSection === catalogEnabled, "homepage catalog section follows configured visibility");
     check(!homepage.horizontalOverflow, "desktop homepage has no horizontal overflow");
     await screenshot("issue-6-home-desktop");
 
@@ -1665,7 +1688,7 @@ async function main() {
 
     const stats = await (await fetch("http://127.0.0.1:8081/__smoke-stats")).json();
     check(stats.feedRequests > 0 && stats.leadRequests > 0, "homepage queried the synthetic lead and feed endpoints");
-    check(stats.homepageProductRequests === 0, "hidden homepage catalog made no homepage product request");
+    check(catalogEnabled ? stats.homepageProductRequests > 0 : stats.homepageProductRequests === 0, "homepage reads products only when catalog enabled");
     await verifySectionBrowser();
     const sectionStats = await (await fetch("http://127.0.0.1:8081/__smoke-stats")).json();
     check(sectionStats.sectionPage2Requests > 0, "page 2 queried the section category ID in the backend fixture");

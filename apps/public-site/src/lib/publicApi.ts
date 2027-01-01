@@ -15,15 +15,13 @@ import {
   publicProductListResponseSchema,
 } from "@repo/shared-schema";
 import { clientEnv } from "@/config/env";
+import { normalizeCatalogProductId, PUBLIC_CATALOG_TYPES } from "@/utils/product";
 
 /**
- * Server-only access to the public API, cached in Next's Data Cache.
- *
- * Every fetch is tagged; the backend calls POST /api/revalidate with the same
- * tags after any admin write (apps/backend-api/src/lib/public-site-revalidation.ts),
- * so content updates appear within seconds while page views never touch the
- * API or database. FALLBACK_REVALIDATE_SECONDS only bounds staleness if a
- * revalidation call is ever lost.
+ * Server-only access to the public API. News retains its tagged Data Cache.
+ * Catalog records are fetched fresh when visibility is on: losing a tag
+ * invalidation must never resurrect a formerly eligible product or category.
+ * The backend still revalidates tags after admin writes for compatibility.
  */
 export const PUBLIC_CACHE_TAGS = {
   news: "news",
@@ -44,7 +42,7 @@ type Query = Record<string, string | number | undefined>;
 async function publicGet<S extends z.ZodTypeAny>(
   path: string,
   schema: S,
-  options: { tags: string[]; query?: Query; fresh?: boolean },
+  options: { tags: string[]; query?: Query; fresh?: boolean; timeoutMs?: number },
 ): Promise<z.infer<S> | null> {
   const url = new URL(path, SERVER_API_URL);
   for (const [key, value] of Object.entries(options.query ?? {})) {
@@ -54,6 +52,7 @@ async function publicGet<S extends z.ZodTypeAny>(
 
   const response = await fetch(url, {
     headers: { Accept: "application/json" },
+    ...(options.timeoutMs ? { signal: AbortSignal.timeout(options.timeoutMs) } : {}),
     ...(options.fresh
       ? { cache: "no-store" as const }
       : {
@@ -169,33 +168,50 @@ export function getPublicProductsPage(query: ListQuery & ProductTypeQuery) {
   return required(
     publicGet("/api/v1/public/products", publicProductListResponseSchema, {
       tags: [PUBLIC_CACHE_TAGS.products],
-      query,
+      query: { ...query, type: query.type ?? PUBLIC_CATALOG_TYPES },
+      fresh: true, timeoutMs: 5000,
     }),
     "product list",
   );
 }
 
-/** With a type, only categories that contain published products of that type. */
-export function getPublicProductCategories(query: ProductTypeQuery = {}) {
-  return required(
-    publicGet(
-      "/api/v1/public/product-categories",
-      publicProductCategoryListResponseSchema,
-      {
-        tags: [PUBLIC_CACHE_TAGS.products],
-        query: { page: 1, pageSize: 100, ...query },
-      },
-    ),
-    "product categories",
-  );
+/** Fetch the full bounded category set so a valid selected category is not
+ * lost just because it lies beyond the first page of filter options. */
+export async function getPublicProductCategories(query: ProductTypeQuery = {}) {
+  const pageSize = 100;
+  const load = (page: number) => required(publicGet(
+    "/api/v1/public/product-categories", publicProductCategoryListResponseSchema,
+    { tags: [PUBLIC_CACHE_TAGS.products], query: { page, pageSize, type: query.type ?? PUBLIC_CATALOG_TYPES },
+      fresh: true, timeoutMs: 5000 },
+  ), "product categories");
+  const first = await load(1);
+  const total = first.meta.total;
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  // Same cap as the public sitemap, never silently serve a truncated set.
+  if (pages > 100) throw new Error("Product category capacity exceeded");
+  const validate = (result: typeof first, page: number) => {
+    if (result.meta.page !== page || result.meta.pageSize !== pageSize || result.meta.total !== total ||
+        result.data.length !== Math.min(pageSize, Math.max(0, total - (page - 1) * pageSize))) {
+      throw new Error("Product category options changed during retrieval");
+    }
+  };
+  validate(first, 1);
+  const data = [...first.data];
+  for (let start = 2; start <= pages; start += 4) {
+    const batch = await Promise.all(Array.from({ length: Math.min(4, pages - start + 1) }, (_, i) => load(start + i)));
+    for (const [index, result] of batch.entries()) { validate(result, start + index); data.push(...result.data); }
+  }
+  if (new Set(data.map(category => category.id)).size !== data.length) throw new Error("Duplicate product category options");
+  return { ...first, data };
 }
 
 export const getPublicProduct = cache(async (id: string) => {
-  if (!/^\d+$/.test(id)) return null;
+  const normalized = normalizeCatalogProductId(id);
+  if (!normalized) return null;
   const body = await publicGet(
-    `/api/v1/public/products/${id}`,
+    `/api/v1/public/products/${normalized}`,
     publicProductResponseSchema,
-    { tags: [PUBLIC_CACHE_TAGS.products] },
+    { tags: [PUBLIC_CACHE_TAGS.products], fresh: true, timeoutMs: 5000 },
   );
   return body?.data ?? null;
 });

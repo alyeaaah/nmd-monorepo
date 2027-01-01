@@ -100,6 +100,9 @@ export const googleAuthRequestSchema = z.object({
   idToken: z.string().min(1),
 });
 
+export const publicAccountStatusSchema = z.enum(["PENDING", "APPROVED", "REJECTED"]);
+export type PublicAccountStatus = z.infer<typeof publicAccountStatusSchema>;
+
 export const authUserDtoSchema = z.object({
   id: z.string().uuid(),
   email: z.string().email(),
@@ -109,16 +112,17 @@ export const authUserDtoSchema = z.object({
   roles: z.array(z.string()),
   permissions: z.array(permissionCodeSchema).default([]),
   /**
-   * Grants the user's roles give but the API withholds until their NMD
-   * professional access is approved (see nmdVerificationGatedPermissions).
+   * Legacy compatibility field: professional access was retired. The API
+   * returns an empty list; it is not a public account approval signal.
    */
   pendingVerificationPermissions: z.array(permissionCodeSchema).default([]),
-  /** NMD professional-access state; null for accounts without an NMD profile. */
+  /** Legacy compatibility field: null after professional access retirement. */
   nmdVerificationStatus: z
     .enum(["not_submitted", "pending", "verified", "rejected"])
     .nullable()
     .default(null),
   emailVerifiedAt: isoDateStringSchema.nullable(),
+  publicAccountStatus: publicAccountStatusSchema.nullable().default(null),
 });
 
 // The session itself travels in an HttpOnly cookie set by the API; it is

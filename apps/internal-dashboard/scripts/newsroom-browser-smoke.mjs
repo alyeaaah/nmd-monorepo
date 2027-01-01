@@ -180,7 +180,7 @@ async function session(grants, profileRoles=["synthetic_staff"], locked=false,pa
   await navigate(path);
   await until(()=>requestLog.some(r=>r.path==="/api/v1/auth/me"),"fresh session request");
 }
-function forbiddenRequests() { return requestLog.some(r=>/products|product-categories|nmd-requests|hcp/i.test(r.path)); }
+function forbiddenRequests() { return requestLog.some(r=>/products|product-categories|nmd-requests|nmd\/profile|hcp/i.test(r.path)); }
 async function key(key,code) {
   await cdp("Input.dispatchKeyEvent",{type:"keyDown",key,code:key,windowsVirtualKeyCode:code});
   await cdp("Input.dispatchKeyEvent",{type:"keyUp",key,code:key,windowsVirtualKeyCode:code});
@@ -256,6 +256,18 @@ try {
   await session([...editor,"nmd_profile.view"],["synthetic_staff","nmd_access"]);
   await until(()=>has("Showing 3 of 7"),"mixed user queues");
   check(!forbiddenRequests(),"mixed user without NMD request grant made no unrelated requests");
+  // Even a stale client grants response cannot resurrect an unregistered professional module.
+  check(!await has("NMD Access") && !await has("NMD Portal"),"retired professional selectors absent");
+  for(const path of ["/dashboard/nmd/overview","/dashboard/nmd/profile","/dashboard/nmd-requests","/dashboard/nmd-requests/1"]) {
+    await navigate(path);
+    await until(()=>has("Dashboard page not found"),"retired direct destination "+path);
+    check(!forbiddenRequests(),"retired path made no professional API requests "+path);
+  }
+  await session(["nmd_dashboard.view","nmd_profile.view","nmd_requests.view"],["nmd_access"]);
+  await until(()=>has("No dashboard access"),"legacy-only session has zero routes");
+  check(!forbiddenRequests()&&!await has("NMD Portal")&&await evaluate('![...document.querySelectorAll("header button")].some(b=>b.innerText.trim()==="NMDC CMS")'),"old-only client cannot discover retired UI or CMS entry");
+  await screenshot("professional-retired-no-access");
+
   await session([]);
   await until(()=>has("No dashboard access"),"no grants");
   check(!requestLog.some(r=>r.path==="/api/v1/admin/news"),"no-grant user made no queue requests");

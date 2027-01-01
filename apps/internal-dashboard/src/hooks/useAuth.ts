@@ -1,3 +1,4 @@
+import { isRetiredNmdPermission } from "@repo/shared-schema/v1/permissions";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -44,7 +45,7 @@ export function useAuthSession() {
   const currentUser = useCurrentUser();
   const tokenExists = hasSessionHint();
   const permissions = useMemo(
-    () => currentUser.data?.permissions ?? [],
+    () => (currentUser.data?.permissions ?? []).filter(code => !isRetiredNmdPermission(code)),
     [currentUser.data?.permissions]
   );
   const previousPermissionsKey = useRef<string | null>(null);
@@ -65,16 +66,6 @@ export function useAuthSession() {
   const can = useCallback(
     (permission: PermissionCode) => permissions.includes(permission),
     [permissions]
-  );
-
-  const pendingVerificationPermissions = useMemo(
-    () => currentUser.data?.pendingVerificationPermissions ?? [],
-    [currentUser.data?.pendingVerificationPermissions]
-  );
-  /** True when the role grants it but NMD professional access is not yet approved. */
-  const awaitsVerification = useCallback(
-    (permission: PermissionCode) => pendingVerificationPermissions.includes(permission),
-    [pendingVerificationPermissions]
   );
 
   const canAny = useCallback(
@@ -102,8 +93,6 @@ export function useAuthSession() {
     permissions,
     can,
     canAny,
-    awaitsVerification,
-    nmdVerificationStatus: currentUser.data?.nmdVerificationStatus ?? null,
     status: tokenExists
       ? currentUser.isError
         ? "error"

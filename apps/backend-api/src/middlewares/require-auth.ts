@@ -1,8 +1,8 @@
 import type { NextFunction, Request, Response } from "express";
 import { readSessionToken, verifySession } from "../modules/v1/auth/session";
 import {
-  nmdVerificationGatedPermissions,
-  permissionCatalogue,
+  isRetiredNmdPermission,
+  retiredNmdRoleName,
   permissionCodeSchema,
   type PermissionCode,
 } from "@repo/shared-schema";
@@ -20,22 +20,12 @@ export type AuthContext = {
   permissions: PermissionCode[];
   /** True only for an enabled, active, non-removed staff profile. */
   staffEligible: boolean;
-  /** Role grants withheld until the NMD professional access is approved. */
+  /** Compatibility fields; professional verification is retired. */
   pendingVerificationPermissions: PermissionCode[];
   nmdVerificationStatus: HcpVerificationStatus | null;
 };
 
 export type HcpVerificationStatus = "not_submitted" | "pending" | "verified" | "rejected";
-
-function HcpVerificationStatus(profile?: UserProfileModel | null): HcpVerificationStatus | null {
-  if (!profile?.hasHcpProfile) return null;
-  const value = profile.verificationStatus;
-  return value === "pending" || value === "verified" || value === "rejected"
-    ? value
-    : "not_submitted";
-}
-
-const GATED = new Set<string>(nmdVerificationGatedPermissions);
 
 declare global {
   namespace Express {
@@ -75,7 +65,7 @@ function knownPermissionCodes(permissions: string[]) {
 
   for (const permission of permissions) {
     const parsed = permissionCodeSchema.safeParse(permission);
-    if (parsed.success) {
+    if (parsed.success && !isRetiredNmdPermission(parsed.data)) {
       knownPermissions.add(parsed.data);
     }
   }
@@ -102,50 +92,24 @@ export async function resolveAuthContextForUserId(
   if (!user) return null;
 
   const staffEligible = hasEligibleStaffProfile(user.profile);
-  const activeRoles = userRoles(user).filter((role) => role.isActive);
-  // A user whose staff profile is missing, waiting, disabled or removed keeps
-  // only NMD-scope grants. Roles that carry any staff-scope permission are
-  // dropped entirely so role-name checks (admin/superadmin) fail closed too.
+  // Staff eligibility is unchanged. Historical professional roles and
+  // permissions exist for rollback/audit only: they never authorize requests.
   const effectiveRoles = staffEligible
-    ? activeRoles
-    : activeRoles.filter((role) =>
-        (role.rolePermissions ?? []).every((grant) =>
-          isHcpScopePermission(grant.permissionCode),
-        ),
-      );
-  const granted = knownPermissionCodes(
-    activeRoles.flatMap(
-      (role) =>
-        role.rolePermissions?.map((grant) => grant.permissionCode) ?? [],
+    ? userRoles(user).filter((role) => role.isActive && role.name !== retiredNmdRoleName)
+    : [];
+  const permissions = knownPermissionCodes(
+    effectiveRoles.flatMap((role) =>
+      role.rolePermissions?.map((grant) => grant.permissionCode) ?? [],
     ),
-  ).filter((permission) => staffEligible || isHcpScopePermission(permission));
-
-  // NMD content is unlocked by an APPROVED professional-access request, not by
-  // the role alone. Eligible staff keep full access (content review).
-  const verification = HcpVerificationStatus(user.profile);
-  const gateApplies = !staffEligible && verification !== "verified";
-  const permissions = gateApplies
-    ? granted.filter((permission) => !GATED.has(permission))
-    : granted;
-
+  );
   return {
     user,
     roleNames: effectiveRoles.map((role) => role.name).sort(),
     permissions,
     staffEligible,
-    pendingVerificationPermissions: gateApplies
-      ? granted.filter((permission) => GATED.has(permission))
-      : [],
-    nmdVerificationStatus: verification,
+    pendingVerificationPermissions: [],
+    nmdVerificationStatus: null,
   };
-}
-
-function isHcpScopePermission(permission: string) {
-  const [resource] = permission.split(".");
-  const entry = (
-    permissionCatalogue as Record<string, { parentGroup: string } | undefined>
-  )[resource];
-  return entry?.parentGroup === "nmd-dashboard";
 }
 
 export async function resolveAuthContext(

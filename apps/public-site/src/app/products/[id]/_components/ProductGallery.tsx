@@ -30,8 +30,8 @@ export function ProductGallery({
   const active = images[activeIndex] ?? images[0];
 
   return (
-    <div>
-      <div className="grid min-h-[360px] place-items-center rounded-[14px] bg-[#f4f9fc] p-8">
+    <div className="min-w-0">
+      <div className="grid min-h-[240px] sm:min-h-[360px] place-items-center rounded-[14px] bg-[#f4f9fc] p-8">
         {active ? (
           <img
             referrerPolicy="no-referrer"
@@ -49,7 +49,7 @@ export function ProductGallery({
             const selected = index === activeIndex;
             return (
               <button
-                key={image.imageUrl}
+                key={`${index}-${image.imageUrl}`}
                 type="button"
                 onClick={() => setActiveIndex(index)}
                 aria-label={`Show ${name} image ${index + 1}`}

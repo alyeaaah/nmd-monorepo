@@ -169,6 +169,30 @@ const server = createServer(async (request, response) => {
   response.setHeader("content-type", "application/json; charset=utf-8");
   response.setHeader("cache-control", "no-store");
 
+  // Synthetic only: a public identity with no staff grants to test account landing.
+  if (path === "/api/v1/auth/me" && process.env.PROFESSIONAL_RETIREMENT_FIXTURE === "1") {
+    response.setHeader("access-control-allow-origin","http://127.0.0.1:5173");
+    response.setHeader("access-control-allow-credentials","true");
+    if (!request.headers.cookie?.includes("dx_signed_in=1")) {
+      response.writeHead(401).end(JSON.stringify({error:"No synthetic session"}));return;
+    }
+    response.writeHead(200).end(JSON.stringify({data:{
+      id:"c483e126-1996-4cdb-986c-92a2d8b8500e", email:"public@example.invalid",
+      name:"Synthetic public reader", avatarUrl:null, authProvider:"credentials",
+      roles:[],permissions:[],pendingVerificationPermissions:[],nmdVerificationStatus:null,
+      emailVerifiedAt:"2026-12-31T10:00:00.000Z"
+    }}));return;
+  }
+  if (path === "/api/v1/auth/logout" && process.env.PROFESSIONAL_RETIREMENT_FIXTURE === "1") {
+    response.setHeader("access-control-allow-origin","http://127.0.0.1:5173");
+    response.setHeader("access-control-allow-credentials","true");
+    response.setHeader("access-control-allow-methods","POST, OPTIONS");
+    response.setHeader("access-control-allow-headers","content-type");
+    if(request.method==="OPTIONS"){response.writeHead(204).end();return;}
+    response.setHeader("set-cookie","dx_signed_in=; Path=/; Max-Age=0; SameSite=Lax");
+    response.writeHead(200).end(JSON.stringify({data:{message:"Signed out"}}));return;
+  }
+
   if (path === "/api/v1/public/catalog-settings") {
     response.writeHead(200).end(JSON.stringify({ data: { showProducts: process.env.NEXT_PUBLIC_TEST_SHOW_PRODUCTS === "1" } }));
     return;

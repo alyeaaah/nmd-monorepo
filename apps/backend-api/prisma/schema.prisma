@@ -22,6 +22,21 @@ enum warning_status_enum {
   NOT_RECOMMENDED
 }
 
+enum PublicAccountReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model PublicAccountDecision {
+  // These IDs are immutable audit snapshots, independent of account deletion.
+  userId String @id @map("user_id") @db.Uuid
+  actorId String @map("actor_id") @db.Uuid
+  status PublicAccountReviewStatus
+  decidedAt DateTime @default(now()) @map("decided_at") @db.Timestamp(6)
+  @@map("public_account_decisions")
+}
+
 model User {
   newsRevisions NewsRevision[]
   newsAiGenerations NewsAiGeneration[]
@@ -39,6 +54,8 @@ model User {
   emailVerificationResendCount       Int                @default(0) @map("emailVerificationResendCount")
   emailVerificationResendAvailableAt DateTime?          @map("emailVerificationResendAvailableAt") @db.Timestamp(6)
   emailVerifiedAt                    DateTime?          @map("emailVerifiedAt") @db.Timestamp(6)
+  /// Null for identities that never enrolled as public accounts.
+  publicAccountStatus                PublicAccountReviewStatus? @map("public_account_status")
   /// Embedded in every session JWT as `ver`; bumping it revokes all sessions.
   tokenVersion                       Int                @default(0) @map("token_version")
   createdAt                          DateTime           @default(now()) @map("created_at") @db.Timestamp(6)
@@ -46,6 +63,7 @@ model User {
   roles                              UserRole[]
   profile                            UserProfile?
 
+  @@index([publicAccountStatus, createdAt, id], map: "IDX_users_public_review")
   @@index([googleId], map: "IDX_users_google_id")
   @@index([emailVerificationTokenHash], map: "IDX_users_email_verification_token_hash")
   @@map("users")

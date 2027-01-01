@@ -174,6 +174,7 @@ export const authController = {
   },
 
   async me(req: Request, res: Response, next: NextFunction) {
+    res.set("Cache-Control", "no-store");
     try {
       const context = await resolveAuthContext(req);
       if (!context) {
