@@ -51,6 +51,10 @@ export const newsRevisionTargetSchema = z.object({
   newsId: newsIdParamSchema,
   version: z.number().int().positive().max(2147483647),
 }).strict();
+export const approveNewsRevisionSchema = newsRevisionTargetSchema.extend({
+  /** Explicit acknowledgement by the authenticated reviewer; not authorization by itself. */
+  aiEvidenceReviewed: z.literal(true).optional(),
+}).strict();
 export const returnNewsRevisionSchema = newsRevisionTargetSchema.extend({
   reason: z.string().trim().min(1).max(2000),
 });
@@ -208,6 +212,8 @@ export const newsAiSourceContextSchema=z.object({
   generationId:z.string().uuid(),acceptedVersion:z.number().int().positive(),
   acceptedFields:z.array(z.enum(["title","summary","body"])),
   sourceReferences:z.array(z.object({id:z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/),excerpt:z.string().max(6000)})).max(8),
+  acceptedValues:z.object({title:z.string().optional(),summary:z.string().optional(),body:z.string().optional()}).optional(),
+  requesterName:z.string().nullable().optional(),
 });
 export type NewsAiSourceContext=z.infer<typeof newsAiSourceContextSchema>;
 
@@ -215,6 +221,7 @@ export const newsRevisionPreviewSchema = newsReviewSnapshotSchema.extend({
   newsId: newsPreviewIdParamSchema,
   aiAssistance: z.array(newsAiAssistanceSchema).optional(),
   aiSourceContext: z.array(newsAiSourceContextSchema).optional(),
+  submittedBy: z.object({id:z.string().uuid().nullable(),name:z.string().nullable(),at:isoDateStringSchema}).nullable().optional(),
   reviewState: newsReviewStateSchema,
   createdAt: isoDateStringSchema,
   updatedAt: isoDateStringSchema,
@@ -250,6 +257,7 @@ export const newsPublicationEventSchema = z.object({
   feedback: z.string().nullable(),
   occurredAt: isoDateStringSchema,
   aiAssistance: z.array(newsAiAssistanceSchema).optional(),
+  aiEvidenceReviewed:z.boolean().optional(),
 });
 export const newsHistoryResponseSchema = z.object({
   data: z.array(newsPublicationEventSchema),
@@ -274,7 +282,12 @@ export const publishedCorrectionSchema = z.object({
 });
 export type PublishedCorrection = z.infer<typeof publishedCorrectionSchema>;
 
+/** Reader-safe disclosure, projected only from the approved live revision. */
+export const newsAiDisclosureSchema=z.object({label:z.literal("AI-assisted"),contributor:z.literal("NMDC AI Desk")}).strict();
+export const newsAiDisclosure={label:"AI-assisted",contributor:"NMDC AI Desk"} as const;
 export const newsDtoSchema = z.object({
+  aiAssisted:z.literal(true).optional(), // staff working revision only
+  aiDisclosure:newsAiDisclosureSchema.optional(), // public approved revision only
   id: z.string(),
   revisionVersion: z.number().int().positive().optional(),
   reviewState: newsReviewStateSchema.optional(),
@@ -333,6 +346,7 @@ export const newsWithdrawalEndpoint = makeEndpoint({
 });
 
 export const newsListItemDtoSchema = z.object({
+  aiDisclosure:newsAiDisclosureSchema.optional(),
   id: z.string(),
   revisionVersion: z.number().int().positive().optional(),
   reviewState: newsReviewStateSchema.optional(),
@@ -436,7 +450,7 @@ export const newsApi = makeApi([
     method: "post",
     path: "/api/v1/admin/news/:id/approve",
     alias: "approveNewsRevision",
-    parameters: [{ name: "body", type: "Body", schema: newsRevisionTargetSchema }],
+    parameters: [{ name: "body", type: "Body", schema: approveNewsRevisionSchema }],
     response: dataResponseSchema(newsDtoSchema),
   },
   {

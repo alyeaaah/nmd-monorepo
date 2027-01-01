@@ -57,13 +57,13 @@ export function NewsEditPage() {
     if (!id || target.newsId !== id) throw new Error("Missing or mismatched news ID");
     return NewsWithdrawalApiClient.withdrawNews(target, { params: { id } });
   });
-  const review = useMutation(async (input: { action: NewsReviewAction; version: number; reason?: string }) => {
+  const review = useMutation(async (input: { action: NewsReviewAction; version: number; reason?: string; aiEvidenceReviewed?:boolean }) => {
     if (!id) throw new Error("Missing news ID");
     const target = { newsId: id, version: input.version };
     const config = { params: { id } };
     if (input.action === "submit") return NewsApiClient.submitNewsRevision(target, config);
     if (input.action === "return") return NewsApiClient.returnNewsRevision({ ...target, reason: input.reason ?? "" }, config);
-    return NewsApiClient.approveNewsRevision(target, config);
+    return NewsApiClient.approveNewsRevision({...target,...(input.aiEvidenceReviewed?{aiEvidenceReviewed:true as const}:{})}, config);
   });
   const isSubmittingRef = useRef(false);
   const [conflictId, setConflictId] = useState<string | null>(null);
@@ -229,11 +229,11 @@ export function NewsEditPage() {
         }}
         isSubmitting={updateNews.isLoading || review.isLoading || withdrawal.isLoading}
         canReview={can("news.publish")}
-        onReview={async (action, version, reason) => {
+        onReview={async (action, version, reason, aiEvidenceReviewed) => {
           if (isSubmittingRef.current) return;
           isSubmittingRef.current = true;
           try {
-            const response = await review.mutateAsync({ action, version, reason });
+            const response = await review.mutateAsync({ action, version, reason, aiEvidenceReviewed });
             queryClient.setQueryData(newsKeys.detail(id), response);
             message.success(action === "submit" ? "Submitted for review." : action === "return" ? "Returned for changes." : "Revision approved and published.");
             await refreshAfterNewsMutation(queryClient, { newsId: id }).catch(() => {
@@ -241,7 +241,8 @@ export function NewsEditPage() {
             });
           } catch (error) {
             if (toDashboardApiError(error).kind === "conflict") setConflictId(id);
-            // The form displays the mutation error.
+            // The form displays mutation errors; the approval modal must also stay open on failure.
+            if(action==="approve")throw error;
           } finally {
             isSubmittingRef.current = false;
           }
