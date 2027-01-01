@@ -197,7 +197,13 @@ test("human review promotes only the exact submitted revision", {
   assert.equal(afterRace.publishedAt, firstPublic.publishedAt);
   const liveVersion = (await prisma.news.findUniqueOrThrow({ where: { id: BigInt(id) } })).liveRevisionVersion!;
   const liveRevision = await prisma.newsRevision.findUniqueOrThrow({ where: { newsId_version: { newsId: BigInt(id), version: liveVersion } } });
-  assert.equal(afterRace.updatedAt, liveRevision.updatedAt.toISOString());
+  // Use the stored UTC instant as the independent oracle. A raw Prisma
+  // Date from an unpinned non-UTC connection can misinterpret the wall clock.
+  const [{ updatedMs }] = await prisma.$queryRaw<{ updatedMs: number }[]>`
+    SELECT (extract(epoch FROM updated_at)*1000)::double precision AS "updatedMs"
+    FROM public.news_revisions WHERE news_id=${BigInt(id)} AND version=${liveVersion}
+  `;
+  assert.equal(afterRace.updatedAt, new Date(updatedMs).toISOString());
   assert.equal(afterRace.metaDescription, liveRevision.metaDescription);
   assert.deepEqual((await request(`/api/v1/public/news/slug/${encodeURIComponent(afterRace.slug)}`)).body.data, afterRace);
   assert.equal((await request(path, "GET", undefined, editorCookie)).body.data.title, "Unreviewed concurrent text");
