@@ -18,6 +18,7 @@
     "test:smoke": "tsx scripts/db-smoke.ts",
     "test:ai-publication-journey": "node scripts/ai-publication-journey.mjs",
     "migration:backup": "tsx scripts/backup.ts",
+    "metrics:launch": "node --import tsx scripts/launch-metrics.ts",
     "media:inventory": "node --import tsx scripts/media-inventory.ts",
     "migration:sanitize-rich-text": "tsx scripts/sanitize-rich-text.ts",
     "smoke": "tsx scripts/smoke.ts",
