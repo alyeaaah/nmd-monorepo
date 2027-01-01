@@ -28,7 +28,8 @@ async function main() {
   const reporterRole=await fixtureRole("matrix67_reporter_"+suffix,["dashboard.view","news.view","news.create","news.update","news.upload","media_assets.view"]);
   const productRole=await fixtureRole("matrix67_product_"+suffix,["dashboard.view","products.view","products.create","products.update","products.delete","product_categories.view","product_categories.create","product_categories.update","product_categories.delete"]);
   const [admin,reporter,editor,publisher]=await Promise.all([fixtureUser([adminRole]),fixtureUser([reporterRole]),fixtureUser([productRole]),fixtureUser([reviewerRole])]);
-  const tokens=Object.fromEntries(Object.entries({admin,reporter,editor,publisher}).map(([k,v])=>[k,signSession(v.user,true)]));
+  const disabled=process.env.LAUNCH_ROLE_MATRIX==="1" ? await fixtureUser([reporterRole,reviewerRole],"inactive") : null;
+  const tokens=Object.fromEntries(Object.entries({admin,reporter,editor,publisher,...(disabled?{disabled}:{})}).map(([k,v])=>[k,signSession(v.user,true)]));
   const category=await prisma.productCategory.create({data:{name:"Matrix product category",status:true}});
   const draftCategory=await prisma.productCategory.create({data:{name:"Matrix draft category",status:true}});
   const newsCategory=await prisma.newsCategory.create({data:{name:"Matrix newsroom section",slug:"matrix-newsroom-section",status:true}});

@@ -1,6 +1,7 @@
 // Local disposable DB/API, actual production CMS and public-site builds.
 // Start the fixture and built apps on loopback before running this script.
 import assert from "node:assert/strict";
+import { verifyLaunchRoles } from "./launch-role-matrix.mjs";
 import { spawn } from "node:child_process";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -154,6 +155,17 @@ try{
   });
 
   const ids=await info(),tokens=ids.tokens;
+  if(process.env.LAUNCH_ROLE_ADMIN_DIAGNOSTIC==="1"){
+    assert.equal(process.env.LAUNCH_ROLE_MATRIX,"1");
+    admin=await session(tokens.admin);
+    await nav(admin,settings);await ready(admin,false);
+    await adminToggle(admin,true);
+    await verifyLaunchRoles({ids,visible:true,request,session,cdp,evaluate,until,check,dashboard,site,shot,roleScope:"admin"});
+    await nav(admin,settings);await adminToggle(admin,false);
+    await verifyLaunchRoles({ids,visible:false,request,session,cdp,evaluate,until,check,dashboard,site,shot,roleScope:"admin"});
+    check(exceptions.length===0,"no unexpected browser runtime exception");
+    console.log("S76 focused admin-only diagnostic complete (ON/OFF); not a full catalog or role suite");
+  } else {
   admin=await session(tokens.admin);editor=await session(tokens.editor,390);reporter=await session(tokens.reporter);reader=await session(null);
   await assertNonAdminSettings(ids);
   await nav(admin,settings);await ready(admin,false);
@@ -161,6 +173,7 @@ try{
   await nav(editor,settings);await until(()=>has(editor,"Forbidden"),"product editor settings denied");
   await adminToggle(admin,true);
   await verifyApiOn(ids);
+  if(process.env.LAUNCH_ROLE_MATRIX==="1")await verifyLaunchRoles({ids,visible:true,request,session,cdp,evaluate,until,check,dashboard,site,shot});
   // Historical shared object was placed in an approved product by synthetic
   // fixture seed; publish a real reviewed story referencing the same asset.
   const original=await publishStory(ids,"Matrix ON shared news",{url:ids.sharedUrl,publicId:ids.sharedPublicId});
@@ -187,6 +200,7 @@ try{
   const denied=await finalize("product-image",signedProduct,tokens.editor);requireStatus(denied,404,"ON-issued upload finalize OFF");assert.equal(denied.body.code,"CATALOG_UNAVAILABLE");
   check(JSON.stringify(providers(await info()))===JSON.stringify(providers(pendingStats)),"OFF finalize denied before provider read, lookup, delete or extra upload");
   await verifyApiOff(ids);
+  if(process.env.LAUNCH_ROLE_MATRIX==="1")await verifyLaunchRoles({ids,visible:false,request,session,cdp,evaluate,until,check,dashboard,site,shot});
   assert.deepEqual(await getSnapshot(original.id),snap);check(true,"all original product/image/category/publication/legacy fields and shared asset/news references unchanged OFF");
   await nav(admin,dashboard+"/dashboard/products");await until(()=>has(admin,"Catalog unavailable"),"admin direct product route OFF");
   await nav(admin,dashboard+"/dashboard/product-categories");await until(()=>has(admin,"Catalog unavailable"),"admin direct category route OFF");
@@ -228,6 +242,7 @@ try{
   check((await info()).providerDeletes===0,"all provider objects preserved across complete matrix");
   check(exceptions.length===0,"no unexpected browser runtime exception");
   console.log("Catalog acceptance matrix complete");
+  }
 
 }catch(error){
   for(const [label,s] of [["admin",admin],["editor",editor],["reporter",reporter],["reader",reader]])if(s){try{console.log("Diagnostic "+label,await evaluate(s,'({url:location.href,text:document.body.innerText.slice(0,1500)})'));await shot(s,"diagnostic-"+label)}catch{}}
