@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
+import { newsSlugLookupSchema } from "@repo/shared-schema";
 import { newsIdParamSchema, newsListQuerySchema } from "../news/news.schema";
 import {
   newsService,
@@ -14,6 +15,18 @@ function validationError(res: Response, issues: unknown) {
 }
 
 publicNewsRouter.get(
+  "/lead",
+  async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const news = await newsService.getHomepageLead();
+      return res.json({ data: news ? toNewsDto(news) : null });
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+publicNewsRouter.get(
   "/",
   async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -21,7 +34,6 @@ publicNewsRouter.get(
       if (!parsed.success) return validationError(res, parsed.error.issues);
 
       const { news, total } = await newsService.findPublicPage(parsed.data);
-      console.log(news);
       return res.json({
         data: news.map(toNewsListItemDto),
         meta: {
@@ -42,7 +54,7 @@ publicNewsRouter.get(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const slug = req.params.slug;
-      if (!slug) return validationError(res, ["slug is required"]);
+      if (!newsSlugLookupSchema.safeParse(slug).success) return res.status(404).json({ error: "News not found" });
 
       const news = await newsService.findPublicBySlug(slug);
       if (!news) return res.status(404).json({ error: "News not found" });

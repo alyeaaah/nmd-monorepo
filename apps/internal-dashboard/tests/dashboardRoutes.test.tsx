@@ -45,3 +45,13 @@ test("default navigation follows visible sidebar order", () => {
   assert.equal(firstAccessibleDashboardPath(can()), null);
   assert.equal(firstAccessibleDashboardPath(can("nmd_dashboard.view", "nmd_profile.view")), "/nmd/overview");
 });
+
+test("newsroom overview is the first accessible staff route, without adding grants", () => {
+  assert.equal(firstAccessibleDashboardPath(can("dashboard.view", "news.view", "news.publish")), "/overview");
+  assert.equal(firstAccessibleDashboardPath(can("dashboard.view", "news.view", "news.create")), "/overview");
+  assert.equal(firstAccessibleDashboardPath(can("dashboard.view", "cms_staff.view", "roles.view")), "/overview");
+  assert.equal(firstAccessibleDashboardPath(can("news.view")), "/news");
+  assert.equal(firstAccessibleDashboardPath(can("cms_staff.view", "roles.view")), "/users");
+  assert.equal(firstAccessibleDashboardPath(can("nmd_profile.view", "news.view")), "/news");
+  assert.equal(firstAccessibleDashboardPath(can("news.publish")), null);
+});

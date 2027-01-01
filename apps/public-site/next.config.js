@@ -39,6 +39,16 @@ const nextEnv = z
     API_UPSTREAM_URL: process.env.API_UPSTREAM_URL,
   });
 
+// The temporary route QA switch may only be used with a local synthetic API.
+// Do not permit it on Vercel or with a remote upstream.
+if (process.env.NEXT_PUBLIC_TEST_SHOW_PRODUCTS === "1") {
+  const isLocal = (value) => value && ["localhost", "127.0.0.1", "[::1]"].includes(new URL(value).hostname);
+  if (process.env.VERCEL || !isLocal(nextEnv.PUBLIC_URL) || !isLocal(process.env.NEXT_PUBLIC_API_URL) ||
+      (nextEnv.API_UPSTREAM_URL && !isLocal(nextEnv.API_UPSTREAM_URL))) {
+    throw new Error("NEXT_PUBLIC_TEST_SHOW_PRODUCTS is restricted to local fixture builds");
+  }
+}
+
 const ownOrigin = nextEnv.PUBLIC_URL
   ? new URL(nextEnv.PUBLIC_URL).origin
   : null;
@@ -144,7 +154,18 @@ const nextConfig = {
     // Enforced subset that cannot break the current site (no plugins, no
     // <base>, no third-party framing). Tighten script-src once inline scripts
     // from Google sign-in / reCAPTCHA are inventoried.
+    const privateIndex = [{ key: "X-Robots-Tag", value: "noindex, nofollow" }];
     return [
+      // Independent of robots.txt; covers auth redirects, preview query URLs
+      // and CMS rewrites without forcing static article routes into SSR.
+      { source: "/auth/:path*", headers: privateIndex },
+      { source: "/dashboard/:path*", headers: privateIndex },
+      { source: "/:path*", has: [{ type: "query", key: "preview" }], headers: privateIndex },
+      { source: "/news", has: [{ type: "query", key: "q" }], headers: privateIndex },
+      { source: "/news", has: [{ type: "query", key: "categoryId" }], headers: privateIndex },
+      { source: "/products", has: [{ type: "query", key: "q" }], headers: privateIndex },
+      { source: "/products", has: [{ type: "query", key: "categoryId" }], headers: privateIndex },
+      ...(process.env.VERCEL_ENV === "preview" ? [{ source: "/:path*", headers: privateIndex }] : []),
       {
         source: "/:path*",
         headers: [
@@ -162,6 +183,16 @@ const nextConfig = {
           },
         ],
       },
+    ];
+  },
+  // Direct HTTP redirects at routing time so even prerendered legacy routes
+  // have real Location headers (not solely an App Router redirect payload).
+  async redirects() {
+    return [
+      { source: "/our-impact", destination: "/about", permanent: true },
+      { source: "/science-quality", destination: "/about/editorial", permanent: true },
+      { source: "/about/dexa-nigeria", destination: "/about", permanent: false },
+      { source: "/about/dexa-international", destination: "/about/editorial", permanent: false },
     ];
   },
   /*

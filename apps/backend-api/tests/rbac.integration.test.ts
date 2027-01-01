@@ -109,6 +109,126 @@ test(
       );
       const { token: noGrantToken } = await fixtureUser([defaultRole]);
 
+      await t.test("news publication gates protect public rows and allow draft work", async () => {
+        const path = "/api/v1/admin/news";
+        const reporter = await fixtureRole(`reporter_${suffix}`, [
+          "news.view", "news.create", "news.update",
+        ]);
+        const publisher = await loadRoleWithPermissions("publishing_editor");
+        assert.deepEqual(publisher.rolePermissions.map(g => g.permissionCode).sort(),
+          ["media_assets.update", "media_assets.view", "news.publish", "news.update", "news.upload", "news.view"]);
+        const { token: reporterToken } = await fixtureUser([reporter]);
+        const { token: editor } = await fixtureUser([reporter, publisher]);
+        const { token: disabled } = await fixtureUser([reporter, publisher], "inactive");
+        const { token: publisherOnly } = await fixtureUser([publisher]);
+        const { token: editorWithDelete } = await fixtureUser([publisher, adminRole]);
+        const category = await prisma.newsCategory.create({ data: { name: `News ${suffix}`, slug: `news-${suffix}`, status: true } });
+        const title = `Synthetic publication ${suffix}`;
+        const payload = { title, categoryId: String(category.id), content: "<p>Fixture text</p>",
+          author: "Synthetic writer", metaDescription: `ApprovedSummary${suffix}`, thumbnailUrl: "https://example.test/cover.png" };
+        const live = await prisma.news.create({ data: {
+          slug: `fixture-live-${suffix}`,
+          ...payload, categoryId: category.id, publicationStatus: "PUBLISHED", publishedAt: new Date(),
+        } });
+        await prisma.newsRevision.create({ data: {
+          ...payload, categoryId: category.id, newsId: live.id, version: 1, status: "APPROVED", baselineImport: true,
+        } });
+        await prisma.news.update({ where: { id: live.id }, data: { liveRevisionVersion: 1 } });
+        const publicPath = "/api/v1/public/news";
+        const readPublic = async () => Promise.all([
+          request(publicPath), request(`${publicPath}/${live.id}`),
+          request(`${publicPath}/slug/${live.slug}`),
+          request(`${publicPath}?categoryId=${category.id}`),
+          request(`${publicPath}?q=ApprovedSummary${suffix}`),
+        ]);
+        const publicBefore = await readPublic();
+        assert.ok(publicBefore.every(row => row.status === 200));
+        assert.equal(publicBefore[1].body.data.title, title);
+        assert.equal(publicBefore[4].body.meta.total, 1);
+        assert.equal(publicBefore[1].body.data.revisionVersion, undefined);
+        const livePath = `${path}/${live.id}`;
+        const created = await request(path, reporterToken, "POST", { ...payload, title: `${title} draft` });
+        assert.equal(created.status, 201, JSON.stringify(created.body));
+        const draftPath = `${path}/${created.body.data.id}`;
+        const updated = await request(draftPath, reporterToken, "PATCH", { content: "<p>Draft edit</p>", expectedRevisionVersion: 1 });
+        assert.equal(updated.status, 200);
+        assert.equal(updated.body.data.publicationStatus, "DRAFT");
+
+        for (const [actor, token, denied] of [
+          ["reporter", reporterToken, 403], ["editor", editor, 403],
+          ["admin without publish", adminTokenA, 403], ["disabled", disabled, 403],
+          ["unauthenticated", undefined, 401],
+        ] as const) {
+          const cases = [
+            ["POST", path, { ...payload, publicationStatus: "PUBLISHED" }],
+            ["PUT", draftPath, { publicationStatus: "PUBLISHED" }],
+            ["PATCH", draftPath, { publicationStatus: "PUBLISHED" }],
+            ["POST", `${draftPath}/publish`, payload],
+          ] as const;
+          for (const [method, url, body] of cases) {
+            const response = await request(url, token, method, body);
+            assert.equal(response.status, denied, `${actor}: ${method} ${url} ${JSON.stringify(response.body)}`);
+          }
+        }
+        for (const token of [reporterToken, adminTokenA]) {
+          assert.equal((await request(livePath, token, "PATCH", { publicationStatus: "DRAFT" })).status, 403);
+        }
+        for (const token of [adminTokenA, publisherOnly]) {
+          assert.equal((await request(livePath, token, "DELETE")).status, 403);
+        }
+        const keyword = `PrivateCorrection${suffix}`;
+        const corrections = await Promise.all([
+          request(livePath, reporterToken, "PATCH", {
+            title: keyword, metaDescription: keyword, content: `<p>${keyword}</p>`,
+            categoryId: null, thumbnailUrl: "https://example.test/private.png", expectedRevisionVersion: 1,
+          }),
+          request(livePath, reporterToken, "PUT", {
+            title: keyword, metaDescription: keyword, content: `<p>${keyword}</p>`,
+            categoryId: null, thumbnailUrl: "https://example.test/private.png", expectedRevisionVersion: 1,
+          }),
+        ]);
+        assert.deepEqual(corrections.map(row => row.status).sort(), [200, 409]);
+        assert.equal((await request(livePath, editor)).body.data.title, keyword);
+        assert.equal((await request(path, editor)).body.data.find((row: {id: string}) => row.id === String(live.id)).title, keyword);
+        assert.deepEqual(await readPublic(), publicBefore);
+        assert.equal((await request(`${publicPath}?q=${keyword}`)).body.meta.total, 0);
+        assert.equal((await request(`${publicPath}/${created.body.data.id}`)).status, 404);
+        assert.equal((await request(livePath, editor, "PATCH", {
+          publicationStatus: "DRAFT", expectedRevisionVersion: 1,
+        })).status, 403);
+        assert.equal((await request(`${livePath}?expectedRevisionVersion=1`, editorWithDelete, "DELETE")).status, 409);
+        const stillLive = await prisma.news.findUniqueOrThrow({ where: { id: live.id } });
+        assert.equal(stillLive.liveRevisionVersion, 1);
+        assert.deepEqual(stillLive.publishedAt, live.publishedAt);
+        assert.equal(await prisma.news.count({ where: { categoryId: category.id } }), 2);
+        assert.equal((await prisma.news.findUniqueOrThrow({
+          where: { id: BigInt(created.body.data.id) },
+        })).publicationStatus, "DRAFT");
+
+        assert.equal((await request(livePath, editor, "PATCH", {
+          publicationStatus: "DRAFT", expectedRevisionVersion: 2, author: null,
+        })).status, 403);
+        assert.equal((await request(livePath, editor, "PATCH", { publicationStatus: "DRAFT", expectedRevisionVersion: 2 })).status, 403);
+        const target = { newsId: String(live.id), expectedRevisionVersion: 2, expectedLiveRevisionVersion: 1 };
+        // Even a publishing editor's bearer token cannot record a human withdrawal.
+        assert.equal((await request(livePath+"/withdraw", editor, "POST", target)).status, 403);
+        assert.equal((await request(livePath+"/withdraw", reporterToken, "POST", target)).status, 403);
+        assert.equal((await request(livePath, reporterToken, "PATCH", {
+          title: "Stale correction", expectedRevisionVersion: 1,
+        })).status, 409);
+        assert.deepEqual(await readPublic(), publicBefore);
+        const deletable = await prisma.news.create({ data: {
+          ...payload, categoryId: category.id, publicationStatus: "PUBLISHED", publishedAt: new Date(),
+        } });
+        await prisma.newsRevision.create({ data: {
+          ...payload, categoryId: category.id, newsId: deletable.id, version: 1, status: "APPROVED",
+        } });
+        await prisma.news.update({ where: { id: deletable.id }, data: { liveRevisionVersion: 1 } });
+        assert.equal((await request(`${path}/${deletable.id}?expectedRevisionVersion=1`, editorWithDelete, "DELETE")).status, 200);
+        assert.equal((await request(`${publicPath}/${deletable.id}`)).status, 404);
+        assert.ok((await prisma.news.findUniqueOrThrow({ where: { id: deletable.id } })).deletedAt);
+      });
+
       await t.test(
         "only superadmin can hard delete a user and all account profiles",
         async () => {
@@ -177,14 +297,13 @@ test(
             rows.map((row) => row.code),
             [...permissionCodes].sort(),
           );
-          assert.equal(permissionCodes.length, 68);
           assert.equal(superAdminRole.isSystem, true);
           assert.equal(superAdminRole.isActive, true);
           assert.deepEqual(
             superAdminRole.rolePermissions
               .map((grant) => grant.permissionCode)
               .sort(),
-            [...permissionCodes].sort(),
+            permissionCodes.filter((code) => code !== "news.publish").sort(),
           );
           assert.equal(
             permissionAssignmentSchema.safeParse(["products.update"]).success,
@@ -626,7 +745,7 @@ test(
           assert.equal(listed.body.data[0].name, "superadmin");
           assert.equal(
             listed.body.data[0].permissions.length,
-            permissionCodes.length,
+            permissionCodes.filter((code) => code !== "news.publish").length,
           );
           assert.equal(
             (

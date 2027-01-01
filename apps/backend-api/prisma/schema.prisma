@@ -23,6 +23,7 @@ enum warning_status_enum {
 }
 
 model User {
+  newsRevisions NewsRevision[]
   id                                 String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   email                              String             @unique(map: "IDX_users_email") @db.VarChar(255)
   name                               String             @db.VarChar(255)
@@ -157,8 +158,10 @@ model ProductCategory {
 }
 
 model NewsCategory {
+  newsRevisions NewsRevision[]
   id          BigInt    @id @default(autoincrement())
   name        String    @db.VarChar(48)
+  slug        String    @unique(map: "news_categories_slug_key") @db.VarChar(80)
   description String?
   status      Boolean   @default(true)
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -187,6 +190,12 @@ model News {
   deletedAt         DateTime?               @map("deleted_at") @db.Timestamptz(6)
   category          NewsCategory?           @relation(fields: [categoryId], references: [id], onDelete: SetNull, map: "fk_news_category")
 
+  liveRevisionVersion Int? @map("live_revision_version")
+  liveRevision NewsRevision? @relation("LiveNewsRevision", fields: [id, liveRevisionVersion], references: [newsId, version], onDelete: NoAction, onUpdate: NoAction, map: "fk_news_live_revision")
+  revisions NewsRevision[] @relation("NewsRevisions")
+  homepageLead HomepageLead?
+
+  @@unique([id, liveRevisionVersion], map: "uq_news_live_revision")
   @@index([categoryId], map: "idx_news_category")
   @@index([deletedAt], map: "idx_news_deleted_at")
   @@index([publicationStatus], map: "idx_news_publication_status")
@@ -194,11 +203,189 @@ model News {
   @@map("news")
 }
 
+model HomepageLead {
+  id        Int      @id @default(1)
+  newsId    BigInt   @unique(map: "uq_homepage_lead_news_id") @map("news_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  news      News     @relation(fields: [newsId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_homepage_lead_news")
+
+  @@map("homepage_lead")
+}
+
+enum NewsRevisionStatus {
+  DRAFT
+  SUBMITTED
+  RETURNED
+  APPROVED
+
+  @@map("news_revision_status")
+}
+
+model NewsRevision {
+  newsId             BigInt             @map("news_id")
+  version            Int
+  status             NewsRevisionStatus @default(DRAFT)
+  baselineImport     Boolean            @default(false) @map("baseline_import")
+  authorUserId       String?            @map("author_user_id") @db.Uuid
+  categoryId         BigInt?            @map("category_id")
+  title              String             @db.VarChar(255)
+  author             String?            @db.VarChar(120)
+  thumbnailUrl       String?            @map("thumbnail_url")
+  thumbnailAltText   String?            @map("thumbnail_alt_text") @db.VarChar(300)
+  thumbnailCredit    String?            @map("thumbnail_credit") @db.VarChar(300)
+  thumbnailPublicId  String?            @map("thumbnail_public_id") @db.VarChar(255)
+  content            String?
+  metaDescription    String?            @map("meta_description") @db.VarChar(300)
+  materialCorrection Boolean           @default(false) @map("material_correction")
+  correctionNote     String?            @map("correction_note") @db.VarChar(2000)
+  gallery            Json               @default("[]")
+  createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime           @default(now()) @map("updated_at") @db.Timestamptz(6)
+  news               News               @relation("NewsRevisions", fields: [newsId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "fk_news_revision_story")
+  liveFor            News?              @relation("LiveNewsRevision")
+  authorUser         User?              @relation(fields: [authorUserId], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "fk_news_revision_author")
+  category           NewsCategory?      @relation(fields: [categoryId], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "fk_news_revision_category")
+
+  decision           NewsReviewDecision?
+  publicationEvents  NewsPublicationEvent[]
+  mediaReferencesIndexed Boolean @default(false) @map("media_references_indexed")
+  mediaReferences NewsMediaReference[]
+
+  @@id([newsId, version], map: "pk_news_revisions")
+  @@map("news_revisions")
+}
+
+enum MediaAssetStatus {
+  ACTIVE
+  DELETING
+  DELETE_FAILED
+  DELETED
+
+  @@map("media_asset_status")
+}
+
+enum NewsMediaPlacement {
+  COVER
+  GALLERY
+  INLINE
+
+  @@map("news_media_placement")
+}
+
+model MediaAsset {
+  id           String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  provider     String @db.VarChar(64)
+  publicId     String @map("public_id") @db.VarChar(300)
+  resourceType String @map("resource_type") @db.VarChar(16)
+  url          String @unique(map: "uq_media_asset_url")
+  format       String @db.VarChar(32)
+  byteSize     Int @map("byte_size")
+  rights       String? @db.VarChar(1000)
+  credit       String? @db.VarChar(300)
+  verified     Boolean
+  verifiedBy   String @map("verified_by") @db.Uuid
+  status       MediaAssetStatus @default(ACTIVE)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  references   NewsMediaReference[]
+
+  @@unique([provider, publicId], map: "uq_media_asset_provider_id")
+  @@index([status, id], map: "idx_media_asset_status_page")
+  @@map("media_assets")
+}
+
+model NewsMediaReference {
+  id             String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  newsId         BigInt @map("news_id")
+  version        Int
+  placement      NewsMediaPlacement
+  ordinal        Int
+  sourceUrl      String @map("source_url")
+  sourceUrlHash  String @map("source_url_hash") @db.VarChar(64)
+  sourceHost     String? @map("source_host")
+  sourcePublicId String? @map("source_public_id")
+  assetId        String? @map("asset_id") @db.Uuid
+  asset          MediaAsset? @relation(fields: [assetId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "fk_news_media_asset")
+  revision       NewsRevision @relation(fields: [newsId, version], references: [newsId, version], onDelete: Restrict, onUpdate: NoAction, map: "fk_news_media_revision")
+
+  @@unique([newsId, version, placement, ordinal], map: "uq_news_media_placement")
+  @@index([assetId, id], map: "idx_news_media_asset_page")
+  @@index([sourceUrlHash], map: "idx_news_media_source_hash")
+  @@index([sourceHost], map: "idx_news_media_source_host")
+  @@map("news_media_references")
+}
+
+model MediaRegistryState {
+  id Int @id
+  epoch BigInt @default(0)
+
+  @@map("media_registry_state")
+}
+
+enum NewsReviewOutcome {
+  RETURNED
+  APPROVED
+
+  @@map("news_review_outcome")
+}
+
+model NewsReviewDecision {
+  newsId    BigInt            @map("news_id")
+  version   Int
+  outcome   NewsReviewOutcome
+  actorId   String            @map("actor_id") @db.Uuid
+  reason    String?
+  decidedAt DateTime          @default(now()) @map("decided_at") @db.Timestamptz(6)
+  revision  NewsRevision      @relation(fields: [newsId, version], references: [newsId, version], onDelete: Restrict, onUpdate: NoAction, map: "fk_news_review_revision")
+
+  @@id([newsId, version], map: "pk_news_review_decisions")
+  @@map("news_review_decisions")
+}
+
+enum NewsPublicationEventKind {
+  SUBMITTED
+  RETURNED
+  APPROVED
+  CORRECTION
+  WITHDRAWN
+  RELEASED
+  REPUBLISHED
+
+  @@map("news_publication_event_kind")
+}
+
+enum NewsPublicationActorKind {
+  HUMAN_REVIEWER
+  STAFF_ACCOUNT
+  UNKNOWN
+
+  @@map("news_publication_actor_kind")
+}
+
+model NewsPublicationEvent {
+  id          BigInt                   @id @default(autoincrement())
+  newsId      BigInt                   @map("news_id")
+  version     Int
+  kind        NewsPublicationEventKind
+  actorKind   NewsPublicationActorKind @map("actor_kind")
+  actorId     String?                  @map("actor_id") @db.Uuid
+  feedback    String?
+  occurredAt  DateTime                 @map("occurred_at") @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  revision    NewsRevision             @relation(fields: [newsId, version], references: [newsId, version], onDelete: Restrict, onUpdate: NoAction, map: "fk_news_publication_event_revision")
+
+  @@unique([newsId, version, kind], map: "uq_news_publication_event_action")
+  @@index([newsId, occurredAt(sort: Desc), id(sort: Desc)], map: "idx_news_publication_event_history")
+  @@map("news_publication_events")
+}
+
 model Product {
   id                BigInt                  @id @default(autoincrement())
   categoryId        BigInt?                 @map("category_id")
   name              String                  @db.VarChar(255)
   type              product_type_enum       @default(internal)
+  description       String?
+  catalogEligible   Boolean                 @default(false) @map("catalog_eligible")
   dosageFormId      String?                 @map("dosage_form_id") @db.Uuid
   isActive          Boolean                 @default(true) @map("is_active")
   publicationStatus publication_status_enum @default(DRAFT) @map("publication_status")
@@ -275,6 +462,9 @@ enum contact_submission_topic_enum {
   distribution
   partnership
   other
+  news_tip
+  correction
+  feedback
 }
 
 model ContactSubmission {
@@ -282,6 +472,7 @@ model ContactSubmission {
   fullName     String                        @map("full_name") @db.VarChar(160)
   organization String?                       @map("organization") @db.VarChar(255)
   topic        contact_submission_topic_enum
+  articleUrl   String?                       @map("article_url") @db.VarChar(2048)
   email        String                        @db.VarChar(255)
   message      String
   createdAt    DateTime                      @default(now()) @map("created_at") @db.Timestamptz(6)

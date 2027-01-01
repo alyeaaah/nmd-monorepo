@@ -8,6 +8,8 @@ import type {
   ProductDto,
   ProductListItemDto,
   ProductListQuery,
+  PublicProductDto,
+  PublicProductListItemDto,
   PublishProductRequest,
   UpdateProductRequest,
 } from "@repo/shared-schema";
@@ -19,6 +21,9 @@ import {
   toProductCategoryOptionDto,
 } from "../product-categories/product-categories.service";
 import { toDosageFormSummaryDto } from "../dosage-forms/dosage-forms.service";
+import { publicCatalogScope } from "./public-catalog-scope";
+import { isSafeProductImageUrl } from "../media/product-image-receipt";
+import { sanitizeGeneralDescription } from "./general-product-description";
 
 type ProductDosage = {
   id: string;
@@ -44,6 +49,7 @@ const productListSelect = {
   categoryId: true,
   name: true,
   type: true,
+  catalogEligible: true,
   dosageFormId: true,
   dosageForm: { select: { id: true, name: true, iconUrl: true } },
   publicationStatus: true,
@@ -201,6 +207,8 @@ export function toProductDto(product: ProductModel): ProductDto {
     isActive: product.isActive,
     publicationStatus: product.publicationStatus,
     publishedAt: product.publishedAt?.toISOString() ?? null,
+    description: product.description ?? null,
+    catalogEligible: product.catalogEligible ?? false,
     indication: product.indication ?? null,
     composition: product.composition ?? null,
     package: product.package ?? null,
@@ -262,10 +270,37 @@ export function toProductListItemDto(
       : null,
     publicationStatus: product.publicationStatus,
     isActive: product.isActive,
+    catalogEligible: product.catalogEligible ?? false,
     primaryImageUrl: primaryImageUrl(product),
     createdAt: product.createdAt.toISOString(),
     updatedAt: product.updatedAt.toISOString(),
     deletedAt: product.deletedAt?.toISOString() ?? null,
+  };
+}
+
+/** Construct a public allowlist, never spread the broad clinical DTO. */
+export function toPublicProductDto(product: ProductModel): PublicProductDto {
+  const images = product.images.filter((image): image is typeof image & { imageUrl: string } =>
+    !!image.imageUrl && isSafeProductImageUrl(image.imageUrl))
+    .sort((a,b)=>Number(b.isPrimary)-Number(a.isPrimary)||a.sortOrder-b.sortOrder)
+    .map(({imageUrl,isPrimary,sortOrder})=>({imageUrl,isPrimary,sortOrder}));
+  return {
+    id: product.id.toString(),
+    name: product.name,
+    categoryId: productId(product.categoryId),
+    category: product.category ? {id:product.category.id.toString(),name:product.category.name} : null,
+    description: sanitizeGeneralDescription(product.description),
+    primaryImageUrl: images[0]?.imageUrl ?? null,
+    images,
+  };
+}
+
+export function toPublicProductListItemDto(product: ProductListRow): PublicProductListItemDto {
+  const url=primaryImageUrl(product);
+  return {
+    id:product.id.toString(),name:product.name,categoryId:productId(product.categoryId),
+    category:product.category ? {id:product.category.id.toString(),name:product.category.name} : null,
+    primaryImageUrl:url&&isSafeProductImageUrl(url)?url:null,
   };
 }
 
@@ -292,8 +327,7 @@ function productWhere(query: ProductListQuery) {
 function publicProductWhere(query: ProductListQuery) {
   return {
     ...productWhere(query),
-    isActive: true,
-    publicationStatus: "PUBLISHED",
+    ...publicCatalogScope,
   } satisfies Prisma.ProductWhereInput;
 }
 
@@ -353,6 +387,7 @@ async function atomicProductUpdate(
   input: UpdateProductRequest,
   data: Prisma.ProductUpdateInput,
 ) {
+  if (product.catalogEligible) throw new ProductServiceError(409, "Use the general product edit/publish route.");
   const expected = expectedDate(input.expectedUpdatedAt);
   const nextExpectedMillisecond = expected
     ? new Date(expected.getTime() + 1)
@@ -360,6 +395,7 @@ async function atomicProductUpdate(
   const where = {
     id: product.id,
     deletedAt: null,
+    catalogEligible: false,
     ...(expected && nextExpectedMillisecond
       ? { updatedAt: { gte: expected, lt: nextExpectedMillisecond } }
       : {}),
@@ -434,9 +470,7 @@ export const productsService = {
     return prisma.product.findFirst({
       where: {
         id: parseCatalogId(id),
-        deletedAt: null,
-        isActive: true,
-        publicationStatus: "PUBLISHED",
+        ...publicCatalogScope,
       },
       include: productInclude,
     });
@@ -536,6 +570,11 @@ export const productsService = {
   ): Promise<ProductModel> {
     return runInTransaction(
       async (tx) => {
+        await tx.$queryRaw`SELECT id FROM public.products WHERE id=${product.id} AND deleted_at IS NULL FOR UPDATE`;
+        const current = await tx.product.findFirst({where:{id:product.id,deletedAt:null}});
+        if (!current || current.catalogEligible) {
+          throw new ProductServiceError(409,"Use the general product edit route for general images.");
+        }
         const currentImages = await tx.productImage.findMany({
           where: { productId: product.id },
         });

@@ -5,6 +5,8 @@ import { dataResponseSchema, isoDateStringSchema } from "../common";
 export const mediaAssetIdParamSchema = z.string().min(1);
 
 export const mediaAssetDtoSchema = z.object({
+  assetId: z.string().uuid().optional(), // Registered editorial uploads only.
+  productImageReceipt: z.string().optional(), // Only finalized direct product-image uploads.
   publicId: z.string(),
   url: z.string(),
   format: z.string(),
@@ -25,6 +27,7 @@ export const uploadMediaResponseSchema =
  */
 export const directUploadKindSchema = z.enum([
   "product-image",
+  "news-image",
   "dosage-form-icon",
 ]);
 
@@ -45,7 +48,7 @@ export const directUploadDtoSchema = z.object({
 export const finalizeDirectUploadRequestSchema = z.object({
   kind: directUploadKindSchema,
   publicId: z.string().min(1).max(300),
-  uploadToken: z.string().min(1).max(500),
+  uploadToken: z.string().min(1).max(1000),
 });
 
 export const mediaApi = makeApi([
@@ -86,3 +89,53 @@ export type FinalizeDirectUploadRequest = z.infer<typeof finalizeDirectUploadReq
 export type MediaAssetIdParam = z.infer<typeof mediaAssetIdParamSchema>;
 export type MediaAssetDto = z.infer<typeof mediaAssetDtoSchema>;
 export type UploadMediaResponse = z.infer<typeof uploadMediaResponseSchema>;
+
+export const editorialMediaIdSchema = z.string().uuid();
+export const editorialMediaStatusSchema = z.enum(["ACTIVE", "DELETING", "DELETE_FAILED", "DELETED"]);
+export const editorialMediaPageSchema = z.object({
+  cursor: editorialMediaIdSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+}).strict();
+export const editorialMediaSearchSchema = editorialMediaPageSchema.extend({
+  q: z.string().trim().min(1).max(100).optional(),
+  status: editorialMediaStatusSchema.optional(),
+});
+const optionalMetadata = (max: number) => z.string().trim().max(max).transform(v => v || null).nullable().optional();
+export const editorialMediaMetadataSchema = z.object({
+  rights: optionalMetadata(1000),
+  credit: optionalMetadata(300),
+}).strict().refine(v => v.rights !== undefined || v.credit !== undefined, "Supply rights or credit");
+export const editorialMediaAssetSchema = mediaAssetDtoSchema.extend({
+  id: editorialMediaIdSchema, provider: z.string(), resourceType: z.string(),
+  rights: z.string().nullable(), credit: z.string().nullable(), verified: z.boolean(),
+  status: editorialMediaStatusSchema, updatedAt: isoDateStringSchema,
+  usageCount: z.number().int().nonnegative(),
+});
+export const editorialMediaUsageSchema = z.object({
+  id: editorialMediaIdSchema, newsId: z.string(), version: z.number().int().positive(),
+  placement: z.enum(["COVER","GALLERY","INLINE"]), ordinal: z.number().int().nonnegative(),
+  title: z.string(), reviewState: z.string(), isLive: z.boolean(), storyDeleted: z.boolean(),
+  resolved: z.boolean(), sourceUrl: z.string(),
+});
+export const editorialMediaListSchema = z.object({
+  data: z.array(editorialMediaAssetSchema), nextCursor: editorialMediaIdSchema.nullable(),
+});
+export const editorialMediaUsageListSchema = z.object({
+  data: z.array(editorialMediaUsageSchema), nextCursor: editorialMediaIdSchema.nullable(),
+});
+export const editorialMediaApi = makeApi([
+  { method:"get", path:"/api/v1/admin/media/assets", alias:"listEditorialMedia",
+    parameters: [{name:"cursor",type:"Query",schema:editorialMediaSearchSchema.shape.cursor},{name:"limit",type:"Query",schema:editorialMediaSearchSchema.shape.limit},{name:"q",type:"Query",schema:editorialMediaSearchSchema.shape.q},{name:"status",type:"Query",schema:editorialMediaSearchSchema.shape.status}], response:editorialMediaListSchema },
+  { method:"get", path:"/api/v1/admin/media/assets/:id", alias:"getEditorialMedia",
+    parameters:[{name:"id",type:"Path",schema:editorialMediaIdSchema}],response:dataResponseSchema(editorialMediaAssetSchema) },
+  { method:"get",path:"/api/v1/admin/media/assets/:id/usage",alias:"getEditorialMediaUsage",
+    parameters:[{name:"id",type:"Path",schema:editorialMediaIdSchema},{name:"cursor",type:"Query",schema:editorialMediaPageSchema.shape.cursor},{name:"limit",type:"Query",schema:editorialMediaPageSchema.shape.limit}],response:editorialMediaUsageListSchema },
+  { method:"patch",path:"/api/v1/admin/media/assets/:id",alias:"updateEditorialMedia",
+    parameters:[{name:"id",type:"Path",schema:editorialMediaIdSchema},{name:"body",type:"Body",schema:editorialMediaMetadataSchema}],response:dataResponseSchema(editorialMediaAssetSchema) },
+  { method:"delete",path:"/api/v1/admin/media/assets/:id",alias:"deleteEditorialMedia",
+    parameters:[{name:"id",type:"Path",schema:editorialMediaIdSchema}],response:dataResponseSchema(editorialMediaAssetSchema) },
+]);
+export type EditorialMediaSearch = z.infer<typeof editorialMediaSearchSchema>;
+export type EditorialMediaPage = z.infer<typeof editorialMediaPageSchema>;
+export type EditorialMediaMetadata = z.infer<typeof editorialMediaMetadataSchema>;
+export type EditorialMediaAsset = z.infer<typeof editorialMediaAssetSchema>;

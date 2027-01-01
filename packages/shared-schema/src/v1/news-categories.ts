@@ -6,6 +6,8 @@ export const newsCategoryIdParamSchema = z
   .string()
   .regex(/^\d+$/, "Expected numeric id");
 
+export const newsCategorySlugParamSchema = z.string().max(80).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Expected a section slug");
+
 export const newsCategoryPayloadSchema = z.object({
   name: z.string().trim().min(1).max(48),
   description: z.string().trim().max(255).nullable().optional(),
@@ -36,8 +38,16 @@ export const updateNewsCategoryRequestSchema = newsCategoryPayloadSchema
     "At least one field is required",
   );
 
+export const newsCategoryInUseErrorSchema = z.object({
+  error: z.string(),
+  code: z.literal("CATEGORY_IN_USE"),
+  categoryId: newsCategoryIdParamSchema,
+  referenceCount: z.number().int().positive().safe(),
+});
+
 export const newsCategoryDtoSchema = z.object({
   id: z.string(),
+  slug: newsCategorySlugParamSchema,
   name: z.string(),
   description: z.string().nullable(),
   status: z.boolean(),
@@ -57,6 +67,7 @@ export const newsCategoryListResponseSchema = z.object({
 
 export const newsCategoryOptionDtoSchema = newsCategoryDtoSchema.pick({
   id: true,
+  slug: true,
   name: true,
   status: true,
 });
@@ -129,6 +140,13 @@ export const publicNewsCategoriesApi = makeApi([
       { name: "query", type: "Query", schema: newsCategoryListQuerySchema },
     ],
     response: newsCategoryListResponseSchema,
+  },
+  {
+    method: "get",
+    path: "/api/v1/public/news-categories/:slug",
+    alias: "getPublicNewsCategoryBySlug",
+    parameters: [{ name: "slug", type: "Path", schema: newsCategorySlugParamSchema }],
+    response: dataResponseSchema(newsCategoryDtoSchema),
   },
 ]);
 

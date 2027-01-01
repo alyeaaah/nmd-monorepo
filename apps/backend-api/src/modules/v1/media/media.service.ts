@@ -1,6 +1,9 @@
 import crypto from "node:crypto";
 import path from "node:path";
+import { existingEditorialUpload, registerEditorialUpload } from "./media-registry.service";
 import { env } from "../../../config/env";
+import { createProductImageReceipt, isSafeProductImageUrl } from "./product-image-receipt";
+import { prisma } from "../../../config/prisma";
 import { DOSAGE_FORM_ICON_MAX_DIMENSION } from "@repo/shared-schema";
 import type {
   CreateDirectUploadRequest,
@@ -86,11 +89,13 @@ function cloudinaryFilename(originalName: string | undefined, extension: string)
 
 export function toMediaAssetDto(result: UploadResult): MediaAssetDto {
   return {
+    ...(result.assetId ? { assetId: result.assetId } : {}),
+    ...(result.productImageReceipt ? { productImageReceipt: result.productImageReceipt } : {}),
     publicId: result.publicId,
     url: result.secureUrl,
     format: result.format,
     byteSize: result.bytes,
-    createdAt: new Date().toISOString(),
+    createdAt: (result.createdAt ?? new Date()).toISOString(),
   };
 }
 
@@ -141,16 +146,19 @@ export const mediaService = {
 
 
   async destroy(publicId: string): Promise<void> {
+    if (await prisma.mediaAsset.findUnique({where:{provider_publicId:{provider:"cloudinary",publicId}}})) {
+      throw new MediaServiceError(409,"Use the editorial media deletion guard");
+    }
     await storageAdapter.destroy(publicId);
   },
 
-  createDirectUpload(input: CreateDirectUploadRequest): DirectUploadDto {
+  createDirectUpload(input: CreateDirectUploadRequest, actorId: string): DirectUploadDto {
     assertWithinSizeLimit(input.byteSize);
     const target = directUploadTarget(input.fileName);
-    const publicId = `${env.CLOUDINARY_UPLOAD_FOLDER}/${cloudinaryFilename(
-      input.fileName,
-      target.extension,
-    )}`;
+    const publicId = input.kind === "news-image"
+      ? `${env.CLOUDINARY_UPLOAD_FOLDER}/editorial/${Date.now()}-${filenameStem(input.fileName).slice(0,80)}-${crypto.randomUUID()}.${target.extension}`
+      : `${env.CLOUDINARY_UPLOAD_FOLDER}/${cloudinaryFilename(input.fileName,target.extension)}`;
+    if (publicId.length > 255) throw new MediaServiceError(400,"Upload file name or folder is too long");
     const expiresAt = new Date(Date.now() + DIRECT_UPLOAD_TTL_MS);
     const { uploadUrl, fields } = storageAdapter.signDirectUpload({
       publicId,
@@ -164,6 +172,7 @@ export const mediaService = {
       publicId,
       uploadToken: signUploadToken({
         kind: input.kind,
+        actorId,
         publicId,
         resourceType: target.resourceType,
         extension: target.extension,
@@ -180,24 +189,53 @@ export const mediaService = {
    */
   async finalizeDirectUpload(
     input: FinalizeDirectUploadRequest,
+    actorId: string,
   ): Promise<UploadResult> {
     const claims = verifyUploadToken(input.uploadToken);
-    if (!claims || claims.kind !== input.kind || claims.publicId !== input.publicId) {
+    if (!claims || claims.kind !== input.kind || claims.publicId !== input.publicId || claims.actorId !== actorId) {
       throw new MediaServiceError(400, "Invalid or expired upload token");
     }
 
+    const editorial = claims.kind === "news-image";
+    if (editorial) {
+      const registered = await existingEditorialUpload(claims.publicId,actorId);
+      if (registered) return registered;
+    }
     const asset = await storageAdapter.findResource(claims.publicId, claims.resourceType);
     if (!asset) throw new MediaServiceError(400, "Upload not found; upload the file first");
+    if (asset.publicId !== claims.publicId) throw new MediaServiceError(502,"Storage returned a different asset identity");
+    if (editorial) {
+      try {
+        const url=new URL(asset.secureUrl);
+        if(url.protocol!=="https:"||url.username||url.password||Buffer.byteLength(asset.secureUrl,"utf8")>2048) throw Error("invalid");
+      }catch{throw new MediaServiceError(502,"Storage returned an invalid media URL");}
+    }
 
-    if (asset.bytes <= 0 || asset.bytes > env.MEDIA_MAX_BYTES) {
+    if (!Number.isInteger(asset.bytes) || asset.bytes <= 0 || asset.bytes > env.MEDIA_MAX_BYTES) {
+      if (editorial) return registerEditorialUpload(asset,actorId,{
+        status:asset.bytes > env.MEDIA_MAX_BYTES ? 413 : 400,
+        message:asset.bytes > env.MEDIA_MAX_BYTES ? `File exceeds ${Math.floor(env.MEDIA_MAX_BYTES / 1024 / 1024)}MB limit` : "Uploaded file is empty or invalid",
+      });
       await storageAdapter.destroy(asset.publicId, claims.resourceType);
       assertWithinSizeLimit(asset.bytes);
       throw new MediaServiceError(400, "Uploaded file is empty");
     }
 
-    const head = await storageAdapter.readHead(asset.secureUrl, 512);
+    let head: Buffer;
+    try {
+      head = await storageAdapter.readHead(asset.secureUrl, 512);
+    } catch {
+      // A transient read error is not proof of invalid bytes. A concurrent
+      // editorial finalize might already have verified and linked this asset.
+      if (editorial) {
+        const registered = await existingEditorialUpload(claims.publicId,actorId);
+        if (registered) return registered;
+      } else await storageAdapter.destroy(asset.publicId, claims.resourceType);
+      throw new MediaServiceError(502, "Could not verify uploaded image. Please retry.");
+    }
     const format = sniffDirectUploadFormat(claims.extension, head);
     if (!format) {
+      if (editorial) return registerEditorialUpload(asset,actorId,{status:415,message:"Only PNG and JPEG images are allowed"});
       await storageAdapter.destroy(asset.publicId, claims.resourceType);
       throw new MediaServiceError(415, "Only PNG and JPEG images are allowed");
     }
@@ -206,6 +244,13 @@ export const mediaService = {
       await assertIconDimensions(asset, claims.resourceType);
     }
 
+    if (editorial) return registerEditorialUpload({...asset,format},actorId);
+    if (claims.kind === "product-image") {
+      if (!isSafeProductImageUrl(asset.secureUrl) || Buffer.byteLength(asset.secureUrl, "utf8") > 2048) {
+        throw new MediaServiceError(502, "Storage returned an invalid product image URL");
+      }
+      return {...asset,format,productImageReceipt:createProductImageReceipt(actorId,asset.publicId,asset.secureUrl)};
+    }
     return { ...asset, format };
   },
 };
@@ -268,6 +313,7 @@ function sniffDirectUploadFormat(
 
 type UploadTokenClaims = {
   kind: DirectUploadKind;
+  actorId: string;
   publicId: string;
   resourceType: StorageResourceType;
   extension: string;

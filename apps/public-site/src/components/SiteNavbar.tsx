@@ -10,7 +10,7 @@ import { dashboardUrlForReturnPath } from "@/app/auth/login/returnPath";
 import { useViewer } from "@/hooks/useViewer";
 import { startNavigationProgress } from "@/components/NavigationProgress";
 
-export function SiteNavbar() {
+export function SiteNavbar({ showProducts = false }: { showProducts?: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   const viewer = useViewer();
@@ -18,13 +18,22 @@ export function SiteNavbar() {
   return (
     <TopNavbar
       publicUrl={clientEnv.PUBLIC_URL}
+      items={[
+        { key: "/", href: "/", label: "Home" },
+        { key: "/news", href: "/news", label: "News & Insights" },
+        ...(showProducts ? [{ key: "/products", href: "/products", label: "Products" }] : []),
+        { key: "/about", href: "/about", label: "About" },
+        { key: "/about/editorial", href: "/about/editorial", label: "Editorial Standards" },
+        { key: "/contact", href: "/contact", label: "Contact" },
+        { key: "/auth/login", href: "/auth/login", label: "Staff sign in" },
+      ]}
       logo={
-        <Link href="/" style={{ display: "inline-flex", alignItems: "center" }} className="flex w-auto" aria-label="NMDC Feed home">
+        <Link href="/" className="inline-flex w-auto items-center" aria-label="NMDC Feed home">
           <IconLogo className="!max-h-12 w-auto object-contain" height={"100%"} />
         </Link>
       }
       activeKey={pathname ?? "/"}
-      renderLink={(item, children) => <Link href={item.url ?? item.href ?? item.key}>{children}</Link>}
+      renderLink={(item, children) => <Link href={item.url ?? item.href ?? item.key} aria-current={pathname === (item.href ?? item.key) ? "page" : undefined}>{children}</Link>}
       onSignIn={() => {
         startNavigationProgress();
         router.push("/nmd-access");

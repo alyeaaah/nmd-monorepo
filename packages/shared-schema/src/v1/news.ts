@@ -1,4 +1,4 @@
-import { makeApi } from "@zodios/core";
+import { makeApi, makeEndpoint } from "@zodios/core";
 import { z } from "zod";
 import { dataResponseSchema, isoDateStringSchema } from "../common";
 import {
@@ -8,9 +8,58 @@ import {
 } from "./news-categories";
 import { publicationStatusSchema } from "./products";
 
-export const newsIdParamSchema = z
-  .string()
-  .regex(/^\d+$/, "Expected numeric id");
+const MAX_NEWS_ID = "9223372036854775807";
+
+/** Numeric reader routes are always PostgreSQL bigint IDs, including leading zero aliases. */
+export function normalizeNewsId(value: string): string | null {
+  if (!/^\d+$/.test(value)) return null;
+  const normalized = value.replace(/^0+(?=\d)/, "");
+  if (normalized.length > MAX_NEWS_ID.length ||
+      (normalized.length === MAX_NEWS_ID.length && normalized > MAX_NEWS_ID)) return null;
+  return normalized;
+}
+
+export const newsIdParamSchema = z.string().refine(
+  value => normalizeNewsId(value) !== null, "Expected a nonnegative PostgreSQL bigint id"
+);
+
+/** Existing nonnumeric slugs may predate the normalized canonical rule. */
+export const newsSlugLookupSchema = z.string().min(1).max(512)
+  .refine(value => value !== "." && value !== ".." && !/^\d+$/.test(value) &&
+    !/[\\/\u0000-\u001f\u007f]/.test(value), "Expected a nonnumeric article slug");
+
+export const newsPublicSlugSchema = z.string().min(1).max(180)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Expected an article slug")
+  .refine(value => !/^\d+$/.test(value), "Numeric segments are reserved for article IDs");
+
+/** One canonical path, including a safe ID fallback for stale legacy slugs. */
+export function newsArticlePath(article: { id: string; slug?: string | null }): string {
+  const slug = newsPublicSlugSchema.safeParse(article.slug);
+  return `/news/${encodeURIComponent(slug.success ? slug.data : article.id)}`;
+}
+
+export const newsReviewStateSchema = z.enum(["DRAFT", "SUBMITTED", "RETURNED", "APPROVED"]);
+export type NewsReviewState = z.infer<typeof newsReviewStateSchema>;
+const secureImageUrl = z.string().url().refine(value => value.startsWith("https://"), "Use an HTTPS image URL");
+export const newsGallerySchema = z.array(z.object({
+  url: secureImageUrl,
+  altText: z.string().trim().min(1).max(300),
+  caption: z.string().trim().min(1).max(600),
+  credit: z.string().trim().min(1).max(300),
+}).strict()).max(50);
+export const newsRevisionTargetSchema = z.object({
+  newsId: newsIdParamSchema,
+  version: z.number().int().positive().max(2147483647),
+}).strict();
+export const returnNewsRevisionSchema = newsRevisionTargetSchema.extend({
+  reason: z.string().trim().min(1).max(2000),
+});
+export const newsReviewCountsSchema = z.object({
+  DRAFT: z.number().int().nonnegative(),
+  SUBMITTED: z.number().int().nonnegative(),
+  RETURNED: z.number().int().nonnegative(),
+  APPROVED: z.number().int().nonnegative(),
+});
 
 export const newsListQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -18,6 +67,7 @@ export const newsListQuerySchema = z.object({
   q: z.string().trim().min(1).max(128).optional(),
   categoryId: newsCategoryIdParamSchema.optional(),
   publicationStatus: publicationStatusSchema.optional(),
+  reviewState: newsReviewStateSchema.optional(),
   /** Only items created at or after this time (dashboard date range). */
   createdFrom: isoDateStringSchema.optional(),
   sortBy: z
@@ -26,14 +76,27 @@ export const newsListQuerySchema = z.object({
   sortOrder: z.enum(["asc", "desc"]).default("desc"),
 });
 
+/** A descriptive alt cannot be blank or punctuation-only. Editors still
+ * review whether its wording accurately describes the selected image. */
+export function isMeaningfulCoverAltText(value: string | null | undefined): boolean {
+  return typeof value === "string" && /[\p{L}\p{N}]/u.test(value.trim());
+}
+
+const optionalCoverText = z.string().trim().max(300).transform(value => value || null).nullable().optional();
+
 const newsBasePayloadSchema = z.object({
   categoryId: newsCategoryIdParamSchema.nullable().optional(),
   title: z.string().trim().min(1).max(255),
   author: z.string().trim().min(1).max(120).nullable().optional(),
   thumbnailUrl: z.string().trim().min(1).nullable().optional(),
   thumbnailPublicId: z.string().trim().min(1).nullable().optional(),
+  thumbnailAltText: optionalCoverText,
+  thumbnailCredit: optionalCoverText,
+  gallery: newsGallerySchema.optional(),
   content: z.string().trim().min(1).nullable().optional(),
   metaDescription: z.string().trim().min(1).max(300).nullable().optional(),
+  materialCorrection: z.boolean().optional(),
+  correctionNote: z.string().trim().max(2000).nullable().optional(),
   slug: z.string().trim().min(1).max(512).nullable().optional(),
   publicationStatus: publicationStatusSchema.optional(),
 });
@@ -75,7 +138,10 @@ export const createNewsRequestSchema = newsBasePayloadSchema.superRefine(
 export const updateNewsRequestSchema = newsBasePayloadSchema
   .partial()
   .extend({
-    expectedUpdatedAt: isoDateStringSchema.optional(),
+    expectedRevisionVersion: z.number().int().positive().optional(),
+    /** Deprecated status fields are rejected by the API; save a draft without
+     * changing public visibility. Withdrawal and publication are explicit actions. */
+    publicationStatus: publicationStatusSchema.optional(),
   })
   .refine(
     (value) => Object.keys(value).length > 0,
@@ -95,19 +161,116 @@ export const publishNewsRequestSchema = newsBasePayloadSchema
     thumbnailUrl: z.string().trim().min(1),
     content: z.string().trim().min(1),
     thumbnailPublicId: z.string().trim().min(1).nullable().optional(),
+    thumbnailAltText: z.string().trim().max(300).refine(isMeaningfulCoverAltText, "Cover image alt text is required to publish."),
+    thumbnailCredit: optionalCoverText,
     expectedUpdatedAt: isoDateStringSchema.optional(),
   });
 
+/** Approved public snapshot for a staff-only editorial comparison. */
+export const newsReviewSnapshotSchema = z.object({
+  version: z.number().int().positive(),
+  title: z.string(),
+  author: z.string().nullable(),
+  category: z.object({ id: z.string(), name: z.string() }).nullable(),
+  thumbnailUrl: z.string().nullable(),
+  thumbnailAltText: z.string().nullable(),
+  thumbnailCredit: z.string().nullable().optional(),
+  content: z.string().nullable(),
+  metaDescription: z.string().nullable(),
+  // Optional for compatibility with pre-correction snapshots; new responses always project these.
+  materialCorrection: z.boolean().optional(),
+  correctionNote: z.string().nullable().optional(),
+  gallery: newsGallerySchema,
+});
+export type NewsReviewSnapshot = z.infer<typeof newsReviewSnapshotSchema>;
+
+/** Exact saved revision, staff-only; never emitted by a public endpoint. */
+export const newsPreviewIdParamSchema = z.string().regex(/^[1-9][0-9]{0,18}$/)
+  .refine(value => value.length < 19 || value <= "9223372036854775807", "Invalid story id");
+export const newsPreviewVersionParamSchema = z.string().regex(/^[1-9][0-9]{0,9}$/)
+  .refine(value => Number(value) <= 2147483647, "Invalid revision version");
+export const newsRevisionPreviewSchema = newsReviewSnapshotSchema.extend({
+  newsId: newsPreviewIdParamSchema,
+  reviewState: newsReviewStateSchema,
+  createdAt: isoDateStringSchema,
+  updatedAt: isoDateStringSchema,
+});
+export type NewsRevisionPreview = z.infer<typeof newsRevisionPreviewSchema>;
+export const newsRevisionPreviewEndpoint = makeEndpoint({
+  method: "get",
+  path: "/api/v1/admin/news/:id/revisions/:version/preview",
+  alias: "previewNewsRevision",
+  parameters: [
+    { name: "id", type: "Path", schema: newsPreviewIdParamSchema },
+    { name: "version", type: "Path", schema: newsPreviewVersionParamSchema },
+  ],
+  response: dataResponseSchema(newsRevisionPreviewSchema),
+});
+
+/** Private audit history: never used by public news DTOs. The cursor is a story-scoped event id. */
+export const newsPublicationEventKindSchema = z.enum([
+  "SUBMITTED", "RETURNED", "APPROVED", "CORRECTION", "WITHDRAWN", "RELEASED", "REPUBLISHED",
+]);
+export const newsHistoryQuerySchema = z.object({
+  cursor: newsPreviewIdParamSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+}).strict();
+export type NewsHistoryQuery = z.infer<typeof newsHistoryQuerySchema>;
+export const newsPublicationEventSchema = z.object({
+  id: newsPreviewIdParamSchema,
+  version: z.number().int().positive(),
+  kind: newsPublicationEventKindSchema,
+  actorKind: z.enum(["HUMAN_REVIEWER", "STAFF_ACCOUNT", "UNKNOWN"]),
+  actorId: z.string().uuid().nullable(),
+  actorName: z.string().nullable(),
+  feedback: z.string().nullable(),
+  occurredAt: isoDateStringSchema,
+});
+export const newsHistoryResponseSchema = z.object({
+  data: z.array(newsPublicationEventSchema),
+  nextCursor: newsPreviewIdParamSchema.nullable(),
+});
+export type NewsHistoryResponse = z.infer<typeof newsHistoryResponseSchema>;
+export const newsHistoryEndpoint = makeEndpoint({
+  method: "get",
+  path: "/api/v1/admin/news/:id/history",
+  alias: "getNewsHistory",
+  parameters: [
+    { name: "id", type: "Path", schema: newsPreviewIdParamSchema },
+    { name: "cursor", type: "Query", schema: newsHistoryQuerySchema.shape.cursor },
+    { name: "limit", type: "Query", schema: newsHistoryQuerySchema.shape.limit },
+  ],
+  response: newsHistoryResponseSchema,
+});
+
+export const publishedCorrectionSchema = z.object({
+  note: z.string(),
+  publishedAt: isoDateStringSchema,
+});
+export type PublishedCorrection = z.infer<typeof publishedCorrectionSchema>;
+
 export const newsDtoSchema = z.object({
   id: z.string(),
+  revisionVersion: z.number().int().positive().optional(),
+  reviewState: newsReviewStateSchema.optional(),
+  reviewReason: z.string().nullable().optional(),
+  /** Omitted from public and list responses. Null explicitly means no published copy. */
+  liveSnapshot: newsReviewSnapshotSchema.nullable().optional(),
   categoryId: z.string().nullable(),
   category: newsCategoryDtoSchema.nullable(),
   title: z.string(),
   author: z.string().nullable(),
   thumbnailUrl: z.string().nullable(),
+  thumbnailAltText: z.string().nullable().optional(),
+  thumbnailCredit: z.string().nullable().optional(),
+  gallery: newsGallerySchema.optional(),
   thumbnailPublicId: z.string().nullable(),
   content: z.string().nullable(),
   metaDescription: z.string().nullable(),
+  materialCorrection: z.boolean().optional(),
+  correctionNote: z.string().nullable().optional(),
+  /** Public detail only: previously released material notes, never staff feedback. */
+  publishedCorrections: z.array(publishedCorrectionSchema).optional(),
   slug: z.string().nullable(),
   publicationStatus: publicationStatusSchema,
   publishedAt: isoDateStringSchema.nullable(),
@@ -116,14 +279,46 @@ export const newsDtoSchema = z.object({
   deletedAt: isoDateStringSchema.nullable(),
 });
 
+export const setHomepageLeadRequestSchema = z.object({ newsId: newsIdParamSchema }).strict().refine(
+  ({ newsId }) => { const id = normalizeNewsId(newsId); return id !== null && id !== "0"; },
+  { path: ["newsId"], message: "Expected a positive PostgreSQL bigint id" },
+);
+export const homepageLeadResponseSchema = dataResponseSchema(newsDtoSchema.nullable());
+
+/** Pin both revisions: a newer saved draft or a new live version invalidates the action. */
+export const withdrawNewsRequestSchema = z.object({
+  newsId: newsPreviewIdParamSchema,
+  expectedRevisionVersion: z.number().int().positive().max(2147483647),
+  expectedLiveRevisionVersion: z.number().int().positive().max(2147483647),
+}).strict();
+export type WithdrawNewsRequest = z.infer<typeof withdrawNewsRequestSchema>;
+export const newsWithdrawalEndpoint = makeEndpoint({
+  method: "post",
+  path: "/api/v1/admin/news/:id/withdraw",
+  alias: "withdrawNews",
+  parameters: [
+    { name: "id", type: "Path", schema: newsPreviewIdParamSchema },
+    { name: "body", type: "Body", schema: withdrawNewsRequestSchema },
+  ],
+  // Withdrawal commits before the cache call; a failed purge is not a
+  // failed withdrawal. Report the separate outcome to the editor.
+  response: dataResponseSchema(newsDtoSchema).extend({
+    publicCacheRefresh: z.enum(["revalidated", "failed", "not_configured"]),
+  }),
+});
+
 export const newsListItemDtoSchema = z.object({
   id: z.string(),
+  revisionVersion: z.number().int().positive().optional(),
+  reviewState: newsReviewStateSchema.optional(),
   categoryId: z.string().nullable(),
   category: newsCategoryOptionDtoSchema.nullable(),
   title: z.string(),
   author: z.string().nullable(),
   content: z.string().nullable(),
   thumbnailUrl: z.string().nullable(),
+  thumbnailAltText: z.string().nullable().optional(),
+  thumbnailCredit: z.string().nullable().optional(),
   metaDescription: z.string().nullable(),
   slug: z.string().nullable(),
   publicationStatus: publicationStatusSchema,
@@ -139,10 +334,45 @@ export const newsListResponseSchema = z.object({
     page: z.number().int().min(1),
     pageSize: z.number().int().min(1),
     total: z.number().int().min(0),
+    reviewCounts: newsReviewCountsSchema.optional(),
   }),
 });
 
 export const newsApi = makeApi([
+  {
+    method: "post",
+    path: "/api/v1/admin/news/:id/submit",
+    alias: "submitNewsRevision",
+    parameters: [{ name: "body", type: "Body", schema: newsRevisionTargetSchema }],
+    response: dataResponseSchema(newsDtoSchema),
+  },
+  {
+    method: "post",
+    path: "/api/v1/admin/news/:id/return",
+    alias: "returnNewsRevision",
+    parameters: [{ name: "body", type: "Body", schema: returnNewsRevisionSchema }],
+    response: dataResponseSchema(newsDtoSchema),
+  },
+  {
+    method: "post",
+    path: "/api/v1/admin/news/:id/approve",
+    alias: "approveNewsRevision",
+    parameters: [{ name: "body", type: "Body", schema: newsRevisionTargetSchema }],
+    response: dataResponseSchema(newsDtoSchema),
+  },
+  {
+    method: "post",
+    path: "/api/v1/admin/news/lead",
+    alias: "setHomepageLead",
+    parameters: [{ name: "body", type: "Body", schema: setHomepageLeadRequestSchema }],
+    response: homepageLeadResponseSchema,
+  },
+  {
+    method: "delete",
+    path: "/api/v1/admin/news/lead",
+    alias: "clearHomepageLead",
+    response: homepageLeadResponseSchema,
+  },
   {
     method: "get",
     path: "/api/v1/admin/news",
@@ -196,11 +426,25 @@ export const newsApi = makeApi([
     method: "delete",
     path: "/api/v1/admin/news/:id",
     alias: "deleteNews",
+    parameters: [{
+      name: "expectedRevisionVersion",
+      type: "Query",
+      schema: z.number().int().positive().optional(),
+    }],
     response: dataResponseSchema(newsDtoSchema),
   },
+  newsRevisionPreviewEndpoint,
+  newsHistoryEndpoint,
+  newsWithdrawalEndpoint,
 ]);
 
 export const publicNewsApi = makeApi([
+  {
+    method: "get",
+    path: "/api/v1/public/news/lead",
+    alias: "getPublicHomepageLead",
+    response: homepageLeadResponseSchema,
+  },
   {
     method: "get",
     path: "/api/v1/public/news",
@@ -210,8 +454,16 @@ export const publicNewsApi = makeApi([
   },
   {
     method: "get",
+    path: "/api/v1/public/news/slug/:slug",
+    alias: "getPublicNewsBySlug",
+    parameters: [{ name: "slug", type: "Path", schema: newsSlugLookupSchema }],
+    response: dataResponseSchema(newsDtoSchema),
+  },
+  {
+    method: "get",
     path: "/api/v1/public/news/:id",
     alias: "getPublicNews",
+    parameters: [{ name: "id", type: "Path", schema: newsIdParamSchema }],
     response: dataResponseSchema(newsDtoSchema),
   },
 ]);
@@ -223,3 +475,4 @@ export type NewsListQuery = z.infer<typeof newsListQuerySchema>;
 export type NewsDto = z.infer<typeof newsDtoSchema>;
 export type NewsListItemDto = z.infer<typeof newsListItemDtoSchema>;
 export type NewsListResponse = z.infer<typeof newsListResponseSchema>;
+export type SetHomepageLeadRequest = z.infer<typeof setHomepageLeadRequestSchema>;

@@ -61,7 +61,12 @@ import { FileUploadDropzone } from "./upload/FileUploadDropzone";
 type RichTextEditorProps = {
   value?: string | null;
   disabled?: boolean;
+  imageUploadDisabled?: boolean;
+  uploadImage?: typeof uploadProductImage;
   placeholder?: string;
+  ariaLabel?: string;
+  ariaInvalid?: boolean;
+  ariaDescribedBy?: string;
   minHeight?: number;
   onBlur?: () => void;
   onChange: (value: string) => void;
@@ -145,7 +150,12 @@ function RichTextEditorComponent(
   {
     value,
     disabled = false,
+    imageUploadDisabled = false,
+    uploadImage = uploadProductImage,
     placeholder = "Write content here",
+    ariaLabel,
+    ariaInvalid,
+    ariaDescribedBy,
     minHeight = 210,
     onBlur,
     onChange,
@@ -168,6 +178,18 @@ function RichTextEditorComponent(
   const getQuill = useCallback((): QuillInstance | null => {
     return quillRef.current?.getEditor() ?? null;
   }, []);
+  useEffect(() => {
+    const root = getQuill()?.root;
+    if (root && ariaLabel) {
+      root.setAttribute("role", "textbox");
+      root.setAttribute("aria-label", ariaLabel);
+      root.setAttribute("aria-multiline", "true");
+      root.setAttribute("aria-invalid", String(Boolean(ariaInvalid)));
+      if (ariaDescribedBy) root.setAttribute("aria-describedby", ariaDescribedBy);
+      else root.removeAttribute("aria-describedby");
+    }
+  }, [ariaLabel, ariaInvalid, ariaDescribedBy, getQuill]);
+
 
   const saveSelection = useCallback(() => {
     const quill = getQuill();
@@ -256,7 +278,7 @@ function RichTextEditorComponent(
       if (!quill) return;
       quill.focus();
       const current = quill.getFormat();
-      quill.format(format, !current[format]);
+      quill.format(format, !current[format], "user");
     },
     [disabled, getQuill],
   );
@@ -267,7 +289,7 @@ function RichTextEditorComponent(
       const quill = getQuill();
       if (!quill) return;
       quill.focus();
-      quill.format("list", quill.getFormat().list === list ? false : list);
+      quill.format("list", quill.getFormat().list === list ? false : list, "user");
     },
     [disabled, getQuill],
   );
@@ -278,7 +300,7 @@ function RichTextEditorComponent(
       const quill = getQuill();
       if (!quill) return;
       quill.focus();
-      quill.format("header", key === "normal" ? false : Number(key));
+      quill.format("header", key === "normal" ? false : Number(key), "user");
     },
     [disabled, getQuill],
   );
@@ -352,10 +374,10 @@ function RichTextEditorComponent(
   }, []);
 
   const openImageModal = useCallback(() => {
-    if (disabled) return;
+    if (disabled || imageUploadDisabled) return;
     saveSelection();
     setImageModalOpen(true);
-  }, [disabled, saveSelection]);
+  }, [disabled, imageUploadDisabled, saveSelection]);
 
   const closeImageModal = useCallback(() => {
     setImageModalOpen(false);
@@ -364,6 +386,7 @@ function RichTextEditorComponent(
 
   const startImageUpload = useCallback(
     (file: File) => {
+      if (disabled || imageUploadDisabled) return;
       clearPendingImageUpload();
       const uploadToken = imageUploadTokenRef.current + 1;
       imageUploadTokenRef.current = uploadToken;
@@ -390,7 +413,7 @@ function RichTextEditorComponent(
         error: null,
       });
 
-      uploadProductImage(file, (percent) => {
+      uploadImage(file, (percent) => {
         if (imageUploadTokenRef.current !== uploadToken) return;
         setPendingImageUpload((current) =>
           current ? { ...current, progress: percent } : current,
@@ -416,7 +439,7 @@ function RichTextEditorComponent(
           );
         });
     },
-    [clearPendingImageUpload, insertImageAtSavedSelection],
+    [clearPendingImageUpload, insertImageAtSavedSelection, uploadImage, disabled, imageUploadDisabled],
   );
 
   const retryImageUpload = useCallback(() => {
@@ -586,7 +609,7 @@ function RichTextEditorComponent(
         <ToolbarButton
           label="Image"
           icon={<PictureOutlined />}
-          disabled={disabled}
+          disabled={disabled || imageUploadDisabled}
           onClick={openImageModal}
         />
         <Dropdown
@@ -623,7 +646,13 @@ function RichTextEditorComponent(
         readOnly={disabled}
         placeholder={placeholder}
         modules={modules}
-        onChange={onChange}
+        onChange={(html, _delta, source) => {
+          // ReactQuill normalizes controlled HTML during programmatic
+          // hydration (including whitespace). This does not constitute a
+          // human edit or a new editorial revision. Custom toolbar commands
+          // use the user source or call emitHtml explicitly.
+          if (source === "user") onChange(html);
+        }}
         onBlur={() => onBlur?.()}
         className="rich-text-editor-content rounded-lg border border-[#d9e2ea] bg-white text-[12px] leading-6 text-[#1f2937] outline-none"
         style={
@@ -714,6 +743,7 @@ function RichTextEditorComponent(
                         size="md"
                         shape="round"
                         className="font-sans !font-bold text-body-sm !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+                        disabled={disabled || imageUploadDisabled}
                         onClick={retryImageUpload}
                       >
                         Retry
@@ -735,7 +765,7 @@ function RichTextEditorComponent(
           ) : (
             <FileUploadDropzone
               accept="image/png,image/jpeg"
-              disabled={disabled}
+              disabled={disabled || imageUploadDisabled}
               hint="PNG, JPG up to 5MB"
               onFilesSelected={([file]) => {
                 if (file) startImageUpload(file);

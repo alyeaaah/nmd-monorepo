@@ -1,6 +1,7 @@
 import { runInTransaction } from "../../../config/transaction";
 import { Prisma } from "../../../generated/prisma/client";
 import { prisma } from "../../../config/prisma";
+import { publicCatalogScope } from "../products/public-catalog-scope";
 import type {
   ProductCategoryDto,
   ProductCategoryListQuery,
@@ -149,11 +150,11 @@ export const productCategoriesService = {
       status: true,
     };
     // Only categories with at least one product the public site can show
-    // (published, active, of the requested type when given), so no filter
+    // (reviewed for the general catalog, published, active, of the requested type when given), so no filter
     // chip leads to an empty list.
     const where = categoryWhere(
       normalizedQuery,
-      { isActive: true, publicationStatus: "PUBLISHED" },
+      publicCatalogScope,
       { requireProducts: true },
     );
     const [categories, total] = await Promise.all([

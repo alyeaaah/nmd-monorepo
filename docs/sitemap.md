@@ -92,7 +92,7 @@ Routes in this table start with `/api/v1`. For mounted groups the path names the
 | `/admin/products` | Catalog staff | Product management | Permission checks and general product validation when enabled. Reject all reads and writes when hidden. | Catalog QA |
 | `/admin/product-categories` | Catalog staff | Product category management | Permission checks when enabled. Reject all reads and writes when hidden. | Catalog QA |
 | `/admin/dosage-forms` | Catalog staff | Medicine dosage form operations | Retire from the general catalog workflow in both states. Preserve historical data and verify dependencies before removing the API. | Catalog QA |
-| `/admin/media` | Staff with upload permissions | Direct upload signing and finalizing, plus legacy upload. News currently uses the product-image kind and grant. | Gate product media with the catalog. Keep an independent permission path for editorial uploads in both states. | API and catalog QA |
+| `/admin/media` | Staff with upload permissions | Direct upload signing and finalizing, plus legacy upload. News uses the independent news-image kind and news.upload grant. | Keep editorial uploads available in both catalog states; gate product media with the catalog in the planned shared setting. | API and catalog QA |
 | `/admin/nmd-requests` | NMD reviewers | Professional review operations | Preserve permissions and responses pending retirement approval. | Accounts QA |
 | `/nmd/profile` | Professional account holder | Professional profile operations | Preserve permissions and responses pending retirement approval. | Accounts QA |
 | `/public/news` | Anonymous reader or portal | Listing, slug lookup and numeric detail | Keep public listing and both lookup forms for live news only. | API QA |
@@ -101,7 +101,7 @@ Routes in this table start with `/api/v1`. For mounted groups the path names the
 | `GET /public/products/latest` | Anonymous reader or portal | Latest product or 404 | Eligible product only when enabled. Reject when hidden. | Catalog QA |
 | `GET /public/products/:id` | Anonymous reader or portal | Product detail or 404 | Eligible product only when enabled. Reject when hidden. | Catalog QA |
 | `GET /public/product-categories` | Anonymous reader or portal | Product categories | Catalog categories when enabled. Reject when hidden. | Catalog QA |
-| `POST /public/contact/contact` | Reader | Actual mounted form handler, returns 201 on success. Portal submits to `/public/contact`. | Fix the handler to serve `POST /public/contact` with one submission and 201 on success. Check callers before retiring the doubled path. | API QA |
+| `POST /public/contact` | Reader | Stores one valid submission, returns 201. Optional article URL must be on the configured public origin. | Delivery/retry is a separate concern (#71); no repository callers use the retired doubled path. | API QA |
 | `GET /open/products` | Authenticated integration with `products.view` | Existing [feed contract](open-product-list.md) | Preserve authentication and contract during transition. Agree on migration or shutdown before rollout. The feed must never bypass the hidden state at cutover. | Integration QA |
 | — | Portal, CMS and authorized administrator | No shared visibility API | Read visibility for the portal and CMS. Restrict updates to CMS admins. Keep available when the catalog is hidden. Route to be assigned in [#62](https://github.com/alyeaaah/nmd-monorepo/issues/62). | Catalog QA |
 
@@ -126,4 +126,77 @@ The proposed initial state is off, pending product-owner confirmation. A visibil
 - **Catalog default.** Confirm the proposed initial off state after reviewing catalog records. The end-to-end toggle and cache rehearsal is tracked in [#67](https://github.com/alyeaaah/nmd-monorepo/issues/67).
 - **Redirect checks.** Start from each old URL on the portal origin. Assert a direct hop for About and Editorial Standards redirects and a terminal content page. The `/auth/register` redirect ends at the login page for a signed-out visitor while registration is available. Check `next` preservation, session handoff and invalid or expired account links. Verify that auth and permission fallbacks have a usable terminal screen. Open `/news?categoryId=1&page=2` and verify filters and pagination once the launch fixes are in place.
 
+### S07-01 route implementation
+- `/our-impact` and `/science-quality` send a direct permanent (308) redirect to `/about` and `/about/editorial`; the two existing About aliases retain their direct 307 redirects. The destination incorporates the relevant old copy. Only approved destinations appear in links and the XML route list.
+- No no-replacement retirement is approved yet; retain the existing NMD professional and registration routes pending the decision, and keep unmatched paths as 404. Staff authentication/recovery/invitation routes are unchanged.
+- Before #62 connects the persisted administrator **Show products** setting, the public portal is deliberately fail-closed: no catalog links or fetches and listing/detail return 404. The local-only fixture build flag `NEXT_PUBLIC_TEST_SHOW_PRODUCTS=1` (requires loopback public and API URLs) exists solely to rehearse enabled routes; it is not a production toggle. #62/#63/#64/#67 remain responsible for the actual shared setting, eligible general-product records and full API/cache enforcement.
+
+### S03-04 sitemap capacity and crawler contract
+
+- `/sitemap.xml` is a single canonical URL set for the approved static routes,
+  active sections, approved live news and eligible products only when the
+  catalog is enabled. No search/preview/account/dashboard/redirect URLs. The
+  canonical origin is the same configured origin as article sharing and SEO.
+  Numeric-only or malformed legacy slugs fall back to the owning story ID;
+  all valid nonnumeric slugs use the single article path builder. Duplicate canonical URLs are
+  deduplicated and counted in a structured warning.
+- The reader sitemap reads complete 100-row pages using the API's stable
+  ordering (published time/created time/ID for news, published time/created
+  time/ID for products, name/ID for sections). Its explicit safety limit is
+  **10,000 rows per collection** (100 requests, batches of four); the three
+  collections combined stay below 30,000 URLs plus static pages. Each URL is
+  bounded to 1,024 bytes, leaving ample room below 50 MiB and 50,000 URLs.
+  Between 8,000 and 10,000 entries, log `sitemap.capacity_near` with count.
+  Above 10,000, log `sitemap.capacity_exceeded` with actual count and cap,
+  omit only that oversized collection (don't silently return an incomplete
+  first 5,000); healthy collections remain available. Pagination consistency
+  errors or API failures log `sitemap.collection_unavailable` and omit only
+  the failing collection. A subsequent tagged cache refresh retries. These
+  guards are for operations, not normal pagination. Next 14's static
+  metadata XML can persist after tag/path invalidation. The sitemap therefore
+  assembles XML on request from explicitly cached (one-hour, news/products
+  tagged) API fetches; warm requests reuse these responses, and publication
+  revalidation changes the XML without a fresh deployment.
+- **Scale plan:** monitor the structured warnings in deployment logs. Before
+  any collection reaches 8,000, implement an XML index at the same
+  `/sitemap.xml` endpoint, with one static child and stable paginated news,
+  sections and (if enabled) product child files, <=10,000 URLs each.
+  Verify each indexed child in the actual production build, bounded requests,
+  no duplicate/omitted boundary rows and partial failure isolation. Use a
+  stable cursor/snapshot rather than request-time shifting offsets for
+  collections that grow during generation. Preserve the robots pointer.
+- Robots excludes API/CMS paths from discovery; account pages and query-based
+  search/preview responses independently send noindex via metadata or
+  `X-Robots-Tag`. The CMS upstream also emits its own noindex HTTP header
+  and HTML meta (the public-site external rewrite may not preserve its own
+  added headers). A Vercel preview deployment itself is also noindex.
+  Robots is not an access control; the API and CMS enforce visibility.
+
 Implementation references include the [Next page tree](../apps/public-site/src/app), [portal rewrites](../apps/public-site/next.config.js), [XML sitemap generator](../apps/public-site/src/app/sitemap.ts), [dashboard route registry](../apps/internal-dashboard/src/routes/dashboardRouteRegistry.ts), [dashboard utility routes](../apps/internal-dashboard/src/App.tsx) and [versioned API mounts](../apps/backend-api/src/modules/v1/routes.ts).
+
+
+### S03-06 numeric article identities (#45)
+
+- Numeric segments always denote an existing numeric story ID (leading zeros
+  are accepted as aliases of that ID). A missing ID is not a slug lookup.
+  IDs outside the PostgreSQL bigint range return a not-found page without
+  querying the backend; the direct numeric API rejects an invalid ID.
+- New numeric-only title or explicit slug candidates are prefixed with
+  `article-` before uniqueness checks, then receive bounded suffixes if needed.
+  Cards, article/related links, canonical metadata, share and correction URLs,
+  and XML use the same builder: a valid nonnumeric slug or the story's own ID.
+- Before a populated database migration, execute the read-only
+  `apps/backend-api/scripts/news-numeric-slug-preview.sql` on an authorized
+  disposable copy (or approved environment) and export the ID, old/proposed
+  slug, numeric ID owner and collision IDs. Review collisions (including
+  truncation collisions), approve the exact mapping, and record it in the
+  release checklist. If a collision exists, stop: the migration fails before
+  any write. Resolve collisions through a separately reviewed mapping, not
+  a guessed suffix. The new empty production database should have no rows.
+- The additive migration rewrites only eligible undeleted numeric slugs and
+  installs a guard against their reintroduction. It does not change IDs,
+  publication dates, revisions or lead references; rerunning is a no-op.
+  Deleted history remains intact. No redirect is safe for a prior numeric
+  slug: `/news/2026` must continue to mean ID 2026 or return 404. The
+  migrated story can be reached by its new slug or actual ID. Revalidate
+  news-tagged caches after an approved deployment; do not reuse old XML.

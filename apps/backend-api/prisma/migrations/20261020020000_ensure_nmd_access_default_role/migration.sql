@@ -17,6 +17,6 @@ WHERE "roles"."name" = 'nmd_access'
     'nmd_dashboard.view',
     'nmd_premium_content.view',
     'nmd_profile.view',
-    'nmd_profile.update',
+    'nmd_profile.update'
   )
 ON CONFLICT ("role_id", "permission_code") DO NOTHING;

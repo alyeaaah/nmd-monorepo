@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Dropdown, type MenuProps } from "antd";
 import { CloseOutlined, DownOutlined, MenuOutlined, UserOutlined } from "@ant-design/icons";
+import { Button } from "./Button";
 
 /**
  * Build the default top-nav items against a base public-site URL. The base URL
@@ -78,8 +79,20 @@ export function TopNavbar({
 }: TopNavbarProps) {
   const navItems = items ?? buildDefaultTopNavItems(publicUrl);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   // Close the mobile menu after navigating (activeKey follows the route).
   useEffect(() => setMobileOpen(false), [activeKey]);
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMobileOpen(false);
+        menuButtonRef.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [mobileOpen]);
 
   const renderMobileLink = (item: TopNavbarItem, nested = false) => {
     const className = `block rounded-lg px-3 py-3 font-display text-[15px] font-semibold no-underline ${
@@ -132,9 +145,9 @@ export function TopNavbar({
 
       return (
         <Dropdown key={item.key} menu={{ items: dropdownItems }} trigger={["hover", "click"]}>
-          <button className={`${linkClass} border-0 bg-transparent p-0 text-left text-inherit cursor-pointer`} type="button">
+          <Button variant="text" className={`${linkClass} !h-auto !min-w-0 !border-0 !bg-transparent !p-0 text-left !text-inherit`} type="button">
             {content}
-          </button>
+          </Button>
         </Dropdown>
       );
     }
@@ -166,7 +179,9 @@ export function TopNavbar({
       </nav>
 
       <div className="inline-flex shrink-0 items-center gap-2">
-        <button
+        <Button
+          ref={menuButtonRef}
+          variant="outline"
           type="button"
           className="hidden h-9 w-9 items-center justify-center rounded-full border border-[#d9e2ea] bg-white text-[#00264d] max-[1080px]:inline-flex"
           aria-label={mobileOpen ? "Close menu" : "Open menu"}
@@ -175,7 +190,7 @@ export function TopNavbar({
           onClick={() => setMobileOpen((open) => !open)}
         >
           {mobileOpen ? <CloseOutlined /> : <MenuOutlined />}
-        </button>
+        </Button>
         {extra ?? (
           user ? (
             <>
@@ -209,11 +224,12 @@ export function TopNavbar({
     </>
   );
 
-  const mobileMenu = mobileOpen ? (
+  const mobileMenu = (
     <nav
       id="mobile-primary-navigation"
       aria-label="Primary navigation"
-      className="hidden max-h-[calc(100vh-64px)] overflow-y-auto border-t border-[#17304d14] bg-white px-5 py-3 max-[1080px]:block"
+      hidden={!mobileOpen}
+      className={mobileOpen ? "hidden max-h-[calc(100vh-64px)] overflow-y-auto border-t border-[#17304d14] bg-white px-5 py-3 max-[1080px]:block" : "hidden"}
     >
       <ul className="m-0 grid list-none gap-0.5 p-0">
         {navItems.map((item) =>
@@ -232,7 +248,7 @@ export function TopNavbar({
         )}
       </ul>
     </nav>
-  ) : null;
+  );
 
   return (
     <header className="sticky top-0 z-20 border-b border-[#17304d14] bg-[#f2f2f2]">

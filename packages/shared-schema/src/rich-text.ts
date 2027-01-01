@@ -28,11 +28,21 @@ export const RICH_TEXT_ALLOWED_TAGS = [
   "span",
   "div",
   "img",
+  "table",
+  "caption",
+  "thead",
+  "tbody",
+  "tfoot",
+  "tr",
+  "th",
+  "td",
 ] as const;
 
 export const RICH_TEXT_ALLOWED_ATTRIBUTES: Record<string, string[]> = {
   a: ["href", "target", "rel"],
   img: ["src", "alt", "width", "height"],
+  th: ["scope", "colspan", "rowspan"],
+  td: ["colspan", "rowspan"],
 };
 
 /** Quill formatting classes plus the editor's heading tokens. */

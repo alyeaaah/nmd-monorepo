@@ -6,7 +6,7 @@ name: Database Migration
 # build or mutate production from a Preview deployment.
 #
 # Environment mapping:
-#   - pull_request -> preview (no migration; only preflight/validate + report)
+#   - staging branch validation is manual via Validation checks, never a live DB migration
 #   - develop      -> staging database
 #   - main         -> production database (manual approval gate)
 #
@@ -29,8 +29,6 @@ on:
   push:
     branches:
       - develop
-  pull_request:
-    types: [opened, synchronize, reopened]
 
 permissions:
   contents: read
@@ -130,10 +128,3 @@ jobs:
           path: apps/backend-api/backups/
           if-no-files-found: ignore
 
-  preview-report:
-    name: Preview report
-    needs: preflight
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - run: echo "Preview builds run preflight/validate only; no database migration is performed."

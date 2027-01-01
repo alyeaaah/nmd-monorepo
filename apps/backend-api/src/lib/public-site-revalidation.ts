@@ -27,7 +27,7 @@ export async function revalidatePublicSite(tags: readonly PublicCacheTag[]) {
         }),
       );
     }
-    return;
+    return "not_configured" as const;
   }
 
   try {
@@ -41,6 +41,7 @@ export async function revalidatePublicSite(tags: readonly PublicCacheTag[]) {
       signal: AbortSignal.timeout(5_000),
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return "revalidated" as const;
   } catch (error) {
     // Never fail the admin write: content still refreshes at the page TTL.
     console.error(
@@ -51,6 +52,7 @@ export async function revalidatePublicSite(tags: readonly PublicCacheTag[]) {
         error: error instanceof Error ? error.message : String(error),
       }),
     );
+    return "failed" as const;
   }
 }
 

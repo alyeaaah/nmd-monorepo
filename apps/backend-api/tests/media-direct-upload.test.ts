@@ -33,7 +33,7 @@ test("direct upload signs a fixed public id and re-validates the stored bytes", 
       kind: "product-image",
       fileName: "Hero Shot.PNG",
       byteSize: 1000,
-    });
+    }, "actor-a");
     assert.match(upload.uploadUrl, /\/image\/upload$/);
     assert.ok(upload.publicId.startsWith(`${env.CLOUDINARY_UPLOAD_FOLDER}/`));
     assert.equal(upload.fields.public_id, upload.publicId);
@@ -44,33 +44,32 @@ test("direct upload signs a fixed public id and re-validates the stored bytes", 
 
   await t.test("rejects oversize and disallowed types before signing", async () => {
     await expectStatus(
-      () => mediaService.createDirectUpload({ kind: "product-image", fileName: "a.png", byteSize: env.MEDIA_MAX_BYTES + 1 }),
+      () => mediaService.createDirectUpload({ kind: "product-image", fileName: "a.png", byteSize: env.MEDIA_MAX_BYTES + 1 }, "actor-a"),
       413,
     );
     await expectStatus(
-      () => mediaService.createDirectUpload({ kind: "product-image", fileName: "a.pdf", byteSize: 10 }),
+      () => mediaService.createDirectUpload({ kind: "product-image", fileName: "a.pdf", byteSize: 10 }, "actor-a"),
       415,
     );
-    assert.match(doc.uploadUrl, /\/raw\/upload$/);
   });
 
   await t.test("finalize accepts a genuine PNG", async () => {
-    const upload = mediaService.createDirectUpload({ kind: "product-image", fileName: "a.png", byteSize: 8 });
+    const upload = mediaService.createDirectUpload({ kind: "product-image", fileName: "a.png", byteSize: 8 }, "actor-a");
     const destroy = stubStoredAsset(2048, PNG);
     const asset = await mediaService.finalizeDirectUpload({
       kind: "product-image",
       publicId: upload.publicId,
       uploadToken: upload.uploadToken,
-    });
+    }, "actor-a");
     assert.equal(asset.format, "png");
     assert.equal(destroy.mock.callCount(), 0);
   });
 
   await t.test("finalize deletes spoofed content and oversize assets", async () => {
-    const upload = mediaService.createDirectUpload({ kind: "product-image", fileName: "a.png", byteSize: 8 });
+    const upload = mediaService.createDirectUpload({ kind: "product-image", fileName: "a.png", byteSize: 8 }, "actor-a");
     let destroy = stubStoredAsset(2048, Buffer.from("not an image"));
     await expectStatus(
-      mediaService.finalizeDirectUpload({ kind: "product-image", publicId: upload.publicId, uploadToken: upload.uploadToken }),
+      mediaService.finalizeDirectUpload({ kind: "product-image", publicId: upload.publicId, uploadToken: upload.uploadToken }, "actor-a"),
       415,
     );
     assert.equal(destroy.mock.callCount(), 1);
@@ -78,21 +77,21 @@ test("direct upload signs a fixed public id and re-validates the stored bytes", 
 
     destroy = stubStoredAsset(env.MEDIA_MAX_BYTES + 1, PNG);
     await expectStatus(
-      mediaService.finalizeDirectUpload({ kind: "product-image", publicId: upload.publicId, uploadToken: upload.uploadToken }),
+      mediaService.finalizeDirectUpload({ kind: "product-image", publicId: upload.publicId, uploadToken: upload.uploadToken }, "actor-a"),
       413,
     );
     assert.equal(destroy.mock.callCount(), 1);
   });
 
   await t.test("finalize rejects tampered tokens and swapped ids or kinds", async () => {
-    const upload = mediaService.createDirectUpload({ kind: "product-image", fileName: "a.png", byteSize: 8 });
+    const upload = mediaService.createDirectUpload({ kind: "product-image", fileName: "a.png", byteSize: 8 }, "actor-a");
     stubStoredAsset(2048, PNG);
     const [payload] = upload.uploadToken.split(".");
     for (const attempt of [
       { kind: "product-image" as const, publicId: "GUE/other", uploadToken: upload.uploadToken },
       { kind: "product-image" as const, publicId: upload.publicId, uploadToken: `${payload}.forged` },
     ]) {
-      await expectStatus(mediaService.finalizeDirectUpload(attempt), 400);
+      await expectStatus(mediaService.finalizeDirectUpload(attempt, "actor-a"), 400);
     }
   });
 });
@@ -115,12 +114,12 @@ test("dosage form icons must be at most 128x128", async (t) => {
       kind: "dosage-form-icon",
       fileName: "tablet.png",
       byteSize: 8,
-    });
+    }, "actor-a");
     const result = mediaService.finalizeDirectUpload({
       kind: "dosage-form-icon",
       publicId: upload.publicId,
       uploadToken: upload.uploadToken,
-    });
+    }, "actor-a");
     return { destroy, result };
   };
 
@@ -150,12 +149,12 @@ test("dosage form icons must be at most 128x128", async (t) => {
       height: 3000,
     }));
     mock.method(storageAdapter, "readHead", async () => PNG);
-    const upload = mediaService.createDirectUpload({ kind: "product-image", fileName: "a.png", byteSize: 8 });
+    const upload = mediaService.createDirectUpload({ kind: "product-image", fileName: "a.png", byteSize: 8 }, "actor-a");
     const asset = await mediaService.finalizeDirectUpload({
       kind: "product-image",
       publicId: upload.publicId,
       uploadToken: upload.uploadToken,
-    });
+    }, "actor-a");
     assert.equal(asset.format, "png");
   });
 });

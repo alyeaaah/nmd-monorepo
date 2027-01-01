@@ -186,3 +186,58 @@ a {
 .news-detail-content li::marker {
   color: inherit;
 }
+
+
+/* Article reading surface only: keep long prose, images and tables within
+ * the reading column without hiding links or clipping keyboard focus. */
+.news-detail-content {
+  font-size: 1rem;
+  line-height: 1.8;
+  color: #25394c;
+  overflow-wrap: anywhere;
+}
+.news-detail-content p { margin: 1em 0; }
+.news-detail-content .article-plain-text { white-space: pre-wrap; }
+.news-detail-content h2,
+.news-detail-content h3,
+.news-detail-content h4,
+.news-detail-content h5,
+.news-detail-content h6 { font-weight: 600; line-height: 1.35; margin: 1.4em 0 .55em; color: #15314e; }
+.news-detail-content h2 { font-size: 1.5rem; }
+.news-detail-content h3 { font-size: 1.25rem; }
+.news-detail-content h4,
+.news-detail-content h5,
+.news-detail-content h6 { font-size: 1.08rem; }
+.news-detail-content img { display: block; max-width: 100%; height: auto; margin: 1em auto; }
+.news-detail-content a { text-decoration: underline; color: #15314e; overflow-wrap: anywhere; }
+.news-detail-content a:focus-visible,
+.news-detail-content .news-table-scroll:focus-visible { outline: 2px solid #15314e; outline-offset: 3px; }
+.news-detail-content blockquote { border-inline-start: 3px solid #d9e2ea; padding-inline-start: 1rem; margin: 1em 0; }
+.news-detail-content .news-table-scroll { max-width: 100%; overflow-x: auto; margin: 1em 0; }
+.news-detail-content table { width: max-content; min-width: 100%; border-collapse: collapse; }
+.news-detail-content caption { font-weight: 600; text-align: start; margin-bottom: .5em; }
+.news-detail-content th,
+.news-detail-content td { border: 1px solid #d9e2ea; padding: .6em .8em; text-align: start; vertical-align: top; overflow-wrap: anywhere; max-width: 22rem; }
+.news-detail-content th { background: #eef4f8; color: #15314e; }
+
+/* Reader keyboard path: the visible ring has both light and dark edges, so
+ * controls remain identifiable on white cards and navy headers. Component
+ * focus styles may supply their own stronger ring. */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid #15314e;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 2px white;
+}
+
+/* Do not leave a newly focused reader link invisible while a staggered
+ * reveal animation is waiting to run. */
+main section:focus-within,
+main section article:focus-within {
+  animation: none !important;
+  transform: none !important;
+  opacity: 1 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html, body { scroll-behavior: auto; }
+}

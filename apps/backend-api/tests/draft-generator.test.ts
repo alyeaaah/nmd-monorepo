@@ -129,33 +129,29 @@ test("aborts on timeout and returns 429 without retrying or logging provider err
   assert.doesNotMatch(JSON.stringify(logs), /sensitive provider body/);
 });
 
-test("suggestions do not write stories and manual drafting works while generation is disabled", async (t) => {
+test("suggestions do not write stories or enter a Prisma transaction", async (t) => {
   const { prisma } = await import("../src/config/prisma");
-  const { newsService } = await import("../src/modules/v1/news/news.service");
-  let row = { id: 1n, title: "Existing manual draft", publicationStatus: "DRAFT", publishedAt: null };
-  const tx = { news: {
-    findMany: async () => [],
-    create: async ({ data }: { data: typeof row }) => (row = { ...data, id: 1n }),
-    updateMany: async ({ data }: { data: Partial<typeof row> }) => {
-      row = { ...row, ...data };
-      return { count: 1 };
-    },
-    findUniqueOrThrow: async () => ({ ...row }),
-  } };
-  const originalTransaction = prisma.$transaction;
-  const transactions = t.mock.fn(async (run: (client: typeof tx) => unknown) => run(tx));
-  prisma.$transaction = transactions as unknown as typeof originalTransaction;
-  t.after(() => { prisma.$transaction = originalTransaction; });
-  const initial = { ...row };
-  const result = await createDraftGenerator(fake(jsonReply(suggestion)), settings, quiet)(request);
-  assert.equal(result.status, "ok");
-  assert.deepEqual(row, initial);
-  assert.equal(transactions.mock.callCount(), 0);
-  assert.deepEqual(await createDraftGenerator(undefined, {}, quiet)(request), { status: "disabled" });
-  const manual = await newsService.create({ title: "Human-written draft" });
-  const edited = await newsService.update(manual, { title: "Human-edited draft" });
-  assert.equal(edited.title, "Human-edited draft");
-  assert.equal(edited.publicationStatus, "DRAFT");
-  assert.equal(edited.publishedAt, null);
-  assert.equal(transactions.mock.callCount(), 2);
+  const original=prisma.$transaction;
+  const transactions=t.mock.fn(async()=>{throw new Error("generation must not use the database");});
+  prisma.$transaction=transactions as unknown as typeof original;
+  t.after(()=>{prisma.$transaction=original;});
+  assert.equal((await createDraftGenerator(fake(jsonReply(suggestion)),settings,quiet)(request)).status,"ok");
+  assert.deepEqual(await createDraftGenerator(undefined,{},quiet)(request),{status:"disabled"});
+  assert.equal(transactions.mock.callCount(),0);
+});
+
+test("manual private drafting remains independent of disabled generation",{
+  skip:process.env.RBAC_TEST_DATABASE!=="1",
+},async t=>{
+  assert.equal(new URL(process.env.DATABASE_URL??"").hostname,"127.0.0.1");
+  const { prisma }=await import("../src/config/prisma");
+  const { newsService }=await import("../src/modules/v1/news/news.service");
+  t.after(()=>prisma.$disconnect());
+  assert.deepEqual(await createDraftGenerator(undefined,{},quiet)(request),{status:"disabled"});
+  const manual=await newsService.create({title:"Human-written draft"});
+  const edited=await newsService.update(manual,{expectedRevisionVersion:manual.revisionVersion,title:"Human-edited draft"});
+  assert.equal(edited.title,"Human-edited draft");
+  assert.equal(edited.publicationStatus,"DRAFT");
+  assert.equal(edited.publishedAt,null);
+  assert.equal(await newsService.findPublicById(String(edited.id)),null);
 });

@@ -4,6 +4,10 @@ import {
   createNewsRequestSchema,
   dataResponseSchema,
   newsDtoSchema,
+  newsRevisionPreviewEndpoint,
+  newsHistoryEndpoint,
+  newsApi,
+  homepageLeadResponseSchema,
   newsListQuerySchema,
   newsListResponseSchema,
   publishNewsRequestSchema,
@@ -20,8 +24,11 @@ const ListNewsApi = makeEndpoint({
   parameters: parametersBuilder()
     .addQuery("q", newsListQueryShape.q)
     .addQuery("categoryId", newsListQueryShape.categoryId)
+    .addQuery("reviewState", newsListQueryShape.reviewState)
     .addQuery("publicationStatus", newsListQueryShape.publicationStatus)
     .addQuery("createdFrom", newsListQueryShape.createdFrom)
+    .addQuery("sortBy", newsListQueryShape.sortBy)
+    .addQuery("sortOrder", newsListQueryShape.sortOrder)
     .addQuery("page", newsListQueryShape.page)
     .addQuery("pageSize", newsListQueryShape.pageSize)
     .build(),
@@ -81,21 +88,54 @@ const DeleteNewsApi = makeEndpoint({
   method: "delete",
   path: "/api/v1/admin/news/:id",
   alias: "deleteNews",
-  parameters: parametersBuilder().addPath("id", newsIdSchema).build(),
+  parameters: parametersBuilder()
+    .addPath("id", newsIdSchema)
+    .addQuery("expectedRevisionVersion", z.number().int().positive().optional())
+    .build(),
   response: dataResponseSchema(newsDtoSchema),
 });
 
+const GetHomepageLeadApi = makeEndpoint({
+  method: "get",
+  path: "/api/v1/admin/news/lead",
+  alias: "getHomepageLead",
+  response: homepageLeadResponseSchema,
+});
+
+// Candidates use approved live versions, not private working titles.
+const ListLeadCandidatesApi = makeEndpoint({
+  method: "get",
+  path: "/api/v1/public/news",
+  alias: "listLeadCandidates",
+  parameters: parametersBuilder()
+    .addQuery("q", newsListQueryShape.q)
+    .addQuery("page", newsListQueryShape.page)
+    .addQuery("pageSize", newsListQueryShape.pageSize)
+    .addQuery("sortBy", newsListQueryShape.sortBy)
+    .addQuery("sortOrder", newsListQueryShape.sortOrder)
+    .build(),
+  response: newsListResponseSchema,
+});
+
 export const NewsApiEndpoints = [
+  newsApi[0], newsApi[1], newsApi[2], newsApi[3], newsApi[4],
+  GetHomepageLeadApi, ListLeadCandidatesApi,
   ListNewsApi,
   GetNewsApi,
+  newsRevisionPreviewEndpoint,
+  newsHistoryEndpoint,
   CreateNewsApi,
   UpdateNewsApi,
   PatchNewsApi,
   PublishNewsApi,
   DeleteNewsApi,
 ] satisfies [
+  typeof newsApi[0], typeof newsApi[1], typeof newsApi[2], typeof newsApi[3], typeof newsApi[4],
+  typeof GetHomepageLeadApi, typeof ListLeadCandidatesApi,
   typeof ListNewsApi,
   typeof GetNewsApi,
+  typeof newsRevisionPreviewEndpoint,
+  typeof newsHistoryEndpoint,
   typeof CreateNewsApi,
   typeof UpdateNewsApi,
   typeof PatchNewsApi,

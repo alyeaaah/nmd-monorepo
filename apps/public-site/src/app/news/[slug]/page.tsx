@@ -4,19 +4,19 @@ import { notFound } from "next/navigation";
 import type { NewsListItemDto } from "@repo/shared-schema/v1";
 import {
   ArrowRightOutlined,
-  ShareAltOutlined,
   UserOutlined,
 } from "@ant-design/icons";
 import { NewsCard } from "@repo/ui/news-card";
-import { PlaceholderImage } from "@repo/ui/placeholder-image";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { Suspense } from "react";
 import { getPublicNewsArticle, getPublicNewsPage } from "@/lib/publicApi";
 import { imageResizerDimension } from "@repo/ui/utils/image";
-import { plainTextFromRichText, renderableRichText } from "@/lib/richText";
+import { plainTextFromRichText, renderableArticleBody } from "@/lib/richText";
 import { IconLogoUrl } from "@repo/ui/assets/icons";
-import { SITE_NAME, absoluteUrl, jsonLd, socialImageUrl } from "@/lib/seo";
+import { PUBLICATION_LOCALE, SITE_NAME, absoluteUrl, jsonLd, publicImageUrl, socialImageUrl } from "@/lib/seo";
+import { ShareArticleButton } from "./ShareArticleButton";
+import { newsHref } from "@/lib/newsArchive";
 
 type NewsDetailPageProps = {
   params: { slug: string };
@@ -30,7 +30,8 @@ export const revalidate = 3600;
 export async function generateStaticParams() {
   try {
     const latest = await getPublicNewsPage({ page: 1, pageSize: 30 });
-    return latest.data.flatMap((item) => (item.slug ? [{ slug: item.slug }] : []));
+    return latest.data.filter(item => item.publicationStatus === "PUBLISHED" && item.deletedAt === null)
+      .map(item => ({ slug: decodeURIComponent(newsHref(item).slice("/news/".length)) }));
   } catch {
     // API unreachable during build: fall back to on-demand rendering.
     return [];
@@ -46,123 +47,94 @@ function formatDate(value: string | null) {
   }).format(new Date(value));
 }
 
-// Article body headings render one step smaller than the page's own headings
-// (content h1 -> text-heading-3, h2 -> text-heading-4, and so on).
-const CONTENT_HEADING_CLASS: Record<string, string> = {
-  h1: "text-heading-3",
-  h2: "text-heading-4",
-  h3: "text-heading-5",
-  h4: "text-heading-6",
-  h5: "text-heading-7",
-};
-
-function applyContentHeadingClasses(html: string): string {
-  return html.replace(
-    /<(h[1-5])(\s[^>]*)?>/gi,
-    (match, tag: string, attrs = "") => {
-      const cls = CONTENT_HEADING_CLASS[tag.toLowerCase()];
-      if (!cls) return match;
-      if (/\bclass\s*=/.test(attrs)) {
-        return `<${tag}${attrs.replace(
-          /class\s*=\s*(["'])(.*?)\1/i,
-          (_m: string, q: string, existing: string) =>
-            `class=${q}${existing} ${cls}${q}`
-        )}>`;
-      }
-      return `<${tag}${attrs} class="${cls}">`;
-    }
-  );
-}
-
 function excerptFromArticle(article: NewsListItemDto) {
-  // The CMS meta description is the card excerpt (QA #42); the generic line
-  // is only a fallback for articles saved without one.
-  return (
-    article.metaDescription?.trim() ||
-    `Read the latest update from ${article.category?.name ?? "NMDC Feed"}.`
-  );
-}
-
-function newsHref(article: Pick<NewsListItemDto, "slug" | "id">) {
-  return `/news/${article.slug ?? article.id}`;
-}
-
-export async function generateMetadata({
-  params,
-}: NewsDetailPageProps): Promise<Metadata> {
-  const article = await getPublicNewsArticle(params.slug);
-
-  if (!article) {
-    return { title: "Article Not Found | NMDC Feed" };
-  }
-
-  const title = `${article.title} | NMDC Feed`;
-  const description = articleDescription(article);
-  const url = articlePath(article);
-  const image = socialImageUrl(article.thumbnailUrl);
-  const author = article.author ?? "NMDC Feed";
-
-  return {
-    title,
-    description,
-    authors: [{ name: author }],
-    applicationName: "NMDC Feed",
-    assets: [
-      article.thumbnailUrl ? imageResizerDimension(article.thumbnailUrl, 300, "w") : ""
-    ],
-    alternates: { canonical: url },
-    openGraph: {
-      type: "article",
-      siteName: SITE_NAME,
-      locale: "en_NG",
-      url,
-      title,
-      description,
-      publishedTime: article.publishedAt ?? article.createdAt,
-      modifiedTime: article.updatedAt,
-      section: article.category?.name,
-      authors: [author],
-      images: image ? [{ url: image, alt: article.title }] : undefined,
-    },
-    twitter: {
-      card: image ? "summary_large_image" : "summary",
-      title,
-      description,
-      images: image ? [image] : undefined,
-    },
-  };
+  return plainTextFromRichText(article.metaDescription) || plainTextFromRichText(article.content).slice(0, 155);
 }
 
 type NewsArticle = NonNullable<Awaited<ReturnType<typeof getPublicNewsArticle>>>;
 
-function articlePath(article: Pick<NewsArticle, "slug" | "id">) {
-  return `/news/${article.slug ?? article.id}`;
+function isPublicArticle(article: NewsArticle | null): article is NewsArticle {
+  return Boolean(article && article.publicationStatus === "PUBLISHED" && article.deletedAt === null);
 }
 
-/** The editor's meta description (dashboard news form), else the opening of the body. */
-function articleDescription(article: NewsArticle) {
-  return (
-    plainTextFromRichText(article.metaDescription) ||
-    plainTextFromRichText(article.content).slice(0, 155)
-  );
+/** Public metadata, visible dates and share use the same live revision DTO.
+ * The API preserves story.publishedAt on corrections, and projects the
+ * approved (not working) revision's updatedAt. */
+function articleSeo(article: NewsArticle) {
+  const summary = plainTextFromRichText(article.metaDescription);
+  const description = summary || plainTextFromRichText(article.content).slice(0, 155)
+    || "Read the latest published news and insights on NMDC Feed.";
+  const url = absoluteUrl(newsHref(article));
+  const cover = publicImageUrl(article.thumbnailUrl);
+  const image = socialImageUrl(cover);
+  const imageAlt = article.thumbnailAltText?.trim() || article.title;
+  const author = article.author?.trim() || undefined;
+  const publishedAt = article.publishedAt ?? undefined;
+  const articleDate = publishedAt ?? article.createdAt;
+  const updatedAt = Date.parse(article.updatedAt) > Date.parse(articleDate) ? article.updatedAt : undefined;
+  // An approval can update the revision milliseconds before the story's first
+  // publication. Never advertise a modification timestamp before publication.
+  const modifiedAt = updatedAt ?? publishedAt;
+  return { title: article.title, summary, description, url, cover, image, imageAlt, author,
+    section: article.category?.name, publishedAt, articleDate, updatedAt, modifiedAt };
 }
 
-/** schema.org NewsArticle, for Google's article and Top Stories results. */
-function newsArticleJsonLd(article: NewsArticle) {
-  const image = socialImageUrl(article.thumbnailUrl);
+export async function generateMetadata({ params }: NewsDetailPageProps): Promise<Metadata> {
+  const article = await getPublicNewsArticle(params.slug);
+  if (!isPublicArticle(article)) {
+    return {
+      title: "Article Not Found | NMDC Feed",
+      description: "This article is not available.",
+      robots: { index: false, follow: false },
+      openGraph: null,
+      twitter: null,
+      alternates: null,
+    };
+  }
+  const seo = articleSeo(article);
+  const { title, description, url, cover, image, imageAlt, author, section, publishedAt, modifiedAt } = seo;
+  return {
+    title: `${title} | ${SITE_NAME}`,
+    description,
+    authors: author ? [{ name: author }] : undefined,
+    applicationName: SITE_NAME,
+    // Preserve the existing asset link only for a validated non-empty cover.
+    ...(cover ? { assets: [imageResizerDimension(cover, 300, "w")] } : {}),
+    alternates: { canonical: url },
+    openGraph: {
+      type: "article",
+      siteName: SITE_NAME,
+      ...(PUBLICATION_LOCALE ? { locale: PUBLICATION_LOCALE } : {}),
+      url, title, description,
+      publishedTime: publishedAt,
+      modifiedTime: modifiedAt,
+      section,
+      authors: author ? [author] : undefined,
+      images: image ? [{ url: image, alt: imageAlt }] : undefined,
+    },
+    twitter: {
+      card: image ? "summary_large_image" : "summary",
+      title, description,
+      images: image ? [{ url: image, alt: imageAlt }] : undefined,
+    },
+  };
+}
+
+/** Same values as canonical metadata and the article itself, without unsafe
+ * JSON interpolation or invented author/correction information. */
+function newsArticleJsonLd(seo: ReturnType<typeof articleSeo>) {
   return {
     "@context": "https://schema.org",
     "@type": "NewsArticle",
-    headline: article.title.slice(0, 110),
-    description: articleDescription(article),
-    mainEntityOfPage: absoluteUrl(articlePath(article)),
-    ...(image ? { image: [image] } : {}),
-    datePublished: article.publishedAt ?? article.createdAt,
-    dateModified: article.updatedAt,
-    ...(article.category ? { articleSection: article.category.name } : {}),
-    author: article.author
-      ? { "@type": "Person", name: article.author }
-      : { "@type": "Organization", name: SITE_NAME, url: absoluteUrl("/") },
+    headline: seo.title,
+    description: seo.description,
+    url: seo.url,
+    mainEntityOfPage: seo.url,
+    ...(seo.image ? { image: [seo.image] } : {}),
+    datePublished: seo.publishedAt,
+    dateModified: seo.modifiedAt,
+    articleSection: seo.section,
+    ...(seo.author ? { author: { "@type": "Person", name: seo.author } } : {}),
     publisher: {
       "@type": "Organization",
       name: SITE_NAME,
@@ -175,69 +147,82 @@ function newsArticleJsonLd(article: NewsArticle) {
 export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
   const article = await getPublicNewsArticle(params.slug);
 
-  if (!article) notFound();
-  const contentHtml = applyContentHeadingClasses(
-    renderableRichText(article.content),
-  );
-
-  const category = article.category?.name ?? "News";
-  const publishedDate = formatDate(article.publishedAt ?? article.createdAt);
+  if (!isPublicArticle(article)) notFound();
+  const seo = articleSeo(article);
+  const contentHtml = renderableArticleBody(article.content);
+  const { summary, author, articleDate, updatedAt, cover, imageAlt } = seo;
+  const corrections = article.publishedCorrections ?? (article.materialCorrection && article.correctionNote
+    ? [{ note: article.correctionNote, publishedAt: article.updatedAt }]
+    : []);
+  const category = article.category;
+  const categoryHref = category && (category.slug
+    ? `/section/${encodeURIComponent(category.slug)}`
+    : `/news?categoryId=${encodeURIComponent(category.id)}`);
 
   return (
     <div className="overflow-hidden bg-white">
-      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(newsArticleJsonLd(article))} />
-      <main>
-        <LayoutWrapper className="py-9 pb-[80px]">
-          <nav className="mb-7 flex flex-wrap items-center gap-2 font-sans text-[13px] font-medium leading-none tracking-normal text-[#8b9bb0]">
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(newsArticleJsonLd(seo))} />
+      <LayoutWrapper className="py-9 pb-[80px]">
+          <nav aria-label="Breadcrumb" className="mb-7 flex min-w-0 flex-wrap items-center gap-2 font-sans text-[13px] font-medium leading-none tracking-normal text-[#8b9bb0]">
             <Link href="/">Home</Link>
             <span>&gt;</span>
             <Link href="/news">News & Insights</Link>
             <span>&gt;</span>
-            <span className="text-[#c8322b]">{article.title}</span>
+            <span aria-current="page" className="min-w-0 break-words text-[#c8322b]">{article.title}</span>
           </nav>
 
-          <article>
+          <article aria-labelledby="article-headline" className="mx-auto min-w-0 max-w-[850px]">
             <header>
-              <h1 className="m-0 max-w-[980px] font-display text-[38.4px] font-semibold leading-[43px] tracking-[-0.69px] text-[#15314e]">
+              <h1 id="article-headline" className="m-0 break-words font-display text-[30px] font-semibold leading-tight tracking-[-0.69px] text-[#15314e] sm:text-[38.4px]">
                 {article.title}
               </h1>
-              <div className="mt-6 flex flex-wrap items-center gap-5 text-[18px] font-normal leading-[29.25px] tracking-normal align-middle text-[#617186]">
-                <span className="inline-flex items-center gap-2">
-                  <UserOutlined /> {article.author ?? "NMDC Feed"}
-                </span>
-                <span>-</span>
-                <time>{publishedDate}</time>
-                <span>-</span>
-                <span className="rounded border border-[#d9e2ea] bg-white px-3 py-1 text-[14.5px] font-normal leading-[24.65px] tracking-normal text-[#8b9bb0]">
-                  {category}
-                </span>
-                <button
-                  className="grid h-8 w-8 place-items-center rounded-full text-[#18a9c6]"
-                  type="button"
-                >
-                  <ShareAltOutlined />
-                </button>
+              {summary ? <p className="mt-4 break-words text-[18px] leading-relaxed text-[#617186]">{summary}</p> : null}
+              <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-body-sm leading-relaxed text-[#617186]">
+                {author ? <span className="inline-flex min-w-0 items-center gap-2 break-words"><UserOutlined aria-hidden="true" /> By {author}</span> : null}
+                <span>{article.publishedAt ? "Published" : "Article date"} <time dateTime={articleDate}>{formatDate(articleDate)}</time></span>
+                {updatedAt ? <span>Updated <time dateTime={updatedAt}>{formatDate(updatedAt)}</time></span> : null}
+                {categoryHref && category ? (
+                  <Link href={categoryHref} className="rounded border border-[#d9e2ea] px-3 py-1 font-semibold text-navy-500 underline hover:text-brand-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+                    {category.name}
+                  </Link>
+                ) : null}
               </div>
+              <ShareArticleButton title={seo.title} url={seo.url} />
+              <Link href={`/contact?topic=correction&articleUrl=${encodeURIComponent(seo.url)}#contact-form`}
+                className="mt-4 inline-block text-sm font-semibold text-navy-500 underline underline-offset-4 focus-visible:outline focus-visible:outline-2">
+                Suggest a correction
+              </Link>
             </header>
 
-            <div className="mt-8 overflow-hidden rounded-[12px] max-md:[&>div]:min-h-[300px]">
-              {article.thumbnailUrl ? (
-                <img
-                  alt={article.title}
-                  className="min-h-[460px] w-full object-cover max-md:min-h-[300px]"
-                  src={article.thumbnailUrl}
-                />
-              ) : (
-                <PlaceholderImage label={article.title} />
-              )}
-            </div>
+            {/* Editorial corrections are important information; do not hide them behind scroll-reveal animation. */}
+            {corrections.length ? (
+              <section aria-labelledby="article-corrections" className="mt-6 grid gap-3 rounded-lg border border-[#d9e2ea] bg-[#f6f8fb] p-4 !animate-none">
+                <h2 id="article-corrections" className="m-0 !text-[18px] font-semibold text-[#15314e]">Correction{corrections.length > 1 ? "s" : ""}</h2>
+                <ol className="m-0 grid list-none gap-3 p-0">
+                  {corrections.map((correction, index) => (
+                    <li key={`${correction.publishedAt}-${index}`} className="min-w-0 border-t border-[#d9e2ea] pt-3 first:border-t-0 first:pt-0 !animate-none">
+                      <time className="text-sm font-semibold text-[#617186]" dateTime={correction.publishedAt}>{formatDate(correction.publishedAt)}</time>
+                      <p className="mb-0 mt-1 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-[#15314e]">{correction.note}</p>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            ) : null}
+            {cover ? (
+              <figure className="m-0 mt-8 overflow-hidden rounded-xl">
+                <img alt={imageAlt}
+                  className="block h-auto max-h-[520px] w-full max-w-full object-contain"
+                  src={cover} />
+                {article.thumbnailCredit?.trim() ? (
+                  <figcaption className="mt-2 break-words [overflow-wrap:anywhere] text-sm leading-relaxed text-[#617186] !animate-none">Credit: {article.thumbnailCredit.trim()}</figcaption>
+                ) : null}
+              </figure>
+            ) : null}
 
-            <div
-              className="news-detail-content flex flex-col gap-2  mx-0 mt-8 max-w-[100%] break-words"
-              dangerouslySetInnerHTML={{
-                __html: contentHtml,
-              }}
-            />
+            {contentHtml ? (
+              <div className="news-detail-content mt-8 min-w-0 max-w-full"
+                dangerouslySetInnerHTML={{ __html: contentHtml }} />
+            ) : null}
           </article>
 
           {/* Streams in after the article: never blocks the main content. */}
@@ -247,8 +232,7 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
               categoryId={article.categoryId ?? undefined}
             />
           </Suspense>
-        </LayoutWrapper>
-      </main>
+      </LayoutWrapper>
 
       <SiteFooter />
     </div>
@@ -263,14 +247,21 @@ async function RelatedNews({
   categoryId?: string;
 }) {
   const related = await getPublicNewsPage({ page: 1, pageSize: 4, categoryId })
-    .then((response) => response.data.filter((item) => item.id !== articleId).slice(0, 3))
+    .then((response) => {
+      const seen = new Set([articleId]);
+      return response.data.filter(item => {
+        if (seen.has(item.id) || item.publicationStatus !== "PUBLISHED" || item.deletedAt !== null) return false;
+        seen.add(item.id);
+        return true;
+      }).slice(0, 3);
+    })
     .catch(() => [] as NewsListItemDto[]);
   if (related.length === 0) return null;
 
   return (
-    <section className="mt-[86px]">
+    <section className="mt-[86px]" aria-labelledby="related-articles-title">
       <div className="mb-6 flex items-center justify-between gap-8">
-        <h2 className="m-0 text-heading-3 text-[28px] font-normal text-gray-darkCharcoal">
+        <h2 id="related-articles-title" className="m-0 text-heading-3 text-[28px] font-normal text-gray-darkCharcoal">
           Related Articles
         </h2>
         <Link
@@ -286,7 +277,7 @@ async function RelatedNews({
             date={formatDate(item.publishedAt ?? item.createdAt)}
             excerpt={excerptFromArticle(item)}
             href={newsHref(item)}
-            imageUrl={item.thumbnailUrl ?? undefined}
+            imageUrl={item.thumbnailUrl ?? undefined} imageAlt={item.thumbnailAltText}
             key={item.id}
             tag={item.category?.name ?? "News"}
             title={item.title}

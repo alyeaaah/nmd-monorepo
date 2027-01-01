@@ -1,6 +1,9 @@
 import { z } from "zod";
 import {
   createNewsRequestSchema,
+  decodeStoredRichText,
+  isMeaningfulCoverAltText,
+  newsGallerySchema,
   newsCategoryIdParamSchema,
   publishNewsRequestSchema,
   updateNewsRequestSchema,
@@ -24,6 +27,12 @@ export const newsFormSchema = z.object({
   thumbnailUrl: z
     .preprocess(nullishText, z.string().trim().nullable().optional())
     .transform((value) => value ?? null),
+  thumbnailAltText: z
+    .preprocess(nullishText, z.string().trim().max(300).nullable().optional())
+    .transform((value) => value ?? null),
+  thumbnailCredit: z
+    .preprocess(nullishText, z.string().trim().max(300).nullable().optional())
+    .transform((value) => value ?? null),
   thumbnailPublicId: z
     .preprocess(nullishText, z.string().trim().nullable().optional())
     .transform((value) => value ?? null),
@@ -33,18 +42,13 @@ export const newsFormSchema = z.object({
   metaDescription: z
     .preprocess(nullishText, z.string().trim().max(300).nullable().optional())
     .transform((value) => value ?? null),
+  materialCorrection: z.boolean().default(false),
+  correctionNote: z
+    .preprocess(nullishText, z.string().trim().max(2000).nullable().optional())
+    .transform(value => value ?? null),
   slug: z
     .preprocess(nullishText, z.string().trim().max(512).nullable().optional())
     .transform((value) => value ?? null),
-});
-
-export const newsPublishFormSchema = newsFormSchema.extend({
-  categoryId: newsCategoryIdParamSchema
-    .refine((value) => Boolean(value), "Category is required to publish.")
-    .transform((value) => value ?? null),
-  author: z.string().trim().min(1, "Author is required to publish.").max(120),
-  thumbnailUrl: z.string().trim().min(1, "Thumbnail is required to publish."),
-  content: z.string().trim().min(1, "Content is required to publish."),
 });
 
 export type NewsFormValues = z.infer<typeof newsFormSchema>;
@@ -54,22 +58,31 @@ export const defaultNewsFormValues: NewsFormValues = {
   title: "",
   author: null,
   thumbnailUrl: null,
+  thumbnailAltText: null,
+  thumbnailCredit: null,
   thumbnailPublicId: null,
   content: null,
   metaDescription: null,
+  materialCorrection: false,
+  correctionNote: null,
   slug: null,
 };
 
 export function valuesFromNews(news?: NewsDto): NewsFormValues {
-  if (!news) return defaultNewsFormValues;
+  if (!news) return { ...defaultNewsFormValues };
   return {
     categoryId: news.categoryId,
     title: news.title,
     author: news.author,
     thumbnailUrl: news.thumbnailUrl,
+    thumbnailAltText: news.thumbnailAltText ?? null,
+    thumbnailCredit: news.thumbnailCredit ?? null,
     thumbnailPublicId: news.thumbnailPublicId,
-    content: news.content,
+    content: news.content === null ? null : decodeStoredRichText(news.content),
     metaDescription: news.metaDescription,
+    // The already released note is not a new proposed correction.
+    materialCorrection: news.reviewState !== "APPROVED" && news.materialCorrection === true,
+    correctionNote: news.reviewState !== "APPROVED" && news.materialCorrection ? news.correctionNote ?? null : null,
     slug: news.slug,
   };
 }
@@ -88,12 +101,45 @@ export function createSlug(title: string): string {
     .replace(/-+/g, "-");
 }
 
-export function assessPublishReadiness(values: NewsFormValues) {
-  const result = newsPublishFormSchema.safeParse(values);
-  return {
-    ready: result.success,
-    issues: result.success ? [] : result.error.issues,
+/**
+ * Review/publish requirements are stricter than draft saves. The backend
+ * remains authoritative for category assignment and rich-text sanitization.
+ */
+export function assessPublishReadiness(
+  values: NewsFormValues,
+  options: { gallery?: NewsDto["gallery"]; categoryActive?: boolean } = {},
+) {
+  const result = newsFormSchema.safeParse(values);
+  const issues: z.ZodIssue[] = result.success ? [] : [...result.error.issues];
+  const add = (field: keyof NewsFormValues, message: string) => {
+    if (!issues.some(issue => issue.path[0] === field)) {
+      issues.push({ code: z.ZodIssueCode.custom, path: [field], message });
+    }
   };
+  if (!values.categoryId || options.categoryActive === false) {
+    add("categoryId", "Select an active category before publishing.");
+  }
+  if (values.materialCorrection && !values.correctionNote?.trim()) add("correctionNote", "A public correction note is required for material changes.");
+  if (!values.author?.trim()) add("author", "Author is required to publish.");
+  if (!values.thumbnailUrl?.startsWith("https://") || !URL.canParse(values.thumbnailUrl)) {
+    add("thumbnailUrl", "An HTTPS cover image is required to publish.");
+  }
+  if (!isMeaningfulCoverAltText(values.thumbnailAltText)) add("thumbnailAltText", "Cover image alt text is required to publish.");
+  const text = (values.content ?? "").replace(/<[^>]*>/g, " ")
+    .replace(/&#(x[0-9a-f]+|[0-9]+);/gi, (_, entity: string) => {
+      const code = entity[0].toLowerCase() === "x" ? parseInt(entity.slice(1), 16) : Number(entity);
+      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : " ";
+    }).replace(/&[a-z][a-z0-9]*;/gi, " ");
+  const gallery = newsGallerySchema.safeParse(options.gallery ?? []);
+  if (!gallery.success || (!/[\p{L}\p{N}]/u.test(text) && !gallery.data.length)) {
+    add("content", "Meaningful text or a complete photo gallery is required to publish.");
+  }
+  return { ready: issues.length === 0, issues };
+}
+
+/** Plain text for recovery, never rendered as HTML or sent to a server. */
+export function serializeUnsavedNews(values: NewsFormValues): string {
+  return JSON.stringify(values, null, 2);
 }
 
 export function toCreateNewsRequest(
@@ -108,12 +154,11 @@ export function toCreateNewsRequest(
 
 export function toUpdateNewsRequest(
   values: NewsFormValues,
-  options: { expectedUpdatedAt?: string } = {},
+  options: { expectedRevisionVersion?: number } = {},
 ): z.infer<typeof updateNewsRequestSchema> {
   return updateNewsRequestSchema.parse({
     ...encodeNewsPayload(values),
-    publicationStatus: "DRAFT",
-    expectedUpdatedAt: options.expectedUpdatedAt,
+    expectedRevisionVersion: options.expectedRevisionVersion,
   });
 }
 
@@ -131,5 +176,6 @@ function encodeNewsPayload(values: NewsFormValues): NewsFormValues {
   return {
     ...values,
     content: values.content ? encodeURIComponent(values.content) : values.content,
+    correctionNote: values.materialCorrection ? values.correctionNote : null,
   };
 }

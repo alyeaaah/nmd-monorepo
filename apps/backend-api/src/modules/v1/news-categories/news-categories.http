@@ -41,6 +41,8 @@ Content-Type: application/json
 }
 
 ### Patch news category status
+# HTTP 409 when active working/live revisions still reference this category:
+# {"error":"Section is still referenced by 2 stories. Reassign the working and live articles before retiring it.","code":"CATEGORY_IN_USE","categoryId":"1","referenceCount":2}
 PATCH {{baseUrl}}/api/v1/admin/news/categories/{{newsCategoryId}}
 Authorization: Bearer {{authToken}}
 Content-Type: application/json
@@ -52,3 +54,13 @@ Content-Type: application/json
 ### Delete news category
 DELETE {{baseUrl}}/api/v1/admin/news/categories/{{newsCategoryId}}
 Authorization: Bearer {{authToken}}
+
+
+### Public sections (only active, non-deleted; IDs and slugs included)
+GET {{baseUrl}}/api/v1/public/news-categories?page=1&pageSize=20
+
+### Permanent section lookup; URL remains valid after category rename
+GET {{baseUrl}}/api/v1/public/news-categories/health-tips
+
+### Missing, inactive, or deleted section: 404
+GET {{baseUrl}}/api/v1/public/news-categories/retired-section

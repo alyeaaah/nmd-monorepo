@@ -1,0 +1,83 @@
+name: Issue 5 public navigation build and browser smoke
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Staging is tested by manual dispatch; main merges run the browser smoke automatically.
+concurrency:
+  group: public-navigation-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  public-navigation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      NEXT_PUBLIC_API_URL: http://127.0.0.1:8081
+      API_UPSTREAM_URL: http://127.0.0.1:8081
+      NEXT_PUBLIC_DASHBOARD_URL: http://127.0.0.1:5174
+      NEXT_PUBLIC_PUBLIC_URL: http://127.0.0.1:5173
+      NEXT_PUBLIC_GOOGLE_CLIENT_ID: test-client-id.apps.googleusercontent.test
+      NEXT_PUBLIC_CAPTCHA_ENABLED: 'false'
+      NEXT_PUBLIC_CAPTCHA_SITE_KEY: test-captcha-site-key
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.9.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Check the preinstalled browser
+        run: |
+          test -x /usr/bin/google-chrome-stable
+          /usr/bin/google-chrome-stable --version
+      - name: Start synthetic public API
+        run: |
+          node apps/public-site/scripts/mock-public-api.mjs > "$RUNNER_TEMP/public-api.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/public-api.pid"
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8081/health >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/public-api.log"
+          exit 1
+      - name: Build public site with test-only configuration
+        run: |
+          pnpm --filter @repo/shared-schema build
+          pnpm --filter public-site build
+      - name: Run production browser smoke
+        id: production-smoke
+        run: node apps/public-site/scripts/navigation-browser-smoke.mjs
+      # A manual failing smoke may run one bounded non-minified comparison.
+      # This never changes the original production-smoke conclusion.
+      - name: Diagnose article hydration in development mode
+        if: ${{ failure() && github.event_name == 'workflow_dispatch' && steps.production-smoke.outcome == 'failure' }}
+        timeout-minutes: 3
+        continue-on-error: true
+        run: node apps/public-site/scripts/navigation-browser-smoke.mjs --diagnostic-dev
+      - name: Upload desktop and mobile screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: issue-5-navigation-smoke
+          path: |
+            ${{ runner.temp }}/issue-5-*.png
+            ${{ runner.temp }}/issue-6-*.png
+            ${{ runner.temp }}/issue-8-*.png
+            ${{ runner.temp }}/issue-9-*.png
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Stop synthetic API
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/public-api.pid" ]; then kill "$(cat "$RUNNER_TEMP/public-api.pid")" 2>/dev/null || true; fi

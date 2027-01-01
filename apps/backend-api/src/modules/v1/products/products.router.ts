@@ -1,5 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
+import { createGeneralProductRequestSchema, updateGeneralProductRequestSchema, publishGeneralProductRequestSchema } from "@repo/shared-schema";
+import { generalProductsService } from "./general-products.service";
 import { requirePermissions } from "../../../middlewares/require-auth";
 import {
   attachProductImageRequestSchema,
@@ -83,6 +85,35 @@ productsRouter.get(
     }
   },
 );
+
+// Separate explicit general writes. Never reinterpret historical clinical
+// rows or let the legacy dashboard publish an eligible general product.
+productsRouter.post("/general", requirePermissions("products.create"), async(req,res,next)=>{
+  try{
+    const parsed=createGeneralProductRequestSchema.safeParse(req.body);
+    if(!parsed.success)return validationError(res,parsed.error.issues);
+    const row=await generalProductsService.create(parsed.data,req.authContext!.user.id);
+    return res.status(201).json({data:toProductDto(row)});
+  }catch(err){return handleProductError(err,res,next);}
+});
+productsRouter.put("/general/:id", requirePermissions("products.update"), async(req,res,next)=>{
+  try{
+    const id=productIdParamSchema.safeParse(req.params.id),parsed=updateGeneralProductRequestSchema.safeParse(req.body);
+    if(!id.success)return validationError(res,id.error.issues);
+    if(!parsed.success)return validationError(res,parsed.error.issues);
+    const row=await generalProductsService.update(id.data,parsed.data,req.authContext!.user.id);
+    return res.json({data:toProductDto(row)});
+  }catch(err){return handleProductError(err,res,next);}
+});
+productsRouter.post("/general/:id/publish", requirePermissions("products.update"), async(req,res,next)=>{
+  try{
+    const id=productIdParamSchema.safeParse(req.params.id),parsed=publishGeneralProductRequestSchema.safeParse(req.body);
+    if(!id.success)return validationError(res,id.error.issues);
+    if(!parsed.success)return validationError(res,parsed.error.issues);
+    const row=await generalProductsService.publish(id.data,parsed.data,req.authContext!.user.id);
+    return res.json({data:toProductDto(row)});
+  }catch(err){return handleProductError(err,res,next);}
+});
 
 productsRouter.post(
   "/",

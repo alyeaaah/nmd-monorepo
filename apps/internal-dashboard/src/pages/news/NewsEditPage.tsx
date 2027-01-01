@@ -1,25 +1,30 @@
 import { Button } from "@repo/ui/button";
-import { useQueryClient } from "@tanstack/react-query";
+import type { WithdrawNewsRequest } from "@repo/shared-schema";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Alert, Spin, Typography, message } from "antd";
-import { useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Link,
+  useLocation,
   useNavigate,
   useParams,
   useSearchParams,
 } from "react-router-dom";
+import { useAuthSession } from "../../hooks/useAuth";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
 import {
   newsKeys,
+  NewsApiClient,
+  NewsWithdrawalApiClient,
   refreshAfterNewsMutation,
   useNewsDetail,
-  usePublishNews,
   useUpdateNews,
 } from "../../hooks/news";
-import { NewsForm, type NewsSubmitIntent } from "./NewsForm";
+import { NewsPublicationHistory } from "./NewsPublicationHistory";
+import { NewsRevisionPreview } from "./NewsRevisionPreview";
+import { NewsForm, type NewsReviewAction, type NewsSubmitIntent } from "./NewsForm";
 import { newsListReturnPath } from "./newsNavigation";
 import {
-  toPublishNewsRequest,
   toUpdateNewsRequest,
   type NewsFormValues,
 } from "./newsFormSchema";
@@ -28,16 +33,61 @@ const { Paragraph, Title } = Typography;
 
 export function NewsEditPage() {
   const { id } = useParams();
-  const [searchParams] = useSearchParams();
+  const { can } = useAuthSession();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const previewVersion = searchParams.get("previewVersion");
+  const wasPreviewOpen = useRef(false);
+  const previewTriggerId = useRef<string | null>(null);
+  useEffect(() => {
+    if (wasPreviewOpen.current && previewVersion === null) {
+      const trigger = previewTriggerId.current ? document.getElementById(previewTriggerId.current) : null;
+      (trigger ?? document.getElementById("news-preview-saved"))?.focus();
+      previewTriggerId.current = null;
+    }
+    wasPreviewOpen.current = previewVersion !== null;
+  }, [previewVersion]);
   const returnPath = newsListReturnPath(searchParams);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const news = useNewsDetail(id);
   const updateNews = useUpdateNews(id ?? "0");
-  const publishNews = usePublishNews(id ?? "0");
+  const withdrawal = useMutation(async (target: WithdrawNewsRequest) => {
+    if (!id || target.newsId !== id) throw new Error("Missing or mismatched news ID");
+    return NewsWithdrawalApiClient.withdrawNews(target, { params: { id } });
+  });
+  const review = useMutation(async (input: { action: NewsReviewAction; version: number; reason?: string }) => {
+    if (!id) throw new Error("Missing news ID");
+    const target = { newsId: id, version: input.version };
+    const config = { params: { id } };
+    if (input.action === "submit") return NewsApiClient.submitNewsRevision(target, config);
+    if (input.action === "return") return NewsApiClient.returnNewsRevision({ ...target, reason: input.reason ?? "" }, config);
+    return NewsApiClient.approveNewsRevision(target, config);
+  });
   const isSubmittingRef = useRef(false);
+  const [conflictId, setConflictId] = useState<string | null>(null);
   const apiError = news.error ? toDashboardApiError(news.error) : null;
   const goBack = () => navigate(returnPath);
+  const openPreview = (version: number) => {
+    previewTriggerId.current = document.activeElement?.id || null;
+    const next = new URLSearchParams(searchParams);
+    next.set("previewVersion", String(version));
+    setSearchParams(next, { state: { ...(location.state ?? {}), privatePreviewFromEditor: true } });
+  };
+  const selectPreviewVersion = (version: string) => {
+    const next = new URLSearchParams(searchParams);
+    next.set("previewVersion", version);
+    setSearchParams(next, { replace: true, state: location.state });
+  };
+  const closePreview = useCallback(() => {
+    if (location.state?.privatePreviewFromEditor) {
+      navigate(-1);
+    } else {
+      const next = new URLSearchParams(location.search);
+      next.delete("previewVersion");
+      setSearchParams(next, { replace: true });
+    }
+  }, [location.search, location.state, navigate, setSearchParams]);
 
   if (!id) {
     return (
@@ -56,7 +106,7 @@ export function NewsEditPage() {
     );
   }
 
-  if (apiError?.kind === "notFound") {
+  if (!news.data && apiError?.kind === "notFound") {
     return (
       <NewsNotFoundState
         message="The requested news item was not found."
@@ -65,12 +115,13 @@ export function NewsEditPage() {
     );
   }
 
-  if (news.isError) {
+  if (news.isError && !news.data) {
     return (
       <Alert
         type="error"
         showIcon
         message={apiError?.message ?? "Unable to load this news item."}
+        action={<Button variant="outline" onClick={() => void news.refetch()}>Retry</Button>}
       />
     );
   }
@@ -85,33 +136,20 @@ export function NewsEditPage() {
   }
 
   const newsData = news.data.data;
-  newsData.content && (newsData.content = decodeURIComponent(newsData.content));
   const handleSubmit = async (
     values: NewsFormValues,
     intent: NewsSubmitIntent,
+    expectedRevisionVersion?: number,
   ) => {
     if (!id || isSubmittingRef.current) return;
     isSubmittingRef.current = true;
 
     try {
-      const response =
-        intent === "publish"
-          ? await publishNews.mutateAsync(
-              toPublishNewsRequest(values, {
-                expectedUpdatedAt: newsData.updatedAt ?? undefined,
-              }),
-            )
-          : await updateNews.mutateAsync(
-              toUpdateNewsRequest(values, {
-                expectedUpdatedAt: newsData.updatedAt ?? undefined,
-              }),
-            );
-      queryClient.setQueryData(newsKeys.detail(id), response);
-      message.success(
-        intent === "publish"
-          ? `${response.data.title} published.`
-          : `${response.data.title} updated.`,
+      const response = await updateNews.mutateAsync(
+        toUpdateNewsRequest(values, { expectedRevisionVersion }),
       );
+      queryClient.setQueryData(newsKeys.detail(id), response);
+      message.success("Draft saved.");
       void refreshAfterNewsMutation(queryClient, { newsId: id }).catch(() => {
         message.warning(
           "News saved. Refresh if the changes are not visible yet.",
@@ -119,8 +157,10 @@ export function NewsEditPage() {
       });
       goBack();
     } catch (error) {
-      isSubmittingRef.current = false;
+      if (toDashboardApiError(error).kind === "conflict") setConflictId(id);
       throw error;
+    } finally {
+      isSubmittingRef.current = false;
     }
   };
 
@@ -139,14 +179,77 @@ export function NewsEditPage() {
       <NewsForm
         mode="edit"
         title="Edit News & Insight"
+        key={id}
         initialNews={newsData}
-        isSubmitting={updateNews.isLoading}
-        isPublishing={publishNews.isLoading}
-        submitError={updateNews.error ?? publishNews.error}
+        onPreview={openPreview}
+        versionConflict={conflictId === id}
+        refreshError={news.isError ? apiError?.message : undefined}
+        onReloadLatest={async () => {
+          const latest = await news.refetch();
+          if (latest.isError || !latest.data) throw latest.error ?? new Error("Unable to load the latest revision.");
+          updateNews.reset();
+          review.reset();
+          withdrawal.reset();
+          setConflictId(null);
+          return latest.data.data;
+        }}
+        isSubmitting={updateNews.isLoading || review.isLoading || withdrawal.isLoading}
+        canReview={can("news.publish")}
+        onReview={async (action, version, reason) => {
+          if (isSubmittingRef.current) return;
+          isSubmittingRef.current = true;
+          try {
+            const response = await review.mutateAsync({ action, version, reason });
+            queryClient.setQueryData(newsKeys.detail(id), response);
+            message.success(action === "submit" ? "Submitted for review." : action === "return" ? "Returned for changes." : "Revision approved and published.");
+            await refreshAfterNewsMutation(queryClient, { newsId: id }).catch(() => {
+              message.warning("Review saved. Refresh the newsroom to see the latest queue.");
+            });
+          } catch (error) {
+            if (toDashboardApiError(error).kind === "conflict") setConflictId(id);
+            // The form displays the mutation error.
+          } finally {
+            isSubmittingRef.current = false;
+          }
+        }}
+        canWithdraw={can("news.publish") && can("news.update")}
+        onWithdraw={async (target) => {
+          if (isSubmittingRef.current) return;
+          isSubmittingRef.current = true;
+          try {
+            const response = await withdrawal.mutateAsync(target);
+            queryClient.setQueryData(newsKeys.detail(id), response);
+            if (response.publicCacheRefresh === "revalidated") {
+              message.success("Public copy withdrawn. Saved revisions remain recoverable.");
+            } else {
+              message.warning(
+                response.publicCacheRefresh === "not_configured"
+                  ? "Withdrawn in the database, but public cache refresh is not configured. Cached pages may still be visible; contact the operator."
+                  : "Withdrawn in the database, but public cache refresh failed. Cached pages may still be visible until the operator retries the purge.",
+                8,
+              );
+            }
+            await refreshAfterNewsMutation(queryClient, { newsId: id }).catch(() => {
+              message.warning("Withdrawn. Refresh the newsroom if needed.");
+            });
+            goBack();
+          } catch (error) {
+            if (toDashboardApiError(error).kind === "conflict") setConflictId(id);
+            throw error;
+          } finally {
+            isSubmittingRef.current = false;
+          }
+        }}
+        submitError={withdrawal.error ?? review.error ?? updateNews.error}
         onBack={goBack}
         onCancel={goBack}
         onSubmit={handleSubmit}
       />
+      <NewsPublicationHistory id={id} revisionVersion={newsData.revisionVersion} reviewState={newsData.reviewState} onPreview={openPreview} />
+      {previewVersion !== null && can("news.view") ? (
+        <NewsRevisionPreview key={previewVersion} id={id} version={previewVersion}
+          onSelectVersion={selectPreviewVersion} onClose={closePreview} />
+      ) : null}
     </div>
   );
 }

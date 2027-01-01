@@ -1,15 +1,20 @@
 import { useMemo } from "react";
 import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
 import { ZodiosHooks } from "@zodios/react";
-import type { NewsListQuery } from "@repo/shared-schema/v1";
+import { newsWithdrawalEndpoint, type NewsListQuery } from "@repo/shared-schema/v1";
 import { createAuthenticatedZodiosClient } from "../../lib/apiClient";
 import { NewsApiEndpoints } from "./endpoints";
 
 export const NewsApiClient = createAuthenticatedZodiosClient(NewsApiEndpoints);
+// Separate explicit publication-action client keeps draft-save and withdrawal
+// contracts distinct and avoids expanding the large list/detail hook tuple.
+export const NewsWithdrawalApiClient = createAuthenticatedZodiosClient([newsWithdrawalEndpoint]);
 export const NewsApiHooks = new ZodiosHooks("news", NewsApiClient);
 
 export const newsKeys = {
   all: [{ api: "news" }] as const,
+  lead: () => NewsApiHooks.getKeyByAlias("getHomepageLead"),
+  candidates: () => NewsApiHooks.getKeyByAlias("listLeadCandidates"),
   lists: () => NewsApiHooks.getKeyByAlias("listNews"),
   list: (query: NewsListQuery) =>
     NewsApiHooks.getKeyByAlias("listNews", { queries: query }),
@@ -27,6 +32,7 @@ export function normalizeNewsListQuery(
     sortOrder: query.sortOrder ?? "desc",
     ...(query.q ? { q: query.q } : {}),
     ...(query.categoryId ? { categoryId: query.categoryId } : {}),
+    ...(query.reviewState ? { reviewState: query.reviewState } : {}),
     ...(query.publicationStatus
       ? { publicationStatus: query.publicationStatus }
       : {}),
@@ -41,6 +47,7 @@ export function useNewsList(query: Partial<NewsListQuery> = {}) {
       query.page,
       query.pageSize,
       query.q,
+      query.reviewState,
       query.categoryId,
       query.publicationStatus,
       query.createdFrom,
@@ -74,8 +81,8 @@ export function usePublishNews(id: string) {
   return NewsApiHooks.usePublishNews({ params: { id } });
 }
 
-export function useDeleteNews(id: string) {
-  return NewsApiHooks.useDeleteNews({ params: { id } });
+export function useDeleteNews(id: string, expectedRevisionVersion?: number) {
+  return NewsApiHooks.useDeleteNews({ params: { id }, queries: { expectedRevisionVersion } });
 }
 
 function isNewsQueryPath(queryKey: QueryKey, path: string) {
@@ -112,5 +119,5 @@ export async function refreshAfterNewsMutation(
     }
   }
 
-  await refreshNewsLists(queryClient);
+  await Promise.all([refreshNewsLists(queryClient), queryClient.invalidateQueries({ queryKey: newsKeys.lead() }), queryClient.invalidateQueries({ queryKey: newsKeys.candidates() })]);
 }

@@ -6,8 +6,8 @@ import {
 } from "../products/products.schema";
 import {
   productsService,
-  toProductDto,
-  toProductListItemDto,
+  toPublicProductDto,
+  toPublicProductListItemDto,
 } from "../products/products.service";
 
 export const publicProductsRouter = Router();
@@ -27,7 +27,7 @@ publicProductsRouter.get(
         parsed.data,
       );
       return res.json({
-        data: products.map(toProductListItemDto),
+        data: products.map(toPublicProductListItemDto),
         meta: {
           page: parsed.data.page,
           pageSize: parsed.data.pageSize,
@@ -47,7 +47,7 @@ publicProductsRouter.get(
       const product = await productsService.findLatestPublic();
       if (!product) return res.status(404).json({ error: "Product not found" });
 
-      return res.json({ data: toProductDto(product) });
+      return res.json({ data: toPublicProductDto(product) });
     } catch (err) {
       return next(err);
     }
@@ -64,7 +64,7 @@ publicProductsRouter.get(
       const product = await productsService.findPublicById(parsedId.data);
       if (!product) return res.status(404).json({ error: "Product not found" });
 
-      return res.json({ data: toProductDto(product) });
+      return res.json({ data: toPublicProductDto(product) });
     } catch (err) {
       return next(err);
     }

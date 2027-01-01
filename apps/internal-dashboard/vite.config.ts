@@ -69,14 +69,12 @@ export default defineConfig(({ command }) => {
     strictPort: true,
   },
   resolve: {
-    alias: {
-      "@": path.resolve(__dirname, "./src"),
-      "@repo/shared-schema/v1/auth": path.resolve(
-        __dirname,
-        "../../packages/shared-schema/src/v1/auth.ts"
-      ),
-      "@repo/shared-schema": path.resolve(__dirname, "../../packages/shared-schema/src/index.ts")
-    }
+    alias: [
+      { find: "@", replacement: path.resolve(__dirname, "./src") },
+      { find: /^@repo\/shared-schema\/v1$/, replacement: path.resolve(__dirname, "../../packages/shared-schema/src/v1/index.ts") },
+      { find: /^@repo\/shared-schema\/v1\/(auth|permissions|roles|users)$/, replacement: path.resolve(__dirname, "../../packages/shared-schema/src/v1/$1.ts") },
+      { find: /^@repo\/shared-schema$/, replacement: path.resolve(__dirname, "../../packages/shared-schema/src/index.ts") },
+    ]
   },
   plugins: [
     redirectToBase(),

@@ -7,8 +7,9 @@ Content-Type: application/json
 {
   "fullName": "Amara Okafor",
   "organization": "NMDC Feed",
-  "topic": "business",
+  "topic": "correction",
   "email": "amara.okafor@email.com",
-  "message": "I would like to discuss a potential distribution partnership.",
+  "message": "I would like to suggest an article correction.",
+  "articleUrl": null,
   "captchaToken": "captcha-disabled"
 }

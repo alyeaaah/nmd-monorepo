@@ -41,12 +41,14 @@ import {
 
 const { Paragraph, Text } = Typography;
 const permissionActionLabels: Record<string, string> = {
+  publish: "Publish",
+  upload: "Upload images",
   create: "Add",
   update: "Update",
   delete: "Delete",
   view: "View",
 };
-const permissionActionOrder = ["create", "update", "delete", "view"] as const;
+const permissionActionOrder = ["create", "update", "delete", "view", "publish", "upload"] as const;
 
 type RoleFormProps = {
   mode: "create" | "edit";
@@ -465,7 +467,7 @@ function PermissionMatrix({
     parentGroup: "administrator-dashboard" | "nmd-dashboard";
     grouping: string;
     displayOrder: number;
-    actions: Array<"view" | "create" | "update" | "delete">;
+    actions: Array<"view" | "create" | "update" | "delete" | "publish" | "upload">;
     codes: PermissionCode[];
   }>;
 }) {
@@ -526,7 +528,7 @@ function PermissionRow({
   resource: {
     resource: string;
     label: string;
-    actions: Array<"view" | "create" | "update" | "delete">;
+    actions: Array<"view" | "create" | "update" | "delete" | "publish" | "upload">;
     codes: PermissionCode[];
   };
 }) {
@@ -573,7 +575,7 @@ function PermissionRow({
   };
 
   return (
-    <div className="grid grid-cols-[minmax(180px,1fr)_repeat(5,96px)] items-center gap-3 border-b border-slate-100 bg-slate-50 px-4 py-3 even:bg-white">
+    <div className="grid grid-cols-[minmax(180px,1fr)_repeat(6,96px)] items-center gap-3 border-b border-slate-100 bg-slate-50 px-4 py-3 even:bg-white">
       <div className="text-sm text-slate-600">- {resource.label}</div>
       <Checkbox
         checked={allSelected}

@@ -3,6 +3,8 @@ import { Router } from "express";
 import Busboy from "busboy";
 import { requireAnyPermissions, requirePermissions } from "../../../middlewares/require-auth";
 import { env } from "../../../config/env";
+import { editorialMediaRegistry, MediaRegistryError } from "./media-registry.service";
+import { editorialMediaIdSchema, editorialMediaMetadataSchema, editorialMediaPageSchema, editorialMediaSearchSchema } from "@repo/shared-schema";
 import {
   createDirectUploadRequestSchema,
   finalizeDirectUploadRequestSchema,
@@ -17,7 +19,7 @@ import {
 export const mediaRouter = Router();
 
 function handleMediaError(err: unknown, res: Response, next: NextFunction) {
-  if (err instanceof MediaServiceError) {
+  if (err instanceof MediaServiceError || err instanceof MediaRegistryError) {
     return res.status(err.status).json({ error: err.message });
   }
   return next(err);
@@ -158,6 +160,7 @@ const directUploadPermissions: Record<
   ReturnType<typeof requireAnyPermissions>
 > = {
   "product-image": requirePermissions("products.update"),
+  "news-image": requirePermissions("news.upload"),
   "dosage-form-icon": requireAnyPermissions(
     "products.create",
     "products.update",
@@ -167,7 +170,7 @@ const directUploadPermissions: Record<
 function authorizeDirectUploadKind(req: Request, res: Response, next: NextFunction) {
   const kind = (req.body as { kind?: unknown } | undefined)?.kind;
   const guard =
-    typeof kind === "string" && kind in directUploadPermissions
+    typeof kind === "string" && Object.prototype.hasOwnProperty.call(directUploadPermissions, kind)
       ? directUploadPermissions[kind as DirectUploadKind]
       : null;
   if (!guard) {
@@ -185,7 +188,7 @@ mediaRouter.post(
       if (!parsed.success) {
         return res.status(400).json({ error: "Validation failed", issues: parsed.error.issues });
       }
-      return res.status(201).json({ data: mediaService.createDirectUpload(parsed.data) });
+      return res.status(201).json({ data: mediaService.createDirectUpload(parsed.data, req.authContext!.user.id) });
     } catch (err) {
       return handleMediaError(err, res, next);
     }
@@ -201,10 +204,49 @@ mediaRouter.post(
       if (!parsed.success) {
         return res.status(400).json({ error: "Validation failed", issues: parsed.error.issues });
       }
-      const asset = await mediaService.finalizeDirectUpload(parsed.data);
+      const asset = await mediaService.finalizeDirectUpload(parsed.data, req.authContext!.user.id);
       return res.status(201).json({ data: toMediaAssetDto(asset) });
     } catch (err) {
       return handleMediaError(err, res, next);
     }
   },
 );
+
+// Reading usage grants access only to staff already permitted to view news.
+// Metadata administration and deletion have distinct asset grants.
+const viewMedia = requirePermissions("news.view","media_assets.view");
+mediaRouter.get("/assets",viewMedia,async(req,res,next)=>{
+  try {
+    const q=editorialMediaSearchSchema.safeParse(req.query);
+    if(!q.success)return res.status(400).json({error:"Validation failed",issues:q.error.issues});
+    return res.json(await editorialMediaRegistry.list(q.data));
+  } catch(err){return handleMediaError(err,res,next)}
+});
+mediaRouter.get("/assets/:id",viewMedia,async(req,res,next)=>{
+  try {
+    const id=editorialMediaIdSchema.safeParse(req.params.id);
+    if(!id.success)return res.status(400).json({error:"Invalid media ID"});
+    return res.json({data:await editorialMediaRegistry.get(id.data)});
+  } catch(err){return handleMediaError(err,res,next)}
+});
+mediaRouter.get("/assets/:id/usage",viewMedia,async(req,res,next)=>{
+  try {
+    const id=editorialMediaIdSchema.safeParse(req.params.id),q=editorialMediaPageSchema.safeParse(req.query);
+    if(!id.success||!q.success)return res.status(400).json({error:"Validation failed"});
+    return res.json(await editorialMediaRegistry.usage(id.data,q.data));
+  } catch(err){return handleMediaError(err,res,next)}
+});
+mediaRouter.patch("/assets/:id",requirePermissions("news.view","media_assets.update"),async(req,res,next)=>{
+  try {
+    const id=editorialMediaIdSchema.safeParse(req.params.id),body=editorialMediaMetadataSchema.safeParse(req.body);
+    if(!id.success||!body.success)return res.status(400).json({error:"Validation failed"});
+    return res.json({data:await editorialMediaRegistry.update(id.data,body.data)});
+  } catch(err){return handleMediaError(err,res,next)}
+});
+mediaRouter.delete("/assets/:id",requirePermissions("news.view","media_assets.delete"),async(req,res,next)=>{
+  try {
+    const id=editorialMediaIdSchema.safeParse(req.params.id);
+    if(!id.success)return res.status(400).json({error:"Invalid media ID"});
+    return res.json({data:await editorialMediaRegistry.delete(id.data)});
+  } catch(err){return handleMediaError(err,res,next)}
+});

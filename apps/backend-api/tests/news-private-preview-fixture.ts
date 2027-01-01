@@ -1,0 +1,81 @@
+// Local-only fixture for exact revision preview; no real account or provider.
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { randomUUID } from "node:crypto";
+import bcrypt from "bcryptjs";
+import { createApp } from "../src/app";
+import { prisma } from "../src/config/prisma";
+import { env } from "../src/config/env";
+import { fixtureRole, fixtureUser } from "./rbac.fixtures";
+
+async function main() {
+  const db = new URL(process.env.DATABASE_URL ?? "");
+  assert.equal(process.env.NODE_ENV, "test");
+  assert.equal(process.env.RBAC_TEST_DATABASE, "1");
+  assert.equal(db.hostname, "127.0.0.1");
+  assert.match(db.pathname, /^\/preview50_[a-z0-9_]+$/);
+  const suffix = randomUUID().slice(0,8);
+  const view = await fixtureRole(`preview50_staff_${suffix}`, ["dashboard.view","news.view","news.create","news.update","news_categories.view"]);
+  const publisher = await fixtureRole(`preview50_publisher_${suffix}`, ["dashboard.view","news.view","news.create","news.update","news_categories.view","news.publish"]);
+  const unauthorized = await fixtureRole(`preview50_other_${suffix}`, ["dashboard.view"]);
+  const users = await Promise.all([fixtureUser([view]),fixtureUser([publisher]),fixtureUser([unauthorized])]);
+  const category = await prisma.newsCategory.create({data:{name:"Synthetic Preview Section",slug:`synthetic-preview-${suffix}`,status:true}});
+  const password = "fixture-only-password1";
+  const passwordHash = await bcrypt.hash(password,4);
+  await Promise.all(users.map(({user})=>prisma.user.update({where:{id:user.id},data:{passwordHash,emailVerifiedAt:new Date()}})));
+  const credentials = users.map(({user})=>({email:user.email,password}));
+  // Approvals exercise local revalidation only; preview must never call it.
+  env.PUBLIC_SITE_URL = "http://127.0.0.1:8185";
+  env.REVALIDATE_SECRET = "synthetic-preview-revalidation-secret-53-only";
+  const app=createApp();
+  let revalidations=0, forwardedRevalidations=0, previews=0, failPreview=false, forwardRevalidation=false, failNextRevalidation=false;
+  const server=createServer(async(req,res)=>{
+    const path=new URL(req.url??"/","http://127.0.0.1:8185").pathname;
+    const json=(status:number,data:unknown)=>{
+      res.writeHead(status,{"Content-Type":"application/json","Access-Control-Allow-Origin":"http://127.0.0.1:4185","Access-Control-Allow-Credentials":"true","Access-Control-Allow-Headers":"content-type","Access-Control-Allow-Methods":"GET,POST,PUT,OPTIONS"});
+      res.end(JSON.stringify(data));
+    };
+    if(path==="/__preview50" && req.method==="GET") return json(200,{credentials,categoryId:String(category.id),revalidations,forwardedRevalidations,previews});
+    if(path==="/__preview50" && req.method==="POST") {
+      const chunks=[];for await(const chunk of req)chunks.push(chunk);
+      const command=JSON.parse(Buffer.concat(chunks).toString());
+      failPreview=Boolean(command.failPreview);
+      if (command.enableRealRevalidation === true) forwardRevalidation=true;
+      if (command.failNextRevalidation === true) failNextRevalidation=true;
+      return json(200,{ok:true});
+    }
+    if(path==="/api/revalidate"&&req.method==="POST") {
+      assert.equal(req.headers["x-revalidate-secret"],env.REVALIDATE_SECRET);
+      revalidations++;
+      const chunks=[];for await(const chunk of req) chunks.push(chunk);
+      const payload=JSON.parse(Buffer.concat(chunks).toString());
+      assert.deepEqual(payload,{tags:["news"]});
+      if (failNextRevalidation) {
+        failNextRevalidation=false;
+        return json(503,{error:"Synthetic public cache purge failure"});
+      }
+      if (forwardRevalidation) {
+        // The actual local Next instance, same production revalidate route;
+        // never follow an external provider URL.
+        try {
+          const forwarded=await fetch("http://127.0.0.1:5173/api/revalidate",{
+            method:"POST",headers:{"Content-Type":"application/json","x-revalidate-secret":env.REVALIDATE_SECRET!},
+            body:JSON.stringify(payload),signal:AbortSignal.timeout(4000),
+          });
+          const result=await forwarded.json();
+          if(forwarded.ok) forwardedRevalidations++;
+          return json(forwarded.status,result);
+        } catch { return json(502,{error:"Local Next revalidation failed"}); }
+      }
+      return json(200,{revalidated:true});
+    }
+    if(/^\/api\/v1\/admin\/news\/\d+\/revisions\/\d+\/preview$/.test(path)&&req.method==="GET") {
+      previews++;
+      if(failPreview) {res.setHeader("Cache-Control","private, no-store");return json(503,{message:"Synthetic preview load failure"});}
+    }
+    app(req,res);
+  });
+  server.listen(8185,"127.0.0.1",()=>console.log("Synthetic private preview API ready"));
+  process.on("SIGTERM",()=>server.close(()=>{void prisma.$disconnect().then(()=>process.exit(0));}));
+}
+void main().catch(error=>{console.error(error);process.exit(1);});

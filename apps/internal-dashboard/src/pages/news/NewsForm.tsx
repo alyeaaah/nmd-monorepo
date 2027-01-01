@@ -17,20 +17,25 @@ import {
 } from "antd";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import type { NewsCategoryOptionDto, NewsDto } from "@repo/shared-schema/v1";
+import type { NewsCategoryOptionDto, NewsDto, WithdrawNewsRequest } from "@repo/shared-schema/v1";
+import { ConfirmModal } from "../../components/confirm/ConfirmModal";
+import { NewsReviewSnapshotPanel } from "./NewsReviewSnapshotPanel";
+import { newsReviewLabel } from "./newsReviewSnapshot";
 import { RichTextEditor } from "../../components/RichTextEditor";
 import { FileUploadDropzone } from "../../components/upload/FileUploadDropzone";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
 import {
   toUploadImageError,
-  uploadProductImage,
+  uploadNewsImage,
   validateImageFile,
   type UploadImageError,
 } from "../../hooks/media";
+import { useAuthSession } from "../../hooks/useAuth";
 import { useNewsCategoryOptions } from "../../hooks/news-categories";
 import {
   assessPublishReadiness,
   createSlug,
+  serializeUnsavedNews,
   newsFormSchema,
   valuesFromNews,
   type NewsFormValues,
@@ -38,18 +43,29 @@ import {
 
 export type NewsSubmitIntent = "draft" | "publish";
 
+export type NewsReviewAction = "submit" | "return" | "approve";
+
 type NewsFormProps = {
+  canReview?: boolean;
+  onReview?: (action: NewsReviewAction, version: number, reason?: string) => Promise<void>;
   mode: "create" | "edit";
   title: string;
   initialNews?: NewsDto;
   isSubmitting: boolean;
   isPublishing?: boolean;
+  canWithdraw?: boolean;
+  onWithdraw?: (target: WithdrawNewsRequest) => Promise<void>;
   submitError?: unknown;
+  versionConflict?: boolean;
+  refreshError?: string;
+  onReloadLatest?: () => Promise<NewsDto>;
+  onPreview?: (version: number) => void;
   onBack: () => void;
   onCancel: () => void;
   onSubmit: (
     values: NewsFormValues,
     intent: NewsSubmitIntent,
+    expectedRevisionVersion?: number,
   ) => Promise<void> | void;
 };
 
@@ -77,12 +93,21 @@ export function NewsForm({
   title,
   initialNews,
   isSubmitting,
-  isPublishing = false,
+  canWithdraw = false,
+  onWithdraw,
+  canReview = false,
+  onReview,
   submitError,
+  versionConflict = false,
+  refreshError,
+  onReloadLatest,
+  onPreview,
   onBack,
   onCancel,
   onSubmit,
 }: NewsFormProps) {
+  const { can } = useAuthSession();
+  const canUpload = can("news.upload");
   const categoryOptions = useNewsCategoryOptions(100);
   const form = useForm<NewsFormValues>({
     resolver: zodResolver(newsFormSchema),
@@ -90,10 +115,21 @@ export function NewsForm({
     mode: "onBlur",
     shouldFocusError: true,
   });
-  const { control, formState, handleSubmit, reset, setValue, watch } = form;
-  const watchedValues = watch();
+  const { control, formState, handleSubmit, reset, setValue, watch, getValues } = form;
+  const submitLock = useRef(false);
+  const uploadToken = useRef(0);
+  const [publishAttempted, setPublishAttempted] = useState(false);
+  const [copyText, setCopyText] = useState<string | null>(null);
+  const [copyStatus, setCopyStatus] = useState("");
+  const [reloading, setReloading] = useState(false);
+  const [reloadError, setReloadError] = useState<string | null>(null);
+  const [returnReason, setReturnReason] = useState("");
+  const [displayedNews, setDisplayedNews] = useState(initialNews);
+  const [withdrawalTarget, setWithdrawalTarget] = useState<(WithdrawNewsRequest & { title: string }) | null>(null);
+  const [approvalTarget, setApprovalTarget] = useState<{ id: string; version: number; title: string } | null>(null);
+  const workingVersion = useRef(initialNews?.revisionVersion);
+  const displayedReviewState = useRef(initialNews?.reviewState);
   const hydratedNewsId = useRef<string | null>(null);
-  const hydratedNewsVersion = useRef<string | null>(null);
   const [newerDataAvailable, setNewerDataAvailable] = useState(false);
   const [pendingUpload, setPendingUpload] = useState<PendingUpload | null>(
     null,
@@ -116,20 +152,39 @@ export function NewsForm({
     !categoryIds.has(currentCategoryId);
   const hasUnsafeCategoryState = Boolean(missingCurrentCategory);
   const isUploading = pendingUpload?.status === "uploading";
+  const needsRecovery = versionConflict || newerDataAvailable;
+  const formValues = watch();
+  const publicationReadiness = assessPublishReadiness(formValues, {
+    gallery: initialNews?.gallery,
+    categoryActive: categoryItems.some(category => category.id === formValues.categoryId && category.status),
+  });
+  const publicationError = (field: keyof NewsFormValues) =>
+    publishAttempted ? publicationReadiness.issues.find(issue => issue.path[0] === field)?.message : undefined;
+  const fieldError = (field: keyof NewsFormValues, draftError?: string) =>
+    draftError ?? publicationError(field);
+  const errorId = (field: keyof NewsFormValues) => `news-${field}-error`;
+  const errorHelp = (field: keyof NewsFormValues, draftError?: string) => {
+    const error = fieldError(field, draftError);
+    return error ? <span id={errorId(field)}>{error}</span> : undefined;
+  };
+  const errorAttributes = (field: keyof NewsFormValues, draftError?: string) => {
+    const invalid = Boolean(fieldError(field, draftError));
+    return { "aria-invalid": invalid, "aria-describedby": invalid ? errorId(field) : undefined };
+  };
   const formDisabled =
     isSubmitting ||
+    reloading ||
     isUploading ||
     categoryOptions.isLoading ||
     hasUnsafeCategoryState;
   const saveDisabled =
     isSubmitting ||
-    isUploading ||
+    reloading ||
+    needsRecovery ||
+    Boolean(pendingUpload) ||
     categoryOptions.isLoading ||
     categoryOptions.isError ||
     hasUnsafeCategoryState;
-  const publishReadiness = assessPublishReadiness(watchedValues);
-  const publishDisabled =
-    saveDisabled || isPublishing || !publishReadiness.ready;
 
   useEffect(() => {
     pendingUploadRef.current = pendingUpload;
@@ -137,6 +192,7 @@ export function NewsForm({
 
   useEffect(() => {
     return () => {
+      uploadToken.current += 1;
       if (pendingUploadRef.current) {
         URL.revokeObjectURL(pendingUploadRef.current.objectUrl);
       }
@@ -148,72 +204,175 @@ export function NewsForm({
 
     const newsIdChanged = hydratedNewsId.current !== initialNews.id;
     const newsVersionChanged =
-      hydratedNewsVersion.current !== initialNews.updatedAt;
+      workingVersion.current !== initialNews.revisionVersion;
 
     if (newsIdChanged) {
+      workingVersion.current = initialNews.revisionVersion;
+      displayedReviewState.current = initialNews.reviewState;
+      setDisplayedNews(initialNews);
       reset(valuesFromNews(initialNews));
       hydratedNewsId.current = initialNews.id;
-      hydratedNewsVersion.current = initialNews.updatedAt;
       setNewerDataAvailable(false);
+      setPublishAttempted(false);
       return;
     }
 
-    if (!newsVersionChanged) return;
-    if (formState.isDirty) {
+    if (!newsVersionChanged) {
+      if (initialNews.reviewState === "APPROVED" && displayedReviewState.current !== "APPROVED" && !formState.isDirty) {
+        reset(valuesFromNews(initialNews));
+        setPublishAttempted(false);
+      }
+      displayedReviewState.current = initialNews.reviewState;
+      setDisplayedNews(initialNews);
+      return;
+    }
+    if (versionConflict || newerDataAvailable || formState.isDirty || pendingUploadRef.current || (canReview && displayedReviewState.current === "SUBMITTED")) {
       setNewerDataAvailable(true);
       return;
     }
 
+    workingVersion.current = initialNews.revisionVersion;
+    displayedReviewState.current = initialNews.reviewState;
+    setDisplayedNews(initialNews);
+    setReturnReason("");
     reset(valuesFromNews(initialNews));
-    hydratedNewsVersion.current = initialNews.updatedAt;
     setNewerDataAvailable(false);
-  }, [formState.isDirty, initialNews, reset]);
+  }, [canReview, formState.isDirty, initialNews, reset, versionConflict, newerDataAvailable]);
 
   useEffect(() => {
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (!formState.isDirty || isSubmitting) return;
+      if ((!formState.isDirty && !pendingUpload) || isSubmitting) return;
       event.preventDefault();
       event.returnValue = "";
     };
 
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [formState.isDirty, isSubmitting]);
+  }, [formState.isDirty, isSubmitting, pendingUpload]);
 
   const confirmIfDirty = (next: () => void) => {
-    if (!formState.isDirty || window.confirm("Discard unsaved news changes?")) {
+    if ((!formState.isDirty && !pendingUpload) || window.confirm("Discard unsaved news changes?")) {
       next();
     }
   };
 
-  const reloadLatestNews = () => {
-    if (!initialNews) return;
-    reset(valuesFromNews(initialNews));
-    hydratedNewsId.current = initialNews.id;
-    hydratedNewsVersion.current = initialNews.updatedAt;
-    setNewerDataAvailable(false);
-  };
-
-  const confirmUnpublish = () => {
-    if (
-      mode === "edit" &&
-      initialNews?.publicationStatus === "PUBLISHED" &&
-      !window.confirm(
-        "This news item is currently published. Saving as a draft will unpublish it. Continue?",
-      )
-    ) {
-      return false;
+  const reloadLatestNews = async () => {
+    if (!initialNews || reloading || !onReloadLatest) return;
+    if (!window.confirm("Reload the latest saved revision? This replaces your unsaved edits. Copy them first if needed.")) return;
+    setReloading(true);
+    setReloadError(null);
+    try {
+      const latest = await onReloadLatest();
+      uploadToken.current += 1;
+      if (pendingUploadRef.current) URL.revokeObjectURL(pendingUploadRef.current.objectUrl);
+      pendingUploadRef.current = null;
+      setPendingUpload(null);
+      workingVersion.current = latest.revisionVersion;
+      displayedReviewState.current = latest.reviewState;
+      setDisplayedNews(latest);
+      setReturnReason("");
+      setApprovalTarget(null);
+      reset(valuesFromNews(latest));
+      hydratedNewsId.current = latest.id;
+      setNewerDataAvailable(false);
+      setPublishAttempted(false);
+      setCopyText(null);
+      setCopyStatus("");
+    } catch {
+      setReloadError("Could not load the latest revision. Your edits are still here; copy them or retry.");
+    } finally {
+      setReloading(false);
     }
-    return true;
   };
 
-  const submit = (intent: NewsSubmitIntent) =>
-    handleSubmit(async (values) => {
-      if (intent === "draft" && !confirmUnpublish()) return;
-      await onSubmit(values, intent);
-    })();
+  const copyDraft = async () => {
+    const value = returnReason.trim() ? JSON.stringify({ ...getValues(), returnReason }, null, 2) : serializeUnsavedNews(getValues());
+    try {
+      if (!navigator.clipboard) throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(value);
+      setCopyStatus("Unsaved draft copied.");
+      setCopyText(null);
+    } catch {
+      setCopyText(value);
+      setCopyStatus("Clipboard unavailable. Select and copy the draft below.");
+    }
+  };
+
+  const reviewDisabled = formState.isDirty || isSubmitting || reloading ||
+    needsRecovery || Boolean(pendingUpload) || categoryOptions.isLoading || categoryOptions.isError ||
+    workingVersion.current !== initialNews?.revisionVersion || !initialNews?.revisionVersion;
+  const approvalCurrent = Boolean(approvalTarget && canReview && !needsRecovery && !formState.isDirty &&
+    initialNews?.id === approvalTarget.id && initialNews.revisionVersion === approvalTarget.version &&
+    initialNews.reviewState === "SUBMITTED" && initialNews.liveSnapshot !== undefined && !refreshError);
+  // A background refresh is enough to invalidate an open confirmation.
+  // The backend still independently locks and checks the precise version.
+  useEffect(() => {
+    if (approvalTarget && !approvalCurrent) setApprovalTarget(null);
+  }, [approvalTarget, approvalCurrent]);
+
+  const reviewRevision = (action: NewsReviewAction) => {
+    if (reviewDisabled || !onReview || !displayedNews?.revisionVersion ||
+        displayedNews.revisionVersion !== initialNews?.revisionVersion) return;
+    if (action !== "submit" && !canReview) return;
+    if (action === "return" && !returnReason.trim()) return;
+    if (action !== "return") {
+      setPublishAttempted(true);
+      if (!publicationReadiness.ready) return;
+    }
+    if (action === "approve") {
+      if (displayedNews.liveSnapshot === undefined || refreshError || displayedNews.reviewState !== "SUBMITTED") return;
+      setApprovalTarget({ id: displayedNews.id, version: displayedNews.revisionVersion, title: displayedNews.title });
+      return;
+    }
+    void onReview(action, displayedNews.revisionVersion, action === "return" ? returnReason.trim() : undefined);
+  };
+
+  const withdrawalUnavailable = !canWithdraw || !onWithdraw || reloading ||
+    needsRecovery || Boolean(refreshError) || formState.isDirty || Boolean(pendingUpload) ||
+    initialNews?.publicationStatus !== "PUBLISHED" || !initialNews?.liveSnapshot ||
+    !initialNews.revisionVersion || workingVersion.current !== initialNews.revisionVersion;
+  const withdrawalDisabled = withdrawalUnavailable || isSubmitting;
+  const withdrawalCurrent = Boolean(withdrawalTarget && !withdrawalUnavailable &&
+    initialNews?.id === withdrawalTarget.newsId &&
+    initialNews.revisionVersion === withdrawalTarget.expectedRevisionVersion &&
+    initialNews.liveSnapshot?.version === withdrawalTarget.expectedLiveRevisionVersion);
+  useEffect(() => {
+    if (withdrawalTarget && !withdrawalCurrent && !isSubmitting) setWithdrawalTarget(null);
+  }, [withdrawalTarget, withdrawalCurrent, isSubmitting]);
+
+  const requestWithdrawal = () => {
+    if (withdrawalDisabled || !initialNews?.liveSnapshot || !initialNews.revisionVersion) return;
+    setWithdrawalTarget({
+      newsId: initialNews.id,
+      expectedRevisionVersion: initialNews.revisionVersion,
+      expectedLiveRevisionVersion: initialNews.liveSnapshot.version,
+      title: initialNews.liveSnapshot.title,
+    });
+  };
+
+  const submit = async (intent: NewsSubmitIntent) => {
+    if (submitLock.current || saveDisabled) return;
+    submitLock.current = true;
+    try {
+      await handleSubmit(async (values) => {
+        setPublishAttempted(false);
+        await onSubmit(values, intent, workingVersion.current);
+      })();
+    } catch {
+      // The mutation error is displayed without throwing out of the click handler.
+    } finally {
+      submitLock.current = false;
+    }
+  };
+
+  const clearCoverAttribution = () => {
+    setValue("thumbnailAltText", null, { shouldDirty: true, shouldValidate: true });
+    setValue("thumbnailCredit", null, { shouldDirty: true, shouldValidate: true });
+  };
 
   const startUpload = (file: File) => {
+    if (!canUpload) return;
+    const token = ++uploadToken.current;
     if (pendingUploadRef.current) {
       URL.revokeObjectURL(pendingUploadRef.current.objectUrl);
     }
@@ -222,32 +381,28 @@ export function NewsForm({
     const objectUrl = URL.createObjectURL(file);
 
     if (validationError) {
-      setPendingUpload({
-        file,
-        objectUrl,
-        status: "error",
-        progress: 0,
-        error: validationError,
-      });
+      const pending: PendingUpload = { file, objectUrl, status: "error", progress: 0, error: validationError };
+      pendingUploadRef.current = pending;
+      setPendingUpload(pending);
       return;
     }
 
-    setPendingUpload({
-      file,
-      objectUrl,
-      status: "uploading",
-      progress: 0,
-      error: null,
-    });
+    const pending: PendingUpload = { file, objectUrl, status: "uploading", progress: 0, error: null };
+    pendingUploadRef.current = pending;
+    setPendingUpload(pending);
 
-    uploadProductImage(file, (percent) => {
+    uploadNewsImage(file, (percent) => {
+      if (uploadToken.current !== token) return;
       setPendingUpload((current) =>
         current ? { ...current, progress: percent } : current,
       );
     })
       .then((response) => {
+        if (uploadToken.current !== token) return;
         URL.revokeObjectURL(objectUrl);
+        pendingUploadRef.current = null;
         setPendingUpload(null);
+        clearCoverAttribution();
         setValue("thumbnailUrl", response.data.url, {
           shouldDirty: true,
           shouldValidate: true,
@@ -258,6 +413,7 @@ export function NewsForm({
         });
       })
       .catch((error) => {
+        if (uploadToken.current !== token) return;
         setPendingUpload((current) =>
           current
             ? { ...current, status: "error", error: toUploadImageError(error) }
@@ -269,16 +425,18 @@ export function NewsForm({
   const retryUpload = () => {
     const target = pendingUploadRef.current;
     if (!target) return;
-    URL.revokeObjectURL(target.objectUrl);
-    setPendingUpload(null);
     startUpload(target.file);
   };
 
   const removeThumbnail = () => {
+    uploadToken.current += 1;
     if (pendingUploadRef.current) {
       URL.revokeObjectURL(pendingUploadRef.current.objectUrl);
+      pendingUploadRef.current = null;
       setPendingUpload(null);
+      return; // Dismiss failed/replaced upload without discarding the saved cover.
     }
+    clearCoverAttribution();
     setValue("thumbnailUrl", null, { shouldDirty: true, shouldValidate: true });
     setValue("thumbnailPublicId", null, {
       shouldDirty: true,
@@ -304,6 +462,7 @@ export function NewsForm({
             shape="circle"
             className="font-sans !font-bold text-body-md text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-9 !w-9 !rounded !border-0 !bg-[#b82a24] !text-white"
             icon={<ArrowLeftOutlined />}
+            aria-label="Back to news"
             onClick={() => confirmIfDirty(onBack)}
           />
           <div className="flex min-w-0 items-center gap-3">
@@ -312,14 +471,18 @@ export function NewsForm({
             </h2>
             {mode === "edit" && initialNews ? (
               <Tag className="!m-0 !rounded-full !border-0 !bg-[#f0f2f5] !px-3 !py-0.5 !text-xs !font-semibold !text-[#7a8190]">
-                {initialNews.publicationStatus === "PUBLISHED"
+                {(displayedNews ?? initialNews).publicationStatus === "PUBLISHED"
                   ? "Published"
-                  : "Draft"}
+                  : "Not public"}
               </Tag>
             ) : null}
           </div>
         </div>
         <div className="grid gap-3 sm:flex sm:flex-wrap sm:justify-end">
+          {onPreview && workingVersion.current ? <Button id="news-preview-saved" variant="outline"
+            onClick={() => onPreview(workingVersion.current!)} disabled={isSubmitting || reloading}>
+            Preview saved revision
+          </Button> : null}
           <Button
             variant="outline"
             size="lg"
@@ -340,20 +503,94 @@ export function NewsForm({
           >
             Save As Draft
           </Button>
-          <Button
-            variant="outline"
-            size="lg"
-            shape="round"
-            className="font-sans text-body-md !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100 !h-9 !min-w-[124px] !rounded-full !border-[#b82a24] !bg-[#b82a24] !font-semibold !text-white disabled:!border-[#d7dde5] disabled:!bg-[#d7dde5] disabled:!text-white"
-            loading={isPublishing}
-            disabled={publishDisabled}
-            onClick={() => void submit("publish")}
-          >
-            Save &amp; Publish
-          </Button>
+          {initialNews?.publicationStatus === "PUBLISHED" && canWithdraw && onWithdraw ? (
+            <Button id="news-withdraw-live" variant="outline"
+              disabled={withdrawalDisabled}
+              onClick={requestWithdrawal}>
+              Withdraw
+            </Button>
+          ) : null}
         </div>
       </div>
 
+      {initialNews?.publicationStatus === "PUBLISHED" && canWithdraw && (formState.isDirty || pendingUpload) ? (
+        <p role="status" className="m-0 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">Save or discard your unsaved edits before withdrawing. Saving a draft never removes the public copy.</p>
+      ) : null}
+      {withdrawalTarget ? <ConfirmModal
+        open={withdrawalCurrent}
+        intent="default" danger
+        title={`Withdraw “${withdrawalTarget.title}” (live revision ${withdrawalTarget.expectedLiveRevisionVersion})?`}
+        description={`This removes the public story and its homepage lead placement. Saved working revision ${withdrawalTarget.expectedRevisionVersion} and all earlier versions remain recoverable. Republication requires a new submitted revision and human approval.`}
+        confirmText="Withdraw public copy"
+        cancelText="Keep published"
+        initialFocus="cancel"
+        onCancel={() => setWithdrawalTarget(null)}
+        onConfirmed={() => setWithdrawalTarget(null)}
+        onConfirm={async () => {
+          if (!withdrawalCurrent || !onWithdraw || isSubmitting) throw new Error("Publication changed. Reload it before withdrawing.");
+          await onWithdraw({
+            newsId: withdrawalTarget.newsId,
+            expectedRevisionVersion: withdrawalTarget.expectedRevisionVersion,
+            expectedLiveRevisionVersion: withdrawalTarget.expectedLiveRevisionVersion,
+          });
+        }}
+      /> : null}
+
+      {displayedNews?.reviewState && onReview ? (
+        <section aria-label="Editorial review" className="grid min-w-0 gap-3 rounded-lg bg-white p-5">
+          <Text strong>Revision {displayedNews.revisionVersion} · {newsReviewLabel[displayedNews.reviewState]}</Text>
+          {displayedNews.reviewReason ? <Alert type="info" showIcon message="Reviewer feedback" description={displayedNews.reviewReason} /> : null}
+          {displayedNews.reviewState === "SUBMITTED" && canReview ? <NewsReviewSnapshotPanel news={displayedNews} /> : null}
+          {needsRecovery ? <Text>Reload the current revision before reviewing it. The snapshot above remains the version you opened.</Text> : null}
+          {formState.isDirty ? <Text>Save your edits before submitting or reviewing this revision.</Text> : null}
+          {displayedNews.reviewState === "DRAFT" ? (
+            <Button disabled={reviewDisabled}
+              onClick={() => reviewRevision("submit")}>
+              Submit for review
+            </Button>
+          ) : null}
+          {displayedNews.reviewState === "RETURNED" ? (
+            <Text>Make the requested changes and save a new draft before resubmitting.</Text>
+          ) : null}
+          {displayedNews.reviewState === "SUBMITTED" && canReview ? (
+            <>
+              <label className="grid gap-1">
+                <span className="font-semibold">Return explanation (required to return)</span>
+                <span className="text-sm text-slate-600">Private reviewer feedback; never published as a correction note.</span>
+                <Input.TextArea aria-label="Return explanation" maxLength={2000}
+                  value={returnReason} onChange={event => setReturnReason(event.target.value)} disabled={isSubmitting || reloading} />
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline"
+                  disabled={reviewDisabled || !returnReason.trim()}
+                  onClick={() => reviewRevision("return")}>
+                  Return for changes
+                </Button>
+                <Button disabled={reviewDisabled || displayedNews.liveSnapshot === undefined || Boolean(refreshError)}
+                  onClick={() => reviewRevision("approve")}>
+                  Approve and publish
+                </Button>
+              </div>
+            </>
+          ) : null}
+        </section>
+      ) : null}
+
+      {approvalTarget ? <ConfirmModal
+        open={approvalCurrent}
+        intent="approve"
+        title={`Approve “${approvalTarget.title}” (revision ${approvalTarget.version})?`}
+        description="Review the exact saved snapshot and live comparison. Confirm the facts, quotes, sources, and attribution yourself. Approval publishes this revision immediately; it does not schedule a release."
+        confirmText="Approve and publish now"
+        cancelText="Keep reviewing"
+        initialFocus="cancel"
+        onCancel={() => setApprovalTarget(null)}
+        onConfirmed={() => setApprovalTarget(null)}
+        onConfirm={async () => {
+          if (!approvalCurrent || !onReview) throw new Error("Revision changed. Reload it before reviewing.");
+          await onReview("approve", approvalTarget.version);
+        }}
+      /> : null}
       <div className="grid gap-4 rounded-lg bg-white px-5 py-5 md:px-6">
         {apiError ? (
           <Alert type="error" showIcon message={apiError.message} />
@@ -386,24 +623,31 @@ export function NewsForm({
             description="Its current category is no longer available in the category lookup."
           />
         ) : null}
-        {newerDataAvailable ? (
-          <Alert
-            type="info"
-            showIcon
-            message="Newer news data is available"
-            description="Your unsaved changes were preserved."
-            action={
-              <Button
-                variant="outline"
-                size="md"
-                shape="round"
-                className="font-sans !font-bold text-body-sm !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
-                onClick={reloadLatestNews}
-              >
-                Reload
+        {refreshError ? <Alert type="warning" showIcon message={refreshError}
+          description="The saved article could not be refreshed. Your current form has been retained." /> : null}
+        {needsRecovery ? (
+          <div className="grid min-w-0 gap-3" role="status">
+            <Alert type="warning" showIcon
+              message="Revision conflict or newer news data"
+              description="Your unsaved changes were preserved. Copy them before replacing this form with the latest saved revision." />
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={() => void copyDraft()} disabled={reloading}>
+                Copy unsaved draft
               </Button>
-            }
-          />
+              <Button variant="outline" onClick={() => void reloadLatestNews()} loading={reloading} disabled={!onReloadLatest || reloading}>
+                Reload latest revision
+              </Button>
+            </div>
+            {copyStatus ? <Text>{copyStatus}</Text> : null}
+            {copyText !== null ? <Input.TextArea aria-label="Copy unsaved draft text" readOnly
+              value={copyText} autoSize={{ minRows: 4, maxRows: 8 }}
+              onFocus={event => event.target.select()} /> : null}
+            {reloadError ? <Alert type="error" showIcon message={reloadError} /> : null}
+          </div>
+        ) : null}
+        {publishAttempted && !publicationReadiness.ready ? (
+          <Alert type="warning" showIcon message="Complete the highlighted publication fields before review."
+            description="You can still save an incomplete article as a draft." />
         ) : null}
 
         <Form
@@ -422,9 +666,9 @@ export function NewsForm({
                 <Form.Item
                   className="col-span-full"
                   label="Thumbnail"
-                  required
-                  validateStatus={fieldState.error ? "error" : undefined}
-                  help={fieldState.error?.message}
+                  required={publishAttempted}
+                  validateStatus={fieldError("thumbnailUrl", fieldState.error?.message) ? "error" : undefined}
+                  help={errorHelp("thumbnailUrl", fieldState.error?.message)}
                 >
                   {field.value || pendingUpload ? (
                     <div className="relative overflow-hidden rounded-2xl border border-[#d9e2ea] bg-[#f8fafc]">
@@ -441,7 +685,7 @@ export function NewsForm({
                         icon={<DeleteOutlined />}
                         disabled={formDisabled && !pendingUpload}
                         onClick={removeThumbnail}
-                        aria-label="Remove thumbnail"
+                        aria-label={pendingUpload ? "Dismiss pending upload" : "Remove thumbnail"}
                       />
                       {pendingUpload ? (
                         <div className="absolute inset-x-0 bottom-0 bg-white/95 px-4 py-3">
@@ -451,8 +695,8 @@ export function NewsForm({
                               size="small"
                             />
                           ) : (
-                            <Space>
-                              <Text type="danger">
+                            <Space wrap>
+                              <Text type="danger" role="alert">
                                 {pendingUpload.error?.message}
                               </Text>
                               <Button
@@ -460,6 +704,7 @@ export function NewsForm({
                                 size="md"
                                 shape="round"
                                 className="font-sans !font-bold text-body-sm !px-4 text-gray-darkCharcoal hover:border-brand-500 hover:text-brand-500 disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:opacity-100"
+                                disabled={!canUpload}
                                 onClick={retryUpload}
                               >
                                 Retry
@@ -472,13 +717,21 @@ export function NewsForm({
                   ) : (
                     <FileUploadDropzone
                       accept="image/png,image/jpeg"
-                      disabled={formDisabled}
-                      hint="PNG, JPG up to 5MB"
+                      disabled={formDisabled || !canUpload}
+                      hint={canUpload ? "PNG, JPG up to 5MB" : "Image uploads require editorial upload permission."}
                       onFilesSelected={([file]) => {
                         if (file) startUpload(file);
                       }}
                     />
                   )}
+                  {field.value && !pendingUpload && canUpload ? (
+                    <div className="mt-3">
+                      <FileUploadDropzone compact accept="image/png,image/jpeg"
+                        disabled={formDisabled} title="Replace cover image"
+                        hint="PNG, JPG up to 5MB. Successful replacement clears the old alt text and credit."
+                        onFilesSelected={([file]) => { if (file) startUpload(file); }} />
+                    </div>
+                  ) : null}
                 </Form.Item>
               )}
             />
@@ -489,11 +742,11 @@ export function NewsForm({
               render={({ field, fieldState }) => (
                 <Form.Item
                   label="Category"
-                  required
-                  validateStatus={fieldState.error ? "error" : undefined}
-                  help={fieldState.error?.message}
+                  required={publishAttempted}
+                  validateStatus={fieldError("categoryId", fieldState.error?.message) ? "error" : undefined}
+                  help={errorHelp("categoryId", fieldState.error?.message)}
                 >
-                  <Select
+                  <Select aria-label="Category" {...errorAttributes("categoryId", fieldState.error?.message)}
                     {...field}
                     allowClear
                     loading={categoryOptions.isLoading}
@@ -513,10 +766,10 @@ export function NewsForm({
                 <Form.Item
                   label="Title"
                   required
-                  validateStatus={fieldState.error ? "error" : undefined}
-                  help={fieldState.error?.message}
+                  validateStatus={fieldError("title", fieldState.error?.message) ? "error" : undefined}
+                  help={errorHelp("title", fieldState.error?.message)}
                 >
-                  <Input
+                  <Input aria-label="Title" {...errorAttributes("title", fieldState.error?.message)}
                     {...field}
                     disabled={formDisabled}
                     placeholder="Input news title"
@@ -537,11 +790,11 @@ export function NewsForm({
               render={({ field, fieldState }) => (
                 <Form.Item
                   label="Author"
-                  required
-                  validateStatus={fieldState.error ? "error" : undefined}
-                  help={fieldState.error?.message}
+                  required={publishAttempted}
+                  validateStatus={fieldError("author", fieldState.error?.message) ? "error" : undefined}
+                  help={errorHelp("author", fieldState.error?.message)}
                 >
-                  <Input
+                  <Input aria-label="Author" {...errorAttributes("author", fieldState.error?.message)}
                     {...field}
                     value={field.value ?? ""}
                     disabled={formDisabled}
@@ -552,14 +805,34 @@ export function NewsForm({
             />
             <Controller
               control={control}
+              name="thumbnailAltText"
+              render={({ field, fieldState }) => (
+                <Form.Item label="Cover image alt text" help={errorHelp("thumbnailAltText", fieldState.error?.message)}
+                  validateStatus={fieldError("thumbnailAltText", fieldState.error?.message) ? "error" : undefined}>
+                  <Input aria-label="Cover image alt text" placeholder="Describe what is visible in the selected image" {...errorAttributes("thumbnailAltText", fieldState.error?.message)} {...field} value={field.value ?? ""} maxLength={300} disabled={formDisabled} />
+                </Form.Item>
+              )}
+            />
+            <Controller
+              control={control}
+              name="thumbnailCredit"
+              render={({ field, fieldState }) => (
+                <Form.Item label="Cover image credit (optional)" help={errorHelp("thumbnailCredit", fieldState.error?.message)}
+                  validateStatus={fieldError("thumbnailCredit", fieldState.error?.message) ? "error" : undefined}>
+                  <Input aria-label="Cover image credit" placeholder="Photographer or source" {...errorAttributes("thumbnailCredit", fieldState.error?.message)} {...field} value={field.value ?? ""} maxLength={300} disabled={formDisabled} />
+                </Form.Item>
+              )}
+            />
+            <Controller
+              control={control}
               name="metaDescription"
               render={({ field, fieldState }) => (
                 <Form.Item
                   label="Meta Description"
-                  validateStatus={fieldState.error ? "error" : undefined}
-                  help={fieldState.error?.message}
+                  validateStatus={fieldError("metaDescription", fieldState.error?.message) ? "error" : undefined}
+                  help={errorHelp("metaDescription", fieldState.error?.message)}
                 >
-                  <Input.TextArea
+                  <Input.TextArea aria-label="Meta Description" {...errorAttributes("metaDescription", fieldState.error?.message)}
                     {...field}
                     value={field.value ?? ""}
                     disabled={formDisabled}
@@ -572,6 +845,33 @@ export function NewsForm({
               )}
             />
 
+            {mode === "edit" && initialNews?.publishedAt ? <>
+              <SectionHeader title="Public correction" />
+              <div className="col-span-full grid gap-3">
+                <Controller control={control} name="materialCorrection" render={({ field }) => (
+                  <label className="flex items-start gap-2 font-semibold">
+                    <input type="checkbox" aria-label="Material correction" checked={field.value} ref={field.ref}
+                      onBlur={field.onBlur} disabled={formDisabled}
+                      onChange={event => {
+                        field.onChange(event.target.checked);
+                        if (!event.target.checked) setValue("correctionNote", null, { shouldDirty: true, shouldValidate: true });
+                      }} />
+                    <span>Material correction (readers need to know what changed)</span>
+                  </label>
+                )} />
+                <p className="m-0 text-sm text-slate-600">This note becomes public only after the exact proposed revision is approved. Earlier published correction notices remain visible. Reviewer feedback is private.</p>
+                {formValues.materialCorrection ? <Controller control={control} name="correctionNote" render={({ field, fieldState }) => (
+                  <Form.Item label="Public correction note" required={publishAttempted}
+                    validateStatus={fieldError("correctionNote", fieldState.error?.message) ? "error" : undefined}
+                    help={errorHelp("correctionNote", fieldState.error?.message)}>
+                    <Input.TextArea aria-label="Public correction note" {...errorAttributes("correctionNote", fieldState.error?.message)} {...field}
+                      value={field.value ?? ""} disabled={formDisabled} rows={3} maxLength={2000} showCount
+                      placeholder="Explain the material change clearly to readers." />
+                  </Form.Item>
+                )} /> : null}
+              </div>
+            </> : null}
+
             <SectionHeader title="Content" />
             <Controller
               control={control}
@@ -579,11 +879,17 @@ export function NewsForm({
               render={({ field, fieldState }) => (
                 <Form.Item
                   className="col-span-full"
-                  validateStatus={fieldState.error ? "error" : undefined}
-                  help={fieldState.error?.message}
+                  label="Content"
+                  validateStatus={fieldError("content", fieldState.error?.message) ? "error" : undefined}
+                  help={errorHelp("content", fieldState.error?.message)}
                 >
                   <RichTextEditor
+                    uploadImage={uploadNewsImage}
+                    imageUploadDisabled={!canUpload}
                     value={field.value}
+                    ariaLabel="News content"
+                    ariaInvalid={Boolean(fieldError("content", fieldState.error?.message))}
+                    ariaDescribedBy={fieldError("content", fieldState.error?.message) ? errorId("content") : undefined}
                     disabled={formDisabled}
                     placeholder="Write your news and insight content here"
                     onBlur={field.onBlur}

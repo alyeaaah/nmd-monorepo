@@ -93,8 +93,9 @@ function knownPermissionCodes(permissions: string[]) {
 
 export async function resolveAuthContextForUserId(
   userId: string,
+  db: Pick<typeof prisma, "user"> = prisma,
 ): Promise<AuthContext | null> {
-  const user = await prisma.user.findUnique({
+  const user = await db.user.findUnique({
     where: { id: userId },
     include: userAuthInclude,
   });
@@ -117,10 +118,7 @@ export async function resolveAuthContextForUserId(
       (role) =>
         role.rolePermissions?.map((grant) => grant.permissionCode) ?? [],
     ),
-  );
-  // TODO: If we ever need to support staff-eligible users with NMD-scope grants, we can re-enable this filter. For now, it is simpler to just drop all NMD-scope grants for staff-ineligible users, so they cannot access any staff-only endpoints even if they have a role that carries an NMD-scope grant.
-  //.filter((permission) => staffEligible || isHcpScopePermission(permission));
-
+  ).filter((permission) => staffEligible || isHcpScopePermission(permission));
 
   // NMD content is unlocked by an APPROVED professional-access request, not by
   // the role alone. Eligible staff keep full access (content review).
