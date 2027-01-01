@@ -1,19 +1,18 @@
 import { HomeHero } from "./home-hero";
-import type { ProductListItemDto } from "@repo/shared-schema";
+import type { PublicProductListItemDto } from "@repo/shared-schema";
 import { getPublicHomepageLead, getPublicNewsPage, getPublicProductsPage } from "@/lib/publicApi";
-import { dosageFormCardProps } from "@/utils/product";
 import { loadHomepageNews, loadOptionalProducts } from "@/lib/homepage";
 import type { ProductCardProps } from "@repo/ui";
-import { SHOW_PRODUCTS } from "@/lib/catalogVisibility";
+import { getCatalogVisibility } from "@/lib/catalogVisibility";
 
-function productSlug(product: Pick<ProductListItemDto, "name">) {
+function productSlug(product: Pick<PublicProductListItemDto, "name">) {
   return product.name
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 }
 
-function productHref(product: Pick<ProductListItemDto, "id" | "name">) {
+function productHref(product: Pick<PublicProductListItemDto, "id" | "name">) {
   return `/products/${product.id}?name=${productSlug(product)}`;
 }
 
@@ -22,7 +21,6 @@ async function getHomepageProducts(): Promise<ProductCardProps[]> {
   return products.data.map((product) => ({
     name: product.name,
     category: product.category?.name ?? "Product",
-    ...dosageFormCardProps(product.dosageForm),
     href: productHref(product),
     imageUrl: product.primaryImageUrl ?? undefined,
   }));
@@ -31,12 +29,13 @@ async function getHomepageProducts(): Promise<ProductCardProps[]> {
 export const revalidate = 3600;
 
 export default async function HomePage() {
+  const showProducts = await getCatalogVisibility();
   const [products, news] = await Promise.all([
-    loadOptionalProducts(SHOW_PRODUCTS, getHomepageProducts),
+    loadOptionalProducts(showProducts, getHomepageProducts),
     loadHomepageNews({
       getLead: getPublicHomepageLead,
       getFeed: async () => (await getPublicNewsPage({ page: 1, pageSize: 4, sortBy: "publishedAt" })).data,
     }),
   ]);
-  return <HomeHero products={products ?? undefined} newsState={news.state} lead={news.lead} news={news.latest} showProducts={SHOW_PRODUCTS} />;
+  return <HomeHero products={products ?? undefined} newsState={news.state} lead={news.lead} news={news.latest} showProducts={showProducts} />;
 }

@@ -110,9 +110,9 @@ CAT-03.
 | `GET /api/v1/admin/product-categories?q=&status=&page=&pageSize=`       | `product_categories.view`                               | Paginated management list.                                                      |
 | `GET /api/v1/admin/product-categories/:id`                              | `product_categories.view`                               | Category detail.                                                                |
 | `POST /api/v1/admin/product-categories`                                 | `product_categories.view` + `product_categories.create` | Creates category.                                                               |
-| `PATCH /api/v1/admin/product-categories/:id`                            | `product_categories.view` + `product_categories.update` | Partial update. Existing `PUT` remains compatible until callers move.           |
-| `DELETE /api/v1/admin/product-categories/:id`                           | `product_categories.view` + `product_categories.delete` | Soft delete if unused; 409 if active products reference it.                     |
-| `GET /api/v1/admin/product-categories/options?q=&status=true&pageSize=` | `products.view`                                         | Limited options for product forms. Does not require category management grants. |
+| `PATCH /api/v1/admin/product-categories/:id`                            | `product_categories.view` + `product_categories.update` | Partial update (also via `PUT`); requires the current `expectedUpdatedAt`. A stale version returns 409 `CATEGORY_VERSION_CONFLICT`. Deactivation preserves assigned products and hides them publicly until reactivated.           |
+| `DELETE /api/v1/admin/product-categories/:id`                           | `product_categories.view` + `product_categories.delete` | Soft delete if unused; 409 if any nondeleted product (including drafts/inactive) references it.                     |
+| `GET /api/v1/admin/product-categories/options?q=&status=true&pageSize=` | `product_categories.view`                               | Active options for product forms, including empty categories. Requires `product_categories.view`. |
 
 Example list response:
 
@@ -160,7 +160,7 @@ allocated to PROD-02 through PROD-08.
 | `GET /api/v1/admin/products?q=&categoryId=&publicationStatus=&isActive=&page=&pageSize=` | `products.view`                     | Paginated management list.                                                        |
 | `GET /api/v1/admin/products/:id`                                                         | `products.view`                     | Full product detail for edit.                                                     |
 | `POST /api/v1/admin/products`                                                            | `products.view` + `products.create` | Creates draft or published product atomically with images, dosages, and warnings. |
-| `PATCH /api/v1/admin/products/:id`                                                       | `products.view` + `products.update` | Partial update. Existing `PUT` remains compatible until callers move.             |
+| `PATCH /api/v1/admin/products/:id`                                                       | `products.view` + `products.update` | Partial update (also via `PUT`); requires the current `expectedUpdatedAt`. A stale version returns 409 `CATEGORY_VERSION_CONFLICT`. Deactivation preserves assigned products and hides them publicly until reactivated.             |
 | `DELETE /api/v1/admin/products/:id`                                                      | `products.view` + `products.delete` | Soft delete.                                                                      |
 | `POST /api/v1/admin/products/:id/images`                                                 | `products.view` + `products.update` | Authenticated upload metadata endpoint from PROD-03.                              |
 

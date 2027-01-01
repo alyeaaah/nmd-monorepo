@@ -1,6 +1,8 @@
 @baseUrl = http://localhost:4000
-@authToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6ImRlbW9AZXhhbXBsZS5jb20iLCJuYW1lIjoiRGVtbyBVc2VyIiwiaWF0IjoxNzkwMjAyMTIyLCJleHAiOjE3OTA4MDY5MjIsInN1YiI6IjBiMWZmOGU0LTAzMWMtNGI4Ny05ZmIyLWViMWU2MjhhZjAwYyJ9.CQlFyjEB6MXTqdQlTRb08nKVHoCDXkxSCiGvT2pK-A4
+@authToken = REPLACE_WITH_LOCAL_TEST_TOKEN
 @productCategoryId = 2
+# Copy the current updatedAt from GET before PUT/PATCH.
+@categoryVersion = 2026-09-30T00:00:00.000Z
 
 ### List product categories with filters
 GET {{baseUrl}}/api/v1/admin/product-categories?q=pain&status=true&page=1&pageSize=20
@@ -24,8 +26,8 @@ Authorization: Bearer {{authToken}}
 Content-Type: application/json
 
 {
-  "name": "Pain Relief",
-  "description": "Analgesic and anti-inflammatory medications",
+  "name": "Equipment",
+  "description": "General equipment",
   "status": true
 }
 
@@ -35,7 +37,8 @@ Authorization: Bearer {{authToken}}
 Content-Type: application/json
 
 {
-  "name": "Pain Relief",
+  "expectedUpdatedAt": "{{categoryVersion}}",
+  "name": "Equipment",
   "description": "Updated category description",
   "status": true
 }
@@ -46,6 +49,7 @@ Authorization: Bearer {{authToken}}
 Content-Type: application/json
 
 {
+  "expectedUpdatedAt": "{{categoryVersion}}",
   "status": false
 }
 

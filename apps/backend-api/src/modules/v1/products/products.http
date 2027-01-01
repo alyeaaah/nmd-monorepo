@@ -1,16 +1,18 @@
 @baseUrl = http://localhost:4000
-@authToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6ImRlbW9AZXhhbXBsZS5jb20iLCJuYW1lIjoiRGVtbyBVc2VyIiwiaWF0IjoxNzkwMjAyMTIyLCJleHAiOjE3OTA4MDY5MjIsInN1YiI6IjBiMWZmOGU0LTAzMWMtNGI4Ny05ZmIyLWViMWU2MjhhZjAwYyJ9.CQlFyjEB6MXTqdQlTRb08nKVHoCDXkxSCiGvT2pK-A4
+@authToken = REPLACE_WITH_LOCAL_TEST_TOKEN
 @productId =
 @categoryId =
-# From GET /api/v1/admin/dosage-forms
-@dosageFormId =
+@expectedUpdatedAt = REPLACE_WITH_LAST_RESPONSE_UPDATED_AT
+
+# Legacy local test contract only. For approved general product creation and
+# publication use general-products.http. Never use these examples on live data.
 
 ### List products
 GET {{baseUrl}}/api/v1/admin/products?page=1&pageSize=20
 Authorization: Bearer {{authToken}}
 
 ### List products (filtered)
-GET {{baseUrl}}/api/v1/admin/products?q=Boska&publicationStatus=DRAFT&isActive=true&page=1&pageSize=20
+GET {{baseUrl}}/api/v1/admin/products?q=Synthetic%20notebook&publicationStatus=DRAFT&isActive=true&page=1&pageSize=20
 Authorization: Bearer {{authToken}}
 
 ### List internal and external products (type defaults to internal when omitted)
@@ -21,46 +23,16 @@ Authorization: Bearer {{authToken}}
 GET {{baseUrl}}/api/v1/admin/products/{{productId}}
 Authorization: Bearer {{authToken}}
 
-### Create product
+### Create draft with neutral, synthetic values (local test only)
 POST {{baseUrl}}/api/v1/admin/products
 Authorization: Bearer {{authToken}}
 Content-Type: application/json
 
 {
   "categoryId": "{{categoryId}}",
-  "name": "Boska",
-  "dosageFormId": "{{dosageFormId}}",
-  "isActive": true,
-  "indication": "For effective and fast relief of headache, migraine and other pain.",
-  "composition": "Paracetamol 500 mg, Caffeine 30 mg",
-  "package": "2 strips of 10 tablets",
-  "flavour": null,
-  "atcClassification": "N02B",
-  "dosages": [
-    {
-      "labelTitle": "0 to 12 Years Old",
-      "description": "Not for use in children under 12 years."
-    },
-    {
-      "labelTitle": "18 Years Old and Above",
-      "description": "1-2 tablets every 4-6 hours while symptoms persist."
-    }
-  ],
-  "images": [
-    {
-      "imageUrl": "https://example.com/products/boska.png",
-      "isPrimary": true,
-      "sortOrder": 0
-    }
-  ],
-  "warnings": [
-    {
-      "labelTitle": "Alcohol",
-      "status": "CONSULT_DOCTOR",
-      "description": "Please consult your doctor.",
-      "sortOrder": 0
-    }
-  ]
+  "name": "Synthetic notebook",
+  "type": "internal",
+  "isActive": true
 }
 
 ### Update product
@@ -69,25 +41,26 @@ Authorization: Bearer {{authToken}}
 Content-Type: application/json
 
 {
-  "name": "Boska Tablet",
+  "name": "Synthetic notebook (updated)",
   "isActive": true,
-  "expectedUpdatedAt": "2026-09-30T06:00:00.000Z"
+  "expectedUpdatedAt": "{{expectedUpdatedAt}}"
 }
 
-### Replace product images
+### Replace legacy test images (use the latest updatedAt)
 PUT {{baseUrl}}/api/v1/admin/products/{{productId}}
 Authorization: Bearer {{authToken}}
 Content-Type: application/json
 
 {
+  "expectedUpdatedAt": "{{expectedUpdatedAt}}",
   "images": [
     {
-      "imageUrl": "https://example.com/products/boska-front.png",
+      "imageUrl": "https://example.invalid/products/synthetic-notebook-front.png",
       "isPrimary": true,
       "sortOrder": 0
     },
     {
-      "imageUrl": "https://example.com/products/boska-back.png",
+      "imageUrl": "https://example.invalid/products/synthetic-notebook-back.png",
       "isPrimary": false,
       "sortOrder": 1
     }

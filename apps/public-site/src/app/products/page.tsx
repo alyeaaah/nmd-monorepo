@@ -1,12 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { SHOW_PRODUCTS } from "@/lib/catalogVisibility";
+import { getCatalogVisibility } from "@/lib/catalogVisibility";
 import { listIdParam, listSearchParam, SEARCH_MAX_LENGTH } from "@/lib/listParams";
 import Link from "next/link";
-import type {
-  ProductCategoryDto,
-  ProductListItemDto,
-} from "@repo/shared-schema/v1";
 import {
   ArrowLeftOutlined,
   ArrowRightOutlined,
@@ -18,11 +14,13 @@ import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { getPublicProductCategories, getPublicProductsPage } from "@/lib/publicApi";
 import { IMAGES } from "@/utils/constants";
-import { dosageFormCardProps, productHref } from "@/utils/product";
+import { productHref } from "@/utils/product";
 
-export const metadata: Metadata = SHOW_PRODUCTS
+export async function generateMetadata(): Promise<Metadata> {
+  return await getCatalogVisibility()
   ? { title: "Products | NMDC Feed", description: "Explore published product information on NMDC Feed.", alternates: { canonical: "/products" } }
   : { title: "Product catalog unavailable | NMDC Feed", robots: { index: false, follow: false } };
+}
 
 const primaryPill = "ds-btn ds-btn-md ds-btn-primary max-md:w-full";
 const secondaryPill = "ds-btn ds-btn-md ds-btn-white max-md:w-full";
@@ -63,7 +61,7 @@ function paginationPages(currentPage: number, totalPages: number) {
 export default async function ProductsPage({
   searchParams,
 }: ProductsPageProps) {
-  if (!SHOW_PRODUCTS) notFound();
+  if (!await getCatalogVisibility()) notFound();
   const q = listSearchParam(searchParams?.q);
   const categoryId = listIdParam(searchParams?.categoryId);
   const page = normalizedPage(searchParams?.page);
@@ -91,16 +89,15 @@ export default async function ProductsPage({
               Product catalog
             </p>
             <h1 className="m-0 text-[40px] leading-[48px] font-bold text-white sm:text-[48px] sm:leading-[58px] lg:text-heading-1">
-              Medicines and health product information
+              General product catalog
             </h1>
             <p className="mt-7 text-body-md">
-              Browse published product information, including pack details and relevant guidance.
+              Browse published general product descriptions and images.
             </p>
             <div className="mt-6 w-[80%] max-md:w-full bg-[linear-gradient(90deg,rgba(255,121,3,0.36)_0%,rgba(255,121,3,0)_103.49%)] inline-flex items-start gap-3 px-5 py-4 text-body-sm text-white">
               <InfoCircleOutlined className="mt-0.5 shrink-0" />
               <span>
-                Product information on this website is general and does not replace
-                approved labelling or advice from a qualified healthcare professional.
+                Product information is for general reference. Contact the relevant provider for availability and details.
               </span>
             </div>
             <div className="mt-8 flex flex-1wrap gap-4 max-md:grid !font-semibold">
@@ -179,7 +176,6 @@ export default async function ProductsPage({
                 {productsResponse.data.map((product) => (
                   <ProductCard
                     category={product.category?.name ?? "Product"}
-                    {...dosageFormCardProps(product.dosageForm)}
                     href={productHref(product)}
                     imageUrl={product.primaryImageUrl ?? undefined}
                     key={product.id}

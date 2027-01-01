@@ -1,5 +1,5 @@
 import { Button } from "@repo/ui/button";
-import { useEffect } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import {
   Routes,
   Route,
@@ -11,6 +11,7 @@ import {
 import { DashboardLayout } from "./layouts/DashboardLayout";
 import { Alert, message, Spin } from "antd";
 import { NotFoundPage } from "@repo/ui/not-found";
+import { CatalogVisibilityProvider, useCatalogVisibility } from "./hooks/catalog/visibility";
 import { useAuthSession } from "./hooks/useAuth";
 import type { PermissionCode } from "@repo/shared-schema/v1/permissions";
 import {
@@ -60,7 +61,7 @@ function PrivateRoute() {
     return <PublicLoginRedirect />;
   }
 
-  return <Outlet />;
+  return <CatalogVisibilityProvider><Outlet /></CatalogVisibilityProvider>;
 }
 
 function PermissionRoute({
@@ -91,8 +92,30 @@ function PermissionRoute({
   return <Outlet />;
 }
 
+function AdministratorRoute() {
+  const { isAdministrator } = useAuthSession();
+  return isAdministrator ? <Outlet /> : <ForbiddenPage />;
+}
+
+function CatalogRoute({ children, preserve = false }: { children: ReactNode; preserve?: boolean }) {
+  const visibility = useCatalogVisibility();
+  const location = useLocation();
+  const admittedPath = useRef<string | null>(null);
+  // Remember only the previously admitted edit in this tab. A new direct URL
+  // while hidden must not instantiate a product form or start product reads.
+  useEffect(() => {
+    if (visibility.visible) admittedPath.current = location.pathname;
+  }, [visibility.visible, location.pathname]);
+  if (visibility.visible || (preserve && admittedPath.current === location.pathname)) {
+    return <>{children}</>;
+  }
+  if (visibility.isLoading) return <div className="route-loader"><Spin /></div>;
+  return <Alert type="info" showIcon message="Catalog unavailable" description={<div className="grid gap-3"><p className="m-0">Products are hidden or the site setting could not be loaded.</p><Button className="w-fit" onClick={() => void visibility.refetch()}>Check again</Button></div>} />;
+}
+
 function DashboardIndexRoute() {
-  const { can, isLoading, status } = useAuthSession();
+  const { can, isAdministrator, isLoading, status } = useAuthSession();
+  const { visible: showProducts } = useCatalogVisibility();
 
   if (isLoading || status === "loading") {
     return (
@@ -102,16 +125,17 @@ function DashboardIndexRoute() {
     );
   }
 
-  const firstPath = firstAccessibleDashboardPath(can);
+  const firstPath = firstAccessibleDashboardPath(can, isAdministrator, showProducts);
   if (!firstPath) return <NoAccessPage />;
 
   return <Navigate to={firstPath} replace />;
 }
 
 function ForbiddenPage() {
-  const { can } = useAuthSession();
+  const { can, isAdministrator } = useAuthSession();
+  const { visible: showProducts } = useCatalogVisibility();
   const navigate = useNavigate();
-  const firstPath = firstAccessibleDashboardPath(can);
+  const firstPath = firstAccessibleDashboardPath(can, isAdministrator, showProducts);
 
   return (
     <div style={{ display: "grid", gap: 16 }}>
@@ -167,8 +191,9 @@ function NoAccessPage() {
 
 function DashboardNotFoundPage() {
   const navigate = useNavigate();
-  const { can } = useAuthSession();
-  const firstPath = firstAccessibleDashboardPath(can);
+  const { can, isAdministrator } = useAuthSession();
+  const { visible: showProducts } = useCatalogVisibility();
+  const firstPath = firstAccessibleDashboardPath(can, isAdministrator, showProducts);
 
   return (
     <NotFoundPage
@@ -199,9 +224,9 @@ export default function App() {
           {dashboardRoutes.map((route) => (
             <Route
               key={route.path}
-              element={<PermissionRoute permissions={route.path === "/media" ? ["news.view", route.permission] : [route.permission]} />}
+              element={"adminOnly" in route && route.adminOnly ? <AdministratorRoute /> : <PermissionRoute permissions={route.path === "/media" ? ["news.view", route.permission] : [route.permission]} />}
             >
-              <Route path={route.path} element={route.element} />
+              <Route path={route.path} element={route.group === "Product Management" ? <CatalogRoute>{route.element}</CatalogRoute> : route.element} />
             </Route>
           ))}
           {dashboardChildRoutes.map((route) => (
@@ -209,7 +234,7 @@ export default function App() {
               key={route.path}
               element={<PermissionRoute permissions={route.permissions} />}
             >
-              <Route path={route.path} element={route.element} />
+              <Route path={route.path} element={route.parentPath === "/products" || route.parentPath === "/product-categories" ? <CatalogRoute preserve>{route.element}</CatalogRoute> : route.element} />
             </Route>
           ))}
           <Route path="/forbidden" element={<ForbiddenPage />} />

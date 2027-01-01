@@ -1,3 +1,4 @@
+import { catalogApiNotFoundSchema } from "./catalog-settings";
 import { makeApi } from "@zodios/core";
 import { z } from "zod";
 import { dataResponseSchema, isoDateStringSchema } from "../common";
@@ -6,6 +7,7 @@ export const mediaAssetIdParamSchema = z.string().min(1);
 
 export const mediaAssetDtoSchema = z.object({
   assetId: z.string().uuid().optional(), // Registered editorial uploads only.
+  productImageReceipt: z.string().optional(), // Only finalized direct product-image uploads.
   publicId: z.string(),
   url: z.string(),
   format: z.string(),
@@ -59,6 +61,7 @@ export const mediaApi = makeApi([
       "Upload a product image (PNG or JPEG, <=5MB). Multipart form-data with a single `file` field.",
     requestFormat: "form-data",
     parameters: [],
+    errors: [{ status: 404, schema: catalogApiNotFoundSchema }],
     response: uploadMediaResponseSchema,
   },
   {
@@ -68,6 +71,7 @@ export const mediaApi = makeApi([
     parameters: [
       { name: "body", type: "Body", schema: createDirectUploadRequestSchema },
     ],
+    errors: [{ status: 404, schema: catalogApiNotFoundSchema }],
     response: dataResponseSchema(directUploadDtoSchema),
   },
   {
@@ -77,6 +81,7 @@ export const mediaApi = makeApi([
     parameters: [
       { name: "body", type: "Body", schema: finalizeDirectUploadRequestSchema },
     ],
+    errors: [{ status: 404, schema: catalogApiNotFoundSchema }],
     response: uploadMediaResponseSchema,
   },
 ]);

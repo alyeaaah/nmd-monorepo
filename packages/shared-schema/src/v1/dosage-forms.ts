@@ -1,3 +1,4 @@
+import { catalogApiNotFoundSchema } from "./catalog-settings";
 import { makeApi } from "@zodios/core";
 import { z } from "zod";
 import { dataResponseSchema, isoDateStringSchema } from "../common";
@@ -36,6 +37,7 @@ export const dosageFormApi = makeApi([
     path: "/api/v1/admin/dosage-forms",
     alias: "listDosageForms",
     description: "All dosage forms, sorted by name (no pagination).",
+    errors: [{ status: 404, schema: catalogApiNotFoundSchema }],
     response: dataResponseSchema(z.array(dosageFormDtoSchema)),
   },
   {
@@ -45,6 +47,7 @@ export const dosageFormApi = makeApi([
     parameters: [
       { name: "body", type: "Body", schema: createDosageFormRequestSchema },
     ],
+    errors: [{ status: 404, schema: catalogApiNotFoundSchema }],
     response: dataResponseSchema(dosageFormDtoSchema),
   },
   {
@@ -54,6 +57,7 @@ export const dosageFormApi = makeApi([
     parameters: [
       { name: "id", type: "Path", schema: dosageFormIdParamSchema },
     ],
+    errors: [{ status: 404, schema: catalogApiNotFoundSchema }],
     response: dataResponseSchema(dosageFormDtoSchema),
   },
 ]);

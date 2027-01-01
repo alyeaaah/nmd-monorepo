@@ -219,3 +219,25 @@ a {
 .news-detail-content th,
 .news-detail-content td { border: 1px solid #d9e2ea; padding: .6em .8em; text-align: start; vertical-align: top; overflow-wrap: anywhere; max-width: 22rem; }
 .news-detail-content th { background: #eef4f8; color: #15314e; }
+
+/* Reader keyboard path: the visible ring has both light and dark edges, so
+ * controls remain identifiable on white cards and navy headers. Component
+ * focus styles may supply their own stronger ring. */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid #15314e;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 2px white;
+}
+
+/* Do not leave a newly focused reader link invisible while a staggered
+ * reveal animation is waiting to run. */
+main section:focus-within,
+main section article:focus-within {
+  animation: none !important;
+  transform: none !important;
+  opacity: 1 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html, body { scroll-behavior: auto; }
+}

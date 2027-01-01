@@ -1,12 +1,13 @@
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
+import { catalogNoStore, requireCatalogEnabled } from "../catalog-settings/catalog-availability";
 import { productCategoryListQuerySchema } from "../product-categories/product-categories.schema";
 import {
   productCategoriesService,
-  toProductCategoryDto,
 } from "../product-categories/product-categories.service";
 
 export const publicProductCategoriesRouter = Router();
+publicProductCategoriesRouter.use(catalogNoStore, requireCatalogEnabled);
 
 function validationError(res: Response, issues: unknown) {
   return res.status(400).json({ error: "Validation failed", issues });
@@ -22,7 +23,7 @@ publicProductCategoriesRouter.get(
       const { categories, total } =
         await productCategoriesService.findPublicPage(parsed.data);
       return res.json({
-        data: categories.map(toProductCategoryDto),
+        data: categories.map(category => ({id:category.id.toString(),name:category.name})),
         meta: {
           page: parsed.data.page,
           pageSize: parsed.data.pageSize,
