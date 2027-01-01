@@ -2,13 +2,13 @@ import { NewsTopicError, resolveTopicAssignments, topicAssignmentRelation, type 
 import { assignPublicAuthor, authorProfileSelect, liveAuthor, staffAuthor } from "../news-authors/news-authors.service";
 import { clearBreakingPlacementForNews } from "./news-breaking.service";
 import { carryAiLineage, readAiAssistance, readAiAssistanceByVersions, readAiSourceContext } from "./news-ai-provenance";
-import { MediaRegistryError, assertGalleryRevisionReady, indexRevisionMedia, normalizeGalleryForWrite } from "../media/media-registry.service";
+import { MediaRegistryError, assertGalleryRevisionReady, assertVideoRevisionReady, indexRevisionMedia, normalizeGalleryForWrite } from "../media/media-registry.service";
 import { newsCategoryReferencePredicate } from "../news-categories/news-category-references";
 import { deriveNewsExcerpt } from "../../../lib/news-excerpt";
 import { readNewsUtc, runNewsUtc, newsDatabaseNow } from "./news-utc";
 import { sanitizeRichText, sanitizeStoredRichText, htmlToPlainText } from "../../../lib/rich-text";
 import { Prisma } from "../../../generated/prisma/client";
-import { decodeStoredRichText, isMeaningfulCoverAltText, newsGallerySchema, newsAiDisclosure, RESERVED_NEWS_AUTHOR_SLUG, PUBLIC_NEWS_SEARCH_MAX_PAGE, type NewsReviewState } from "@repo/shared-schema";
+import { decodeStoredRichText, isMeaningfulCoverAltText, newsGallerySchema, newsVideoDraftSchema, newsVideoPublishedSchema, newsAiDisclosure, RESERVED_NEWS_AUTHOR_SLUG, PUBLIC_NEWS_SEARCH_MAX_PAGE, type NewsReviewState } from "@repo/shared-schema";
 import { resolveAuthContextForUserId } from "../../../middlewares/require-auth";
 import type { SessionClaims } from "../auth/session";
 import type {
@@ -46,6 +46,7 @@ export type NewsModel = Prisma.NewsGetPayload<object> & {
   category: Revision["category"];
   revisionVersion?: number;
   gallery: Prisma.JsonValue;
+  video: Prisma.JsonValue;
   thumbnailAltText: string | null;
   thumbnailCredit: string | null;
   reviewState?: NewsReviewState;
@@ -131,6 +132,7 @@ function projectRevision(story: Prisma.NewsGetPayload<object>, revision: Revisio
     metaDescription: revision.metaDescription,
     updatedAt: revision.updatedAt,
     gallery: revision.gallery,
+    video: revision.video,
     thumbnailAltText: revision.thumbnailAltText,
     thumbnailCredit: revision.thumbnailCredit,
     materialCorrection: revision.materialCorrection,
@@ -157,6 +159,7 @@ function reviewSnapshot(revision: Revision): NewsReviewSnapshot {
     materialCorrection: revision.materialCorrection,
     correctionNote: revision.correctionNote,
     gallery: newsGallerySchema.safeParse(revision.gallery).data ?? [],
+    video: newsVideoDraftSchema.safeParse(revision.video).data ?? null,
   };
 }
 
@@ -344,6 +347,7 @@ export function toNewsDto(news: NewsModel): NewsDto {
       const { assetId: _assetId, ...publicPhoto } = photo;
       return publicPhoto;
     }),
+    video: (news.revisionVersion !== undefined ? newsVideoDraftSchema : newsVideoPublishedSchema).safeParse(news.video).data ?? null,
     ...(news.reviewState ? { reviewState: news.reviewState, reviewReason: news.reviewReason } : {}),
     thumbnailPublicId: news.thumbnailPublicId ?? null,
     content: news.content ?? null,
@@ -426,6 +430,7 @@ export async function updateNewsInTransaction(tx:Prisma.TransactionClient,id:big
   const coverChanged = urlChanged || thumbnailPublicId !== current.thumbnailPublicId;
   // Preserve an omitted gallery, including historic unresolved snapshots. Explicit replacement must be verified.
   const gallery = input.gallery === undefined ? (Array.isArray(current.gallery) ? current.gallery : []) : await normalizeGalleryForWrite(tx,input.gallery);
+  const video = input.video === undefined ? current.video : input.video;
   const nextContent = input.content === undefined ? current.content : sanitizeStoredRichText(input.content);
   const nextDescription = input.metaDescription === undefined ? current.metaDescription : input.metaDescription;
   const oldAuthorId = current.authorProfile?.id ?? null;
@@ -444,6 +449,7 @@ export async function updateNewsInTransaction(tx:Prisma.TransactionClient,id:big
       newsId: id,
       version: current.revisionVersion! + 1,
       gallery,
+      video: video === null ? Prisma.DbNull : video as Prisma.InputJsonValue,
       thumbnailAltText: input.thumbnailAltText === undefined ? (coverChanged ? null : current.thumbnailAltText) : input.thumbnailAltText,
       thumbnailCredit: input.thumbnailCredit === undefined ? (coverChanged ? null : current.thumbnailCredit) : input.thumbnailCredit,
       authorUserId,
@@ -828,6 +834,7 @@ export const newsService = {
               authorProfileId: profile?.id ?? null,
               topics: {createMany:{data:topics}},
               thumbnailAltText: input.thumbnailAltText ?? null, thumbnailCredit: input.thumbnailCredit ?? null, gallery,
+              video: input.video == null ? Prisma.DbNull : input.video,
             } },
           },
           include: staffInclude,
@@ -878,6 +885,7 @@ export const newsService = {
           metaDescription: current.metaDescription,
           excerpt: deriveNewsExcerpt(current.metaDescription, current.content),
           gallery: Array.isArray(current.gallery) ? current.gallery : [],
+          video: current.video === null ? Prisma.DbNull : current.video as Prisma.InputJsonValue,
           materialCorrection: preserveProposal && current.materialCorrection === true,
           correctionNote: preserveProposal && current.materialCorrection ? current.correctionNote ?? null : null,
         },
@@ -935,7 +943,10 @@ export const newsService = {
         if(current.aiAssisted && aiEvidenceReviewed!==true) throw new NewsServiceError(409,"Review the exact AI source evidence and explicitly confirm human verification before approval");
         await assertReviewCandidate(tx, current);
       }
-      if (action !== "return") await assertGalleryRevisionReady(tx,id,version,current.gallery);
+      if (action !== "return") {
+        await assertGalleryRevisionReady(tx,id,version,current.gallery);
+        await assertVideoRevisionReady(tx,id,version,current.video,current.thumbnailUrl,current.thumbnailAltText);
+      }
       const status = action === "submit" ? "SUBMITTED" : action === "return" ? "RETURNED" : "APPROVED";
       if (schedule && status !== "APPROVED") throw new NewsServiceError(400, "Only a human approval may schedule publication");
       if (status === "SUBMITTED") {
@@ -1036,6 +1047,7 @@ export const newsService = {
       try {
         await assertReviewCandidate(tx, current);
         await assertGalleryRevisionReady(tx, newsId, job.version, current.gallery);
+        await assertVideoRevisionReady(tx,newsId,job.version,current.video,current.thumbnailUrl,current.thumbnailAltText);
         if (current.materialCorrection && (!current.publishedAt || !current.correctionNote?.trim())) return fail("invalid_correction");
       } catch (error) {
         if (error instanceof NewsServiceError || error instanceof MediaRegistryError) return fail("ineligible_revision");

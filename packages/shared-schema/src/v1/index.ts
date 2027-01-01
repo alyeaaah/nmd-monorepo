@@ -36,3 +36,5 @@ export * from "./discovery-metrics";
 
 export * from "./news-authors";
 export * from "./news-topics";
+
+export * from "./news-video";

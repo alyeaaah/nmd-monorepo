@@ -57,6 +57,8 @@ const authorPrefixInventory = new Set([...breakingPrefixInventory, "r:news_autho
 
 const topicPrefixInventory = new Set([...authorPrefixInventory, "r:news_topics", "r:news_revision_topics"]);
 
+const searchPrefixInventory = new Set([...topicPrefixInventory, "r:news_public_search"]);
+
 const baselineMigration = "20261001000000_baseline_existing_schema";
 const baselineInventory = new Set([
   ...["_prisma_migrations", "users", "roles", "permissions", "staff_profiles",
@@ -94,7 +96,8 @@ async function verifyHistory(client: Client, requireMigrated: boolean) {
        rows.length===53 && last==="20270101090100_news_scheduled_releases" ? schedulerPrefixInventory :
        rows.length===54 && last==="20270101100000_news_breaking_placement" ? breakingPrefixInventory :
        rows.length===55 && last==="20270101110000_news_author_profiles" ? authorPrefixInventory :
-       rows.length===56 && last==="20270101120000_news_topics" ? topicPrefixInventory : null)
+       rows.length===56 && last==="20270101120000_news_topics" ? topicPrefixInventory :
+       rows.length===57 && last==="20270101130000_public_news_search" ? searchPrefixInventory : null)
     : null;
   if (folders.length === 0 || (rows.length !== folders.length && !prefixInventory)) {
     throw new Error("Expected the complete migration ledger for this checkout. Review partial or legacy targets separately.");

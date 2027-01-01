@@ -10,6 +10,7 @@ import { publicationStatusSchema } from "./products";
 import { newsAuthorIdSchema, publicNewsAuthorSchema, newsAuthorDtoSchema } from "./news-authors";
 
 import { newsTopicIdsSchema, publicNewsTopicSchema } from "./news-topics";
+import { newsVideoDraftSchema } from "./news-video";
 
 const MAX_NEWS_ID = "9223372036854775807";
 
@@ -184,6 +185,7 @@ const newsBasePayloadSchema = z.object({
   thumbnailAltText: optionalCoverText,
   thumbnailCredit: optionalCoverText,
   gallery: newsGalleryInputSchema.optional(),
+  video: newsVideoDraftSchema.nullable().optional(),
   content: z.string().trim().min(1).nullable().optional(),
   metaDescription: z.string().trim().min(1).max(300).nullable().optional(),
   materialCorrection: z.boolean().optional(),
@@ -276,6 +278,7 @@ export const newsReviewSnapshotSchema = z.object({
   materialCorrection: z.boolean().optional(),
   correctionNote: z.string().nullable().optional(),
   gallery: newsGallerySchema,
+  video: newsVideoDraftSchema.nullable().optional(),
 });
 export type NewsReviewSnapshot = z.infer<typeof newsReviewSnapshotSchema>;
 
@@ -399,6 +402,7 @@ export const newsDtoSchema = z.object({
   thumbnailAltText: z.string().nullable().optional(),
   thumbnailCredit: z.string().nullable().optional(),
   gallery: newsGallerySchema.optional(),
+  video: newsVideoDraftSchema.nullable().optional(),
   thumbnailPublicId: z.string().nullable(),
   content: z.string().nullable(),
   metaDescription: z.string().nullable(),
