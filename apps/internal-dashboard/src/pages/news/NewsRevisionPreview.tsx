@@ -8,6 +8,7 @@ import { useAuthSession } from "../../hooks/useAuth";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
 import { RichContent } from "../../components/content/RichContent";
 import { safePreviewImageUrl } from "../../components/content/richContentHtml";
+import { NewsVideoPreview } from "./NewsVideoPreview";
 import { newsReviewLabel } from "./newsReviewSnapshot";
 
 type PreviewState =
@@ -55,6 +56,7 @@ function PreviewArticle({ revision }: { revision: NewsRevisionPreview }) {
           <figcaption className="mt-2 break-words text-sm text-slate-600">Credit: {revision.thumbnailCredit.trim()}</figcaption>
         ) : null}
       </figure>
+      {revision.video?<NewsVideoPreview key={revision.newsId+":"+revision.version} video={revision.video}/>:null}
       {revision.content?.trim() ? <RichContent value={revision.content} tone="navy" privatePreview /> :
         <p className="m-0 text-slate-600">No article content in this saved revision.</p>}
       {revision.gallery.length > 0 ? <section aria-label="Photo gallery" className="grid gap-3">

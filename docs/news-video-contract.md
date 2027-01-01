@@ -2,7 +2,7 @@
 
 ## Provider policy
 
-Proposal for owner review: YouTube privacy-enhanced embedding
+Owner-confirmed on 2027-01-01: YouTube privacy-enhanced embedding
 (`www.youtube-nocookie.com`) is the initial allowlisted provider because it
 does not relay video bandwidth through the NMDC VPS or Vercel. No player,
 provider API request, upload, token, paid signup or production activation is

@@ -1,3 +1,4 @@
+import { NewsVideoFields } from "./NewsVideoFields";
 import { NewsTopicPicker } from "./NewsTopicPicker";
 import { NewsAuthorPicker } from "./NewsAuthorPicker";
 import { Button } from "@repo/ui/button";
@@ -1037,6 +1038,11 @@ export function NewsForm({
             </> : null}
 
             <SectionHeader title="Photo story" />
+            <NewsVideoFields value={formValues.video} cover={formValues.thumbnailUrl}
+              altText={formValues.thumbnailAltText} disabled={formDisabled}
+              canPick={canPickMedia&&!pendingUpload} onPick={()=>setCoverPickerOpen(true)}
+              onChange={video=>setValue("video",video,{shouldDirty:true,shouldValidate:true})}
+              reviewIssue={publicationError("video")}/>
             <NewsGalleryEditor form={form} disabled={formDisabled} canPickMedia={canPickMedia}
               showValidation={galleryAttempted || publishAttempted}
               serverIssues={apiError?.issues} serverMessage={apiError?.message} />

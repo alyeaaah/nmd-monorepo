@@ -24,6 +24,7 @@ export function snapshotFromNews(news: NewsDto): NewsReviewSnapshot | null {
     materialCorrection: news.materialCorrection ?? false,
     correctionNote: news.correctionNote ?? null,
     gallery: news.gallery ?? [],
+    video: news.video ?? null,
   };
 }
 
@@ -41,6 +42,7 @@ const fields = [
   { key: "materialCorrection", label: "Material correction", get: (s: NewsReviewSnapshot) => s.materialCorrection ? "Yes" : "No" },
   { key: "correctionNote", label: "Public correction note", get: (s: NewsReviewSnapshot) => s.correctionNote ?? null },
   { key: "content", label: "Article content (saved markup)", get: (s: NewsReviewSnapshot) => storedContent(s.content) },
+  { key: "video", label: "Video metadata, captions and transcript", get: (s: NewsReviewSnapshot) => s.video ? JSON.stringify(s.video, null, 2) : null },
   { key: "gallery", label: "Photo gallery", get: (s: NewsReviewSnapshot) => s.gallery.length ? JSON.stringify(s.gallery, null, 2) : null },
 ] as const;
 
