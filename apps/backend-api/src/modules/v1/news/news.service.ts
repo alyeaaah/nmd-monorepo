@@ -1,5 +1,5 @@
 import { carryAiLineage, readAiAssistance, readAiAssistanceByVersions, readAiSourceContext } from "./news-ai-provenance";
-import { indexRevisionMedia } from "../media/media-registry.service";
+import { assertGalleryRevisionReady, indexRevisionMedia, normalizeGalleryForWrite } from "../media/media-registry.service";
 import { newsCategoryReferencePredicate } from "../news-categories/news-category-references";
 import { runInTransaction } from "../../../config/transaction";
 import { sanitizeRichText, sanitizeStoredRichText, htmlToPlainText } from "../../../lib/rich-text";
@@ -234,7 +234,11 @@ export function toNewsDto(news: NewsModel): NewsDto {
     thumbnailUrl: news.thumbnailUrl ?? null,
     thumbnailAltText: news.thumbnailAltText,
     thumbnailCredit: news.thumbnailCredit,
-    gallery: newsGallerySchema.safeParse(news.gallery).data ?? [],
+    gallery: (newsGallerySchema.safeParse(news.gallery).data ?? []).map(photo => {
+      if (news.revisionVersion !== undefined) return photo;
+      const { assetId: _assetId, ...publicPhoto } = photo;
+      return publicPhoto;
+    }),
     ...(news.reviewState ? { reviewState: news.reviewState, reviewReason: news.reviewReason } : {}),
     thumbnailPublicId: news.thumbnailPublicId ?? null,
     content: news.content ?? null,
@@ -310,11 +314,13 @@ export async function updateNewsInTransaction(tx:Prisma.TransactionClient,id:big
   const thumbnailPublicId = thumbnailUrl === null ? null :
     input.thumbnailPublicId === undefined ? (urlChanged ? null : current.thumbnailPublicId) : input.thumbnailPublicId;
   const coverChanged = urlChanged || thumbnailPublicId !== current.thumbnailPublicId;
+  // Preserve an omitted gallery, including historic unresolved snapshots. Explicit replacement must be verified.
+  const gallery = input.gallery === undefined ? (Array.isArray(current.gallery) ? current.gallery : []) : await normalizeGalleryForWrite(tx,input.gallery);
   const revision = await tx.newsRevision.create({
     data: {
       newsId: id,
       version: current.revisionVersion! + 1,
-      gallery: input.gallery ?? (Array.isArray(current.gallery) ? current.gallery : []),
+      gallery,
       thumbnailAltText: input.thumbnailAltText === undefined ? (coverChanged ? null : current.thumbnailAltText) : input.thumbnailAltText,
       thumbnailCredit: input.thumbnailCredit === undefined ? (coverChanged ? null : current.thumbnailCredit) : input.thumbnailCredit,
       authorUserId,
@@ -554,6 +560,7 @@ export const newsService = {
           metaDescription: input.metaDescription ?? null,
         };
         const category = categoryId(input.categoryId);
+        const gallery = await normalizeGalleryForWrite(tx,input.gallery ?? []);
         const story = await tx.news.create({
           data: {
             ...content,
@@ -561,7 +568,7 @@ export const newsService = {
             slug,
             revisions: { create: {
               ...content, version: 1, authorUserId, categoryId: category,
-              thumbnailAltText: input.thumbnailAltText ?? null, thumbnailCredit: input.thumbnailCredit ?? null, gallery: input.gallery ?? [],
+              thumbnailAltText: input.thumbnailAltText ?? null, thumbnailCredit: input.thumbnailCredit ?? null, gallery,
             } },
           },
           include: staffInclude,
@@ -662,6 +669,7 @@ export const newsService = {
         if(current.aiAssisted && aiEvidenceReviewed!==true) throw new NewsServiceError(409,"Review the exact AI source evidence and explicitly confirm human verification before approval");
         await assertReviewCandidate(tx, current);
       }
+      if (action !== "return") await assertGalleryRevisionReady(tx,id,version,current.gallery);
       let releaseAt: Date | undefined;
       const status = action === "submit" ? "SUBMITTED" : action === "return" ? "RETURNED" : "APPROVED";
       if (status === "SUBMITTED") {

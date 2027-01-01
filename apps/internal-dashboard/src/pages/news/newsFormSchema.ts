@@ -3,7 +3,9 @@ import {
   createNewsRequestSchema,
   decodeStoredRichText,
   isMeaningfulCoverAltText,
-  newsGallerySchema,
+  newsGalleryInputSchema,
+  newsGalleryEntrySchema,
+  type NewsGalleryEntry,
   newsCategoryIdParamSchema,
   publishNewsRequestSchema,
   updateNewsRequestSchema,
@@ -36,6 +38,12 @@ export const newsFormSchema = z.object({
   thumbnailPublicId: z
     .preprocess(nullishText, z.string().trim().nullable().optional())
     .transform((value) => value ?? null),
+  // Form rows can be incomplete while the editor is typing. The explicit
+  // gallery save/review validation uses the stricter API contract below.
+  gallery: z.array(newsGalleryEntrySchema.extend({
+    altText: z.string(), caption: z.string(), credit: z.string(),
+  })).default([]),
+  photoStory: z.boolean().default(false),
   content: z
     .preprocess(nullishText, z.string().trim().nullable().optional())
     .transform((value) => value ?? null),
@@ -61,6 +69,8 @@ export const defaultNewsFormValues: NewsFormValues = {
   thumbnailAltText: null,
   thumbnailCredit: null,
   thumbnailPublicId: null,
+  gallery: [],
+  photoStory: false,
   content: null,
   metaDescription: null,
   materialCorrection: false,
@@ -69,7 +79,7 @@ export const defaultNewsFormValues: NewsFormValues = {
 };
 
 export function valuesFromNews(news?: NewsDto): NewsFormValues {
-  if (!news) return { ...defaultNewsFormValues };
+  if (!news) return { ...defaultNewsFormValues, gallery: [] };
   return {
     categoryId: news.categoryId,
     title: news.title,
@@ -78,6 +88,8 @@ export function valuesFromNews(news?: NewsDto): NewsFormValues {
     thumbnailAltText: news.thumbnailAltText ?? null,
     thumbnailCredit: news.thumbnailCredit ?? null,
     thumbnailPublicId: news.thumbnailPublicId,
+    gallery: (news.gallery ?? []).map(photo => ({ ...photo })),
+    photoStory: Boolean(news.gallery?.length),
     content: news.content === null ? null : decodeStoredRichText(news.content),
     metaDescription: news.metaDescription,
     // The already released note is not a new proposed correction.
@@ -85,6 +97,31 @@ export function valuesFromNews(news?: NewsDto): NewsFormValues {
     correctionNote: news.reviewState !== "APPROVED" && news.materialCorrection ? news.correctionNote ?? null : null,
     slug: news.slug,
   };
+}
+
+export function orderedGallery(entries: NewsGalleryEntry[]): NewsGalleryEntry[] {
+  return entries.map((photo, position) => ({
+    ...(photo.assetId ? { assetId: photo.assetId } : {}),
+    position, url: photo.url, altText: photo.altText, caption: photo.caption, credit: photo.credit,
+  }));
+}
+
+/** Ignore derived positions in comparisons, but retain the sequence and every
+ * placement field. Omit unchanged galleries so unresolved legacy snapshots
+ * survive edits to other article fields without being sent as new media. */
+export function galleryChanged(entries: NewsGalleryEntry[], original?: NewsDto["gallery"]): boolean {
+  return JSON.stringify(orderedGallery(entries)) !== JSON.stringify(orderedGallery(original ?? []));
+}
+
+export function galleryValidationIssues(entries: NewsGalleryEntry[], photoStory = false): z.ZodIssue[] {
+  const result = newsGalleryInputSchema.safeParse(orderedGallery(entries));
+  const issues: z.ZodIssue[] = result.success ? [] : result.error.issues.map(issue => ({
+    ...issue, path: ["gallery", ...issue.path],
+  }));
+  if (photoStory && entries.length === 0) issues.push({
+    code: z.ZodIssueCode.custom, path: ["gallery"], message: "Add at least one photo for a photo story.",
+  });
+  return issues;
 }
 
 /**
@@ -130,8 +167,10 @@ export function assessPublishReadiness(
       const code = entity[0].toLowerCase() === "x" ? parseInt(entity.slice(1), 16) : Number(entity);
       return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : " ";
     }).replace(/&[a-z][a-z0-9]*;/gi, " ");
-  const gallery = newsGallerySchema.safeParse(options.gallery ?? []);
-  if (!gallery.success || (!/[\p{L}\p{N}]/u.test(text) && !gallery.data.length)) {
+  const gallery = options.gallery ?? values.gallery;
+  const galleryIssues = galleryValidationIssues(gallery, values.photoStory);
+  issues.push(...galleryIssues);
+  if (galleryIssues.length || (!/[\p{L}\p{N}]/u.test(text) && !gallery.length)) {
     add("content", "Meaningful text or a complete photo gallery is required to publish.");
   }
   return { ready: issues.length === 0, issues };
@@ -154,10 +193,10 @@ export function toCreateNewsRequest(
 
 export function toUpdateNewsRequest(
   values: NewsFormValues,
-  options: { expectedRevisionVersion?: number } = {},
+  options: { expectedRevisionVersion?: number; originalGallery?: NewsDto["gallery"] } = {},
 ): z.infer<typeof updateNewsRequestSchema> {
   return updateNewsRequestSchema.parse({
-    ...encodeNewsPayload(values),
+    ...encodeNewsPayload(values, galleryChanged(values.gallery, options.originalGallery)),
     expectedRevisionVersion: options.expectedRevisionVersion,
   });
 }
@@ -172,9 +211,11 @@ export function toPublishNewsRequest(
   });
 }
 
-function encodeNewsPayload(values: NewsFormValues): NewsFormValues {
+function encodeNewsPayload(values: NewsFormValues, includeGallery = values.gallery.length > 0) {
+  const { gallery, photoStory: _photoStory, ...article } = values;
   return {
-    ...values,
+    ...article,
+    ...(includeGallery ? { gallery: orderedGallery(gallery) } : {}),
     content: values.content ? encodeURIComponent(values.content) : values.content,
     correctionNote: values.materialCorrection ? values.correctionNote : null,
   };
