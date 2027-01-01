@@ -105,6 +105,34 @@ class ProtocolTest(unittest.TestCase):
                 with self.assertRaises(receive.Rejected): receive.decode_env(encoded({**ENV,**d}))
         for v in [b"invalid@",encoded(extra="JWT_SECRET=another"),encoded(extra="NODE_OPTIONS=evil")]:
             with self.assertRaises(receive.Rejected): receive.decode_env(v)
+    def test_protected_revalidation_optional_and_exact_pair(self):
+        url = "https://nmdc-staging-public.vercel.app"
+        token = "fixture-" + "A_b9" * 12
+        self.assertNotIn(b"REVALIDATE_UPSTREAM_URL=", receive.decode_env(encoded()))
+        env = {**ENV, "REVALIDATE_UPSTREAM_URL": url, "REVALIDATE_VERCEL_BYPASS_SECRET": token}
+        decoded = receive.decode_env(encoded(env))
+        self.assertIn(f"REVALIDATE_UPSTREAM_URL={url}\n".encode(), decoded)
+        self.assertIn(f"REVALIDATE_VERCEL_BYPASS_SECRET={token}\n".encode(), decoded)
+        for missing in ("REVALIDATE_UPSTREAM_URL", "REVALIDATE_VERCEL_BYPASS_SECRET"):
+            invalid = {k:v for k,v in env.items() if k != missing}
+            with self.assertRaises(receive.Rejected) as err:
+                receive.decode_env(encoded(invalid))
+            self.assertNotIn(token, str(err.exception))
+        for wrong_url in ("", "http://nmdc-staging-public.vercel.app", url + ":443", url + "/",
+                          url + "?x=1", url + "#x", "https://bad@" + url.split("://")[1],
+                          "https://other.vercel.app", url + ".evil.test"):
+            with self.assertRaises(receive.Rejected) as err:
+                receive.decode_env(encoded({**env, "REVALIDATE_UPSTREAM_URL": wrong_url}))
+            self.assertNotIn(token, str(err.exception))
+        for bad_token in ("", "a" * 31, "a" * 129, "a" * 32 + " ", "a" * 32 + '"', "é" * 32):
+            with self.assertRaises(receive.Rejected):
+                receive.decode_env(encoded({**env, "REVALIDATE_VERCEL_BYPASS_SECRET": bad_token}))
+        for extra in ("REVALIDATE_VERCEL_BYPASS_SECRET=" + token, "REVALIDATE_UPSTREAM_URL=" + url,
+                      "REVALIDATE_FUTURE_UNREVIEWED=" + token):
+            with self.assertRaisesRegex(receive.Rejected, "^unknown/duplicate environment key$") as err:
+                receive.decode_env(encoded(env, extra=extra))
+            self.assertNotIn(token, str(err.exception))
+
     def test_oversized(self):
         data=f"NMDC-STAGING-V1\n{SHA}\n{receive.MAX_COMPRESSED+1}\n".encode()
         with self.assertRaises(receive.Rejected): self.parse(data)

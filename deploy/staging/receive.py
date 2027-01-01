@@ -45,7 +45,7 @@ KEYS = {
     "AI_DRAFT_REQUEST_HASH_SECRET", "AI_DRAFT_MONTHLY_BUDGET_MICROS",
     "AI_DRAFT_REQUESTS_PER_MINUTE", "AI_DRAFT_MODEL", "AI_DRAFT_TIMEOUT_MS",
     "AI_DRAFT_MAX_INPUT_BYTES", "AI_DRAFT_MAX_OUTPUT_BYTES", "AI_DRAFT_MAX_OUTPUT_TOKENS",
-    # A private URL may be added to the application in a later reviewed PR.
+    "REVALIDATE_UPSTREAM_URL", "REVALIDATE_VERCEL_BYPASS_SECRET",
 }
 class Rejected(Exception):
     pass
@@ -98,6 +98,13 @@ def decode_env(encoded):
     require(values.get("DB_SSL") == "true", "TLS required")
     require(values.get("DB_POOL_MAX") in ("1", "2", "3"), "stage DB pool must be small")
     require(len(values.get("JWT_SECRET", "")) >= 32 and len(values.get("REVALIDATE_SECRET", "")) >= 32, "missing long staging secrets")
+    # Optional, paired, staging-only Vercel cache handshake. Accept no
+    # arbitrary upstream or alternate credentials; do not include values in errors.
+    if "REVALIDATE_UPSTREAM_URL" in values or "REVALIDATE_VERCEL_BYPASS_SECRET" in values:
+        require(values.get("REVALIDATE_UPSTREAM_URL") == "https://nmdc-staging-public.vercel.app",
+                "wrong staging revalidation upstream")
+        require(re.fullmatch(r"[A-Za-z0-9_-]{32,128}", values.get("REVALIDATE_VERCEL_BYPASS_SECRET", "")) is not None,
+                "invalid protected revalidation credential")
     require(values.get("AI_DRAFT_ENABLED") == "false" and values.get("AI_DRAFT_PROVIDER_APPROVED") == "false", "AI must remain disabled")
     require(values.get("CONTACT_DELIVERY_ENABLED") == "false", "contact delivery must remain disabled")
     require("AI_DRAFT_OPENAI_API_KEY" not in values, "AI credential forbidden")
