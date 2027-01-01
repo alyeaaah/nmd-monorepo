@@ -111,6 +111,8 @@ Journals, community Spaces and posts, and the AI assistant remain outside scope.
 
 ## Launch checks and measurement
 
+The [launch measurement dictionary and operating thresholds](launch-operating-thresholds.md) define reproducible synthetic examples, denominators, proposed freshness targets, and incident ownership. Actual production measurement and alert activation require separate release approval.
+
 - **Editorial rehearsal.** Invite a reporter, upload an image, submit, return, approve, publish, correct and withdraw a story. Check direct API permissions and anonymous access by ID and slug, home, search, section, related stories and sitemap at each transition.
 - **Catalog rehearsal.** With the setting on, publish a general product without medical fields, leave another in draft and warm the listing, detail, homepage and sitemap caches. Switch off, refresh and verify every surface in the table, including direct API requests. Confirm a non-admin cannot toggle the setting. Switch on again and verify the same IDs, images, category assignments and draft visibility. Repeat a news upload and publication in both states with no product grants.
 - **Reader rehearsal.** Test mobile and keyboard navigation, descriptive image text, gallery controls, copied links, filtered pagination, failed requests and a correction delivered to the newsroom. Use the shared Button, theme and typography from [project conventions](../AGENTS.md).
