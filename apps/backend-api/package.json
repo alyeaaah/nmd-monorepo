@@ -20,6 +20,8 @@
     "media:inventory": "node --import tsx scripts/media-inventory.ts",
     "migration:sanitize-rich-text": "tsx scripts/sanitize-rich-text.ts",
     "smoke": "tsx scripts/smoke.ts",
+    "cache:check": "node --import tsx scripts/public-cache.ts check",
+    "cache:refresh": "node --import tsx scripts/public-cache.ts refresh",
     "lint": "eslint src --ext .ts",
     "clean": "rm -rf dist node_modules",
     "prisma:generate": "prisma generate",
