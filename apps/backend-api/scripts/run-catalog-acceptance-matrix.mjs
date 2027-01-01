@@ -91,15 +91,8 @@ async function prepare(name,folder) {
   await run("pnpm",["--filter","backend-api","prisma:seed"],env,join(folder,"seed.log"));
   await run("pnpm",["--filter","backend-api","prisma:preflight"],env,join(folder,"preflight.log"));
   await run("pnpm",["--filter","backend-api","prisma:migrate:deploy"],env,join(folder,"migration-noop.log"));
-  const c=new pg.Client({connectionString:env.DIRECT_URL});await c.connect();
-  try{
-    // Existing baseline tables need local compatibility grants. Modern
-    // migration-owned RLS/limited grants remain untouched.
-    await c.query(`GRANT USAGE ON SCHEMA public TO app_role;
-      GRANT SELECT,INSERT,UPDATE,DELETE ON TABLE public.users,public.roles,public.permissions,public.user_profiles,public.user_roles,public.role_permissions,public.news,public.news_categories,public.product_categories,public.products,public.product_images,public.product_warnings,public.dosage_forms,public."contact-submissions" TO app_role;
-      GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA public TO app_role;
-      GRANT SELECT,UPDATE ON public.authz_state TO app_role;`);
-  }finally{await c.end();}
+  // Verify actual restricted-role access; do not grant fixture-only privileges.
+  await run("pnpm",["--filter","backend-api","test:smoke"],{...env,DB_RUNTIME_ROLE:"app_role"},join(folder,"restricted-role-smoke.log"));
   console.log("Prepared isolated "+name+" (fresh migration, seed, preflight, no-op)");
   return env;
 }

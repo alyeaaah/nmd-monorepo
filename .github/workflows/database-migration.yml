@@ -1,130 +1,118 @@
 name: Database Migration
 
-# Safely deliver Prisma migrations to an environment exactly once, before
-# application promotion. This workflow is deliberately NOT wired into Vercel
-# builds: `prisma migrate deploy` must never run concurrently with a Preview
-# build or mutate production from a Preview deployment.
-#
-# Environment mapping:
-#   - staging branch validation is manual via Validation checks, never a live DB migration
-#   - develop      -> staging database
-#   - main         -> production database (manual approval gate)
-#
-# Concurrency:
-#   A per-environment concurrency group guarantees only ONE migration can target
-#   an environment at a time. A second trigger for the same environment queues
-#   until the in-flight run finishes, then runs as a no-op (Prisma migrate is
-#   idempotent).
-
+# Explicitly separate validation (automatic main / manual staging) from database
+# mutation. Do not run this workflow until the protected environments and a private
+# verified backup checkpoint have been provisioned and approved by the operator.
 on:
   workflow_dispatch:
     inputs:
       environment:
-        description: "Target environment (staging | production)"
+        description: Target environment, with its protected GitHub Environment
         required: true
         type: choice
-        options:
-          - staging
-          - production
-  push:
-    branches:
-      - develop
+        options: [staging, production]
+      mode:
+        description: Bootstrap a verified empty target, or upgrade a migrated target
+        required: true
+        type: choice
+        options: [bootstrap, upgrade]
+      expected_commit:
+        description: Exact 40-character reviewed staging or main commit
+        required: true
+        type: string
+      private_checkpoint:
+        description: Opaque operator-approved private encrypted backup/restore receipt (or fresh-empty receipt)
+        required: true
+        type: string
 
 permissions:
   contents: read
-  id-token: write
+
+concurrency:
+  group: db-migrate-${{ inputs.environment }}
+  cancel-in-progress: false
 
 jobs:
-  preflight:
-    name: Preflight (validate + generate + status)
+  gate:
+    name: Validate requested release (no secrets)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Enforce manual branch and exact reviewed commit
+        env:
+          TARGET_ENVIRONMENT: ${{ inputs.environment }}
+          TARGET_MODE: ${{ inputs.mode }}
+          EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+          PRIVATE_CHECKPOINT: ${{ inputs.private_checkpoint }}
+        run: node apps/backend-api/scripts/migration-release-gate.mjs
       - uses: pnpm/action-setup@v4
         with:
           version: 9.9.0
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: pnpm
-
-      - name: Install dependencies
+      - name: Install pinned dependencies
         run: pnpm install --frozen-lockfile
-
-      - name: Build shared-schema (runtime dependency)
-        run: pnpm --filter @repo/shared-schema build
-
-      - name: Prisma validate
-        working-directory: apps/backend-api
-        run: pnpm prisma:validate
-
-      - name: Prisma generate
-        working-directory: apps/backend-api
-        run: pnpm prisma:generate
-
-      - name: Type-check backend
-        working-directory: apps/backend-api
-        run: pnpm type-check
+      - run: pnpm --filter @repo/shared-schema build
+      - run: pnpm --filter backend-api prisma:validate
+      - run: pnpm --filter backend-api prisma:generate
+      - run: pnpm --filter backend-api type-check
 
   migrate:
-    name: Migrate (${{ inputs.environment || 'staging' }})
-    needs: preflight
-    if: github.event_name != 'pull_request'
+    name: Migrate approved target only
+    needs: gate
     runs-on: ubuntu-latest
+    # Configure required reviewers and branch restrictions for both environments.
+    # No DB connection secret is used before this job's protected environment gate.
     environment:
-      # Push to develop targets staging; manual dispatch can target production.
-      name: ${{ inputs.environment == 'production' && 'production' || 'staging' }}
-    concurrency:
-      # One migration per environment at a time.
-      group: db-migrate-${{ inputs.environment == 'production' && 'production' || 'staging' }}
-      cancel-in-progress: false
+      name: ${{ inputs.environment }}
     env:
       DIRECT_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
-      DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+      DATABASE_URL: ${{ secrets.RUNTIME_DATABASE_URL }}
+      DB_RUNTIME_ROLE: ${{ vars.DB_RUNTIME_ROLE }}
+      TARGET_MODE: ${{ inputs.mode }}
     steps:
       - uses: actions/checkout@v4
-
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v4
         with:
           version: 9.9.0
-
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build shared-schema (runtime dependency)
-        run: pnpm --filter @repo/shared-schema build
-
-      - name: Backup checkpoint
-        # `pg_dump` requires DIRECT_URL to point at a direct/session connection
-        # (never the Supavisor transaction pooler). Output is kept as a workflow
-        # artifact and masked from logs.
-        working-directory: apps/backend-api
-        run: pnpm migration:backup
-
-      - name: Migration preflight (connectivity + drift)
-        working-directory: apps/backend-api
-        run: pnpm prisma:preflight
-
-      - name: Run migrations (expand + migrate)
-        working-directory: apps/backend-api
-        run: pnpm prisma:migrate:deploy
-
-      - name: Post-migration smoke test
-        working-directory: apps/backend-api
-        run: pnpm test:smoke
-
-      - name: Upload backup artifact
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: db-backup-${{ inputs.environment || 'staging' }}
-          path: apps/backend-api/backups/
-          if-no-files-found: ignore
-
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @repo/shared-schema build
+      - name: Require separate migration and runtime secrets
+        run: |
+          test -n "$DIRECT_URL"
+          test -n "$DATABASE_URL"
+          test "$DIRECT_URL" != "$DATABASE_URL"
+          test -n "$DB_RUNTIME_ROLE"
+      - name: Verify runtime identity before any schema mutation
+        run: pnpm --filter backend-api test:smoke --before-migration
+      - name: Preflight and enforce selected migration mode
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="$(pnpm --filter backend-api prisma:preflight)"
+          printf '%s\n' "$output"
+          if [[ "$TARGET_MODE" == bootstrap ]]; then
+            grep -Fxq 'PREFLIGHT PASS: empty public schema (bootstrap)' <<< "$output"
+          else
+            grep -Fxq 'PREFLIGHT PASS: migration checksums, public relations and product category FK' <<< "$output"
+          fi
+      # Backups are verified, encrypted and held privately by the operator.
+      # Never generate/upload a populated plaintext dump to Actions artifacts.
+      - name: Deploy migration ledger
+        run: pnpm --filter backend-api prisma:migrate:deploy
+      - name: Bootstrap seeds exactly on a fresh target
+        if: inputs.mode == 'bootstrap'
+        run: pnpm --filter backend-api prisma:seed
+      - name: Verify resulting schema and ledger
+        run: pnpm --filter backend-api prisma:preflight --require-migrated
+      - name: Post-migration smoke (no application promotion)
+        run: pnpm --filter backend-api test:smoke

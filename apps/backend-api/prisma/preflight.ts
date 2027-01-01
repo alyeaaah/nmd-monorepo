@@ -22,6 +22,34 @@ const expected = new Set([
   ...sequences.map((name) => `S:${name}`),
 ]);
 
+// Verified staged prefix before release lockdown, frozen independently of the
+// final integrated checkout's inventory. Unknown migration prefixes fail closed.
+const stagePrefixTables = [
+  "_prisma_migrations", "authz_state", "contact-submissions", "dosage_forms",
+  "homepage_lead", "media_assets", "media_registry_state", "news_media_references", "news", "news_categories", "news_revisions", "news_review_decisions", "news_publication_events", "permissions", "product_categories", "product_images",
+  "product_warnings", "products", "role_permissions", "roles", "user_profiles",
+  "user_roles", "users",
+];
+const stagePrefixSequences = [
+  "contact-submissions_id_seq", "news_categories_id_seq", "news_id_seq", "news_publication_events_id_seq",
+  "product_categories_id_seq", "product_images_id_seq",
+  "product_warnings_id_seq", "products_id_seq",
+];
+const stagePrefixInventory = new Set([
+  ...stagePrefixTables.map((name) => `r:${name}`),
+  ...stagePrefixSequences.map((name) => `S:${name}`),
+]);
+
+// Owner-integrated catalog visibility prefix at staging 4830d2d.
+const catalogPrefixInventory = new Set([...stagePrefixInventory, "r:catalog_settings"]);
+
+// Exact integrated 50-migration prefix before the additive release lockdown.
+const releasePrefixInventory = new Set([...catalogPrefixInventory,
+  "r:public_account_decisions", "r:contact_deliveries", "r:contact_delivery_attempts",
+  "r:contact_delivery_resolutions", "r:publication_attempts", "r:news_ai_generations",
+  "r:news_ai_revision_sources",
+]);
+
 const baselineMigration = "20261001000000_baseline_existing_schema";
 const baselineInventory = new Set([
   ...["_prisma_migrations", "users", "roles", "permissions", "staff_profiles",
@@ -48,9 +76,14 @@ async function verifyHistory(client: Client, requireMigrated: boolean) {
     FROM public._prisma_migrations
     ORDER BY migration_name
   `);
-  const supportedPrefix = !requireMigrated && rows.length === 1 &&
-    folders[0] === baselineMigration && folders.length > 1;
-  if (folders.length === 0 || (rows.length !== folders.length && !supportedPrefix)) {
+  const last=rows.at(-1)?.migration_name;
+  const prefixInventory = !requireMigrated && rows.length < folders.length
+    ? (rows.length===1 && last===baselineMigration ? baselineInventory :
+       last==="20261231120000_general_catalog_eligibility" ? stagePrefixInventory :
+       last==="20261231130000_catalog_visibility" ? catalogPrefixInventory :
+       rows.length===50 && last==="20270101071000_ai_history_audit" ? releasePrefixInventory : null)
+    : null;
+  if (folders.length === 0 || (rows.length !== folders.length && !prefixInventory)) {
     throw new Error("Expected the complete migration ledger for this checkout. Review partial or legacy targets separately.");
   }
   for (const [index, folder] of folders.slice(0, rows.length).entries()) {
@@ -61,7 +94,7 @@ async function verifyHistory(client: Client, requireMigrated: boolean) {
       throw new Error(`Migration ledger differs from this checkout at ${folder}. Stop and review the target history.`);
     }
   }
-  return supportedPrefix ? baselineInventory : expected;
+  return prefixInventory ?? expected;
 }
 
 async function verifyTarget(client: Client, requireMigrated: boolean) {
