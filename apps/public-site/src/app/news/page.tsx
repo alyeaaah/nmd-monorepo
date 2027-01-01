@@ -7,6 +7,7 @@ import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { getPublicNewsCategories, getPublicNewsPage } from "@/lib/publicApi";
 import { newsHref, formatDate, excerptFromArticle, paginationPages } from "@/lib/newsArchive";
+import { DiscoveryArticleLink } from "@/components/discovery/DiscoveryArticleLink";
 import { NewsSearchBox } from "./NewsSearchBox";
 import { newsPageHref as pageHref } from "@/lib/newsSearch";
 
@@ -25,7 +26,7 @@ export function generateMetadata({ searchParams }: NewsPageProps): Metadata {
   return {
     title: "News & Insights | NMDC Feed",
     description:
-      "Discover published news, health information, and insights on NMDC Feed.",
+      "Discover published news, stories, and insights on NMDC Feed.",
     // Each page of the list is its own canonical URL; filters fold into it.
     alternates: { canonical: page > 1 ? `/news?page=${page}` : "/news" },
     // Search results are thin, endless variations: keep them out of the index.
@@ -63,7 +64,7 @@ export default async function NewsPage({ searchParams }: NewsPageProps) {
               News & Insight
             </p>
             <h1 className="font-manrope font-semibold break-words text-3xl md:text-[46.4px] leading-tight text-white">
-              News, health information, and insights.
+              News, stories, and insights.
             </h1>
             <p className="text-body-md font-manrope text-white/75">
               Discover articles and updates published by the NMDC Feed editorial team.
@@ -75,7 +76,7 @@ export default async function NewsPage({ searchParams }: NewsPageProps) {
       <section data-motion="up">
         <LayoutWrapper className="py-[74px] pb-[94px]">
           <div className="mb-8 flex flex-wrap items-center justify-between gap-5 border-b border-[#15314e17] pb-5">
-            <NewsSearchBox categoryId={categoryId} defaultValue={q} />
+            <NewsSearchBox categoryId={categoryId} defaultValue={q} page={page} resultTotal={newsResponse?.meta.total ?? null} />
             <nav aria-label="News categories" className="flex max-w-full flex-wrap gap-3">
               <Link
                 className={`min-h-10 rounded-full border px-4 py-2 text-[13px] font-inter font-semibold uppercase ${!categoryId
@@ -122,6 +123,7 @@ export default async function NewsPage({ searchParams }: NewsPageProps) {
                   key={article.id}
                   tag={article.category?.name ?? "News"}
                   title={article.title}
+                  renderLink={q ? props => <DiscoveryArticleLink {...props} source="search" /> : undefined}
                 />
               ))}
             </div>

@@ -15,6 +15,7 @@ import { imageResizerDimension } from "@repo/ui/utils/image";
 import { plainTextFromRichText, renderableArticleBody } from "@/lib/richText";
 import { IconLogoUrl } from "@repo/ui/assets/icons";
 import { PUBLICATION_LOCALE, SITE_NAME, absoluteUrl, jsonLd, publicImageUrl, socialImageUrl } from "@/lib/seo";
+import { DiscoveryArticleArrival } from "@/components/discovery/DiscoveryArticleLink";
 import { ShareArticleButton } from "./ShareArticleButton";
 import { newsHref } from "@/lib/newsArchive";
 
@@ -150,6 +151,7 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
 
   return (
     <div className="overflow-hidden bg-white">
+      <DiscoveryArticleArrival href={newsHref(article)} />
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(newsArticleJsonLd(seo))} />
       <LayoutWrapper className="py-9 pb-[80px]">
           <nav aria-label="Breadcrumb" className="mb-7 flex min-w-0 flex-wrap items-center gap-2 font-sans text-[13px] font-medium leading-none tracking-normal text-[#8b9bb0]">

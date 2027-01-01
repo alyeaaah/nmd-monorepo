@@ -31,3 +31,4 @@ export { publicContactApi } from "./contact";
 export * from "./catalog-settings";
 
 export * from "./public-accounts";
+export * from "./discovery-metrics";
