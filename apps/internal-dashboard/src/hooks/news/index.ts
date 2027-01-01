@@ -3,6 +3,7 @@ import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
 import { ZodiosHooks } from "@zodios/react";
 import { newsWithdrawalEndpoint, newsSuggestionApi, type NewsListQuery } from "@repo/shared-schema/v1";
 import { createAuthenticatedZodiosClient } from "../../lib/apiClient";
+import { editorialMediaKeys } from "../media/editorial";
 import { NewsApiEndpoints } from "./endpoints";
 
 export const NewsApiClient = createAuthenticatedZodiosClient(NewsApiEndpoints);
@@ -120,5 +121,5 @@ export async function refreshAfterNewsMutation(
     }
   }
 
-  await Promise.all([refreshNewsLists(queryClient), queryClient.invalidateQueries({ queryKey: newsKeys.lead() }), queryClient.invalidateQueries({ queryKey: newsKeys.candidates() })]);
+  await Promise.all([queryClient.invalidateQueries({ queryKey: editorialMediaKeys.all }), refreshNewsLists(queryClient), queryClient.invalidateQueries({ queryKey: newsKeys.lead() }), queryClient.invalidateQueries({ queryKey: newsKeys.candidates() })]);
 }

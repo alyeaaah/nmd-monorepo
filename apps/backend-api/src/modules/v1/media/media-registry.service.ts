@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import sanitizeHtml from "sanitize-html";
-import { decodeStoredRichText, type EditorialMediaAsset, type EditorialMediaMetadata, type EditorialMediaPage, type EditorialMediaSearch } from "@repo/shared-schema";
+import { decodeStoredRichText, newsGalleryInputSchema, type NewsGalleryEntry, type EditorialMediaAsset, type EditorialMediaMetadata, type EditorialMediaPage, type EditorialMediaSearch } from "@repo/shared-schema";
 import { prisma } from "../../../config/prisma";
 import { runInTransaction } from "../../../config/transaction";
 import { sanitizeRichText } from "../../../lib/rich-text";
@@ -17,7 +17,7 @@ type RevisionInput = {
   newsId: bigint; version: number; thumbnailUrl: string | null;
   thumbnailPublicId: string | null; gallery: Prisma.JsonValue; content: string | null;
 };
-type Placement = { placement: NewsMediaPlacement; ordinal: number; sourceUrl: string; sourcePublicId: string | null };
+type Placement = { placement: NewsMediaPlacement; ordinal: number; sourceUrl: string; sourcePublicId: string | null; expectedAssetId?: string };
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 function host(url: string) {
   try { const u = new URL(url); return ["https:", "http:"].includes(u.protocol) ? u.host : null; }
@@ -34,7 +34,8 @@ export function extractMediaPlacements(revision: RevisionInput): Placement[] {
   if (Array.isArray(revision.gallery)) {
     revision.gallery.forEach((photo,i) => {
       if (photo && typeof photo === "object" && !Array.isArray(photo) && typeof photo.url === "string" && photo.url) {
-        uses.push({placement:"GALLERY",ordinal:i,sourceUrl:photo.url,sourcePublicId:null});
+        uses.push({placement:"GALLERY",ordinal:i,sourceUrl:photo.url,sourcePublicId:null,
+          ...(typeof photo.assetId === "string" ? {expectedAssetId:photo.assetId} : {})});
       }
     });
   }
@@ -57,6 +58,50 @@ export function extractMediaPlacements(revision: RevisionInput): Placement[] {
 async function lockRegistry(tx: Client) {
   const count = await tx.$executeRaw`UPDATE public.media_registry_state SET epoch = epoch + 1 WHERE id = 1`;
   if (count !== 1) throw new MediaRegistryError(503,"Media registry is unavailable");
+}
+
+/** Resolve a complete new/reordered gallery under the registry epoch lock.
+ * The caller persists this canonical sequence and its references in the same
+ * transaction. URL-only existing clients are supported only for exact matches;
+ * no unknown external image is assigned a fabricated media identity. */
+export async function normalizeGalleryForWrite(tx: Client, raw: unknown): Promise<NewsGalleryEntry[]> {
+  const parsed = newsGalleryInputSchema.safeParse(raw);
+  if (!parsed.success) throw new MediaRegistryError(400, "Gallery positions, image descriptions and credits must be valid");
+  if (parsed.data.length === 0) return [];
+  await lockRegistry(tx);
+  const assets = await tx.mediaAsset.findMany({where:{url:{in:[...new Set(parsed.data.map(photo => photo.url))]}}});
+  const byUrl = new Map(assets.map(asset => [asset.url,asset]));
+  return parsed.data.map((photo, position) => {
+    const asset=byUrl.get(photo.url);
+    if (!asset) throw new MediaRegistryError(400, `Gallery image ${position + 1} is not a registered editorial asset`);
+    if (photo.assetId && photo.assetId !== asset.id) throw new MediaRegistryError(409, `Gallery image ${position + 1} asset ID and URL do not match`);
+    if (asset.status !== "ACTIVE" || !asset.verified || asset.resourceType !== "image") unavailable(asset);
+    return {...photo, assetId:asset.id, position, url:asset.url};
+  });
+}
+
+/** Check the persisted exact revision and ordinal again at both review
+ * transitions. The registry epoch serializes this read with deletion and
+ * reference changes. Existing unresolved snapshots can still be read, but
+ * cannot be newly submitted/released as a photo story until repaired. */
+export async function assertGalleryRevisionReady(tx: Client, newsId: bigint, version: number, raw: unknown) {
+  const parsed = newsGalleryInputSchema.safeParse(raw);
+  if (!parsed.success) throw new MediaRegistryError(400, "Gallery positions, image descriptions and credits must be valid");
+  if (!parsed.data.length) return;
+  await lockRegistry(tx);
+  const refs = await tx.newsMediaReference.findMany({
+    where:{newsId,version,placement:"GALLERY"},orderBy:{ordinal:"asc"},include:{asset:true},
+  });
+  if (refs.length !== parsed.data.length) throw new MediaRegistryError(409, "Gallery references are incomplete; repair and save a new draft before review");
+  parsed.data.forEach((photo, position) => {
+    const ref=refs[position];
+    const asset=ref.asset;
+    if (ref.ordinal!==position || ref.sourceUrl!==photo.url || !asset ||
+      asset.url!==photo.url || (photo.assetId && asset.id!==photo.assetId)) {
+      throw new MediaRegistryError(409, `Gallery image ${position + 1} is missing or mismatched; repair and save a new draft before review`);
+    }
+    if (asset.status!=="ACTIVE" || !asset.verified || asset.resourceType!=="image") unavailable(asset);
+  });
 }
 
 function unavailable(asset: MediaAsset): never {
@@ -96,10 +141,15 @@ async function indexPlacements(tx: Client, revision: RevisionInput, legacy=false
     if (!legacy && a && p.sourcePublicId && p.sourcePublicId!==a.publicId) {
       throw new MediaRegistryError(409,"Cover URL and provider ID do not identify the same verified asset");
     }
-    const assetId=a?.status==="ACTIVE"&&(!p.sourcePublicId||p.sourcePublicId===a.publicId)?a.id:null;
+    if (!legacy && p.expectedAssetId !== undefined && p.expectedAssetId !== a?.id) {
+      throw new MediaRegistryError(409,"Gallery URL and asset ID do not identify the same verified asset");
+    }
+    const assetId=a?.status==="ACTIVE"&&a.verified&&(!p.sourcePublicId||p.sourcePublicId===a.publicId)&&
+      (p.expectedAssetId===undefined||p.expectedAssetId===a.id)?a.id:null;
+    const {expectedAssetId:_expectedAssetId,...storedPlacement}=p;
     await tx.newsMediaReference.upsert({
       where:{newsId_version_placement_ordinal:{newsId:revision.newsId,version:revision.version,placement:p.placement,ordinal:p.ordinal}},
-      create:{...p,newsId:revision.newsId,version:revision.version,sourceUrlHash:hash(p.sourceUrl),sourceHost:host(p.sourceUrl),assetId},
+      create:{...storedPlacement,newsId:revision.newsId,version:revision.version,sourceUrlHash:hash(p.sourceUrl),sourceHost:host(p.sourceUrl),assetId},
       // The placement's URL, ordinal and attribution are immutable. Re-index
       // only its resolved asset association, never its editorial content.
       update:{assetId},
@@ -129,7 +179,8 @@ export async function inventoryRevisionMedia(revision: RevisionInput, apply=fals
   return placements.map(p=>{
     const a=exact.get(p.sourceUrl);
     return {...p,newsId:String(revision.newsId),version:revision.version,
-      assetId:a?.status==="ACTIVE"&&(!p.sourcePublicId||p.sourcePublicId===a.publicId)?a.id:null};
+      assetId:a?.status==="ACTIVE"&&a.verified&&(!p.sourcePublicId||p.sourcePublicId===a.publicId)&&
+        (p.expectedAssetId===undefined||p.expectedAssetId===a.id)?a.id:null};
   });
 }
 

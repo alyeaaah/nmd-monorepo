@@ -223,3 +223,60 @@ export async function notifyUser(input: {
     ),
   });
 }
+
+// Contact delivery uses the same SMTP settings and escaping conventions, with
+// a dedicated bounded transport so a worker invocation cannot hang indefinitely.
+export type NewsroomContactMail = {
+  to: string;
+  messageId: string;
+  submissionId: string;
+  topic: string;
+  fullName: string;
+  organization: string | null;
+  email: string;
+  message: string;
+  articleUrl: string | null;
+};
+
+export async function sendNewsroomContactEmail(input: NewsroomContactMail): Promise<void> {
+  const transport = nodemailer.createTransport({
+    ...smtpConfig(),
+    connectionTimeout: 4_000,
+    greetingTimeout: 4_000,
+    socketTimeout: 8_000,
+    logger: false,
+    debug: false,
+  });
+  const rows = [
+    ["Submission", input.submissionId],
+    ["Topic", input.topic],
+    ["Name", input.fullName],
+    ["Organization", input.organization ?? "—"],
+    ["Email", input.email],
+    ["Article", input.articleUrl ?? "—"],
+  ];
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const info = await Promise.race([
+      transport.sendMail({
+        from: env.SMTP_FROM ?? `NMDC Feed <${env.SMTP_USERNAME}>`,
+        to: input.to,
+        messageId: input.messageId,
+        subject: `NMDC newsroom feedback #${input.submissionId}`,
+        text: rows.map(([label,value])=>`${label}: ${value}`).join("\n") + "\n\nMessage:\n" + input.message,
+        html: emailLayout("Newsroom feedback", rows.map(([label,value])=>`<p><strong>${escapeHtml(label)}:</strong> ${escapeHtml(value)}</p>`).join("") +
+          `<p><strong>Message:</strong></p><p>${escapeHtml(input.message).replace(/\r?\n/g,"<br>")}</p>`),
+      }),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(Object.assign(new Error("Contact SMTP deadline exceeded"), { code: "DELIVERY_DEADLINE" })), 18_000);
+      }),
+    ]);
+    // One intended recipient only; SMTP acceptance is not inbox delivery.
+    if (!Array.isArray(info.accepted) || !info.accepted.some((a:string)=>a.toLowerCase()===input.to.toLowerCase())) {
+      throw Object.assign(new Error("SMTP did not confirm intended recipient"), { code: "UNCONFIRMED_ACCEPTANCE" });
+    }
+  } finally {
+    if (timer) clearTimeout(timer);
+    try { transport.close(); } catch { /* Never mask the send outcome. */ }
+  }
+}

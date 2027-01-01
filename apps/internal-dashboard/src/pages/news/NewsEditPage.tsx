@@ -147,7 +147,7 @@ export function NewsEditPage() {
 
     try {
       const response = await updateNews.mutateAsync(
-        toUpdateNewsRequest(values, { expectedRevisionVersion }),
+        toUpdateNewsRequest(values, { expectedRevisionVersion, originalGallery: newsData.gallery }),
       );
       queryClient.setQueryData(newsKeys.detail(id), response);
       message.success("Draft saved.");
@@ -188,7 +188,7 @@ export function NewsEditPage() {
           if(!id||isSubmittingRef.current)throw new Error("A save is already in progress.");
           isSubmittingRef.current=true;
           try{
-            const response=await updateNews.mutateAsync(toUpdateNewsRequest(values,{expectedRevisionVersion}));
+            const response=await updateNews.mutateAsync(toUpdateNewsRequest(values,{expectedRevisionVersion,originalGallery:newsData.gallery}));
             return response.data;
           }catch(error){if(toDashboardApiError(error).kind==="conflict")setConflictId(id);throw error;}
           finally{isSubmittingRef.current=false;}

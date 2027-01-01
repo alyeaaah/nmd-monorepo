@@ -84,3 +84,34 @@ test("cover credit and alt reopen, clear, and serialize with the exact draft", (
   assert.ok(assessPublishReadiness(ready).issues.some(i=>i.path[0]==="thumbnailAltText"));
   assert.ok(assessPublishReadiness({...ready,thumbnailAltText:"Warga berdiskusi",thumbnailCredit:null}).ready);
 });
+
+test("gallery hydration, exact order, recovery, and untouched legacy omission", () => {
+  const first = {assetId:"00000000-0000-4000-8000-000000000001",position:0,url:"https://example.test/a.png",altText:"Image A",caption:"Caption A",credit:"Credit A"};
+  const second = {assetId:"00000000-0000-4000-8000-000000000002",position:1,url:"https://example.test/b.png",altText:"Image B",caption:"Caption B",credit:"Credit B"};
+  const saved = {...fixture(null),gallery:[first,second]};
+  const values = valuesFromNews(saved);
+  assert.equal(values.photoStory,true);
+  assert.deepEqual(values.gallery,saved.gallery);
+  assert.notEqual(values.gallery[0],first);
+  assert.equal(toUpdateNewsRequest(values,{expectedRevisionVersion:4,originalGallery:saved.gallery}).gallery,undefined);
+  const reordered={...values,gallery:[{...values.gallery[1],credit:"New B credit"},values.gallery[0]]};
+  const update=toUpdateNewsRequest(reordered,{expectedRevisionVersion:4,originalGallery:saved.gallery});
+  assert.deepEqual(update.gallery,[{...second,position:0,credit:"New B credit"},{...first,position:1}]);
+  assert.deepEqual(JSON.parse(serializeUnsavedNews(reordered)).gallery,reordered.gallery);
+  assert.deepEqual(toUpdateNewsRequest({...values,gallery:[],photoStory:false},{originalGallery:saved.gallery}).gallery,[]);
+  const legacy={...fixture("<p>Old article</p>"),gallery:[{url:"https://legacy.test/image.png",altText:"Legacy description",caption:"Legacy caption",credit:"Legacy credit"}]};
+  assert.equal(toUpdateNewsRequest({...valuesFromNews(legacy),title:"Edit unrelated field"},{originalGallery:legacy.gallery}).gallery,undefined);
+});
+
+test("gallery-only readiness uses edited placements and reports nested invalid fields", () => {
+  const complete = {...defaultNewsFormValues,title:"Photo story",categoryId:"1",author:"Reporter",thumbnailUrl:"https://example.test/cover.png",thumbnailAltText:"Cover picture",
+    photoStory:true,gallery:[{assetId:"00000000-0000-4000-8000-000000000001",url:"https://example.test/photo.png",altText:"Photograph",credit:"Photographer",caption:"Scene"}]};
+  assert.ok(assessPublishReadiness(complete,{categoryActive:true}).ready);
+  const empty={...complete,gallery:[]};
+  assert.ok(!assessPublishReadiness(empty,{categoryActive:true}).ready);
+  const incomplete={...complete,gallery:[{...complete.gallery[0],altText:"...",credit:"",caption:""}]};
+  assert.ok(newsFormSchema.safeParse(incomplete).success,"unsaved incomplete form remains editable");
+  const issues=assessPublishReadiness(incomplete,{categoryActive:true}).issues;
+  for(const name of ["altText","credit","caption"])assert.ok(issues.some(issue=>issue.path.join(".")==="gallery.0."+name));
+  assert.throws(()=>toUpdateNewsRequest(incomplete), "serialization independently rejects incomplete explicit gallery");
+});

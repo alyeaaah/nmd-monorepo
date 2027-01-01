@@ -15,6 +15,9 @@ const labels: Record<NewsHistoryResponse["data"][number]["kind"], string> = {
   WITHDRAWN: "Public revision withdrawn",
   RELEASED: "Revision published",
   REPUBLISHED: "Revision republished",
+  AI_GENERATION_REQUESTED: "AI generation requested",
+  AI_GENERATED: "AI suggestion generated",
+  AI_SUGGESTION_ACCEPTED: "AI suggestion accepted into private draft",
 };
 
 /** Staff history stays ephemeral, scoped to identity and this story. No
@@ -94,12 +97,13 @@ export function NewsPublicationHistory({ id, revisionVersion, reviewState, onPre
                   <h3 className="!m-0 !text-base !leading-snug font-semibold break-words">{event.kind === "APPROVED" && event.actorKind !== "HUMAN_REVIEWER" ? "Approval recorded (actor unavailable)" : labels[event.kind]}</h3>
                   <p className="m-0 text-sm text-slate-600">Revision {event.version} · <time dateTime={event.occurredAt}>{new Date(event.occurredAt).toLocaleString()}</time></p>
                   <p className="m-0 break-words text-sm">
-                    {event.actorName || (event.actorId ? "Former or unavailable staff account" : "Unknown actor")}
+                    {event.aiGenerationId ? (event.kind === "AI_SUGGESTION_ACCEPTED" ? "Accepted by: " : "Requested by: ") : ""}{event.actorName || (event.actorId ? "Former or unavailable staff account" : "Unknown actor")}
                     {event.actorId ? <span className="block break-all text-xs text-slate-500">Account ID: {event.actorId}</span> : null}
                   </p>
                 </div>
-                <Button id={`news-history-preview-${event.id}`} variant="outline" size="sm" onClick={() => onPreview(event.version)}>Preview revision {event.version}</Button>
+                <Button id={`news-history-preview-${event.id}`} variant="outline" size="sm" onClick={() => onPreview(event.version)}>{event.aiGenerationId ? (event.kind === "AI_SUGGESTION_ACCEPTED" ? "Preview accepted revision" : "Preview base revision") : "Preview revision"} {event.version}</Button>
               </div>
+              {event.aiGenerationId ? <p className="m-0 break-all text-body-sm text-slate-600">Generation ID: {event.aiGenerationId} · Does not approve or publish.</p> : null}
               {event.aiAssistance?.length?<p className="m-0 text-body-sm">AI-assisted revision · {event.aiAssistance.length} accepted generation record(s). {event.kind==="APPROVED"?(event.aiEvidenceReviewed?"Human source review acknowledged.":"Source acknowledgement not recorded."):""}</p>:null}
               {event.feedback ? <div className="mt-2 whitespace-pre-wrap break-words text-sm"><strong>Reviewer feedback:</strong> {event.feedback}</div> : null}
             </li>)}

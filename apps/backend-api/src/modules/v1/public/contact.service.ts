@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { env } from "../../../config/env";
 import { prisma } from "../../../config/prisma";
 import type {
   ContactSubmissionDto,
@@ -43,6 +45,12 @@ export const publicContactService = {
         email: payload.email,
         message: payload.message,
         articleUrl: nullableText(payload.articleUrl),
+        // Nested Prisma write commits the submission and its unique durable
+        // delivery record together. No SMTP side effect in the request.
+        delivery: { create: {
+          recipient: env.CONTACT_NEWSROOM_EMAIL ?? null,
+          messageId: `<nmdc-contact-${randomUUID()}@${new URL(env.PUBLIC_SITE_URL).hostname}>`,
+        } },
       },
     });
 

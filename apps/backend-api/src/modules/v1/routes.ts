@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { contactDeliveryWorkerRouter, contactDeliveryAdminRouter } from "./contact-delivery/contact-delivery.router";
 import { adminCatalogSettingsRouter, publicCatalogSettingsRouter } from "./catalog-settings/catalog-settings.router";
 import { authRouter } from "./auth/auth.router";
 import { mediaRouter } from "./media/media.router";
@@ -27,6 +28,8 @@ import {
 export const v1Router = Router();
 
 v1Router.use("/auth", authRouter);
+v1Router.use("/internal/contact-delivery", contactDeliveryWorkerRouter);
+v1Router.use("/admin/contact-delivery", contactDeliveryAdminRouter);
 v1Router.use("/public/catalog-settings", publicCatalogSettingsRouter);
 v1Router.use("/admin/catalog-settings", adminCatalogSettingsRouter);
 v1Router.use("/permissions", permissionsRouter);

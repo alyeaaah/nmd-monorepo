@@ -5,6 +5,7 @@ import {
   ProfileOutlined,
   ProductOutlined,
   ReadOutlined,
+  PictureOutlined,
   SolutionOutlined,
   SettingOutlined,
   TeamOutlined,
@@ -20,6 +21,7 @@ import { StaffListPage } from "../pages/staff/StaffListPage";
 import { ProductListPage } from "../pages/products/ProductListPage";
 import { ProductCreatePage } from "../pages/products/ProductCreatePage";
 import { ProductEditPage } from "../pages/products/ProductEditPage";
+import { MediaLibraryPage } from "../pages/media/MediaLibraryPage";
 import { NewsListPage } from "../pages/news/NewsListPage";
 import { NewsCreatePage } from "../pages/news/NewsCreatePage";
 import { NewsEditPage } from "../pages/news/NewsEditPage";
@@ -177,6 +179,15 @@ export const dashboardRoutes = [
     element: <NewsListPage />,
   },
   {
+    path: "/media",
+    label: "Media Library",
+    title: "Media Library",
+    permission: "media_assets.view",
+    icon: <PictureOutlined />,
+    group: "News & Insight Management",
+    element: <MediaLibraryPage />,
+  },
+  {
     path: "/news-categories",
     label: "Category",
     title: "News & Insight Categories",
@@ -270,6 +281,7 @@ export const dashboardSidebarSections: SidebarSection[] = [
         icon: routeByPath.get("/news")?.icon,
         children: [
           { type: "leaf", path: "/news" },
+          { type: "leaf", path: "/media" },
           { type: "leaf", path: "/news-categories" },
         ],
       },
@@ -292,6 +304,7 @@ function hasWriteAccessForRoute(
   route: DashboardRouteDefinition,
   canAccess: (permission: PermissionCode) => boolean,
 ) {
+  if (route.path === "/media") return canAccess("news.view");
   if (["/overview", "/news", "/users", "/roles", "/settings", "/products"].includes(route.path)) return true;
   const resource = resourceForPermission(route.permission);
   return (["create", "update", "delete"] as const).some((action) =>

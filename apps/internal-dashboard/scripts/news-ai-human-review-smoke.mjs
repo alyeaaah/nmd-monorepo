@@ -178,6 +178,8 @@ try {
   check(approval?.actorKind==="HUMAN_REVIEWER"&&approval.actorId===fixture.reviewerId&&approval.aiEvidenceReviewed===true&&approval.occurredAt===release.occurredAt,"exact history links approval, human reviewer and release timestamp");
   check(decisions.some(d=>d.version===3&&d.actorId===fixture.reviewerId&&d.aiEvidenceReviewed&&d.outcome==="APPROVED"),"persisted audit decision");
   await until(()=>has(reviewer,"Human source review acknowledged."),"timeline acknowledgement visible");
+  await until(()=>has(reviewer,"AI generation requested"),"separate request visible in history");
+  check(await has(reviewer,"AI suggestion generated")&&await has(reviewer,"AI suggestion accepted into private draft"),"separate AI request/result/acceptance timeline entries visible");
   await evaluate(reviewer,`document.querySelector('#news-publication-history-heading').scrollIntoView({block:"start"})`);await screenshot(reviewer,"review-timeline");
   await cdp("Page.navigate",{url:publicBase+"/news/"+publicStory.slug},anonymous);
   await until(async()=>await has(anonymous,"AI-assisted")&&await has(anonymous,"Corrected verified fixture statement.")&&await has(anonymous,"NMDC AI Desk")&&await has(anonymous,"Human fixture byline"),"public rendered article");

@@ -17,3 +17,12 @@ test("only exact unexpired same-story base revision may apply",()=>{
   assert.equal(isCurrentSuggestion(data,"6",3),false);
   assert.equal(isCurrentSuggestion({...data,expiresAt:"2000-01-01T00:00:00.000Z"},"5",3),false);
 });
+
+test("AI partial apply preserves dirty ordered photo placements and photo-story mode",()=>{
+  const saved={...defaultNewsFormValues,title:"Saved headline",metaDescription:"Saved summary",photoStory:false,gallery:[]};
+  const ordered=[{assetId:"11111111-1111-4111-8111-111111111111",position:0,url:"https://fixture.invalid/image.png",altText:"Synthetic alt",caption:"Synthetic caption",credit:"Reporter"}];
+  const local={...saved,title:"Local headline",photoStory:true,gallery:ordered};
+  const edits=unrelatedLocalEdits(saved,local,["title"]);
+  assert.deepEqual(edits.map(e=>e.key).sort(),["gallery","photoStory"]);
+  assert.deepEqual(edits.find(e=>e.key==="gallery")?.value,ordered);
+});
