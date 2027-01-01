@@ -118,6 +118,8 @@ publicNewsRouter.get("/topics/:slug",async(req,res,next)=>{
 publicNewsRouter.get(
   "/slug/:slug",
   async (req: Request, res: Response, next: NextFunction) => {
+    // Never allow a stale detail response to survive withdrawal or correction.
+    setBreakingNoStore(res);
     try {
       const slug = req.params.slug;
       if (!newsSlugLookupSchema.safeParse(slug).success) return res.status(404).json({ error: "News not found" });
@@ -135,6 +137,8 @@ publicNewsRouter.get(
 publicNewsRouter.get(
   "/:id",
   async (req: Request, res: Response, next: NextFunction) => {
+    // Never allow a stale detail response to survive withdrawal or correction.
+    setBreakingNoStore(res);
     try {
       const parsedId = newsIdParamSchema.safeParse(req.params.id);
       if (!parsedId.success) return validationError(res, parsedId.error.issues);

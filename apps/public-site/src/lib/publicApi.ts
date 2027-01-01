@@ -21,7 +21,8 @@ import { publicApiRequest } from "./serverApiRequest";
 import { normalizeCatalogProductId, PUBLIC_CATALOG_TYPES } from "@/utils/product";
 
 /**
- * Server-only access to the public API. News retains its tagged Data Cache.
+ * Server-only access to the public API. News lists retain tagged caching;
+ * article detail reads current visibility on each request.
  * Catalog records are fetched fresh when visibility is on: losing a tag
  * invalidation must never resurrect a formerly eligible product or category.
  * The backend still revalidates tags after admin writes for compatibility.
@@ -186,7 +187,9 @@ export const getPublicNewsCategoryBySlug = cache(async (slug: string) => {
   return category?.status && category.deletedAt === null ? category : null;
 });
 
-/** Slug or legacy numeric id. Memoised per request (metadata + page share it). */
+/** Slug or legacy numeric id. Memoised only per request (metadata + page share
+ * it); never render a withdrawn article from a shared stale Next cache if
+ * the post-withdrawal invalidation endpoint is unavailable. */
 export const getPublicNewsArticle = cache(async (slugOrId: string) => {
   const numeric = /^\d+$/.test(slugOrId);
   const id = numeric ? normalizeNewsId(slugOrId) : null;
@@ -197,7 +200,7 @@ export const getPublicNewsArticle = cache(async (slugOrId: string) => {
     ? `/api/v1/public/news/${id}`
     : `/api/v1/public/news/slug/${encodeURIComponent(slugOrId)}`;
   const body = await publicGet(path, dataResponseSchema(newsDtoSchema), {
-    tags: [PUBLIC_CACHE_TAGS.news],
+    tags: [PUBLIC_CACHE_TAGS.news], fresh: true, timeoutMs: 5000,
   });
   return body?.data ?? null;
 });
