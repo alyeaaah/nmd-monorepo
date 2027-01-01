@@ -1,3 +1,4 @@
+import { clearBreakingPlacementForNews } from "./news-breaking.service";
 import { carryAiLineage, readAiAssistance, readAiAssistanceByVersions, readAiSourceContext } from "./news-ai-provenance";
 import { MediaRegistryError, assertGalleryRevisionReady, indexRevisionMedia, normalizeGalleryForWrite } from "../media/media-registry.service";
 import { newsCategoryReferencePredicate } from "../news-categories/news-category-references";
@@ -739,6 +740,7 @@ export const newsService = {
       // Do not silently restore this explicit placement on republication.
       // Delete only this story's selection, never a competing current lead.
       await tx.homepageLead.deleteMany({ where: { newsId: id } });
+      await clearBreakingPlacementForNews(tx, id);
       return { ...projectRevision(withdrawn, draft, true), ...(current.aiAssisted?{aiAssisted:true as const}:{}), liveSnapshot: null };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   },
@@ -925,6 +927,7 @@ export const newsService = {
         await recordPublicationEvent(tx, news.id, current.liveRevisionVersion, "WITHDRAWN", actorId);
         await tx.homepageLead.deleteMany({ where: { newsId: news.id } });
       }
+      await clearBreakingPlacementForNews(tx, news.id);
       const story = await tx.news.update({
         where: { id: news.id },
         data: { deletedAt: new Date(), liveRevisionVersion: null },

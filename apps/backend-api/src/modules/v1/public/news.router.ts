@@ -1,3 +1,4 @@
+import { readPublicBreakingPlacement, setBreakingNoStore } from "../news/news-breaking.service";
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
 import { newsSlugLookupSchema } from "@repo/shared-schema";
@@ -13,6 +14,12 @@ export const publicNewsRouter = Router();
 function validationError(res: Response, issues: unknown) {
   return res.status(400).json({ error: "Validation failed", issues });
 }
+
+publicNewsRouter.get("/breaking", async (_req, res, next) => {
+  setBreakingNoStore(res);
+  try { return res.json({ data: await readPublicBreakingPlacement() }); }
+  catch (err) { return next(err); }
+});
 
 publicNewsRouter.get(
   "/lead",

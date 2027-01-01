@@ -319,3 +319,30 @@ Content-Type: application/json
   "version": 2,
   "scheduleId": "{{scheduleId}}"
 }
+
+### Get stored breaking placement (staff; version used for writes)
+GET {{baseUrl}}/api/v1/admin/news/breaking
+Cookie: dx_session={{sessionCookie}}
+
+### Set or replace; requires interactive publisher, exact version, and approved live article
+PUT {{baseUrl}}/api/v1/admin/news/breaking
+Content-Type: application/json
+Cookie: dx_session={{sessionCookie}}
+
+{
+  "newsId": "42",
+  "label": "Breaking",
+  "startsAt": "2030-01-01T00:00:00.000Z",
+  "expiresAt": "2030-01-01T01:00:00.000Z",
+  "expectedVersion": 0
+}
+
+### Clear with the version currently returned by GET (409 if superseded)
+POST {{baseUrl}}/api/v1/admin/news/breaking/clear
+Content-Type: application/json
+Cookie: dx_session={{sessionCookie}}
+
+{"expectedVersion":1}
+
+### Public active placement; null outside [start, expiry) or after withdrawal
+GET {{baseUrl}}/api/v1/public/news/breaking
