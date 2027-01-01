@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
   dataResponseSchema,
   newsAuthorSlugSchema, publicNewsAuthorSchema, publicNewsAuthorArchiveSchema, publicNewsAuthorListResponseSchema,
+  newsTopicSlugSchema, publicNewsTopicArchiveSchema, publicNewsTopicListResponseSchema, publicTopicEligibilityResponseSchema,
   newsCategoryDtoSchema,
   newsCategorySlugParamSchema,
   newsCategoryListResponseSchema,
@@ -113,6 +114,23 @@ export function getPublicAuthorProfilesPage(page: number, pageSize: number) {
   return required(publicGet("/api/v1/public/news/authors", publicNewsAuthorListResponseSchema,
     { tags:[PUBLIC_CACHE_TAGS.news], query:{page,pageSize},fresh:true,timeoutMs:5000 }),"public authors");
 }
+
+export const getPublicTopicArchive=cache(async(slug:string,page:number,pageSize:number)=>{
+  if(!newsTopicSlugSchema.safeParse(slug).success)return null;
+  return publicGet(`/api/v1/public/news/topics/${encodeURIComponent(slug)}`,publicNewsTopicArchiveSchema,
+    {tags:[PUBLIC_CACHE_TAGS.news],query:{page,pageSize},fresh:true,timeoutMs:5000});
+});
+export function getPublicTopicsPage(page:number,pageSize:number){
+  return required(publicGet("/api/v1/public/news/topics",publicNewsTopicListResponseSchema,
+    {tags:[PUBLIC_CACHE_TAGS.news],query:{page,pageSize},fresh:true,timeoutMs:5000}),"public topics");
+}
+/** Link eligibility is current editorial visibility, not cached tag text. */
+export const getActiveTopicSlugs=cache(async(slugs:string)=>{
+  if(!slugs)return [];
+  const result=await publicGet("/api/v1/public/news/topics/eligibility/check",publicTopicEligibilityResponseSchema,
+    {tags:[PUBLIC_CACHE_TAGS.news],query:{slugs},fresh:true,timeoutMs:5000});
+  return result?.data??[];
+});
 
 export function getPublicNewsPage(
   query: ListQuery & { sortBy?: "publishedAt" | "createdAt" },

@@ -40,3 +40,21 @@ export type PublicNewsTopic=z.infer<typeof publicNewsTopicSchema>;
 export type CreateNewsTopic=z.infer<typeof createNewsTopicSchema>;
 export type UpdateNewsTopic=z.infer<typeof updateNewsTopicSchema>;
 export type NewsTopicListQuery=z.infer<typeof newsTopicListQuerySchema>;
+
+export const publicNewsTopicListQuerySchema=z.object({
+  page:z.coerce.number().int().min(1).max(1000).default(1),
+  pageSize:z.coerce.number().int().min(1).max(100).default(12),
+}).strict();
+export const publicNewsTopicListResponseSchema=z.object({
+  data:z.array(publicNewsTopicSchema),meta:z.object({page:z.number().int().positive(),
+    pageSize:z.number().int().positive(),total:z.number().int().nonnegative()}),
+}).strict();
+export const publicTopicEligibilityQuerySchema=z.object({
+  slugs:z.string().min(1).max(809).transform(raw=>raw.split(","))
+    .pipe(z.array(newsTopicSlugSchema).min(1).max(10))
+    .transform(slugs=>[...new Set(slugs)]),
+}).strict();
+export const publicTopicEligibilityResponseSchema=z.object({
+  data:z.array(newsTopicSlugSchema).max(10),
+}).strict();
+export type PublicNewsTopicListQuery=z.infer<typeof publicNewsTopicListQuerySchema>;

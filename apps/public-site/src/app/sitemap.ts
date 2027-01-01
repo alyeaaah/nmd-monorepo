@@ -1,9 +1,10 @@
 import type { MetadataRoute } from "next";
 import { normalizeNewsId } from "@repo/shared-schema";
-import { getPublicNewsPage, getPublicNewsCategoriesPage, getPublicProductsPage, getPublicAuthorProfilesPage } from "@/lib/publicApi";
+import { getPublicNewsPage, getPublicNewsCategoriesPage, getPublicProductsPage, getPublicAuthorProfilesPage, getPublicTopicsPage } from "@/lib/publicApi";
 import { absoluteUrl } from "@/lib/seo";
 import { getCatalogVisibility } from "@/lib/catalogVisibility";
 import { newsHref } from "@/lib/newsArchive";
+import { topicPageHref } from "@/lib/topicPage";
 import { authorPageHref } from "@/lib/authorPage";
 
 // Next 14's prerendered metadata route can retain the old XML even after
@@ -19,11 +20,13 @@ const STATIC_PATHS = [
 
 const PAGE_SIZE = 100;
 const MAX_COLLECTION_ROWS = 10_000;
+const MAX_TOPIC_ROWS = 5_000;
+const TOPIC_SPLIT_WARNING_ROWS = 4_000;
 const SPLIT_WARNING_ROWS = 8_000;
 const MAX_URL_BYTES = 1024;
 const ID = /^\d{1,20}$/;
 
-type Collection = "news" | "sections" | "products" | "authors";
+type Collection = "news" | "sections" | "products" | "authors" | "topics";
 type Page<T> = { data: T[]; meta: { page: number; pageSize: number; total: number } };
 type SitemapEntry = MetadataRoute.Sitemap[number];
 
@@ -41,14 +44,16 @@ class CollectionLimit extends Error {
  * changed total or inconsistent pagination means the snapshot is incomplete;
  * fail only that collection and retry after the tagged cache refresh.
  *
- * At most 100 pages per collection. All four combined are <=40,000 URLs
+ * At most 100 pages per collection. All five combined are <=45,000 URLs
  * plus a small static set. See docs/sitemap.md for split/monitoring plan.
  */
 async function allPages<T>(collection: Collection, load: (page: number) => Promise<Page<T>>) {
   const first = await load(1);
   const total = first.meta.total;
-  if (total > MAX_COLLECTION_ROWS) throw new CollectionLimit(total);
-  if (total >= SPLIT_WARNING_ROWS) report("warn", "sitemap.capacity_near", collection, { total, splitAt: SPLIT_WARNING_ROWS, limit: MAX_COLLECTION_ROWS });
+  const limit=collection==="topics"?MAX_TOPIC_ROWS:MAX_COLLECTION_ROWS;
+  if (total > limit) throw new CollectionLimit(total);
+  const splitAt=collection==="topics"?TOPIC_SPLIT_WARNING_ROWS:SPLIT_WARNING_ROWS;
+  if (total >= splitAt) report("warn", "sitemap.capacity_near", collection, { total, splitAt, limit });
 
   const validate = (result: Page<T>, page: number) => {
     const expectedCount = Math.min(PAGE_SIZE, Math.max(0, total - (page - 1) * PAGE_SIZE));
@@ -120,6 +125,11 @@ async function authorEntries() {
   return uniqueEntries("authors", rows.map(author => entry(authorPageHref(author.slug))));
 }
 
+async function topicEntries() {
+  const rows=await allPages("topics",page=>getPublicTopicsPage(page,PAGE_SIZE));
+  return uniqueEntries("topics",rows.map(topic=>entry(topicPageHref(topic.slug))));
+}
+
 async function productEntries() {
   const rows = await allPages("products", page => getPublicProductsPage({ page, pageSize: PAGE_SIZE }));
   return uniqueEntries("products", rows.map(product =>
@@ -133,7 +143,7 @@ async function orEmpty(collection: Collection, load: () => Promise<MetadataRoute
     return await load();
   } catch (error) {
     if (error instanceof CollectionLimit) {
-      report("error", "sitemap.capacity_exceeded", collection, { total: error.total, limit: MAX_COLLECTION_ROWS });
+      report("error", "sitemap.capacity_exceeded", collection, { total: error.total, limit: collection==="topics"?MAX_TOPIC_ROWS:MAX_COLLECTION_ROWS });
     } else {
       // Do not log incoming records, tokens or upstream credentials.
       report("error", "sitemap.collection_unavailable", collection);
@@ -144,14 +154,15 @@ async function orEmpty(collection: Collection, load: () => Promise<MetadataRoute
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const showProducts = await getCatalogVisibility();
-  const [news, sections, products, authors] = await Promise.all([
+  const [news, sections, products, authors, topics] = await Promise.all([
     orEmpty("news", newsEntries),
     orEmpty("sections", sectionEntries),
     showProducts ? orEmpty("products", productEntries) : Promise.resolve([]),
     orEmpty("authors", authorEntries),
+    orEmpty("topics",topicEntries),
   ]);
   return [
     ...[...STATIC_PATHS, ...(showProducts ? ["/products"] : [])].map(path => ({ url: absoluteUrl(path), changeFrequency: path === "/" || path === "/news" ? "daily" as const : "monthly" as const })),
-    ...sections, ...news, ...products, ...authors,
+    ...sections, ...news, ...products, ...authors, ...topics,
   ];
 }

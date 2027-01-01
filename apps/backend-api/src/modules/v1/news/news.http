@@ -419,3 +419,12 @@ Content-Type: application/json
 Cookie: dx_session={{sessionCookie}}
 
 {"expectedRevisionVersion":{{revisionVersion}},"topicIds":["{{topicId}}"]}
+
+### Active topics for discovery (no-store)
+GET {{baseUrl}}/api/v1/public/news/topics?page=1&pageSize=100
+
+### Approved live stories for an active topic
+GET {{baseUrl}}/api/v1/public/news/topics/urban-transport?page=1&pageSize=12
+
+### Current active link eligibility for ten or fewer frozen tag slugs
+GET {{baseUrl}}/api/v1/public/news/topics/eligibility/check?slugs=urban-transport,another-topic
