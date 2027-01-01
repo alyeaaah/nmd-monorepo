@@ -39,3 +39,17 @@ export const newsVideoPublishedSchema = newsVideoDraftSchema.extend({
   transcript: text(20000),
 });
 export type NewsVideoPublished = z.infer<typeof newsVideoPublishedSchema>;
+
+/** Construct the only reviewed embed endpoint. Do not load it without an
+ * explicit reader/editor action; no autoplay or caller-provided URL. */
+export function newsVideoEmbedUrl(raw: unknown): string | null {
+  const parsed = newsVideoDraftSchema.safeParse(raw);
+  if (!parsed.success || !parsed.data.videoId) return null;
+  const url = new URL("https://www.youtube-nocookie.com/embed/" + parsed.data.videoId);
+  url.searchParams.set("autoplay", "0");
+  if (parsed.data.captionTrack?.language) {
+    url.searchParams.set("cc_load_policy", "1");
+    url.searchParams.set("cc_lang_pref", parsed.data.captionTrack.language);
+  }
+  return url.toString();
+}

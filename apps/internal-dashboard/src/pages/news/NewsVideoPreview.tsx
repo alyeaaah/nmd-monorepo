@@ -1,21 +1,11 @@
 import { useState } from "react";
 import { Button } from "@repo/ui/button";
-import { newsVideoIdSchema, newsVideoDraftSchema, type NewsVideoDraft } from "@repo/shared-schema";
+import { newsVideoEmbedUrl, type NewsVideoDraft } from "@repo/shared-schema";
 
 /** Private evidence preview. No network request or player before a staff
  * member explicitly chooses to load it. The reviewed saved transcript is
  * always available, even when iframe playback or the provider is blocked. */
-export function previewVideoUrl(video: unknown): string|null {
-  const parsed=newsVideoDraftSchema.safeParse(video);
-  if(!parsed.success||!parsed.data.videoId||!newsVideoIdSchema.safeParse(parsed.data.videoId).success)return null;
-  const url=new URL("https://www.youtube-nocookie.com/embed/"+parsed.data.videoId);
-  url.searchParams.set("autoplay","0");
-  if(parsed.data.captionTrack?.language) {
-    url.searchParams.set("cc_load_policy","1");
-    url.searchParams.set("cc_lang_pref",parsed.data.captionTrack.language);
-  }
-  return url.toString();
-}
+export const previewVideoUrl = newsVideoEmbedUrl;
 export function NewsVideoPreview({video}:{video:NewsVideoDraft}) {
   const [playing,setPlaying]=useState(false);
   const url=previewVideoUrl(video);
