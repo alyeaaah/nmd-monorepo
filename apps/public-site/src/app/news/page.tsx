@@ -1,3 +1,4 @@
+import { PUBLIC_NEWS_SEARCH_MAX_PAGE } from "@repo/shared-schema";
 import type { Metadata } from "next";
 import { listIdParam, listSearchParam } from "@/lib/listParams";
 import Link from "next/link";
@@ -22,7 +23,7 @@ type NewsPageProps = {
 };
 
 export function generateMetadata({ searchParams }: NewsPageProps): Metadata {
-  const page = normalizedPage(searchParams?.page);
+  const page = normalizedPage(searchParams?.page,Boolean(listSearchParam(searchParams?.q)));
   return {
     title: "News & Insights | NMDC Feed",
     description:
@@ -35,23 +36,22 @@ export function generateMetadata({ searchParams }: NewsPageProps): Metadata {
   };
 }
 
-function normalizedPage(value?: string) {
+function normalizedPage(value?: string, search=false) {
   const page = Number(value);
-  return Number.isSafeInteger(page) && page > 0 && page <= Math.floor(2_147_483_647 / PAGE_SIZE) + 1 ? page : 1;
+  const max=search?PUBLIC_NEWS_SEARCH_MAX_PAGE:Math.floor(2_147_483_647 / PAGE_SIZE) + 1;
+  return Number.isSafeInteger(page) && page > 0 && page <= max ? page : 1;
 }
 
 export default async function NewsPage({ searchParams }: NewsPageProps) {
   const q = listSearchParam(searchParams?.q);
   const categoryId = listIdParam(searchParams?.categoryId);
-  const page = normalizedPage(searchParams?.page);
+  const page = normalizedPage(searchParams?.page,Boolean(q));
   const [newsResponse, categoriesResponse] = await Promise.all([
     getPublicNewsPage({ page, pageSize: PAGE_SIZE, q, categoryId }).catch(() => null),
     getPublicNewsCategories().catch(() => null),
   ]);
-  const totalPages = Math.max(
-    1,
-    newsResponse ? Math.ceil(newsResponse.meta.total / newsResponse.meta.pageSize) : 1,
-  );
+  const rawTotalPages=Math.max(1,newsResponse?Math.ceil(newsResponse.meta.total/newsResponse.meta.pageSize):1);
+  const totalPages=q?Math.min(PUBLIC_NEWS_SEARCH_MAX_PAGE,rawTotalPages):rawTotalPages;
   const current = newsResponse?.meta.page ?? page;
   const pages = paginationPages(current, totalPages);
 
@@ -107,6 +107,7 @@ export default async function NewsPage({ searchParams }: NewsPageProps) {
 
           <h2 className="mb-2 text-heading-5 font-semibold text-navy-500">Published stories</h2>
           {newsResponse && <p role="status" aria-live="polite" aria-atomic="true" className="mb-5 text-sm text-[#526276]">{newsResponse.meta.total} {newsResponse.meta.total === 1 ? "story" : "stories"} found.</p>}
+          {q && rawTotalPages>PUBLIC_NEWS_SEARCH_MAX_PAGE?<p role="status" className="mb-3 text-caption">Search pagination is limited to the first {PUBLIC_NEWS_SEARCH_MAX_PAGE * PAGE_SIZE} matches. Refine the search to find more specific stories.</p>:null}
           {!newsResponse ? (
             <div role="alert" className="rounded-2xl border border-[#dbe5ee] bg-white p-6 text-[#15314e]">
               <p>News is temporarily unavailable. Please try again shortly.</p>

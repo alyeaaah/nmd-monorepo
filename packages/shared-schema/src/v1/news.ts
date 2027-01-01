@@ -158,6 +158,13 @@ export const newsListQuerySchema = z.object({
   sortOrder: z.enum(["asc", "desc"]).default("desc"),
 });
 
+// Public full-text search bounds offset and operator-controlled query work.
+export const PUBLIC_NEWS_SEARCH_MAX_PAGE=10_000;
+export const publicNewsListQuerySchema=newsListQuerySchema.refine(
+  value=>!value.q||value.page<=PUBLIC_NEWS_SEARCH_MAX_PAGE,
+  {path:["page"],message:"Search pages are limited to 10000"},
+);
+
 /** A descriptive alt cannot be blank or punctuation-only. Editors still
  * review whether its wording accurately describes the selected image. */
 export function isMeaningfulCoverAltText(value: string | null | undefined): boolean {
@@ -699,7 +706,7 @@ export const publicNewsApi = makeApi([
     method: "get",
     path: "/api/v1/public/news",
     alias: "listPublicNews",
-    parameters: [{ name: "query", type: "Query", schema: newsListQuerySchema }],
+    parameters: [{ name: "query", type: "Query", schema: publicNewsListQuerySchema }],
     response: newsListResponseSchema,
   },
   {

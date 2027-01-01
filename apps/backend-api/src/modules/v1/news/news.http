@@ -428,3 +428,12 @@ GET {{baseUrl}}/api/v1/public/news/topics/urban-transport?page=1&pageSize=12
 
 ### Current active link eligibility for ten or fewer frozen tag slugs
 GET {{baseUrl}}/api/v1/public/news/topics/eligibility/check?slugs=urban-transport,another-topic
+
+### Public body search (approved live text only; no-store; terms AND-matched)
+GET {{baseUrl}}/api/v1/public/news?q=angkutan%20hijau&page=1&pageSize=20&sortBy=publishedAt&sortOrder=desc
+
+### Preserve category and pagination for a body term
+GET {{baseUrl}}/api/v1/public/news?q=caf%C3%A9&categoryId={{categoryId}}&page=2&pageSize=12
+
+### Rejected search page beyond 10000
+GET {{baseUrl}}/api/v1/public/news?q=angkutan&page=10001

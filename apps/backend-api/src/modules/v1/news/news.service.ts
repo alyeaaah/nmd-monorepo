@@ -8,7 +8,7 @@ import { deriveNewsExcerpt } from "../../../lib/news-excerpt";
 import { readNewsUtc, runNewsUtc, newsDatabaseNow } from "./news-utc";
 import { sanitizeRichText, sanitizeStoredRichText, htmlToPlainText } from "../../../lib/rich-text";
 import { Prisma } from "../../../generated/prisma/client";
-import { decodeStoredRichText, isMeaningfulCoverAltText, newsGallerySchema, newsAiDisclosure, RESERVED_NEWS_AUTHOR_SLUG, type NewsReviewState } from "@repo/shared-schema";
+import { decodeStoredRichText, isMeaningfulCoverAltText, newsGallerySchema, newsAiDisclosure, RESERVED_NEWS_AUTHOR_SLUG, PUBLIC_NEWS_SEARCH_MAX_PAGE, type NewsReviewState } from "@repo/shared-schema";
 import { resolveAuthContextForUserId } from "../../../middlewares/require-auth";
 import type { SessionClaims } from "../auth/session";
 import type {
@@ -237,17 +237,13 @@ function newsWhere(query: NewsListQuery) {
 // Search only the approved live revision: neither the separate working draft
 // nor a mutable news-row summary may leak through public search.
 function publicNewsWhere(query: NewsListQuery) {
-  const { q, categoryId: category, ...identity } = query;
+  const { q: _q, categoryId: category, ...identity } = query;
   return {
     ...newsWhere(identity),
     publicationStatus: "PUBLISHED",
     liveRevision: { is: {
       status: "APPROVED",
       ...(category !== undefined ? { categoryId: categoryId(category) } : {}),
-      ...(q ? { OR: [
-        { title: { contains: q, mode: "insensitive" } },
-        { metaDescription: { contains: q, mode: "insensitive" } },
-      ] } : {}),
     } },
   } satisfies Prisma.NewsWhereInput;
 }
@@ -656,10 +652,49 @@ export const newsService = {
     },{isolationLevel:"RepeatableRead"});
   },
 
+  async findPublicSearchPage(query:NewsListQuery):Promise<{news:NewsListRow[];total:number}> {
+    if(!query.q)throw new NewsServiceError(400,"Search terms are required");
+    if(query.page>PUBLIC_NEWS_SEARCH_MAX_PAGE)throw new NewsServiceError(400,"Search pages are limited to 10000");
+    const direction=query.sortOrder==="asc"?Prisma.sql`ASC`:Prisma.sql`DESC`;
+    // All ordering fragments come from a closed enum, never user SQL.
+    const order=query.sortBy==="title"?Prisma.sql`n.title ${direction},n.id ASC`:
+      query.sortBy==="updatedAt"?Prisma.sql`n.updated_at ${direction},n.id ASC`:
+      query.sortBy==="publishedAt"?Prisma.sql`n.published_at ${direction},n.created_at ${direction},n.id ${direction}`:
+      Prisma.sql`n.created_at ${direction},n.id ASC`;
+    const category=query.categoryId===undefined?Prisma.empty:Prisma.sql`AND r.category_id=${categoryId(query.categoryId)}`;
+    const created=query.createdFrom?Prisma.sql`AND n.created_at>=${new Date(query.createdFrom)}`:Prisma.empty;
+    const offset=(query.page-1)*query.pageSize;
+    return readNewsUtc(async tx=>{
+      // Plain terms are AND-matched. PostgreSQL web-search punctuation can
+      // introduce NOT-only scans; use plainto_tsquery with bounded input and
+      // treat an empty lexical query as no matches. SQL is parameterized.
+      const [{ids,total}]=await tx.$queryRaw<Array<{ids:bigint[];total:bigint}>>`
+        WITH search_query AS (SELECT plainto_tsquery('pg_catalog.simple',public.nmdc_search_fold(${query.q})) AS terms),
+        matching AS (
+          SELECT n.id,r.title,r.updated_at,n.published_at,n.created_at
+          FROM public.news_public_search s
+          JOIN public.news n ON n.id=s.news_id AND n.live_revision_version=s.version
+          JOIN public.news_revisions r ON r.news_id=s.news_id AND r.version=s.version
+          CROSS JOIN search_query q
+          WHERE n.deleted_at IS NULL AND n.publication_status='PUBLISHED' AND r.status='APPROVED'
+            AND numnode(q.terms)>0 AND s.document@@q.terms
+            ${category} ${created}
+        )
+        SELECT ARRAY(SELECT n.id FROM matching n
+          ORDER BY ${order} LIMIT ${query.pageSize} OFFSET ${offset}) AS ids,
+          (SELECT count(*) FROM matching) AS total
+      `;
+      const rows=await tx.news.findMany({where:{id:{in:ids}},select:publicListSelect});
+      const byId=new Map(rows.flatMap(row=>{const item=publicListStory(row);return item?[[row.id,item] as const]:[];}));
+      return {news:ids.flatMap(id=>{const item=byId.get(id);return item?[item]:[];}),total:Number(total)};
+    },{isolationLevel:"RepeatableRead"});
+  },
+
   async findPublicPage(
     query: NewsListQuery = DEFAULT_NEWS_LIST_QUERY,
   ): Promise<{ news: NewsListRow[]; total: number }> {
     const normalizedQuery = { ...DEFAULT_NEWS_LIST_QUERY, ...query };
+    if(normalizedQuery.q)return newsService.findPublicSearchPage(normalizedQuery);
     const where = publicNewsWhere(normalizedQuery);
 
     return readNewsUtc(async tx => {

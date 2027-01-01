@@ -139,6 +139,8 @@ export function getPublicNewsPage(
     publicGet("/api/v1/public/news", newsListResponseSchema, {
       tags: [PUBLIC_CACHE_TAGS.news],
       query: { sortOrder: "desc", sortBy: "publishedAt", ...query },
+      // Search is a current live-revision projection; do not serve stale withdrawn matches.
+      ...(query.q?{fresh:true}:{}),
     }),
     "news list",
   );
