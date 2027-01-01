@@ -9,16 +9,28 @@ export class BreakingPlacementError extends Error {
   constructor(public readonly status: number, message: string) { super(message); }
 }
 
-type Placement = Prisma.NewsBreakingPlacementGetPayload<object>;
+type Placement = {
+  version: number; newsId: bigint | null; label: string | null;
+  startsMs: number | null; expiresMs: number | null; updatedMs: number;
+};
+const iso = (ms: number) => new Date(ms).toISOString();
 function toState(row: Placement): BreakingPlacementState {
-  const placement = row.newsId !== null && row.label !== null && row.startsAt && row.expiresAt
-    ? { newsId: String(row.newsId), label: row.label, startsAt: row.startsAt.toISOString(), expiresAt: row.expiresAt.toISOString() }
+  const placement = row.newsId !== null && row.label !== null && row.startsMs !== null && row.expiresMs !== null
+    ? { newsId: String(row.newsId), label: row.label, startsAt: iso(row.startsMs), expiresAt: iso(row.expiresMs) }
     : null;
-  return { version: row.version, updatedAt: row.updatedAt.toISOString(), placement };
+  return { version: row.version, updatedAt: iso(row.updatedMs), placement };
 }
 
 async function getState(tx: Prisma.TransactionClient): Promise<BreakingPlacementState> {
-  const row = await tx.newsBreakingPlacement.findUnique({ where: { id: 1 } });
+  // pg adapter may interpret a non-UTC timestamptz wall clock as UTC.
+  // Read and write absolute epoch seconds instead of relying on that mapping.
+  const [row] = await tx.$queryRaw<Placement[]>`
+    SELECT version, news_id AS "newsId", label,
+      (extract(epoch FROM starts_at) * 1000)::double precision AS "startsMs",
+      (extract(epoch FROM expires_at) * 1000)::double precision AS "expiresMs",
+      (extract(epoch FROM updated_at) * 1000)::double precision AS "updatedMs"
+    FROM public.news_breaking_placement WHERE id=1
+  `;
   if (!row) throw new BreakingPlacementError(503, "Breaking news placement is not initialized");
   return toState(row);
 }
@@ -32,26 +44,25 @@ async function requirePublishingEditor(tx: Prisma.TransactionClient, session: Se
   }
 }
 
-async function databaseNow(tx: Prisma.TransactionClient): Promise<Date> {
-  const [{ at }] = await tx.$queryRaw<{ at: Date }[]>`SELECT clock_timestamp() AS at`;
+async function databaseNow(tx: Prisma.TransactionClient): Promise<number> {
+  const [{ at }] = await tx.$queryRaw<{ at: number }[]>`
+    SELECT (extract(epoch FROM clock_timestamp()) * 1000)::double precision AS at
+  `;
   return at;
 }
 
-/** Called within the existing story-lock transaction on withdrawal/deletion.
- * Clear only this story's selected placement; do not clear a competing replacement.
- * Keep the version monotonic so stale editor requests still conflict. */
+/** Clear only this story's selected placement under the existing story lock. */
 export async function clearBreakingPlacementForNews(tx: Prisma.TransactionClient, newsId: bigint) {
-  await tx.newsBreakingPlacement.updateMany({
-    where: { id: 1, newsId },
-    data: {
-      newsId: null, label: null, startsAt: null, expiresAt: null,
-      version: { increment: 1 }, updatedAt: await databaseNow(tx),
-    },
-  });
+  await tx.$executeRaw`
+    UPDATE public.news_breaking_placement
+    SET news_id=NULL, label=NULL, starts_at=NULL, expires_at=NULL,
+      version=version+1, updated_at=clock_timestamp()
+    WHERE id=1 AND news_id=${newsId}
+  `;
 }
 
 type PublicPlacementRow = {
-  newsId: bigint; label: string; startsAt: Date; expiresAt: Date; title: string; slug: string | null;
+  newsId: bigint; label: string; startsMs: number; expiresMs: number; title: string; slug: string | null;
 };
 
 /** One MVCC statement checks the persisted placement time and current approved live revision.
@@ -60,8 +71,10 @@ type PublicPlacementRow = {
 export async function readPublicBreakingPlacement(at?: Date): Promise<PublicBreakingPlacement | null> {
   // Passing a clock is reserved for internal tests. Runtime HTTP always omits it.
   const rows = await prisma.$queryRaw<PublicPlacementRow[]>`
-    WITH instant AS MATERIALIZED (SELECT COALESCE(${at ?? null}::timestamptz, clock_timestamp()) AS at)
-    SELECT p.news_id AS "newsId", p.label, p.starts_at AS "startsAt", p.expires_at AS "expiresAt",
+    WITH instant AS MATERIALIZED (SELECT COALESCE(to_timestamp(${at ? at.getTime()/1000 : null}::double precision), clock_timestamp()) AS at)
+    SELECT p.news_id AS "newsId", p.label,
+      (extract(epoch FROM p.starts_at) * 1000)::double precision AS "startsMs",
+      (extract(epoch FROM p.expires_at) * 1000)::double precision AS "expiresMs",
       r.title, n.slug
     FROM public.news_breaking_placement p
     JOIN public.news n ON n.id=p.news_id AND n.deleted_at IS NULL AND n.publication_status::text='PUBLISHED'
@@ -70,8 +83,8 @@ export async function readPublicBreakingPlacement(at?: Date): Promise<PublicBrea
     WHERE p.id=1 AND p.starts_at <= i.at AND i.at < p.expires_at
   `;
   const row = rows[0];
-  return row ? { newsId: String(row.newsId), label: row.label, startsAt: row.startsAt.toISOString(),
-    expiresAt: row.expiresAt.toISOString(), title: row.title, slug: row.slug } : null;
+  return row ? { newsId: String(row.newsId), label: row.label, startsAt: iso(row.startsMs),
+    expiresAt: iso(row.expiresMs), title: row.title, slug: row.slug } : null;
 }
 
 export const breakingPlacementService = {
@@ -94,23 +107,29 @@ export const breakingPlacementService = {
       });
       if (!story) throw new BreakingPlacementError(409, "Breaking placement requires currently published, approved news");
       const now = await databaseNow(tx);
-      if (expiresAt <= now) throw new BreakingPlacementError(400, "Expiry must be in the future");
-      const changed = await tx.newsBreakingPlacement.updateMany({
-        where: { id: 1, version: input.expectedVersion },
-        data: { newsId, label: input.label, startsAt, expiresAt, updatedAt: now, version: { increment: 1 } },
-      });
-      if (changed.count !== 1) throw new BreakingPlacementError(409, "Breaking placement changed; reload before retrying");
+      if (expiresAt.getTime() <= now) throw new BreakingPlacementError(400, "Expiry must be in the future");
+      const changed = await tx.$executeRaw`
+        UPDATE public.news_breaking_placement
+        SET news_id=${newsId}, label=${input.label},
+          starts_at=to_timestamp(${startsAt.getTime()/1000}::double precision),
+          expires_at=to_timestamp(${expiresAt.getTime()/1000}::double precision),
+          updated_at=clock_timestamp(), version=version+1
+        WHERE id=1 AND version=${input.expectedVersion}
+      `;
+      if (changed !== 1) throw new BreakingPlacementError(409, "Breaking placement changed; reload before retrying");
       return getState(tx);
     });
   },
   async clear(expectedVersion: number, session: SessionClaims): Promise<BreakingPlacementState> {
     return runInTransaction(async tx => {
       await requirePublishingEditor(tx, session);
-      const changed = await tx.newsBreakingPlacement.updateMany({
-        where: { id: 1, version: expectedVersion },
-        data: { newsId: null, label: null, startsAt: null, expiresAt: null, version: { increment: 1 }, updatedAt: await databaseNow(tx) },
-      });
-      if (changed.count !== 1) throw new BreakingPlacementError(409, "Breaking placement changed; reload before retrying");
+      const changed = await tx.$executeRaw`
+        UPDATE public.news_breaking_placement
+        SET news_id=NULL, label=NULL, starts_at=NULL, expires_at=NULL,
+          updated_at=clock_timestamp(), version=version+1
+        WHERE id=1 AND version=${expectedVersion}
+      `;
+      if (changed !== 1) throw new BreakingPlacementError(409, "Breaking placement changed; reload before retrying");
       return getState(tx);
     });
   },

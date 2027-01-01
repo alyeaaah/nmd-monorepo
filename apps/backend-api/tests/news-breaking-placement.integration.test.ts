@@ -58,8 +58,9 @@ test("breaking placement enforces exact boundaries, read visibility, human permi
     return newsId;
   };
   const one=await create("Live title "+tag,true), two=await create("Replacement "+tag,true), draft=await create("Private draft "+tag,false);
-  const now=async()=>{ const [{ at }]=await prisma.$queryRaw<{at:Date}[]>`SELECT clock_timestamp() AS at`;return at; };
-  const time=await now(), start=new Date(time.getTime()+60000), expiry=new Date(time.getTime()+120000);
+  const now=async()=>{ const [{ at }]=await prisma.$queryRaw<{at:number}[]>`SELECT (extract(epoch FROM clock_timestamp()) * 1000)::double precision AS at`;return new Date(at); };
+  const time=await now(); assert.ok(Math.abs(time.getTime()-Date.now())<10000,"DB epoch and JS clock agree even in non-UTC session");
+  const start=new Date(time.getTime()+60000), expiry=new Date(time.getTime()+120000);
   const state=async()=>{const r=await request(breaking,"GET",undefined,editorCookie);assert.equal(r.status,200);return r.body.data;};
   const initialVersion=(await state()).version;
   assert.equal((await request(publicPath)).body.data,null);
@@ -71,9 +72,13 @@ test("breaking placement enforces exact boundaries, read visibility, human permi
   assert.equal((await request(breaking,"PUT",{...input,expiresAt:input.startsAt},editorCookie)).status,400);
   const queued=await request(breaking,"PUT",input,editorCookie);
   assert.equal(queued.status,200,JSON.stringify(queued.body));assert.equal(queued.body.data.version,initialVersion+1);
+  assert.equal(queued.body.data.placement.startsAt,input.startsAt);
+  assert.equal(queued.body.data.placement.expiresAt,input.expiresAt);
   assert.equal((await request(publicPath)).body.data,null);
   assert.equal(await readPublicBreakingPlacement(new Date(start.getTime()-1)),null);
   assert.equal((await readPublicBreakingPlacement(start))?.newsId,one);
+  assert.equal((await readPublicBreakingPlacement(start))?.startsAt,input.startsAt);
+  assert.equal((await readPublicBreakingPlacement(start))?.expiresAt,input.expiresAt);
   assert.equal((await readPublicBreakingPlacement(new Date(expiry.getTime()-1)))?.newsId,one);
   assert.equal(await readPublicBreakingPlacement(expiry),null);
   assert.equal(await readPublicBreakingPlacement(new Date(expiry.getTime()+1)),null);
