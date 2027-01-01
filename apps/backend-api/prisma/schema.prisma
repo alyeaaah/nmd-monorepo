@@ -395,6 +395,7 @@ model NewsReviewDecision {
   outcome   NewsReviewOutcome
   actorId   String            @map("actor_id") @db.Uuid
   reason    String?
+  aiEvidenceReviewed Boolean @default(false) @map("ai_evidence_reviewed")
   decidedAt DateTime          @default(now()) @map("decided_at") @db.Timestamptz(6)
   revision  NewsRevision      @relation(fields: [newsId, version], references: [newsId, version], onDelete: Restrict, onUpdate: NoAction, map: "fk_news_review_revision")
 

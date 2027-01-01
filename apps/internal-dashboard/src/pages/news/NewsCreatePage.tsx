@@ -71,6 +71,17 @@ export function NewsCreatePage() {
         onBack={goBack}
         onCancel={goBack}
         onSubmit={handleSubmit}
+        onSaveForAi={async values=>{
+          if(isSubmittingRef.current)throw new Error("A save is already in progress.");
+          isSubmittingRef.current=true;
+          try{
+            const response=await createNews.mutateAsync(toCreateNewsRequest(values,"DRAFT"));
+            message.success("Private draft saved. Continue to Generate draft.");
+            const params=new URLSearchParams({returnTo:returnPath});
+            navigate(`/news/${encodeURIComponent(response.data.id)}/edit?${params}`,{state:{openAiDraft:true}});
+            void refreshAfterNewsMutation(queryClient,{newsId:response.data.id}).catch(()=>undefined);
+          }finally{isSubmittingRef.current=false;}
+        }}
       />
     </div>
   );
