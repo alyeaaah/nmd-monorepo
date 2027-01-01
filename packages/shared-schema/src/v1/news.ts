@@ -70,6 +70,34 @@ export const newsGalleryInputSchema = newsGallerySchema.superRefine((entries, co
     });
   });
 });
+export const breakingPlacementVersionSchema = z.number().int().min(0).max(2147483646);
+export const breakingPlacementLabelSchema = z.string().trim().min(1).max(80)
+  .refine(value => !/[\u0000-\u001f\u007f]/.test(value), "Label must be a single line");
+export const breakingPlacementInputSchema = z.object({
+  newsId: newsIdParamSchema,
+  label: breakingPlacementLabelSchema,
+  startsAt: z.string().datetime({ offset: false }),
+  expiresAt: z.string().datetime({ offset: false }),
+}).strict();
+export const setBreakingPlacementSchema = breakingPlacementInputSchema.extend({
+  expectedVersion: breakingPlacementVersionSchema,
+}).strict().refine(value => Date.parse(value.startsAt) < Date.parse(value.expiresAt), {
+  path: ["expiresAt"], message: "Expiry must follow the start time",
+});
+export const clearBreakingPlacementSchema = z.object({ expectedVersion: breakingPlacementVersionSchema }).strict();
+export const breakingPlacementStateSchema = z.object({
+  version: z.number().int().nonnegative(),
+  placement: breakingPlacementInputSchema.nullable(),
+  updatedAt: isoDateStringSchema,
+}).strict();
+export const publicBreakingPlacementSchema = breakingPlacementInputSchema.extend({
+  title: z.string(),
+  slug: z.string().nullable(),
+}).strict();
+export type SetBreakingPlacementRequest = z.infer<typeof setBreakingPlacementSchema>;
+export type BreakingPlacementState = z.infer<typeof breakingPlacementStateSchema>;
+export type PublicBreakingPlacement = z.infer<typeof publicBreakingPlacementSchema>;
+
 export const newsRevisionTargetSchema = z.object({
   newsId: newsIdParamSchema,
   version: z.number().int().positive().max(2147483647),
@@ -511,6 +539,21 @@ export const newsSchedulingApi = makeApi([
     parameters: [{ name: "body", type: "Body", schema: cancelNewsScheduleSchema }],
     response: dataResponseSchema(newsScheduledReleaseSchema),
   },
+]);
+
+export const newsBreakingPlacementApi = makeApi([
+  { method: "get", path: "/api/v1/admin/news/breaking", alias: "getBreakingPlacement",
+    response: dataResponseSchema(breakingPlacementStateSchema) },
+  { method: "put", path: "/api/v1/admin/news/breaking", alias: "setBreakingPlacement",
+    parameters: [{ name: "body", type: "Body", schema: setBreakingPlacementSchema }],
+    response: dataResponseSchema(breakingPlacementStateSchema) },
+  { method: "post", path: "/api/v1/admin/news/breaking/clear", alias: "clearBreakingPlacement",
+    parameters: [{ name: "body", type: "Body", schema: clearBreakingPlacementSchema }],
+    response: dataResponseSchema(breakingPlacementStateSchema) },
+]);
+export const publicBreakingPlacementApi = makeApi([
+  { method: "get", path: "/api/v1/public/news/breaking", alias: "getPublicBreakingPlacement",
+    response: dataResponseSchema(publicBreakingPlacementSchema.nullable()) },
 ]);
 
 export const newsApi = makeApi([
