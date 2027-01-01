@@ -326,6 +326,7 @@ model NewsRevision {
   materialCorrection Boolean           @default(false) @map("material_correction")
   correctionNote     String?            @map("correction_note") @db.VarChar(2000)
   gallery            Json               @default("[]")
+  video              Json?
   createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime           @default(now()) @map("updated_at") @db.Timestamptz(6)
   news               News               @relation("NewsRevisions", fields: [newsId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "fk_news_revision_story")
