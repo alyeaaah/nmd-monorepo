@@ -35,7 +35,7 @@ test("structured video accepts bounded native identifiers and rejects arbitrary 
 test("video is revisioned, requires exact verified poster and accessible metadata, and cannot leak staged edits",{
   skip:process.env.RBAC_TEST_DATABASE!=="1",
 },async t=>{
-  const db=new URL(process.env.DATABASE_URL!);assert.equal(db.hostname,"127.0.0.1");assert.match(db.pathname,/^\/issue91_[a-z0-9_]+$/);
+  const db=new URL(process.env.DATABASE_URL!);assert.equal(db.hostname,"127.0.0.1");assert.match(db.pathname,/^\/(?:issue91_[a-z0-9_]+|catalog67_[a-f0-9]{10}_suite)$/);
   const tag=randomUUID().slice(0,8),origin="http://localhost:5173";
   const [runtime]=await prisma.$queryRaw<{current_user:string;rolsuper:boolean;rolbypassrls:boolean}[]>`SELECT current_user,rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user`;
   assert.deepEqual(runtime,{current_user:"app_role",rolsuper:false,rolbypassrls:false});
