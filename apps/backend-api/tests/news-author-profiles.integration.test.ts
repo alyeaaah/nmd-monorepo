@@ -22,7 +22,7 @@ test("profile schema requires unique explicit slug and excludes staff data",()=>
 test("author identities are explicit revision snapshots; public DTO is minimal, immutable byline and deactivation",{
   skip:process.env.RBAC_TEST_DATABASE!=="1",
 },async t=>{
-  const db=new URL(process.env.DATABASE_URL!);assert.equal(db.hostname,"127.0.0.1");assert.match(db.pathname,/^\/issue79_[a-z0-9_]+$/);
+  const db=new URL(process.env.DATABASE_URL!);assert.equal(db.hostname,"127.0.0.1");assert.match(db.pathname,/^\/(?:issue79_[a-z0-9_]+|catalog67_[a-f0-9]{10}_suite)$/);
   const origin="http://localhost:5173",oldOrigins=[...env.CORS_ORIGINS],oldPublic=env.PUBLIC_SITE_URL,oldSecret=env.REVALIDATE_SECRET;
   env.CORS_ORIGINS.splice(0,env.CORS_ORIGINS.length,origin);
   let cacheCalls=0;
