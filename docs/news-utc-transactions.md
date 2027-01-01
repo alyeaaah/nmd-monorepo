@@ -1,0 +1,9 @@
+# Editorial timestamp integrity
+
+The PostgreSQL driver adapter can decode a timestamptz returned in a non-UTC session as a timezone-less wall time. In the isolated Asia/Jakarta fixture, the decoded clock and model dates were seven hours ahead of the independently computed database epoch. A production-shaped UTC session happened to avoid this mismatch; do not depend on a server or pooler default.
+
+News transactions pin only their own session transaction to UTC using constant SET LOCAL SQL. This applies to scheduling approvals, queue queries, release/cancel/retry, public/story/history reads, and AI suggestion apply that can cancel a scheduled release. The setting automatically ends on commit or rollback, including retries; no global DB configuration, connection startup parameter, migration, or grant changes are required. Raw database clock samples are read as absolute epoch milliseconds. The due candidate query still uses PostgreSQL time, with the existing locked transaction recheck, exact human approval, version checks, and release-once behavior.
+
+Verification: use two *disposable* PostgreSQL databases with the same fresh migration history and seed, one default UTC and one Asia/Jakarta. Run the scheduled release, review, withdrawal, and publication history integration tests with a restricted runtime role and explicit `NMDC_TEST_DATABASE_TIME_ZONE`. Tests compare exact UTC DTO and stored SQL epochs to independent JS time, ensure no early release, actual release on/after due, cancellation, revocation, duplicate/race safety, public/history timestamps and transaction-local reset on commit/rollback. Do not use a real database or provider. The staging scheduler remains disabled until separate owner-approved release and verification.
+
+Existing rows previously stored with wrong instants are not automatically repairable; no existing data is modified by this fix.

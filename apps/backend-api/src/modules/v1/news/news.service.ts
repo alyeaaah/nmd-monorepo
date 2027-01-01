@@ -5,10 +5,9 @@ import { carryAiLineage, readAiAssistance, readAiAssistanceByVersions, readAiSou
 import { MediaRegistryError, assertGalleryRevisionReady, indexRevisionMedia, normalizeGalleryForWrite } from "../media/media-registry.service";
 import { newsCategoryReferencePredicate } from "../news-categories/news-category-references";
 import { deriveNewsExcerpt } from "../../../lib/news-excerpt";
-import { runInTransaction } from "../../../config/transaction";
+import { readNewsUtc, runNewsUtc, newsDatabaseNow } from "./news-utc";
 import { sanitizeRichText, sanitizeStoredRichText, htmlToPlainText } from "../../../lib/rich-text";
 import { Prisma } from "../../../generated/prisma/client";
-import { prisma } from "../../../config/prisma";
 import { decodeStoredRichText, isMeaningfulCoverAltText, newsGallerySchema, newsAiDisclosure, RESERVED_NEWS_AUTHOR_SLUG, type NewsReviewState } from "@repo/shared-schema";
 import { resolveAuthContextForUserId } from "../../../middlewares/require-auth";
 import type { SessionClaims } from "../auth/session";
@@ -289,15 +288,10 @@ async function lockWorkingStory(tx: Prisma.TransactionClient, id: bigint, versio
   return workingStory(story);
 }
 
-async function databaseNow(tx: Prisma.TransactionClient): Promise<Date> {
-  const [{ at }] = await tx.$queryRaw<{ at: Date }[]>`SELECT clock_timestamp() AS at`;
-  return at;
-}
-
 async function cancelPendingSchedules(tx: Prisma.TransactionClient, newsId: bigint, code: string, actorId?: string) {
   await tx.newsScheduledRelease.updateMany({
     where: { newsId, state: "PENDING" },
-    data: { state: "CANCELLED", finishedAt: await databaseNow(tx), resultCode: code, cancelledBy: actorId ?? null },
+    data: { state: "CANCELLED", finishedAt: await newsDatabaseNow(tx), resultCode: code, cancelledBy: actorId ?? null },
   });
 }
 
@@ -479,17 +473,19 @@ export async function updateNewsInTransaction(tx:Prisma.TransactionClient,id:big
 
 export const newsService = {
   async getHomepageLead(): Promise<NewsModel | null> {
-    const lead = await prisma.homepageLead.findUnique({
-      where: { id: 1 },
-      include: { news: { include: publicInclude } },
+    return readNewsUtc(async tx => {
+      const lead = await tx.homepageLead.findUnique({
+        where: { id: 1 },
+        include: { news: { include: publicInclude } },
+      });
+      const story = lead?.news;
+      if (!story || story.deletedAt !== null || story.publicationStatus !== "PUBLISHED") return null;
+      return publicStory(story);
     });
-    const story = lead?.news;
-    if (!story || story.deletedAt !== null || story.publicationStatus !== "PUBLISHED") return null;
-    return publicStory(story);
   },
 
   async setHomepageLead(id: string | null, session: SessionClaims): Promise<NewsModel | null> {
-    return runInTransaction(async (tx) => {
+    return runNewsUtc(async (tx) => {
       let targetId: bigint | null = null;
       if (id !== null) {
         targetId = BigInt(id);
@@ -543,7 +539,7 @@ export const newsService = {
     const sort = sortBy === "title" ? Prisma.sql`r.title` :
       sortBy === "updatedAt" ? Prisma.sql`r.updated_at` :
       sortBy === "publishedAt" ? Prisma.sql`n.published_at` : Prisma.sql`n.created_at`;
-    return prisma.$transaction(async (tx) => {
+    return readNewsUtc(async (tx) => {
       const offset = (normalizedQuery.page - 1) * normalizedQuery.pageSize;
       const [{ ids, total, counts }] = await tx.$queryRaw<{ ids: bigint[]; total: bigint; counts: Partial<Record<NewsReviewState, number>> }[]>`
         WITH matching AS (
@@ -587,7 +583,7 @@ export const newsService = {
   async findPublicAuthorProfiles(query: PublicNewsAuthorListQuery) {
     // No non-public identities or staff identifiers in either the array or count.
     const where = { isPublic: true, slug: { not: RESERVED_NEWS_AUTHOR_SLUG } };
-    return prisma.$transaction(async tx => {
+    return readNewsUtc(async tx => {
       const rows = await tx.newsAuthorProfile.findMany({
         where, select: authorProfileSelect, orderBy: { slug: "asc" },
         skip: (query.page - 1)*query.pageSize, take: query.pageSize,
@@ -600,16 +596,16 @@ export const newsService = {
 
   async findPublicAuthorProfile(slug: string) {
     if (slug === RESERVED_NEWS_AUTHOR_SLUG) return null;
-    const row = await prisma.newsAuthorProfile.findUnique({ where:{slug},select:authorProfileSelect });
-    return row ? liveAuthor(row) ?? null : null;
+    return readNewsUtc(async tx => {
+      const row = await tx.newsAuthorProfile.findUnique({ where:{slug},select:authorProfileSelect });
+      return row ? liveAuthor(row) ?? null : null;
+    });
   },
 
   async findPublicAuthorArchive(slug: string, query: PublicNewsAuthorListQuery) {
     if (slug === RESERVED_NEWS_AUTHOR_SLUG) return null;
-    return prisma.$transaction(async tx => {
+    return readNewsUtc(async tx => {
       // Same snapshot for active identity, approved live revisions and totals.
-      // Keep date decoding independent of the connection's timezone.
-      await tx.$executeRaw`SET LOCAL TIME ZONE 'UTC'`;
       const profile = await tx.newsAuthorProfile.findUnique({ where:{slug}, select:authorProfileSelect });
       const author = profile ? liveAuthor(profile) : undefined;
       if (!profile || !author) return null;
@@ -625,7 +621,7 @@ export const newsService = {
   },
 
   async findPublicTopics(query:PublicNewsTopicListQuery) {
-    return prisma.$transaction(async tx=>{
+    return readNewsUtc(async tx=>{
       const where={isActive:true};
       const data=await tx.newsTopic.findMany({where,select:{slug:true,name:true},orderBy:{slug:"asc"},
         skip:(query.page-1)*query.pageSize,take:query.pageSize});
@@ -636,13 +632,14 @@ export const newsService = {
 
   async findActiveTopicSlugs(slugs:readonly string[]) {
     if(slugs.length===0)return [];
-    const rows=await prisma.newsTopic.findMany({where:{isActive:true,slug:{in:[...new Set(slugs)]}},select:{slug:true},orderBy:{slug:"asc"}});
-    return rows.map(row=>row.slug);
+    return readNewsUtc(async tx=>{
+      const rows=await tx.newsTopic.findMany({where:{isActive:true,slug:{in:[...new Set(slugs)]}},select:{slug:true},orderBy:{slug:"asc"}});
+      return rows.map(row=>row.slug);
+    });
   },
 
   async findPublicTopicArchive(slug:string,query:PublicNewsTopicListQuery) {
-    return prisma.$transaction(async tx=>{
-      await tx.$executeRaw`SET LOCAL TIME ZONE 'UTC'`;
+    return readNewsUtc(async tx=>{
       const topic=await tx.newsTopic.findUnique({where:{slug},select:{id:true,slug:true,name:true,isActive:true}});
       if(!topic?.isActive)return null;
       // Relation existence is a semi-join: one row per story, never one
@@ -665,8 +662,8 @@ export const newsService = {
     const normalizedQuery = { ...DEFAULT_NEWS_LIST_QUERY, ...query };
     const where = publicNewsWhere(normalizedQuery);
 
-    const [news, total] = await prisma.$transaction([
-      prisma.news.findMany({
+    return readNewsUtc(async tx => {
+      const news = await tx.news.findMany({
         where,
         select: publicListSelect,
         orderBy: normalizedQuery.sortBy === "title"
@@ -676,16 +673,16 @@ export const newsService = {
             : newsOrderBy(normalizedQuery),
         skip: (normalizedQuery.page - 1) * normalizedQuery.pageSize,
         take: normalizedQuery.pageSize,
-      }),
-      prisma.news.count({ where }),
-    ], { isolationLevel: "RepeatableRead" });
-    return { news: news.map(publicListStory).filter((story) => story !== null), total };
+      });
+      const total = await tx.news.count({ where });
+      return { news: news.map(publicListStory).filter((story) => story !== null), total };
+    }, { isolationLevel: "RepeatableRead" });
   },
 
   /** The anchor is resolved inside this story and ordering uses the database's
    * full timestamp precision, not the millisecond precision of a JS Date. */
   async history(id: string, query: NewsHistoryQuery): Promise<NewsHistoryResponse | null> {
-    return prisma.$transaction(async tx => {
+    return readNewsUtc(async tx => {
       const newsId = BigInt(id);
       if (!await tx.news.findFirst({ where: { id: newsId, deletedAt: null }, select: { id: true } })) return null;
       const cursor = query.cursor ? BigInt(query.cursor) : undefined;
@@ -721,7 +718,7 @@ export const newsService = {
 
   /** Exact persisted revision; never falls back to the working/live copy. */
   async previewRevision(id: string, version: number): Promise<NewsRevisionPreview | null> {
-    return prisma.$transaction(async tx=>{
+    return readNewsUtc(async tx=>{
     const revision = await tx.newsRevision.findFirst({
       where: { newsId: BigInt(id), version, news: { deletedAt: null } },
       include: revisionInclude,
@@ -745,11 +742,13 @@ export const newsService = {
   },
 
   async findById(id: string): Promise<NewsModel | null> {
-    const story = await prisma.news.findFirst({
-      where: { id: parseNewsCategoryId(id), deletedAt: null },
-      include: staffDetailInclude,
+    return readNewsUtc(async tx => {
+      const story = await tx.news.findFirst({
+        where: { id: parseNewsCategoryId(id), deletedAt: null },
+        include: staffDetailInclude,
+      });
+      return story ? workingStory(story) : null;
     });
-    return story ? workingStory(story) : null;
   },
 
   async findPublicById(id: string): Promise<NewsModel | null> {
@@ -768,7 +767,7 @@ export const newsService = {
     if (input.materialCorrection || input.correctionNote?.trim()) {
       throw new NewsServiceError(400, "Material corrections apply only to previously published news");
     }
-    return runInTransaction(
+    return runNewsUtc(
       async (tx) => {
         await assertCategoryAssignable(tx, input.categoryId);
         const slug = await uniqueNewsSlug(tx, input.slug ?? input.title);
@@ -806,12 +805,12 @@ export const newsService = {
   },
 
   async update(news: NewsModel, input: UpdateNewsRequest, authorUserId?: string): Promise<NewsModel> {
-    return runInTransaction(tx=>updateNewsInTransaction(tx,news.id,input,authorUserId,news.publicationStatus));
+    return runNewsUtc(tx=>updateNewsInTransaction(tx,news.id,input,authorUserId,news.publicationStatus));
   },
 
   async withdraw(id: bigint, target: WithdrawNewsRequest, session: SessionClaims): Promise<NewsModel> {
     if (BigInt(target.newsId) !== id) throw new NewsServiceError(409, "Withdrawal belongs to a different story");
-    return runInTransaction(async tx => {
+    return runNewsUtc(async tx => {
       const current = await lockWorkingStory(tx, id, target.expectedRevisionVersion);
       if (current.publicationStatus !== "PUBLISHED" || current.liveRevisionVersion !== target.expectedLiveRevisionVersion ||
           current.liveSnapshot?.version !== target.expectedLiveRevisionVersion) {
@@ -873,7 +872,7 @@ export const newsService = {
     aiEvidenceReviewed?: boolean,
     schedule?: NewsReleaseSchedule,
   ): Promise<NewsModel> {
-    return runInTransaction(async (tx) => {
+    return runNewsUtc(async (tx) => {
       const current = await lockWorkingStory(tx, id, version);
       // Hold the same epoch row that staff and grant changes update, then
       // read the current account and grants without the request auth cache.
@@ -907,7 +906,7 @@ export const newsService = {
       if (status === "SUBMITTED") {
         await recordPublicationEvent(tx, id, version, "SUBMITTED", auth.user.id);
       } else {
-        const at = await databaseNow(tx);
+        const at = await newsDatabaseNow(tx);
         const scheduledFor = schedule ? new Date(schedule.scheduledFor) : undefined;
         if (scheduledFor && (!Number.isFinite(scheduledFor.getTime()) || scheduledFor <= at)) {
           throw new NewsServiceError(400, "Scheduled release must be in the future");
@@ -940,7 +939,7 @@ export const newsService = {
   },
 
   async getSchedule(id: bigint): Promise<NewsScheduledRelease | null> {
-    return prisma.$transaction(async tx => {
+    return readNewsUtc(async tx => {
       const job = await tx.newsScheduledRelease.findFirst({ where: { newsId: id, decision: { revision: { news: { deletedAt: null } } } }, orderBy: { version: "desc" } });
       if (!job) return null;
       const editor = await tx.user.findUnique({ where: { id: job.approvedActorId }, select: { name: true } });
@@ -949,7 +948,7 @@ export const newsService = {
   },
 
   async cancelSchedule(id: bigint, version: number, scheduleId: string, session: SessionClaims): Promise<NewsScheduledRelease> {
-    return runInTransaction(async tx => {
+    return runNewsUtc(async tx => {
       await lockWorkingStory(tx, id, version);
       await tx.$queryRaw`SELECT epoch FROM public.authz_state WHERE id=1 FOR SHARE`;
       const auth = await resolveAuthContextForUserId(session.userId, tx);
@@ -962,7 +961,7 @@ export const newsService = {
         throw new NewsServiceError(409, "Schedule changed or is no longer pending");
       }
       const done = await tx.newsScheduledRelease.update({ where: { id: job.id }, data: {
-        state: "CANCELLED", finishedAt: await databaseNow(tx), resultCode: "cancelled", cancelledBy: auth.user.id,
+        state: "CANCELLED", finishedAt: await newsDatabaseNow(tx), resultCode: "cancelled", cancelledBy: auth.user.id,
       } });
       const editor = await tx.user.findUnique({ where: { id: job.approvedActorId }, select: { name: true } });
       return scheduledDto(done, editor?.name ?? null);
@@ -971,11 +970,11 @@ export const newsService = {
 
   // Called only by the local operator worker; no HTTP or browser approval path.
   async runDueSchedule(jobId: string, newsId: bigint) {
-    return runInTransaction(async tx => {
+    return runNewsUtc(async tx => {
       await tx.$queryRaw`SELECT id FROM public.news WHERE id=${newsId} FOR UPDATE`;
       await tx.$queryRaw`SELECT epoch FROM public.authz_state WHERE id=1 FOR SHARE`;
       const job = await lockSchedule(tx, jobId, newsId);
-      const now = await databaseNow(tx);
+      const now = await newsDatabaseNow(tx);
       if (!job || job.newsId !== newsId || job.state !== "PENDING" || job.scheduledFor > now) return { outcome: "skipped" as const };
       const fail = async (code: string) => {
         await tx.newsScheduledRelease.update({ where: { id: job.id }, data: {
@@ -1007,7 +1006,7 @@ export const newsService = {
         if (error instanceof NewsServiceError || error instanceof MediaRegistryError) return fail("ineligible_revision");
         throw error;
       }
-      const releasedAt = await databaseNow(tx);
+      const releasedAt = await newsDatabaseNow(tx);
       await releaseApprovedRevision(tx, current, job.version, releasedAt, null, "SCHEDULER");
       await tx.newsScheduledRelease.update({ where: { id: job.id }, data: {
         state: "COMPLETED", attempts: { increment: 1 }, lastAttemptAt: now, finishedAt: releasedAt, resultCode: "released",
@@ -1019,10 +1018,10 @@ export const newsService = {
   // If the release transaction rolled back or the connection failed, record a
   // bounded retry only after rechecking the job under the same locks.
   async recordScheduleFailure(jobId: string, newsId: bigint) {
-    return runInTransaction(async tx => {
+    return runNewsUtc(async tx => {
       await tx.$queryRaw`SELECT id FROM public.news WHERE id=${newsId} FOR UPDATE`;
       const job = await lockSchedule(tx, jobId, newsId);
-      const now = await databaseNow(tx);
+      const now = await newsDatabaseNow(tx);
       if (!job || job.newsId !== newsId || job.state !== "PENDING" || job.scheduledFor > now) return;
       const attempts = Math.min(3, job.attempts + 1);
       await tx.newsScheduledRelease.update({ where: { id: job.id }, data: {
@@ -1036,7 +1035,7 @@ export const newsService = {
     if (news.publicationStatus === "PUBLISHED" && !canPublish) {
       throw new NewsServiceError(403, "Publication permission required");
     }
-    return runInTransaction(async (tx) => {
+    return runNewsUtc(async (tx) => {
       const current = await lockWorkingStory(tx, news.id, expectedVersion);
       await cancelPendingSchedules(tx, news.id, "deleted", actorId);
       if (current.publicationStatus !== news.publicationStatus) {
@@ -1063,7 +1062,7 @@ export const newsService = {
  * leaks, and later nonmaterial edits do not erase earlier published corrections.
  * The output deliberately selects no private feedback or actor identifiers. */
 async function findPublicDetail(identity: Pick<Prisma.NewsWhereInput, "id" | "slug">): Promise<NewsModel | null> {
-  return prisma.$transaction(async tx => {
+  return readNewsUtc(async tx => {
     const story = await tx.news.findFirst({
       where: { ...publicNewsWhere(DEFAULT_NEWS_LIST_QUERY), ...identity },
       include: publicInclude,
@@ -1094,7 +1093,7 @@ async function recordPublicationEvent(
   tx: Prisma.TransactionClient, newsId: bigint, version: number,
   kind: "SUBMITTED" | "CORRECTION" | "WITHDRAWN", actorId?: string,
 ) {
-  const [{ at }] = await tx.$queryRaw<{ at: Date }[]>`SELECT clock_timestamp() AS at`;
+  const at = await newsDatabaseNow(tx);
   await tx.newsPublicationEvent.create({ data: {
     newsId, version, kind, occurredAt: at, actorId: actorId ?? null,
     actorKind: actorId ? "STAFF_ACCOUNT" : "UNKNOWN",
