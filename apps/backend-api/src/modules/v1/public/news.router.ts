@@ -1,7 +1,7 @@
 import { readPublicBreakingPlacement, setBreakingNoStore } from "../news/news-breaking.service";
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
-import { newsSlugLookupSchema, newsAuthorSlugSchema, publicNewsAuthorListQuerySchema } from "@repo/shared-schema";
+import { newsSlugLookupSchema, newsAuthorSlugSchema, publicNewsAuthorListQuerySchema, newsTopicSlugSchema, publicNewsTopicListQuerySchema, publicTopicEligibilityQuerySchema } from "@repo/shared-schema";
 import { newsIdParamSchema, newsListQuerySchema } from "../news/news.schema";
 import {
   newsService,
@@ -84,6 +84,32 @@ publicNewsRouter.get("/authors/:slug", async (req,res,next)=>{
     const archive=await newsService.findPublicAuthorArchive(slug.data,query.data);
     return archive?res.json(archive):res.status(404).json({error:"Author not found"});
   } catch(error){return next(error);}
+});
+
+// Fresh visibility checks keep withdrawn stories and retired topic links
+// out of archives and discovery even with an older public article cache.
+publicNewsRouter.get("/topics",async(req,res,next)=>{
+  setBreakingNoStore(res);
+  const query=publicNewsTopicListQuerySchema.safeParse(req.query);
+  if(!query.success)return validationError(res,query.error.issues);
+  try{return res.json(await newsService.findPublicTopics(query.data));}
+  catch(error){return next(error);}
+});
+publicNewsRouter.get("/topics/eligibility/check",async(req,res,next)=>{
+  setBreakingNoStore(res);
+  const query=publicTopicEligibilityQuerySchema.safeParse(req.query);
+  if(!query.success)return validationError(res,query.error.issues);
+  try{return res.json({data:await newsService.findActiveTopicSlugs(query.data.slugs)});}
+  catch(error){return next(error);}
+});
+publicNewsRouter.get("/topics/:slug",async(req,res,next)=>{
+  setBreakingNoStore(res);
+  const slug=newsTopicSlugSchema.safeParse(req.params.slug),query=publicNewsTopicListQuerySchema.safeParse(req.query);
+  if(!slug.success)return res.status(404).json({error:"Topic not found"});
+  if(!query.success)return validationError(res,query.error.issues);
+  try{const archive=await newsService.findPublicTopicArchive(slug.data,query.data);
+    return archive?res.json(archive):res.status(404).json({error:"Topic not found"});}
+  catch(error){return next(error);}
 });
 
 publicNewsRouter.get(

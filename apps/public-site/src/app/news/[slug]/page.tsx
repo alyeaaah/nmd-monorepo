@@ -10,7 +10,8 @@ import { NewsCard } from "@repo/ui/news-card";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { Suspense } from "react";
-import { getPublicNewsArticle, getPublicNewsPage, getPublicAuthorProfile } from "@/lib/publicApi";
+import { getPublicNewsArticle, getPublicNewsPage, getPublicAuthorProfile, getActiveTopicSlugs } from "@/lib/publicApi";
+import { topicPageHref } from "@/lib/topicPage";
 import { authorPageHref } from "@/lib/authorPage";
 import { imageResizerDimension } from "@repo/ui/utils/image";
 import { plainTextFromRichText, renderableArticleBody } from "@/lib/richText";
@@ -141,6 +142,8 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
   // a fresh current-profile check succeeds; on outage leave the frozen byline.
   const identity = article.publicAuthor ? await getPublicAuthorProfile(article.publicAuthor.slug).catch(()=>null) : null;
   const authorHref = identity ? authorPageHref(identity.slug) : null;
+  const topicSlugs=[...new Set((article.topics??[]).map(topic=>topic.slug))].sort().slice(0,10);
+  const activeTopics=new Set(await getActiveTopicSlugs(topicSlugs.join(",")).catch(()=>[]));
   const contentHtml = renderableArticleBody(article.content);
   // Only the approved public DTO is consumed. Preserve its array order and
   // avoid sending registry identities or invalid asset URLs to the browser.
@@ -186,7 +189,7 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
                   </Link>
                 ) : null}
               </div>
-              {article.topics?.length?<ul aria-label="Story topics" className="mt-3 flex list-none flex-wrap gap-2 p-0">{article.topics.map(topic=><li key={topic.slug} className="rounded border border-slate-200 px-3 py-1 text-body-sm text-navy-500">{topic.name}</li>)}</ul>:null}
+              {article.topics?.length?<ul aria-label="Story topics" className="mt-3 flex list-none flex-wrap gap-2 p-0">{article.topics.map(topic=><li key={topic.slug} className="rounded border border-slate-200 px-3 py-1 text-body-sm text-navy-500">{activeTopics.has(topic.slug)?<Link href={topicPageHref(topic.slug)} className="rounded font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{topic.name}</Link>:topic.name}</li>)}</ul>:null}
               {article.aiDisclosure?<aside aria-label="AI assistance disclosure" className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-body-sm text-navy-500">
                 <span className="font-semibold">{article.aiDisclosure.label}</span> · Drafting contribution by <Link className="font-semibold underline underline-offset-4" href="/authors/nmdc-ai-desk">{article.aiDisclosure.contributor}</Link>. A human editor reviewed and approved this article for publication.
               </aside>:null}

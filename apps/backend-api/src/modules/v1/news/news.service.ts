@@ -14,7 +14,7 @@ import { resolveAuthContextForUserId } from "../../../middlewares/require-auth";
 import type { SessionClaims } from "../auth/session";
 import type {
   CreateNewsRequest,
-  NewsAuthorDto, PublicNewsAuthor, PublicNewsAuthorListQuery,
+  NewsAuthorDto, PublicNewsAuthor, PublicNewsAuthorListQuery, PublicNewsTopicListQuery,
   NewsDto,
   NewsListItemDto,
   NewsListQuery,
@@ -622,6 +622,41 @@ export const newsService = {
       return { author, data: rows.flatMap(row=>{const story=publicListStory(row);return story?[toNewsListItemDto(story)]:[];}),
         meta:{page:query.page,pageSize:query.pageSize,total} };
     }, {isolationLevel:"RepeatableRead"});
+  },
+
+  async findPublicTopics(query:PublicNewsTopicListQuery) {
+    return prisma.$transaction(async tx=>{
+      const where={isActive:true};
+      const data=await tx.newsTopic.findMany({where,select:{slug:true,name:true},orderBy:{slug:"asc"},
+        skip:(query.page-1)*query.pageSize,take:query.pageSize});
+      const total=await tx.newsTopic.count({where});
+      return {data,meta:{page:query.page,pageSize:query.pageSize,total}};
+    },{isolationLevel:"RepeatableRead"});
+  },
+
+  async findActiveTopicSlugs(slugs:readonly string[]) {
+    if(slugs.length===0)return [];
+    const rows=await prisma.newsTopic.findMany({where:{isActive:true,slug:{in:[...new Set(slugs)]}},select:{slug:true},orderBy:{slug:"asc"}});
+    return rows.map(row=>row.slug);
+  },
+
+  async findPublicTopicArchive(slug:string,query:PublicNewsTopicListQuery) {
+    return prisma.$transaction(async tx=>{
+      await tx.$executeRaw`SET LOCAL TIME ZONE 'UTC'`;
+      const topic=await tx.newsTopic.findUnique({where:{slug},select:{id:true,slug:true,name:true,isActive:true}});
+      if(!topic?.isActive)return null;
+      // Relation existence is a semi-join: one row per story, never one
+      // per associated tag. Count and rows use the same approved snapshot.
+      const where:Prisma.NewsWhereInput={AND:[publicNewsWhere(DEFAULT_NEWS_LIST_QUERY),
+        {liveRevision:{is:{status:"APPROVED",topics:{some:{topicId:topic.id}}}}}]};
+      const rows=await tx.news.findMany({where,select:publicListSelect,
+        orderBy:newsOrderBy({...DEFAULT_NEWS_LIST_QUERY,sortBy:"publishedAt",sortOrder:"desc"}),
+        skip:(query.page-1)*query.pageSize,take:query.pageSize});
+      const total=await tx.news.count({where});
+      return {topic:{slug:topic.slug,name:topic.name},data:rows.flatMap(row=>{
+        const story=publicListStory(row);return story?[toNewsListItemDto(story)]:[];
+      }),meta:{page:query.page,pageSize:query.pageSize,total}};
+    },{isolationLevel:"RepeatableRead"});
   },
 
   async findPublicPage(

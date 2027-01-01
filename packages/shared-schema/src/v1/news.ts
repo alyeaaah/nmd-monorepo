@@ -477,6 +477,13 @@ export const publicNewsAuthorArchiveSchema = z.object({
 }).strict();
 export type PublicNewsAuthorArchive = z.infer<typeof publicNewsAuthorArchiveSchema>;
 
+export const publicNewsTopicArchiveSchema = z.object({
+  topic:publicNewsTopicSchema,
+  data:z.array(newsListItemDtoSchema),
+  meta:z.object({page:z.number().int().positive(),pageSize:z.number().int().positive(),total:z.number().int().nonnegative()}),
+}).strict();
+export type PublicNewsTopicArchive=z.infer<typeof publicNewsTopicArchiveSchema>;
+
 export const newsListResponseSchema = z.object({
   data: z.array(newsListItemDtoSchema),
   meta: z.object({
