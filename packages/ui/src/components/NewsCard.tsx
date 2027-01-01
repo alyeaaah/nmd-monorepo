@@ -9,10 +9,11 @@ export type NewsCardProps = {
   href?: string;
   imageUrl?: string;
   imageAlt?: string | null;
+  aiAssisted?: boolean;
   renderLink?: (props:{href:string;className:string;"aria-label":string;children:ReactNode})=>ReactNode;
 };
 
-export function NewsCard({ tag, date, title, excerpt, href = "#news", imageUrl, imageAlt, renderLink }: NewsCardProps) {
+export function NewsCard({ tag, date, title, excerpt, href = "#news", imageUrl, imageAlt, aiAssisted, renderLink }: NewsCardProps) {
   const resolvedImage = imageUrl ? imageResizerDimension(imageUrl, 300, "w") : null;
   const linkProps={href,className:"ds-btn-link font-inter font-semibold text-[14.5px] leading-[24.65px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2","aria-label":`Read more: ${title}`,children:"Read More"};
   return (
@@ -27,6 +28,7 @@ export function NewsCard({ tag, date, title, excerpt, href = "#news", imageUrl, 
           <span className="border border-[#64748b] rounded-lg px-[7px] py-1 break-words uppercase font-manrope font-bold text-[11.5px] leading-[19.55px] tracking-[1.84px]">{tag}</span>
           <time className="font-inter text-[15px]">{date}</time>
         </div>
+        {aiAssisted?<p className="mb-2 text-caption font-semibold text-navy-500">AI-assisted</p>:null}
         <h3 className="break-words font-manrope font-bold text-[20px] leading-[28px] text-[#071a2b]">{title}</h3>
         <p className="mt-2 mb-3.5 font-inter font-normal text-[15px] leading-[24.38px] text-gray-captionGray line-clamp-4 text-ellipsis">{excerpt}</p>
         {renderLink ? renderLink(linkProps) : <a {...linkProps} />}

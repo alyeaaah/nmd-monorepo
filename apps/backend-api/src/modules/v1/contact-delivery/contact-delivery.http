@@ -1,6 +1,6 @@
 @baseUrl = http://localhost:4000
-@cronSecret = 
-@adminToken = 
+@cronSecret =
+@adminToken =
 @submissionId = 1
 
 ### Worker (synthetic/local only until owner approves scheduler and inbox)

@@ -77,6 +77,7 @@ export default async function SectionPage({ params, searchParams }: Props) {
         {!response ? <Outage href={href} /> : response.data.length > 0 ? (
           <div id="section-stories" className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
             {response.data.map(article => <NewsCard
+              aiAssisted={Boolean(article.aiDisclosure)}
               key={article.id} date={formatDate(article.publishedAt ?? article.createdAt)}
               excerpt={excerptFromArticle(article)} href={newsHref(article)}
               imageUrl={article.thumbnailUrl ?? undefined} imageAlt={article.thumbnailAltText} tag={article.category?.name ?? section.name} title={article.title}

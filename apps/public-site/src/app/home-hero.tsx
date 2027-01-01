@@ -36,6 +36,7 @@ export function HomeHero({
               {lead.imageUrl && <img src={lead.imageUrl} alt={lead.imageAlt?.trim() || ""} className="aspect-[16/8] w-full object-cover" />}
               <div className="p-6 sm:p-8">
                 <p className="mb-3 text-caption font-semibold uppercase tracking-widest text-brand-500">Lead story · {lead.tag}</p>
+                {lead.aiAssisted?<p className="m-0 mb-2 text-caption font-semibold text-navy-500">AI-assisted</p>:null}
                 <h2 id="lead-story-title" className="m-0 text-heading-3 font-bold">
                   <DiscoveryArticleLink source="homepage_lead" className="text-navy-500 underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" href={lead.href ?? "/news"}>{lead.title}</DiscoveryArticleLink>
                 </h2>

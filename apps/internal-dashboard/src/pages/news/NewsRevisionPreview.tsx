@@ -35,6 +35,15 @@ function PreviewArticle({ revision }: { revision: NewsRevisionPreview }) {
         <p className="m-0 text-xs text-slate-600">Saved {new Date(revision.updatedAt).toLocaleString()} · Revision {revision.version}</p>
         {revision.metaDescription ? <p className="m-0 text-base break-words">{revision.metaDescription}</p> : <p className="m-0 text-slate-500">No meta description</p>}
       </header>
+      {revision.aiAssistance?.length?<section aria-label="Private AI source context" className="grid gap-3 rounded border border-slate-200 bg-slate-50 p-3">
+        <h2 className="m-0 text-heading-6">Private AI source context</h2>
+        <p className="m-0 text-body-sm">AI-assisted revision. Sources remain unverified and require human editorial review. This section is staff-only.</p>
+        {revision.aiSourceContext?.length?revision.aiSourceContext.map(entry=><div key={entry.generationId} className="grid gap-1">
+          <p className="m-0 font-semibold text-body-sm">Accepted in revision {entry.acceptedVersion} · {entry.acceptedFields.join(", ")||"Fields not recorded"}</p>
+          {entry.sourceReferences.length?entry.sourceReferences.map((source,index)=><p key={source.id} className="m-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-body-sm">
+            Reference {index+1}: {source.excerpt}</p>):<p className="m-0 text-body-sm">No source excerpts saved.</p>}
+        </div>):<p className="m-0 text-body-sm">No source excerpts saved.</p>}
+      </section>:null}
       {revision.materialCorrection ? <section aria-label="Public correction note preview" className="rounded border border-slate-200 bg-slate-50 p-3">
         <h2 className="m-0 !text-base font-semibold">Public correction note</h2>
         <p className="mb-0 whitespace-pre-wrap break-words">{revision.correctionNote || "No public note yet"}</p>
