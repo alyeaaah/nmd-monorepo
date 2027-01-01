@@ -1,13 +1,24 @@
+import "server-only";
+import { cache } from "react";
+import { unstable_noStore as noStore } from "next/cache";
+import { catalogVisibilityResponseSchema } from "@repo/shared-schema";
 import { clientEnv } from "@/config/env";
 
-// Until #62 provides the shared CMS-controlled setting, keep the public
-// catalog fail-closed. The local-only fixture override exercises both
-// route states without enabling legacy medicine records in a deployment.
-// The public site AND its API must be loopback for that override to work.
-const isLoopback = (value: string) =>
-  ["localhost", "127.0.0.1", "[::1]"].includes(new URL(value).hostname);
-
-export const SHOW_PRODUCTS =
-  process.env.NEXT_PUBLIC_TEST_SHOW_PRODUCTS === "1" &&
-  isLoopback(clientEnv.PUBLIC_URL) &&
-  isLoopback(clientEnv.API_URL);
+// Per-render memoization, never reuse a previously true setting on upstream
+// failure. A fresh read also prevents Full Route Cache from retaining an
+// enabled page; other explicitly tagged news/data fetches remain cached.
+export const getCatalogVisibility = cache(async (): Promise<boolean> => {
+  noStore();
+  try {
+    const url = new URL("/api/v1/public/catalog-settings", process.env.API_UPSTREAM_URL?.trim() || clientEnv.API_URL);
+    const response = await fetch(url, {
+      cache: "no-store", headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(2500),
+    });
+    if (!response.ok) return false;
+    const parsed = catalogVisibilityResponseSchema.safeParse(await response.json());
+    return parsed.success && parsed.data.data.showProducts;
+  } catch {
+    return false;
+  }
+});

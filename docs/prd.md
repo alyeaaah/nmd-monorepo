@@ -111,6 +111,8 @@ Journals, community Spaces and posts, and the AI assistant remain outside scope.
 
 ## Launch checks and measurement
 
+The [launch measurement dictionary and operating thresholds](launch-operating-thresholds.md) define reproducible synthetic examples, denominators, proposed freshness targets, and incident ownership. Actual production measurement and alert activation require separate release approval.
+
 - **Editorial rehearsal.** Invite a reporter, upload an image, submit, return, approve, publish, correct and withdraw a story. Check direct API permissions and anonymous access by ID and slug, home, search, section, related stories and sitemap at each transition.
 - **Catalog rehearsal.** With the setting on, publish a general product without medical fields, leave another in draft and warm the listing, detail, homepage and sitemap caches. Switch off, refresh and verify every surface in the table, including direct API requests. Confirm a non-admin cannot toggle the setting. Switch on again and verify the same IDs, images, category assignments and draft visibility. Repeat a news upload and publication in both states with no product grants.
 - **Reader rehearsal.** Test mobile and keyboard navigation, descriptive image text, gallery controls, copied links, filtered pagination, failed requests and a correction delivered to the newsroom. Use the shared Button, theme and typography from [project conventions](../AGENTS.md).
@@ -121,5 +123,5 @@ Journals, community Spaces and posts, and the AI assistant remain outside scope.
 | --- | --- |
 | Can staff publish reliably? | Count successful publication attempts divided by all attempts. Separate validation failures, permission denials, edit conflicts and service errors. |
 | How quickly do changes reach readers? | Measure time from approval to a fresh anonymous read of the new version or withdrawal. Proposed launch target is 95% within 60 seconds. |
-| Can readers find useful coverage? | Track the share of searches with zero results and the share followed by an article open. Compare lead, section and search referrals without recording raw health queries. |
+| Can readers find useful coverage? | Track completed search zero-result and search-to-open rates, one result open per search, plus lead and section referrals. No raw queries, URLs or persistent identifiers. Production analytics remains disabled until consent/destination approval; see [discovery measurement](discovery-measurement.md). |
 | Can readers reach the newsroom? | Compare accepted submissions with delivered notifications and track unresolved delivery failures. |

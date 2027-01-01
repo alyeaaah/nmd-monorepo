@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DiscoveryArticleLink } from "@/components/discovery/DiscoveryArticleLink";
 import { ArrowRightOutlined } from "@ant-design/icons";
 import { NewsCard, type NewsCardProps } from "@repo/ui/news-card";
 import { ProductCard, type ProductCardProps } from "@repo/ui/product-card";
@@ -37,7 +38,7 @@ export function HomeHero({
                 <p className="mb-3 text-caption font-semibold uppercase tracking-widest text-brand-500">Lead story · {lead.tag}</p>
                 {lead.aiAssisted?<p className="m-0 mb-2 text-caption font-semibold text-navy-500">AI-assisted</p>:null}
                 <h2 id="lead-story-title" className="m-0 text-heading-3 font-bold">
-                  <Link className="text-navy-500 underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" href={lead.href ?? "/news"}>{lead.title}</Link>
+                  <DiscoveryArticleLink source="homepage_lead" className="text-navy-500 underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" href={lead.href ?? "/news"}>{lead.title}</DiscoveryArticleLink>
                 </h2>
                 <p className="mt-4 text-body-md text-gray-bodyText">{lead.excerpt}</p>
                 <time className="mt-4 block text-caption text-gray-bodyText">{lead.date}</time>
