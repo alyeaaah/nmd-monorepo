@@ -6,6 +6,8 @@ import type {
 } from "@repo/shared-schema/v1";
 import { DOSAGE_FORM_ICON_MAX_DIMENSION } from "@repo/shared-schema";
 import { createAuthenticatedZodiosClient } from "../../lib/apiClient";
+import { queryClient } from "../../lib/queryClient";
+import { editorialMediaKeys } from "./editorial";
 import { MediaApiEndpoints } from "./endpoints";
 import {
   validateImageFile,
@@ -75,7 +77,9 @@ export async function uploadNewsImage(
 ): Promise<{ data: MediaAssetDto }> {
   const validationError = validateImageFile(file);
   if (validationError) throw new UploadImageFailure(validationError);
-  return directUpload("news-image", file, onProgress);
+  const result = await directUpload("news-image", file, onProgress);
+  void queryClient.invalidateQueries({ queryKey: editorialMediaKeys.all });
+  return result;
 }
 
 /** Reads an image's pixel size in the browser before it is uploaded. */

@@ -39,7 +39,7 @@ publicContactRouter.post(
       }
       if (await captchaError(res, parsed.data.captchaToken)) return;
 
-      // A committed submission is the durable handoff. Delivery/retry is separate (#71).
+      // A committed submission and outbox record are the durable handoff. Delivery runs outside this request.
       const submission = await publicContactService.create({ ...parsed.data, articleUrl });
       return res
         .status(201)

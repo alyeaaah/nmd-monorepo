@@ -104,7 +104,9 @@ Routes in this table start with `/api/v1`. For mounted groups the path names the
 | `GET /public/products/latest` | Anonymous reader or portal | Latest product or 404 | Eligible product only when enabled. Reject when hidden. | Catalog QA |
 | `GET /public/products/:id` | Anonymous reader or portal | Product detail or 404 | Eligible product only when enabled. Reject when hidden. | Catalog QA |
 | `GET /public/product-categories` | Anonymous reader or portal | Product categories | Catalog categories when enabled. Reject when hidden. | Catalog QA |
-| `POST /public/contact` | Reader | Stores one valid submission, returns 201. Optional article URL must be on the configured public origin. | Delivery/retry is a separate concern (#71); no repository callers use the retired doubled path. | API QA |
+| `GET/POST /internal/contact-delivery/run` | Authorized scheduler | Protected one-delivery worker; no PII in response | Owner-approved scheduler activation required; bounded retries and unknown-outcome review. | API QA |
+| `GET /admin/contact-delivery, GET /admin/contact-delivery/:id`, `POST /admin/contact-delivery/:id/reconcile` | Interactive administrators | Delivery status and explicit audited recovery | No personal content, no automatic ambiguous retry. | API QA |
+| `POST /public/contact` | Reader | Stores one valid submission, returns 201. Optional article URL must be on the configured public origin. | Returns 201 after submission and unique outbox commit together; no promise of email arrival. No callers use the retired doubled path. | API QA |
 | `GET /open/products` | Authenticated integration with `products.view` | Existing [feed contract](open-product-list.md) | Preserve authentication and contract during transition. Agree on migration or shutdown before rollout. The feed must never bypass the hidden state at cutover. | Integration QA |
 | — | Portal, CMS and authorized administrator | No shared visibility API | Read visibility for the portal and CMS. Restrict updates to CMS admins. Keep available when the catalog is hidden. Route to be assigned in [#62](https://github.com/alyeaaah/nmd-monorepo/issues/62). | Catalog QA |
 

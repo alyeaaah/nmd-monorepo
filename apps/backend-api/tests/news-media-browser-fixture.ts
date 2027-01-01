@@ -15,7 +15,8 @@ async function main() {
   assert.equal(process.env.NODE_ENV,"test");
   assert.equal(process.env.RBAC_TEST_DATABASE,"1");
   assert.equal(db.hostname,"127.0.0.1");
-  assert.match(db.pathname,/^\/(media12|cover13)_[a-z0-9_]+$/);
+  assert.match(db.pathname,/^\/(media12|cover13|media56)_[a-z0-9_]+$/);
+  const libraryScenario=db.pathname.startsWith("/media56_");
   const coverScenario=db.pathname.startsWith("/cover13_");
   const origin="http://127.0.0.1:4185", base="http://127.0.0.1:8185";
   const suffix=randomUUID().slice(0,8);
@@ -39,11 +40,21 @@ async function main() {
     env.PUBLIC_SITE_URL="http://127.0.0.1:5173";
     env.REVALIDATE_SECRET="synthetic-cover-attribution-only-secret";
   }
+  if (libraryScenario) {
+    const librarian=await fixtureRole("media56_librarian_"+suffix,["dashboard.view","news.view","news.create","news.update","news.upload","news_categories.view","media_assets.view","media_assets.update","media_assets.delete"]);
+    const picker=await fixtureRole("media56_picker_"+suffix,["dashboard.view","news.view","news.create","news.update","news_categories.view","media_assets.view"]);
+    const mediaOnly=await fixtureRole("media56_media_only_"+suffix,["media_assets.view"]);
+    staff.push(await fixtureUser([librarian]),await fixtureUser([picker]),await fixtureUser([mediaOnly]));
+  }
+  if(db.pathname.startsWith("/media56_gallery61_")) {
+    const category=await prisma.newsCategory.create({data:{name:"Synthetic gallery section",slug:"gallery61-"+suffix,status:true}});
+    categoryId=String(category.id);
+  }
   const password="fixture-only-strong-password1", passwordHash=await bcrypt.hash(password,4);
   await Promise.all(staff.map(({user})=>prisma.user.update({where:{id:user.id},data:{passwordHash,emailVerifiedAt:new Date()}})));
   const credentials=staff.map(({user})=>({email:user.email,password}));
   const app=createApp(), signed=new Set<string>(), stored=new Map<string,Buffer>();
-  let corrupt=false, signCount=0, destroyCount=0;
+  let corrupt=false, signCount=0, destroyCount=0, failList=false,delayList=false;
   storageAdapter.signDirectUpload=({publicId})=>{
     signed.add(publicId);signCount++;
     return {uploadUrl:base+"/__media12/provider",fields:{public_id:publicId}};
@@ -67,7 +78,10 @@ async function main() {
     if(path==="/__media12"&&req.method==="GET")return json(200,{credentials,categoryId,legacyId,legacySlug,signCount,destroyCount,stored:[...stored.keys()]});
     if(path==="/__media12"&&req.method==="POST"){
       const chunks=[];for await(const chunk of req)chunks.push(chunk);
-      corrupt=Boolean(JSON.parse(Buffer.concat(chunks).toString()).corrupt);return json(200,{ok:true});
+      const options=JSON.parse(Buffer.concat(chunks).toString());
+      corrupt=Boolean(options.corrupt);
+      if(libraryScenario){failList=Boolean(options.failList);delayList=Boolean(options.delayList);}
+      return json(200,{ok:true});
     }
     if(path==="/__media12/provider"){
       if(req.method==="OPTIONS")return json(204,null);
@@ -80,6 +94,10 @@ async function main() {
         stored.set(publicId,corrupt?Buffer.from("invalid image"):Buffer.from(await file.arrayBuffer()));
         return json(200,{public_id:publicId});
       }catch{return json(400,{error:"Synthetic provider rejected upload"});}
+    }
+    if(libraryScenario&&path==="/api/v1/admin/media/assets"&&req.method==="GET"){
+      if(delayList)await new Promise(resolve=>setTimeout(resolve,1200));
+      if(failList)return json(503,{error:"Synthetic media list temporarily unavailable"});
     }
     app(req,res);
   });

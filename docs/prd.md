@@ -121,7 +121,11 @@ The [launch measurement dictionary and operating thresholds](launch-operating-th
 
 | Question | Proposed measurement |
 | --- | --- |
-| Can staff publish reliably? | Count successful publication attempts divided by all attempts. Separate validation failures, permission denials, edit conflicts and service errors. |
+| Can staff publish reliably? | Count successful terminal publication attempts divided by all terminal attempts; separate validation, denied, conflict and service outcomes, with pending/unobserved instrumentation separate. See [measurement contract and report](launch-measurement.md). |
 | How quickly do changes reach readers? | Measure time from approval to a fresh anonymous read of the new version or withdrawal. Proposed launch target is 95% within 60 seconds. |
 | Can readers find useful coverage? | Track completed search zero-result and search-to-open rates, one result open per search, plus lead and section referrals. No raw queries, URLs or persistent identifiers. Production analytics remains disabled until consent/destination approval; see [discovery measurement](discovery-measurement.md). |
-| Can readers reach the newsroom? | Compare accepted submissions with delivered notifications and track unresolved delivery failures. |
+| Can readers reach the newsroom? | Compare stored submissions with confirmed SMTP acceptance (not guaranteed inbox arrival), unresolved deliveries and retry outcomes. |
+
+### Reader feedback delivery
+
+A valid contact submission and its unique delivery outbox commit together. A protected scheduler processes the queue with bounded retries and records SMTP acceptance, definitive failures and uncertain outcomes. Operators reconcile uncertain outcomes using an audited decision; no silent resend, no contact data in logs and no production test email. See [delivery and recovery](contact-delivery.md).

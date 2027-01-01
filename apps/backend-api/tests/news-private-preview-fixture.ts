@@ -19,7 +19,25 @@ async function main() {
   const publisher = await fixtureRole(`preview50_publisher_${suffix}`, ["dashboard.view","news.view","news.create","news.update","news_categories.view","news.publish"]);
   const unauthorized = await fixtureRole(`preview50_other_${suffix}`, ["dashboard.view"]);
   const users = await Promise.all([fixtureUser([view]),fixtureUser([publisher]),fixtureUser([unauthorized])]);
+  // Exact registered synthetic gallery fixture, never contact storage.
+  await prisma.mediaAsset.create({data:{provider:"fixture",publicId:"preview50-gallery-"+suffix,resourceType:"image",
+    url:"https://preview50.invalid/gallery.svg",format:"svg",byteSize:128,verified:true,verifiedBy:users[0].user.id}});
   const category = await prisma.newsCategory.create({data:{name:"Synthetic Preview Section",slug:`synthetic-preview-${suffix}`,status:true}});
+  // Additional fixtures for the reader-gallery browser test only.
+  if (db.pathname.startsWith("/preview50_gallery60_")) {
+    for (const file of ["gallery-60-first.svg", "gallery-60-second.svg", "gallery-60-missing.svg", "gallery-60-unpublished.svg"]) {
+      await prisma.mediaAsset.create({data:{provider:"fixture",publicId:file+"-"+suffix,resourceType:"image",
+        url:"https://preview50.invalid/"+file,format:"svg",byteSize:128,verified:true,verifiedBy:users[0].user.id}});
+    }
+    const legacy = await prisma.news.create({data:{title:"Legacy gallery invalid URL",slug:"legacy-gallery-invalid-url",
+      publicationStatus:"PUBLISHED",publishedAt:new Date("2026-01-01"),
+      revisions:{create:{version:1,status:"APPROVED",title:"Legacy gallery invalid URL",author:"Synthetic reporter",
+        categoryId:category.id,content:"<p>Legacy story body stays readable.</p>",gallery:[{
+          url:"https://synthetic:fixture@preview50.invalid/gallery-60-invalid.svg",altText:"Legacy unsafe photo",
+          caption:"Legacy gallery caption",credit:"Synthetic photographer",
+        }]}}}});
+    await prisma.news.update({where:{id:legacy.id},data:{liveRevisionVersion:1}});
+  }
   const password = "fixture-only-password1";
   const passwordHash = await bcrypt.hash(password,4);
   await Promise.all(users.map(({user})=>prisma.user.update({where:{id:user.id},data:{passwordHash,emailVerifiedAt:new Date()}})));

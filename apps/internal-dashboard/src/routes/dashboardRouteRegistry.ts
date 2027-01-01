@@ -101,6 +101,13 @@ export const dashboardRouteItems = [
     group: "News & Insight Management",
   },
   {
+    path: "/media",
+    label: "Media Library",
+    title: "Media Library",
+    permission: "media_assets.view",
+    group: "News & Insight Management",
+  },
+  {
     path: "/news-categories",
     label: "Category",
     title: "News & Insight Categories",
@@ -241,6 +248,7 @@ export const dashboardSidebarSections: SidebarSection[] = [
         label: "News & Insight Management",
         children: [
           { type: "leaf", path: "/news" },
+          { type: "leaf", path: "/media" },
           { type: "leaf", path: "/news-categories" },
         ],
       },
@@ -256,6 +264,7 @@ function hasWriteAccessForRoute(
   route: DashboardRouteItem,
   canAccess: (permission: PermissionCode) => boolean,
 ) {
+  if (route.path === "/media") return canAccess("news.view");
   if (["/overview", "/news", "/users", "/roles", "/settings", "/public-accounts", "/products"].includes(route.path)) return true;
   const resource = resourceForPermission(route.permission);
   return (["create", "update", "delete"] as const).some((action) =>
