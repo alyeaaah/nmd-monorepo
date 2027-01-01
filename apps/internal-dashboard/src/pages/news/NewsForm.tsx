@@ -1,3 +1,4 @@
+import { NewsAuthorPicker } from "./NewsAuthorPicker";
 import { Button } from "@repo/ui/button";
 import {
   ArrowLeftOutlined,
@@ -943,12 +944,22 @@ export function NewsForm({
                   <Input aria-label="Author" {...errorAttributes("author", fieldState.error?.message)}
                     {...field}
                     value={field.value ?? ""}
-                    disabled={formDisabled}
+                    disabled={formDisabled||Boolean(formValues.authorProfileId)}
                     placeholder="Input author name"
                   />
                 </Form.Item>
               )}
             />
+            {authStatus === "authenticated" && user && can("news.view") ? <NewsAuthorPicker
+              userId={String(user.id)} disabled={formDisabled}
+              selectedId={formValues.authorProfileId} byline={formValues.author}
+              initialProfile={displayedNews?.authorProfile}
+              onSelect={profile=>{
+                setValue("authorProfileId",profile.id,{shouldDirty:true,shouldValidate:true});
+                setValue("author",profile.displayName,{shouldDirty:true,shouldValidate:true});
+              }}
+              onClear={()=>setValue("authorProfileId",null,{shouldDirty:true,shouldValidate:true})}
+            /> : null}
             <Controller
               control={control}
               name="thumbnailAltText"

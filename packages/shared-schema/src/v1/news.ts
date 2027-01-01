@@ -7,6 +7,7 @@ import {
   newsCategoryOptionDtoSchema,
 } from "./news-categories";
 import { publicationStatusSchema } from "./products";
+import { newsAuthorIdSchema, publicNewsAuthorSchema, newsAuthorDtoSchema } from "./news-authors";
 
 const MAX_NEWS_ID = "9223372036854775807";
 
@@ -167,6 +168,7 @@ const newsBasePayloadSchema = z.object({
   categoryId: newsCategoryIdParamSchema.nullable().optional(),
   title: z.string().trim().min(1).max(255),
   author: z.string().trim().min(1).max(120).nullable().optional(),
+  authorProfileId: newsAuthorIdSchema.nullable().optional(),
   thumbnailUrl: z.string().trim().min(1).nullable().optional(),
   thumbnailPublicId: z.string().trim().min(1).nullable().optional(),
   thumbnailAltText: optionalCoverText,
@@ -251,6 +253,7 @@ export const newsReviewSnapshotSchema = z.object({
   version: z.number().int().positive(),
   title: z.string(),
   author: z.string().nullable(),
+  authorProfile: newsAuthorDtoSchema.nullable().optional(),
   category: z.object({ id: z.string(), name: z.string() }).nullable(),
   thumbnailUrl: z.string().nullable(),
   thumbnailAltText: z.string().nullable(),
@@ -376,6 +379,8 @@ export const newsDtoSchema = z.object({
   category: newsCategoryDtoSchema.nullable(),
   title: z.string(),
   author: z.string().nullable(),
+  publicAuthor: publicNewsAuthorSchema.optional(),
+  authorProfile: newsAuthorDtoSchema.nullable().optional(),
   thumbnailUrl: z.string().nullable(),
   thumbnailAltText: z.string().nullable().optional(),
   thumbnailCredit: z.string().nullable().optional(),
@@ -441,6 +446,8 @@ export const newsListItemDtoSchema = z.object({
   category: newsCategoryOptionDtoSchema.nullable(),
   title: z.string(),
   author: z.string().nullable(),
+  publicAuthor: publicNewsAuthorSchema.optional(),
+  authorProfile: newsAuthorDtoSchema.nullable().optional(),
   excerpt: z.string().max(NEWS_EXCERPT_MAX_LENGTH),
   thumbnailUrl: z.string().nullable(),
   thumbnailAltText: z.string().nullable().optional(),

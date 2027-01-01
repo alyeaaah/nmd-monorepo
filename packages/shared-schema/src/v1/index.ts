@@ -33,3 +33,5 @@ export * from "./catalog-settings";
 export * from "./public-accounts";
 export * from "./contact-delivery";
 export * from "./discovery-metrics";
+
+export * from "./news-authors";

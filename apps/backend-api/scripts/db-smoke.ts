@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 function requireCheck(condition:unknown,message:string):asserts condition {
   if(!condition)throw new Error(message);
 }
-const requiredRuntimeTables=["users","roles","permissions","user_profiles","user_roles","role_permissions","news","news_categories","product_categories","products","product_images","product_warnings","dosage_forms","contact-submissions","authz_state","news_revisions","news_review_decisions","news_scheduled_releases","news_breaking_placement","news_publication_events","homepage_lead","media_assets","media_registry_state","news_media_references","catalog_settings","public_account_decisions","contact_deliveries","contact_delivery_attempts","contact_delivery_resolutions","publication_attempts","news_ai_generations","news_ai_revision_sources"];
+const requiredRuntimeTables=["users","roles","permissions","user_profiles","user_roles","role_permissions","news","news_categories","product_categories","products","product_images","product_warnings","dosage_forms","contact-submissions","authz_state","news_revisions","news_review_decisions","news_scheduled_releases","news_breaking_placement","news_author_profiles","news_publication_events","homepage_lead","media_assets","media_registry_state","news_media_references","catalog_settings","public_account_decisions","contact_deliveries","contact_delivery_attempts","contact_delivery_resolutions","publication_attempts","news_ai_generations","news_ai_revision_sources"];
 
 async function main(){
   const directUrl=process.env.DIRECT_URL, runtimeUrl=process.env.DATABASE_URL, role=process.env.DB_RUNTIME_ROLE;
@@ -82,6 +82,16 @@ async function main(){
     requireCheck(breakingCols.map(row=>row.name).join(",")==="expires_at,label,news_id,starts_at,updated_at,version","Breaking placement update grants are not exact.");
     const {rows:[breakingAcl]}=await direct.query("SELECT has_table_privilege($1,'public.news_breaking_placement','SELECT') AS sel, has_table_privilege($1,'public.news_breaking_placement','INSERT,UPDATE,DELETE,TRUNCATE') AS broad",[role]);
     requireCheck(breakingAcl.sel&&!breakingAcl.broad,"Breaking placement runtime grants too broad or missing.");
+    const {rows:authorUpdates}=await direct.query<{name:string}>(`
+      SELECT attname AS name FROM pg_attribute WHERE attrelid='public.news_author_profiles'::regclass
+      AND attnum>0 AND NOT attisdropped AND has_column_privilege($1,attrelid,attnum,'UPDATE') ORDER BY attname`,[role]);
+    requireCheck(authorUpdates.map(row=>row.name).join(",")==="bio,display_name,is_public,photo_url,updated_at,version","Author profile update grants are not exact.");
+    const {rows:authorInserts}=await direct.query<{name:string}>(`
+      SELECT attname AS name FROM pg_attribute WHERE attrelid='public.news_author_profiles'::regclass
+      AND attnum>0 AND NOT attisdropped AND has_column_privilege($1,attrelid,attnum,'INSERT') ORDER BY attname`,[role]);
+    requireCheck(authorInserts.map(row=>row.name).join(",")==="bio,display_name,is_public,photo_url,slug","Author profile insert grants are not exact.");
+    const {rows:[authorAcl]}=await direct.query("SELECT has_table_privilege($1,'public.news_author_profiles','SELECT') AS sel,has_table_privilege($1,'public.news_author_profiles','INSERT,UPDATE,DELETE,TRUNCATE') AS broad",[role]);
+    requireCheck(authorAcl.sel&&!authorAcl.broad,"Author profile ACL too broad or missing.");
     console.log("Append-only, lifecycle and column-level publication grants passed.");
     const tag="__release_smoke_"+randomUUID().slice(0,16);
     // Real runtime, no commit. Verify both connection identity and that the API role can write/read.
