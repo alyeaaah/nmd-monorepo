@@ -89,6 +89,16 @@ test("scheduled publication locks exact human decision, due instant and first re
   assert.equal((await approve(valid,{...schedule,scheduledFor:"2020-01-01T00:00:00Z"})).status,400);
   { const approved=await approve(valid); assert.equal(approved.status,200,JSON.stringify(approved.body)); }
   const validJob=await getJob(valid);assert.equal(validJob.state,"PENDING");
+  assert.equal(validJob.approvingEditor,editor.user.name);
+  assert.ok(Number.isFinite(Date.parse(validJob.approvedAt)));
+  const queued=(await request(path+"?pageSize=100","GET",undefined,editorCookie)).body.data.find((row:any)=>row.id===valid);
+  assert.equal(queued.scheduledRelease.approvingEditor,editor.user.name);
+  assert.equal(queued.scheduledRelease.approvedAt,validJob.approvedAt);
+  assert.equal(queued.scheduledRelease.scheduledFor,validJob.scheduledFor);
+  const publicList=await request(publicPath);
+  assert.equal(publicList.status,200);
+  assert.ok(!JSON.stringify(publicList.body).includes("scheduledRelease"));
+  assert.equal((await request(path+"/"+valid+"/schedule")).status,401);
   assert.equal((await request(publicPath+"/"+valid)).status,404);
   assert.equal((await newsService.runDueSchedule(validJob.id,BigInt(valid))).outcome,"skipped");
   assert.equal(await prisma.newsPublicationEvent.count({where:{newsId:BigInt(valid),kind:"RELEASED"}}),0);

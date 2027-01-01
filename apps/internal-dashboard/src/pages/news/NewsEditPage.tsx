@@ -10,12 +10,15 @@ import {
   useParams,
   useSearchParams,
 } from "react-router-dom";
-import { useAuthSession } from "../../hooks/useAuth";
+import { authKeys, useAuthSession } from "../../hooks/useAuth";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
 import {
   newsKeys,
   NewsApiClient,
   NewsSuggestionApiClient,
+  NewsSchedulingApiClient,
+  newsScheduleKey,
+  useNewsSchedule,
   NewsWithdrawalApiClient,
   refreshAfterNewsMutation,
   useNewsDetail,
@@ -34,7 +37,7 @@ const { Paragraph, Title } = Typography;
 
 export function NewsEditPage() {
   const { id } = useParams();
-  const { can } = useAuthSession();
+  const { can, user, status: authStatus, refreshSession } = useAuthSession();
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const previewVersion = searchParams.get("previewVersion");
@@ -52,6 +55,7 @@ export function NewsEditPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const news = useNewsDetail(id);
+  const schedule = useNewsSchedule(id, authStatus === "authenticated" && can("news.view") ? user?.id : undefined);
   const updateNews = useUpdateNews(id ?? "0");
   const withdrawal = useMutation(async (target: WithdrawNewsRequest) => {
     if (!id || target.newsId !== id) throw new Error("Missing or mismatched news ID");
@@ -65,9 +69,20 @@ export function NewsEditPage() {
     if (input.action === "return") return NewsApiClient.returnNewsRevision({ ...target, reason: input.reason ?? "" }, config);
     return NewsApiClient.approveNewsRevision({...target,...(input.aiEvidenceReviewed?{aiEvidenceReviewed:true as const}:{})}, config);
   });
+  const [scheduleWorking, setScheduleWorking] = useState(false);
+  const [schedulePermissionError, setSchedulePermissionError] = useState<string | null>(null);
+  const scheduleIdentity = user?.id && id ? user.id + ":" + id : null;
+  const schedulePermissionBlocked = scheduleIdentity !== null && schedulePermissionError === scheduleIdentity;
   const isSubmittingRef = useRef(false);
   const [conflictId, setConflictId] = useState<string | null>(null);
   const apiError = news.error ? toDashboardApiError(news.error) : null;
+  const refreshScheduleState = async (manual = false) => {
+    if (manual) await queryClient.invalidateQueries({ queryKey: authKeys.me });
+    const [latest, release] = await Promise.all([news.refetch(), schedule.refetch()]);
+    if (latest.isError || release.isError) throw latest.error ?? release.error ?? new Error("Unable to verify release state");
+    await refreshAfterNewsMutation(queryClient, { newsId: id });
+    if (manual) setSchedulePermissionError(null);
+  };
   const goBack = () => navigate(returnPath);
   const openPreview = (version: number) => {
     previewTriggerId.current = document.activeElement?.id || null;
@@ -177,6 +192,10 @@ export function NewsEditPage() {
         </Paragraph>
       </div>
 
+      {schedulePermissionBlocked ? <Alert type="warning" showIcon
+        message="Publishing permission changed or could not be verified. Refresh publishing permissions before attempting another decision."
+        action={<Button type="button" variant="outline" disabled={scheduleWorking}
+          onClick={() => void refreshScheduleState(true).catch(() => message.warning("Unable to verify publishing permissions. Try again after reconnecting."))}>Refresh publishing permissions</Button>} /> : null}
       <NewsForm
         mode="edit"
         title="Edit News & Insight"
@@ -227,8 +246,40 @@ export function NewsEditPage() {
           setConflictId(null);
           return latest.data.data;
         }}
-        isSubmitting={updateNews.isLoading || review.isLoading || withdrawal.isLoading}
-        canReview={can("news.publish")}
+        isSubmitting={updateNews.isLoading || review.isLoading || withdrawal.isLoading || scheduleWorking}
+        scheduleStatus={schedule.isError ? { state: "error" } : schedule.isSuccess ? { state: "ready", job: schedule.data.data } : { state: "loading" }}
+        onScheduleRefresh={refreshScheduleState}
+        onScheduleAction={async action => {
+          if (!user || !can("news.publish") || schedulePermissionBlocked || !id || action.newsId !== id || action.version !== newsData.revisionVersion || isSubmittingRef.current)
+            throw new Error("The reviewed revision or permission changed.");
+          isSubmittingRef.current = true; setScheduleWorking(true);
+          try {
+            if (action.kind === "schedule") {
+              if (newsData.reviewState !== "SUBMITTED") throw new Error("This revision must be submitted for human review.");
+              const response = await NewsSchedulingApiClient.approveScheduledNews({
+                newsId: id, version: action.version, schedule: action.schedule,
+                ...(action.aiEvidenceReviewed ? { aiEvidenceReviewed: true as const } : {}),
+              }, { params: { id }, timeout: 15000 });
+              queryClient.setQueryData(newsKeys.detail(id), response);
+              message.success("Revision approved and queued for future release.");
+            } else {
+              const response = await NewsSchedulingApiClient.cancelNewsSchedule({
+                newsId: id, version: action.version, scheduleId: action.scheduleId,
+              }, { params: { id }, timeout: 15000 });
+              queryClient.setQueryData(newsScheduleKey(id, user.id), response);
+              message.success("Scheduled release cancelled.");
+            }
+            await refreshScheduleState();
+          } catch (error) {
+            const kind = toDashboardApiError(error).kind;
+            if (kind === "forbidden" || kind === "unauthorized") {
+              setSchedulePermissionError(scheduleIdentity);
+              refreshSession();
+            }
+            throw error;
+          } finally { isSubmittingRef.current = false; setScheduleWorking(false); }
+        }}
+        canReview={can("news.publish") && !schedulePermissionBlocked}
         onReview={async (action, version, reason, aiEvidenceReviewed) => {
           if (isSubmittingRef.current) return;
           isSubmittingRef.current = true;
@@ -247,7 +298,7 @@ export function NewsEditPage() {
             isSubmittingRef.current = false;
           }
         }}
-        canWithdraw={can("news.publish") && can("news.update")}
+        canWithdraw={can("news.publish") && can("news.update") && !schedulePermissionBlocked}
         onWithdraw={async (target) => {
           if (isSubmittingRef.current) return;
           isSubmittingRef.current = true;

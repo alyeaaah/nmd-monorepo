@@ -77,6 +77,7 @@ type ListRevision = Prisma.NewsRevisionGetPayload<{ select: typeof listRevisionS
 export type NewsListRow = ListStory & Omit<ListRevision, "version" | "status" | "excerpt" | "_count"> & {
   excerpt: string; revisionVersion?: number; reviewState?: NewsReviewState;
   aiDisclosure?: typeof newsAiDisclosure;
+  scheduledRelease?: NewsScheduledRelease;
 };
 
 function projectListStory(story: ListStory, revision: ListRevision, staff = false): NewsListRow {
@@ -282,10 +283,10 @@ async function cancelPendingSchedules(tx: Prisma.TransactionClient, newsId: bigi
   });
 }
 
-function scheduledDto(job: Prisma.NewsScheduledReleaseGetPayload<object>): NewsScheduledRelease {
+function scheduledDto(job: Prisma.NewsScheduledReleaseGetPayload<object>, approvingEditor: string | null): NewsScheduledRelease {
   return { id: job.id, newsId: String(job.newsId), version: job.version,
     scheduledFor: job.scheduledFor.toISOString(), sourceTimeZone: job.sourceTimeZone,
-    state: job.state, attempts: job.attempts, finishedAt: job.finishedAt?.toISOString() ?? null,
+    state: job.state, attempts: job.attempts, approvingEditor, approvedAt: job.approvedAt.toISOString(), finishedAt: job.finishedAt?.toISOString() ?? null,
     resultCode: job.resultCode };
 }
 
@@ -355,6 +356,7 @@ export function toNewsListItemDto(news: NewsListRow): NewsListItemDto {
     categoryId: newsCategoryId(news.categoryId),
     category: news.category ? toNewsCategoryOptionDto(news.category) : null,
     ...(news.reviewState ? { reviewState: news.reviewState } : {}),
+    ...(news.scheduledRelease ? { scheduledRelease: news.scheduledRelease } : {}),
     title: news.title,
     author: news.author ?? null,
     excerpt: news.excerpt,
@@ -525,7 +527,17 @@ export const newsService = {
           ) state_counts), '{}'::jsonb) AS counts
       `;
       const rows = await tx.news.findMany({ where: { id: { in: ids } }, select: staffListSelect });
-      const byId = new Map(rows.map(row => [row.id, workingListStory(row)]));
+      const pending = await tx.newsScheduledRelease.findMany({ where: { newsId: { in: ids }, state: "PENDING" } });
+      const approvers = new Map((await tx.user.findMany({
+        where: { id: { in: [...new Set(pending.map(job => job.approvedActorId))] } },
+        select: { id: true, name: true },
+      })).map(user => [user.id, user.name]));
+      const schedules = new Map(pending.map(job => [job.newsId, scheduledDto(job, approvers.get(job.approvedActorId) ?? null)]));
+      const byId = new Map(rows.map(row => {
+        const item = workingListStory(row);
+        const schedule = schedules.get(row.id);
+        return [row.id, { ...item, ...(schedule?.version === item.revisionVersion ? { scheduledRelease: schedule } : {}) }] as const;
+      }));
       return {
         news: ids.map(id => byId.get(id)!),
         total: Number(total),
@@ -807,8 +819,12 @@ export const newsService = {
   },
 
   async getSchedule(id: bigint): Promise<NewsScheduledRelease | null> {
-    const job = await prisma.newsScheduledRelease.findFirst({ where: { newsId: id }, orderBy: { version: "desc" } });
-    return job ? scheduledDto(job) : null;
+    return prisma.$transaction(async tx => {
+      const job = await tx.newsScheduledRelease.findFirst({ where: { newsId: id, decision: { revision: { news: { deletedAt: null } } } }, orderBy: { version: "desc" } });
+      if (!job) return null;
+      const editor = await tx.user.findUnique({ where: { id: job.approvedActorId }, select: { name: true } });
+      return scheduledDto(job, editor?.name ?? null);
+    });
   },
 
   async cancelSchedule(id: bigint, version: number, scheduleId: string, session: SessionClaims): Promise<NewsScheduledRelease> {
@@ -824,9 +840,11 @@ export const newsService = {
       if (!job || job.newsId !== id || job.version !== version || job.state !== "PENDING") {
         throw new NewsServiceError(409, "Schedule changed or is no longer pending");
       }
-      return scheduledDto(await tx.newsScheduledRelease.update({ where: { id: job.id }, data: {
+      const done = await tx.newsScheduledRelease.update({ where: { id: job.id }, data: {
         state: "CANCELLED", finishedAt: await databaseNow(tx), resultCode: "cancelled", cancelledBy: auth.user.id,
-      } }));
+      } });
+      const editor = await tx.user.findUnique({ where: { id: job.approvedActorId }, select: { name: true } });
+      return scheduledDto(done, editor?.name ?? null);
     });
   },
 

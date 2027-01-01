@@ -16,7 +16,7 @@ import { fixtureRole, fixtureUser } from "./rbac.fixtures";
 async function main(){
   const db=new URL(process.env.DATABASE_URL??"");
   assert.equal(process.env.NODE_ENV,"test");assert.equal(process.env.RBAC_TEST_DATABASE,"1");
-  assert.equal(db.hostname,"127.0.0.1");assert.match(db.pathname,/^\/issue101_[a-z0-9_]+$/);
+  assert.equal(db.hostname,"127.0.0.1");assert.match(db.pathname,/^\/issue(?:101|83)_[a-z0-9_]+$/);
   const origin="http://127.0.0.1:4185";env.CORS_ORIGINS.splice(0,env.CORS_ORIGINS.length,origin);
   const tag=randomUUID().slice(0,8);
   const perms=["dashboard.view","news.view","news.create","news.update","news_categories.view"];
@@ -51,10 +51,22 @@ async function main(){
   app.use(express.json({limit:"1mb"}));
   app.get("/__issue101",(_req,res)=>res.json({credentials,categoryId:String(category.id),calls,serviceToken,reviewerId}));
   app.get("/__issue101/decision/:id",async(req,res)=>{const data=await prisma.newsReviewDecision.findMany({where:{newsId:BigInt(req.params.id)},select:{version:true,outcome:true,actorId:true,aiEvidenceReviewed:true,decidedAt:true},orderBy:{version:"asc"}});res.json({data});});
-  app.post("/__issue101",(req,res)=>{mode=String(req.body.mode);res.json({ok:true});});
+  app.post("/__issue101",async(req,res)=>{
+    const nextMode=String(req.body.mode);
+    if(nextMode==="schedule-lost-permission"){
+      await prisma.rolePermission.deleteMany({where:{roleId:reviewerRole.id,permissionCode:"news.publish"}});
+    }else if(mode==="schedule-lost-permission"){
+      await prisma.rolePermission.createMany({data:[{roleId:reviewerRole.id,permissionCode:"news.publish"}],skipDuplicates:true});
+    }
+    mode=nextMode;res.json({ok:true});
+  });
   app.use(requireTrustedOriginForCookieAuth);
   app.use("/api/v1/admin/news",(req,res,next)=>{
     if(mode==="off"&&req.method==="POST"&&/^\/\d+\/suggestions$/.test(req.path))return res.status(503).json({error:"Generation disabled"});
+    if(/^\/\d+\/schedule(?:\/cancel)?$/.test(req.path)){
+      if(mode==="schedule-read-error"&&req.method==="GET")return res.status(503).json({error:"Fixture schedule read unavailable"});
+      if(mode==="schedule-write-error"&&req.method==="POST")return res.status(503).json({error:"Fixture schedule request unavailable"});
+    }
     next();
   },createNewsSuggestionsRouter(service));
   app.use(createApp());
