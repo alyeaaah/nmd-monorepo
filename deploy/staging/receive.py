@@ -161,9 +161,32 @@ def receive(stream, temp_dir):
             require(len(configs) == 1 and configs[0].isfile() and configs[0].size < 2 * 1024 * 1024,
                     "invalid image config")
             config_id = "sha256:" + hashlib.sha256(tar.extractfile(configs[0]).read()).hexdigest()
+            # Docker classic image stores identify the config; Engine 29's
+            # containerd store identifies the OCI image manifest instead.
+            image_ids = {config_id}
+            indexes = [x for x in members if x.name == "index.json"]
+            if indexes:
+                require(len(indexes) == 1 and indexes[0].isfile() and indexes[0].size < 65536, "invalid OCI index")
+                index = json.load(tar.extractfile(indexes[0]))
+                descriptors = index.get("manifests", [])
+                require(len(descriptors) == 1, "one single-platform image required")
+                desc = descriptors[0]
+                manifest_id = desc.get("digest", "")
+                require(re.fullmatch(r"sha256:[0-9a-f]{64}",manifest_id), "invalid OCI manifest digest")
+                require(desc.get("mediaType") in ("application/vnd.oci.image.manifest.v1+json","application/vnd.docker.distribution.manifest.v2+json"), "unsupported image manifest type")
+                annotations = desc.get("annotations", {})
+                ref = annotations.get("org.opencontainers.image.ref.name","")
+                name = annotations.get("io.containerd.image.name","")
+                require(ref in (sha, f"nmdc-backend:{sha}") or name in (f"nmdc-backend:{sha}",f"docker.io/library/nmdc-backend:{sha}"), "OCI tag mismatch")
+                blobs = [x for x in members if x.name == "blobs/sha256/" + manifest_id.split(":")[1]]
+                require(len(blobs) == 1 and blobs[0].isfile() and blobs[0].size == desc.get("size") and blobs[0].size < 2*1024*1024, "OCI manifest blob missing")
+                blob = tar.extractfile(blobs[0]).read()
+                require("sha256:" + hashlib.sha256(blob).hexdigest() == manifest_id, "OCI manifest digest mismatch")
+                require(json.loads(blob).get("config", {}).get("digest") == config_id, "OCI manifest and config mismatch")
+                image_ids.add(manifest_id)
     except (OSError, tarfile.TarError, ValueError, EOFError):
         raise Rejected("invalid image archive") from None
-    return sha, env, tar_path, config_id
+    return sha, env, tar_path, image_ids
 
 def command(args, *, data=None, timeout=120):
     result = subprocess.run(args, input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout)
@@ -243,17 +266,17 @@ def check_local(expected_image_id):
         time.sleep(2)
     raise Rejected("candidate health/database check timed out")
 
-def deploy(sha, env, tar_path, config_id, temp_dir):
+def deploy(sha, env, tar_path, image_ids, temp_dir):
     image = f"nmdc-backend:{sha}"
     # Re-running the same SHA can replace env but must never change its immutable image.
     present = subprocess.run(["/usr/bin/docker","image","inspect",image],
         stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=15)
     if present.returncode == 0:
-        require(json.loads(present.stdout)[0]["Id"] == config_id, "existing commit tag differs; refuse overwrite")
+        require(json.loads(present.stdout)[0]["Id"] in image_ids, "existing commit tag differs; refuse overwrite")
     else:
         docker("load", "-i", str(tar_path), timeout=240)
     data = json.loads(docker("image", "inspect", image))[0]
-    require(data["Id"] == config_id, "image config checksum mismatch")
+    require(data["Id"] in image_ids, "image identity checksum mismatch")
     require(data["Config"]["Labels"].get("org.opencontainers.image.revision") == sha, "image revision mismatch")
     require(data["Architecture"] == "amd64" and data["Config"]["User"] in ("node", "1000"), "wrong architecture or runtime user")
     require(read_manifest(image, temp_dir) == current_ledger(), "schema migration ledger differs; run guarded migration first")
@@ -294,8 +317,8 @@ def main():
         with (ROOT / "deploy.lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             with tempfile.TemporaryDirectory(dir=ROOT, prefix="payload-") as work:
-                sha, env, archive, config_id = receive(sys.stdin.buffer, Path(work))
-                deploy(sha, env, archive, config_id, Path(work))
+                sha, env, archive, image_ids = receive(sys.stdin.buffer, Path(work))
+                deploy(sha, env, archive, image_ids, Path(work))
     except Rejected as e:
         print(f"NMDC deploy blocked: {e}", file=sys.stderr)
         return 1

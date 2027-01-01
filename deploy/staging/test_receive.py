@@ -27,12 +27,19 @@ def encoded(env=None, extra=""):
     text = "\n".join(f"{k}={v}" for k,v in (env or ENV).items())+"\n"+extra
     return base64.b64encode(text.encode())
 
-def archive(tags=None, attack=False):
+def archive(tags=None, attack=False, oci=False, wrong_config=False):
     b=io.BytesIO()
     with tarfile.open(fileobj=b,mode="w") as t:
         config=b'{"config":{"User":"node"}}'
         for name,data in [("manifest.json",json.dumps([{"Config":"config.json","RepoTags":tags or [f"nmdc-backend:{SHA}"]}]).encode()),("config.json",config)]:
             f=tarfile.TarInfo(name);f.size=len(data);t.addfile(f,io.BytesIO(data))
+        if oci:
+            digest="sha256:"+hashlib.sha256(config).hexdigest()
+            blob=json.dumps({"config":{"digest":("sha256:"+"f"*64 if wrong_config else digest)}}).encode()
+            md=hashlib.sha256(blob).hexdigest()
+            idx=json.dumps({"manifests":[{"digest":"sha256:"+md,"size":len(blob),"mediaType":"application/vnd.oci.image.manifest.v1+json","annotations":{"org.opencontainers.image.ref.name":SHA}}]}).encode()
+            for name,data in [("index.json",idx),("blobs/sha256/"+md,blob)]:
+                f=tarfile.TarInfo(name);f.size=len(data);t.addfile(f,io.BytesIO(data))
         if attack:
             f=tarfile.TarInfo("../escape");f.size=1;t.addfile(f,io.BytesIO(b"x"))
     return gzip.compress(b.getvalue()),"sha256:"+hashlib.sha256(config).hexdigest()
@@ -48,8 +55,15 @@ class ProtocolTest(unittest.TestCase):
         a,id_=archive()
         sha,env,_,config=self.parse(payload(a))
         self.assertEqual(sha,SHA)
-        self.assertEqual(config,id_)
+        self.assertEqual(config,{id_})
         self.assertIn(b"AI_DRAFT_ENABLED=false",env)
+    def test_oci_manifest_identity(self):
+        a,id_=archive(oci=True)
+        _,_,_,ids=self.parse(payload(a))
+        self.assertIn(id_,ids)
+        self.assertEqual(len(ids),2)
+        invalid,_=archive(oci=True,wrong_config=True)
+        with self.assertRaises(receive.Rejected): self.parse(payload(invalid))
     def test_bad_checksum(self):
         a,_=archive()
         with self.assertRaises(receive.Rejected): self.parse(payload(a,digest="b"*64))
@@ -91,7 +105,7 @@ class RollbackTest(unittest.TestCase):
                     return json.dumps([candidate if args[2].endswith(SHA) else {"Id":"sha256:old"}]).encode()
                 return b""
             with patch.object(receive,"ROOT",root),patch.object(receive,"docker",side_effect=mock_docker),patch.object(receive.subprocess,"run",return_value=type("R",(),{"returncode":1})()),patch.object(receive,"read_manifest",return_value=[1]),patch.object(receive,"current_ledger",return_value=[1]),patch.object(receive,"inspect_container",return_value=old),patch.object(receive,"compose_up") as up,patch.object(receive,"check_local",side_effect=[receive.Rejected("new fails"),None]) as check:
-                with self.assertRaises(receive.Rejected): receive.deploy(SHA,b"NEW=secret\n",root/"x","sha256:new",root)
+                with self.assertRaises(receive.Rejected): receive.deploy(SHA,b"NEW=secret\n",root/"x",{"sha256:new"},root)
                 self.assertEqual(up.call_count,2)
                 self.assertEqual([call.args[0] for call in check.call_args_list],["sha256:new","sha256:old"])
                 self.assertEqual((root/"runtime.env").read_bytes(),b"OLD=secret\n")
@@ -101,7 +115,7 @@ class RollbackTest(unittest.TestCase):
             root=Path(raw)
             candidate={"Id":"sha256:new","Architecture":"amd64","Config":{"User":"node","Labels":{"org.opencontainers.image.revision":SHA}}}
             with patch.object(receive,"ROOT",root),patch.object(receive,"docker",return_value=json.dumps([candidate]).encode()),patch.object(receive.subprocess,"run",return_value=type("R",(),{"returncode":1})()),patch.object(receive,"read_manifest",return_value=[1]),patch.object(receive,"current_ledger",return_value=[2]),patch.object(receive,"compose_up") as up:
-                with self.assertRaises(receive.Rejected): receive.deploy(SHA,b"NEW=secret\n",root/"x","sha256:new",root)
+                with self.assertRaises(receive.Rejected): receive.deploy(SHA,b"NEW=secret\n",root/"x",{"sha256:new"},root)
                 up.assert_not_called()
 
 if __name__=="__main__": unittest.main()
