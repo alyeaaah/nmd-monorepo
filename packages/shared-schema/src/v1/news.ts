@@ -189,8 +189,23 @@ export const newsPreviewIdParamSchema = z.string().regex(/^[1-9][0-9]{0,18}$/)
   .refine(value => value.length < 19 || value <= "9223372036854775807", "Invalid story id");
 export const newsPreviewVersionParamSchema = z.string().regex(/^[1-9][0-9]{0,9}$/)
   .refine(value => Number(value) <= 2147483647, "Invalid revision version");
+/** Staff-only accepted generation provenance, intentionally excludes raw suggestions. */
+export const newsAiAssistanceSchema = z.object({
+  generationId: z.string().uuid(),
+  requesterId: z.string().uuid().nullable(),
+  baseVersion: z.number().int().positive(),
+  acceptedVersion: z.number().int().positive(),
+  provider: z.string(),
+  model: z.string(),
+  templateVersion: z.string(),
+  requestId: z.string(),
+  acceptedAt: isoDateStringSchema,
+});
+export type NewsAiAssistance = z.infer<typeof newsAiAssistanceSchema>;
+
 export const newsRevisionPreviewSchema = newsReviewSnapshotSchema.extend({
   newsId: newsPreviewIdParamSchema,
+  aiAssistance: z.array(newsAiAssistanceSchema).optional(),
   reviewState: newsReviewStateSchema,
   createdAt: isoDateStringSchema,
   updatedAt: isoDateStringSchema,
@@ -225,6 +240,7 @@ export const newsPublicationEventSchema = z.object({
   actorName: z.string().nullable(),
   feedback: z.string().nullable(),
   occurredAt: isoDateStringSchema,
+  aiAssistance: z.array(newsAiAssistanceSchema).optional(),
 });
 export const newsHistoryResponseSchema = z.object({
   data: z.array(newsPublicationEventSchema),

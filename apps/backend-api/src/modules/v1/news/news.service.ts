@@ -1,3 +1,4 @@
+import { carryAiLineage, readAiAssistance, readAiAssistanceByVersions } from "./news-ai-provenance";
 import { indexRevisionMedia } from "../media/media-registry.service";
 import { newsCategoryReferencePredicate } from "../news-categories/news-category-references";
 import { runInTransaction } from "../../../config/transaction";
@@ -405,6 +406,7 @@ export const newsService = {
         take: query.limit + 1,
       });
       const page = rows.slice(0, query.limit);
+      const provenance=await readAiAssistanceByVersions(tx,newsId,[...new Set(page.map(row=>row.version))]);
       const actorIds = [...new Set(page.flatMap(row => row.actorId ? [row.actorId] : []))];
       const actors = new Map((await tx.user.findMany({
         where: { id: { in: actorIds } }, select: { id: true, name: true },
@@ -415,6 +417,7 @@ export const newsService = {
           actorKind: row.actorKind, actorId: row.actorId,
           actorName: row.actorId ? actors.get(row.actorId) ?? null : null,
           occurredAt: row.occurredAt.toISOString(), feedback: row.feedback,
+          ...(provenance.has(row.version)?{aiAssistance:provenance.get(row.version)}:{}),
         })),
         nextCursor: rows.length > query.limit ? String(page[page.length - 1].id) : null,
       };
@@ -431,6 +434,7 @@ export const newsService = {
     return {
       ...reviewSnapshot(revision),
       newsId: String(revision.newsId),
+      aiAssistance: await readAiAssistance(prisma,revision.newsId,revision.version),
       reviewState: revision.status,
       createdAt: revision.createdAt.toISOString(),
       updatedAt: revision.updatedAt.toISOString(),
@@ -548,6 +552,7 @@ export const newsService = {
         include: revisionInclude,
       });
       await indexRevisionMedia(tx,revision);
+      await carryAiLineage(tx,news.id,current.revisionVersion!,revision.version);
       if (current.publishedAt) await recordPublicationEvent(tx, news.id, revision.version, "CORRECTION", authorUserId);
       return projectRevision(current, revision, true);
     });
@@ -589,6 +594,7 @@ export const newsService = {
         include: revisionInclude,
       });
       await indexRevisionMedia(tx,draft);
+      await carryAiLineage(tx,id,target.expectedRevisionVersion,draft.version);
       await recordPublicationEvent(tx, id, target.expectedLiveRevisionVersion, "WITHDRAWN", auth.user.id);
       const withdrawn = await tx.news.update({
         where: { id },
