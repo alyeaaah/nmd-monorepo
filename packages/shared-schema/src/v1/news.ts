@@ -51,6 +51,10 @@ export const newsRevisionTargetSchema = z.object({
   newsId: newsIdParamSchema,
   version: z.number().int().positive().max(2147483647),
 }).strict();
+export const approveNewsRevisionSchema = newsRevisionTargetSchema.extend({
+  /** Explicit acknowledgement by the authenticated reviewer; not authorization by itself. */
+  aiEvidenceReviewed: z.literal(true).optional(),
+}).strict();
 export const returnNewsRevisionSchema = newsRevisionTargetSchema.extend({
   reason: z.string().trim().min(1).max(2000),
 });
@@ -189,8 +193,35 @@ export const newsPreviewIdParamSchema = z.string().regex(/^[1-9][0-9]{0,18}$/)
   .refine(value => value.length < 19 || value <= "9223372036854775807", "Invalid story id");
 export const newsPreviewVersionParamSchema = z.string().regex(/^[1-9][0-9]{0,9}$/)
   .refine(value => Number(value) <= 2147483647, "Invalid revision version");
+/** Staff-only accepted generation provenance, intentionally excludes raw suggestions. */
+export const newsAiAssistanceSchema = z.object({
+  generationId: z.string().uuid(),
+  requesterId: z.string().uuid().nullable(),
+  baseVersion: z.number().int().positive(),
+  acceptedVersion: z.number().int().positive(),
+  provider: z.string(),
+  model: z.string(),
+  templateVersion: z.string(),
+  requestId: z.string(),
+  acceptedAt: isoDateStringSchema,
+});
+export type NewsAiAssistance = z.infer<typeof newsAiAssistanceSchema>;
+
+/** Private, bounded source evidence tied to the exact saved revision. */
+export const newsAiSourceContextSchema=z.object({
+  generationId:z.string().uuid(),acceptedVersion:z.number().int().positive(),
+  acceptedFields:z.array(z.enum(["title","summary","body"])),
+  sourceReferences:z.array(z.object({id:z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/),excerpt:z.string().max(6000)})).max(8),
+  acceptedValues:z.object({title:z.string().optional(),summary:z.string().optional(),body:z.string().optional()}).optional(),
+  requesterName:z.string().nullable().optional(),
+});
+export type NewsAiSourceContext=z.infer<typeof newsAiSourceContextSchema>;
+
 export const newsRevisionPreviewSchema = newsReviewSnapshotSchema.extend({
   newsId: newsPreviewIdParamSchema,
+  aiAssistance: z.array(newsAiAssistanceSchema).optional(),
+  aiSourceContext: z.array(newsAiSourceContextSchema).optional(),
+  submittedBy: z.object({id:z.string().uuid().nullable(),name:z.string().nullable(),at:isoDateStringSchema}).nullable().optional(),
   reviewState: newsReviewStateSchema,
   createdAt: isoDateStringSchema,
   updatedAt: isoDateStringSchema,
@@ -225,6 +256,8 @@ export const newsPublicationEventSchema = z.object({
   actorName: z.string().nullable(),
   feedback: z.string().nullable(),
   occurredAt: isoDateStringSchema,
+  aiAssistance: z.array(newsAiAssistanceSchema).optional(),
+  aiEvidenceReviewed:z.boolean().optional(),
 });
 export const newsHistoryResponseSchema = z.object({
   data: z.array(newsPublicationEventSchema),
@@ -249,7 +282,12 @@ export const publishedCorrectionSchema = z.object({
 });
 export type PublishedCorrection = z.infer<typeof publishedCorrectionSchema>;
 
+/** Reader-safe disclosure, projected only from the approved live revision. */
+export const newsAiDisclosureSchema=z.object({label:z.literal("AI-assisted"),contributor:z.literal("NMDC AI Desk")}).strict();
+export const newsAiDisclosure={label:"AI-assisted",contributor:"NMDC AI Desk"} as const;
 export const newsDtoSchema = z.object({
+  aiAssisted:z.literal(true).optional(), // staff working revision only
+  aiDisclosure:newsAiDisclosureSchema.optional(), // public approved revision only
   id: z.string(),
   revisionVersion: z.number().int().positive().optional(),
   reviewState: newsReviewStateSchema.optional(),
@@ -315,6 +353,7 @@ export function boundNewsExcerpt(text: string): string {
 }
 
 export const newsListItemDtoSchema = z.object({
+  aiDisclosure:newsAiDisclosureSchema.optional(),
   id: z.string(),
   revisionVersion: z.number().int().positive().optional(),
   reviewState: newsReviewStateSchema.optional(),
@@ -345,6 +384,60 @@ export const newsListResponseSchema = z.object({
   }),
 });
 
+export const newsSuggestionFieldSchema=z.enum(["title","summary","body"]);
+export const newsSuggestionFieldsSchema=z.array(newsSuggestionFieldSchema).min(1).max(3)
+  .refine(values=>new Set(values).size===values.length,"Choose distinct fields");
+const newsSuggestionSourceIdSchema=z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/);
+export const newsSuggestionSourceSchema=z.object({
+  id:newsSuggestionSourceIdSchema,excerpt:z.string().trim().min(1).max(6000),
+}).strict();
+export const generateNewsSuggestionSchema=z.object({
+  baseVersion:z.number().int().positive().max(2147483647),
+  requestId:z.string().uuid(),
+  brief:z.string().trim().min(1).max(4000),
+  sources:z.array(newsSuggestionSourceSchema).max(8).refine(values=>new Set(values.map(v=>v.id)).size===values.length,"Choose distinct sources"),
+  fields:newsSuggestionFieldsSchema,
+}).strict();
+export type GenerateNewsSuggestion=z.infer<typeof generateNewsSuggestionSchema>;
+export const newsSuggestionDraftSchema=z.object({
+  title:z.string().min(1).max(200).optional(),
+  summary:z.string().min(1).max(300).optional(),
+  body:z.string().min(1).max(16000).optional(),
+  sourceIds:z.array(newsSuggestionSourceIdSchema).max(8),
+}).strict();
+export const newsSuggestionDataSchema=z.object({
+  suggestionId:z.string().uuid(),newsId:newsIdParamSchema,baseVersion:z.number().int().positive(),
+  expiresAt:isoDateStringSchema,draft:newsSuggestionDraftSchema,
+  sourceReferences:z.array(newsSuggestionSourceSchema).max(8),
+  review:z.object({requiresFactCheck:z.literal(true),missingReferences:z.boolean()}),
+}).strict();
+export type NewsSuggestionData=z.infer<typeof newsSuggestionDataSchema>;
+export const applyNewsSuggestionSchema=z.object({
+  expectedRevisionVersion:z.number().int().positive().max(2147483647),
+  fields:newsSuggestionFieldsSchema,
+}).strict();
+export type ApplyNewsSuggestion=z.infer<typeof applyNewsSuggestionSchema>;
+export const newsSuggestionAppliedSchema=z.object({
+  suggestionId:z.string().uuid(),newsId:newsIdParamSchema,revisionVersion:z.number().int().positive(),
+  alreadyApplied:z.boolean(),
+}).strict();
+export const newsSuggestionDiscardedSchema=z.object({suggestionId:z.string().uuid(),status:z.literal("discarded")});
+const suggestionIdParam={name:"suggestionId",type:"Path",schema:z.string().uuid()} as const;
+const suggestionNewsIdParam={name:"id",type:"Path",schema:newsIdParamSchema} as const;
+
+export const newsSuggestionApi = makeApi([
+  {method:"post",path:"/api/v1/admin/news/:id/suggestions",alias:"generateNewsSuggestion",
+    parameters:[suggestionNewsIdParam,{name:"body",type:"Body",schema:generateNewsSuggestionSchema}],
+    response:dataResponseSchema(newsSuggestionDataSchema)},
+  {method:"get",path:"/api/v1/admin/news/:id/suggestions/:suggestionId",alias:"previewNewsSuggestion",
+    parameters:[suggestionNewsIdParam,suggestionIdParam],response:dataResponseSchema(newsSuggestionDataSchema)},
+  {method:"post",path:"/api/v1/admin/news/:id/suggestions/:suggestionId/apply",alias:"applyNewsSuggestion",
+    parameters:[suggestionNewsIdParam,suggestionIdParam,{name:"body",type:"Body",schema:applyNewsSuggestionSchema}],
+    response:dataResponseSchema(newsSuggestionAppliedSchema)},
+  {method:"delete",path:"/api/v1/admin/news/:id/suggestions/:suggestionId",alias:"discardNewsSuggestion",
+    parameters:[suggestionNewsIdParam,suggestionIdParam],response:dataResponseSchema(newsSuggestionDiscardedSchema)},
+]);
+
 export const newsApi = makeApi([
   {
     method: "post",
@@ -364,7 +457,7 @@ export const newsApi = makeApi([
     method: "post",
     path: "/api/v1/admin/news/:id/approve",
     alias: "approveNewsRevision",
-    parameters: [{ name: "body", type: "Body", schema: newsRevisionTargetSchema }],
+    parameters: [{ name: "body", type: "Body", schema: approveNewsRevisionSchema }],
     response: dataResponseSchema(newsDtoSchema),
   },
   {
@@ -443,6 +536,7 @@ export const newsApi = makeApi([
   newsRevisionPreviewEndpoint,
   newsHistoryEndpoint,
   newsWithdrawalEndpoint,
+  ...newsSuggestionApi,
 ]);
 
 export const publicNewsApi = makeApi([

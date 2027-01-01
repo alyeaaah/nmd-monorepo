@@ -41,6 +41,7 @@ function asCard(story: HomepageStory): NewsCardProps {
     href: newsArticlePath(story),
     imageUrl: story.thumbnailUrl ?? undefined,
     imageAlt: story.thumbnailAltText ?? null,
+    ...(story.aiDisclosure?{aiAssisted:true}:{}),
   };
 }
 
