@@ -265,6 +265,7 @@ export const newsRevisionPreviewEndpoint = makeEndpoint({
 /** Private audit history: never used by public news DTOs. The cursor is a story-scoped event id. */
 export const newsPublicationEventKindSchema = z.enum([
   "SUBMITTED", "RETURNED", "APPROVED", "CORRECTION", "WITHDRAWN", "RELEASED", "REPUBLISHED",
+  "AI_GENERATION_REQUESTED", "AI_GENERATED", "AI_SUGGESTION_ACCEPTED",
 ]);
 export const newsHistoryQuerySchema = z.object({
   cursor: newsPreviewIdParamSchema.optional(),
@@ -281,6 +282,7 @@ export const newsPublicationEventSchema = z.object({
   feedback: z.string().nullable(),
   occurredAt: isoDateStringSchema,
   aiAssistance: z.array(newsAiAssistanceSchema).optional(),
+  aiGenerationId: z.string().uuid().optional(),
   aiEvidenceReviewed:z.boolean().optional(),
 });
 export const newsHistoryResponseSchema = z.object({

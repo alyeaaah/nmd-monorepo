@@ -490,7 +490,7 @@ export const newsService = {
           actorKind: row.actorKind, actorId: row.actorId,
           actorName: row.actorId ? actors.get(row.actorId) ?? null : null,
           occurredAt: row.occurredAt.toISOString(), feedback: row.feedback,
-          ...(provenance.has(row.version)?{aiAssistance:provenance.get(row.version)}:{}),
+          ...(row.aiGenerationId?{aiGenerationId:row.aiGenerationId}:provenance.has(row.version)?{aiAssistance:provenance.get(row.version)}:{}),
           ...(row.kind==="APPROVED"&&decisions.has(row.version)?{aiEvidenceReviewed:decisions.get(row.version)}:{}),
         })),
         nextCursor: rows.length > query.limit ? String(page[page.length - 1].id) : null,

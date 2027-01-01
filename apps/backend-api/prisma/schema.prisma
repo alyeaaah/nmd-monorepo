@@ -294,6 +294,7 @@ model NewsAiGeneration {
   baseRevision NewsRevision @relation("AiBaseRevision", fields: [newsId, baseVersion], references: [newsId, version], onDelete: Restrict, onUpdate: NoAction, map: "fk_news_ai_base")
   acceptedRevision NewsRevision? @relation("AiAcceptedRevision", fields: [newsId, acceptedVersion], references: [newsId, version], onDelete: Restrict, onUpdate: NoAction, map: "fk_news_ai_accepted")
   revisionSources NewsAiRevisionSource[]
+  publicationEvents NewsPublicationEvent[]
 
   @@unique([newsId, id], map: "uq_news_ai_story_generation")
   @@unique([requesterId, requestId], map: "uq_news_ai_request")
@@ -411,6 +412,9 @@ enum NewsPublicationEventKind {
   WITHDRAWN
   RELEASED
   REPUBLISHED
+  AI_GENERATION_REQUESTED
+  AI_GENERATED
+  AI_SUGGESTION_ACCEPTED
 
   @@map("news_publication_event_kind")
 }
@@ -432,9 +436,11 @@ model NewsPublicationEvent {
   actorId     String?                  @map("actor_id") @db.Uuid
   feedback    String?
   occurredAt  DateTime                 @map("occurred_at") @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  aiGenerationId String? @map("ai_generation_id") @db.Uuid
+  aiGeneration NewsAiGeneration? @relation(fields: [newsId, aiGenerationId], references: [newsId, id], onDelete: Restrict, onUpdate: NoAction, map: "fk_news_publication_event_generation")
   revision    NewsRevision             @relation(fields: [newsId, version], references: [newsId, version], onDelete: Restrict, onUpdate: NoAction, map: "fk_news_publication_event_revision")
 
-  @@unique([newsId, version, kind], map: "uq_news_publication_event_action")
+  // SQL partial unique indexes distinguish human publication events from AI generation events.
   @@index([newsId, occurredAt(sort: Desc), id(sort: Desc)], map: "idx_news_publication_event_history")
   @@map("news_publication_events")
 }
