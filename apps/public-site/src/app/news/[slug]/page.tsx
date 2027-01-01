@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import type { NewsListItemDto } from "@repo/shared-schema/v1";
+import { newsVideoPublishedSchema, type NewsListItemDto } from "@repo/shared-schema/v1";
 import {
   ArrowRightOutlined,
   UserOutlined,
@@ -19,6 +19,7 @@ import { IconLogoUrl } from "@repo/ui/assets/icons";
 import { PUBLICATION_LOCALE, SITE_NAME, absoluteUrl, jsonLd, publicImageUrl, socialImageUrl } from "@/lib/seo";
 import { DiscoveryArticleArrival } from "@/components/discovery/DiscoveryArticleLink";
 import { ShareArticleButton } from "./ShareArticleButton";
+import { ArticleVideo } from "./ArticleVideo";
 import { ArticleGallery } from "./ArticleGallery";
 import { newsHref, excerptFromArticle } from "@/lib/newsArchive";
 
@@ -145,6 +146,9 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
   const topicSlugs=[...new Set((article.topics??[]).map(topic=>topic.slug))].sort().slice(0,10);
   const activeTopics=new Set(await getActiveTopicSlugs(topicSlugs.join(",")).catch(()=>[]));
   const contentHtml = renderableArticleBody(article.content);
+  const videoCandidate = newsVideoPublishedSchema.safeParse(article.video);
+  const video = videoCandidate.success && videoCandidate.data.poster.url === article.thumbnailUrl &&
+    videoCandidate.data.poster.altText === article.thumbnailAltText ? videoCandidate.data : null;
   // Only the approved public DTO is consumed. Preserve its array order and
   // avoid sending registry identities or invalid asset URLs to the browser.
   const gallery = (article.gallery ?? []).map(({ url, altText, caption, credit }) => {
@@ -214,7 +218,7 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
                 </ol>
               </section>
             ) : null}
-            {cover ? (
+            {video ? <ArticleVideo key={article.id+":"+article.updatedAt} video={video} credit={article.thumbnailCredit}/> : cover ? (
               <figure className="m-0 mt-8 overflow-hidden rounded-xl">
                 <img alt={imageAlt}
                   className="block h-auto max-h-[520px] w-full max-w-full object-contain"
