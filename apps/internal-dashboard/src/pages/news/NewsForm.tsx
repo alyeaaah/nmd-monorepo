@@ -49,7 +49,7 @@ export type NewsReviewAction = "submit" | "return" | "approve";
 
 type NewsFormProps = {
   canReview?: boolean;
-  onReview?: (action: NewsReviewAction, version: number, reason?: string) => Promise<void>;
+  onReview?: (action: NewsReviewAction, version: number, reason?: string, aiEvidenceReviewed?: boolean) => Promise<void>;
   mode: "create" | "edit";
   title: string;
   initialNews?: NewsDto;
@@ -144,6 +144,9 @@ export function NewsForm({
   const [returnReason, setReturnReason] = useState("");
   const [displayedNews, setDisplayedNews] = useState(initialNews);
   const [withdrawalTarget, setWithdrawalTarget] = useState<(WithdrawNewsRequest & { title: string }) | null>(null);
+  const evidenceKey=`${user?.id??""}:${displayedNews?.id??""}:${displayedNews?.revisionVersion??0}:${displayedNews?.reviewState??""}`;
+  const [aiEvidenceKey,setAiEvidenceKey]=useState<string|null>(null);
+  const aiEvidenceReady=authStatus==="authenticated"&&aiEvidenceKey===evidenceKey;
   const [approvalTarget, setApprovalTarget] = useState<{ id: string; version: number; title: string } | null>(null);
   const workingVersion = useRef(initialNews?.revisionVersion);
   const displayedReviewState = useRef(initialNews?.reviewState);
@@ -325,7 +328,8 @@ export function NewsForm({
     workingVersion.current !== initialNews?.revisionVersion || !initialNews?.revisionVersion;
   const approvalCurrent = Boolean(approvalTarget && canReview && !needsRecovery && !formState.isDirty &&
     initialNews?.id === approvalTarget.id && initialNews.revisionVersion === approvalTarget.version &&
-    initialNews.reviewState === "SUBMITTED" && initialNews.liveSnapshot !== undefined && !refreshError);
+    initialNews.reviewState === "SUBMITTED" && initialNews.liveSnapshot !== undefined && !refreshError &&
+    (!displayedNews?.aiAssisted||aiEvidenceReady));
   // A background refresh is enough to invalidate an open confirmation.
   // The backend still independently locks and checks the precise version.
   useEffect(() => {
@@ -342,7 +346,7 @@ export function NewsForm({
       if (!publicationReadiness.ready) return;
     }
     if (action === "approve") {
-      if (displayedNews.liveSnapshot === undefined || refreshError || displayedNews.reviewState !== "SUBMITTED") return;
+      if (displayedNews.liveSnapshot === undefined || refreshError || displayedNews.reviewState !== "SUBMITTED" || (displayedNews.aiAssisted&&!aiEvidenceReady)) return;
       setApprovalTarget({ id: displayedNews.id, version: displayedNews.revisionVersion, title: displayedNews.title });
       return;
     }
@@ -624,7 +628,7 @@ export function NewsForm({
         <section aria-label="Editorial review" className="grid min-w-0 gap-3 rounded-lg bg-white p-5">
           <Text strong>Revision {displayedNews.revisionVersion} · {newsReviewLabel[displayedNews.reviewState]}</Text>
           {displayedNews.reviewReason ? <Alert type="info" showIcon message="Reviewer feedback" description={displayedNews.reviewReason} /> : null}
-          {displayedNews.reviewState === "SUBMITTED" && canReview ? <NewsReviewSnapshotPanel news={displayedNews} /> : null}
+          {displayedNews.reviewState === "SUBMITTED" && canReview ? <NewsReviewSnapshotPanel news={displayedNews} evidenceKey={evidenceKey} acknowledged={aiEvidenceReady} onAcknowledge={setAiEvidenceKey} /> : null}
           {needsRecovery ? <Text>Reload the current revision before reviewing it. The snapshot above remains the version you opened.</Text> : null}
           {formState.isDirty ? <Text>Save your edits before submitting or reviewing this revision.</Text> : null}
           {displayedNews.reviewState === "DRAFT" ? (
@@ -650,7 +654,7 @@ export function NewsForm({
                   onClick={() => reviewRevision("return")}>
                   Return for changes
                 </Button>
-                <Button disabled={reviewDisabled || displayedNews.liveSnapshot === undefined || Boolean(refreshError)}
+                <Button disabled={reviewDisabled || displayedNews.liveSnapshot === undefined || Boolean(refreshError) || (displayedNews.aiAssisted&&!aiEvidenceReady)}
                   onClick={() => reviewRevision("approve")}>
                   Approve and publish
                 </Button>
@@ -672,7 +676,7 @@ export function NewsForm({
         onConfirmed={() => setApprovalTarget(null)}
         onConfirm={async () => {
           if (!approvalCurrent || !onReview) throw new Error("Revision changed. Reload it before reviewing.");
-          await onReview("approve", approvalTarget.version);
+          await onReview("approve", approvalTarget.version,undefined,displayedNews?.aiAssisted===true&&aiEvidenceReady);
         }}
       /> : null}
       <div className="grid gap-4 rounded-lg bg-white px-5 py-5 md:px-6">

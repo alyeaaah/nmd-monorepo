@@ -1,7 +1,8 @@
 import { Prisma } from "../../../generated/prisma/client";
 import { resolveAuthContextForUserId } from "../../../middlewares/require-auth";
 import type { SessionClaims } from "../auth/session";
-import {newsAiSourceContextSchema,type NewsAiAssistance,type NewsAiSourceContext} from "@repo/shared-schema";
+import {htmlToPlainText} from "../../../lib/rich-text";
+import {decodeStoredRichText,newsAiSourceContextSchema,type NewsAiAssistance,type NewsAiSourceContext} from "@repo/shared-schema";
 
 /** Internal foundation for #99. No provider or route can publish through this module. */
 export class NewsAiProvenanceError extends Error {
@@ -117,12 +118,18 @@ export async function readAiSourceContext(
 ):Promise<NewsAiSourceContext[]> {
   const rows=await tx.newsAiRevisionSource.findMany({
     where:{newsId,version,generation:{outcome:"ACCEPTED"}},
-    select:{generation:{select:{id:true,acceptedVersion:true,acceptedFields:true,sourceEvidence:true}}},
+    select:{generation:{select:{id:true,acceptedVersion:true,acceptedFields:true,sourceEvidence:true,requester:{select:{name:true}},acceptedRevision:{select:{title:true,metaDescription:true,content:true}}}}},
     orderBy:{generationId:"asc"},
   });
   return rows.flatMap(({generation:g})=>{
+    const accepted=g.acceptedRevision;
+    const values=accepted?{
+      ...(g.acceptedFields.includes("title")?{title:accepted.title}:{}),
+      ...(g.acceptedFields.includes("summary")?{summary:accepted.metaDescription??""}:{}),
+      ...(g.acceptedFields.includes("body")?{body:htmlToPlainText(decodeStoredRichText(accepted.content??""))}:{}),
+    }:undefined;
     const result=newsAiSourceContextSchema.safeParse({generationId:g.id,acceptedVersion:g.acceptedVersion,
-      acceptedFields:g.acceptedFields,sourceReferences:g.sourceEvidence??[]});
+      acceptedFields:g.acceptedFields,sourceReferences:g.sourceEvidence??[],acceptedValues:values,requesterName:g.requester?.name??null});
     return result.success?[result.data]:[];
   });
 }

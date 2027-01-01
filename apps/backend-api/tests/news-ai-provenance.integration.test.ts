@@ -67,7 +67,8 @@ test("generation provenance is private, survives edits, and never authorizes pub
   await newsService.review(id,3,"submit",session(manual));
   await assert.rejects(()=>newsService.review(id,3,"approve",session(writer)),{status:403});
   assert.equal(await newsService.findPublicById(String(id)),null);
-  await newsService.review(id,3,"approve",session(publisher));
+  await assert.rejects(()=>newsService.review(id,3,"approve",session(publisher)),{status:409});
+  await newsService.review(id,3,"approve",session(publisher),undefined,true);
   const audit=await newsService.history(String(id),{limit:20});
   assert.ok(audit?.data.some(event=>event.kind==="APPROVED" && event.aiAssistance?.[0]?.generationId===generation.id));
   const live=await newsService.findPublicById(String(id));assert.ok(live);
