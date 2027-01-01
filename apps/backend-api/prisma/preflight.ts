@@ -8,7 +8,7 @@ import { Client } from "pg";
 // when migrations change this inventory. Supabase-managed schemas are separate.
 const tables = [
   "_prisma_migrations", "authz_state", "contact-submissions", "contact_deliveries", "contact_delivery_attempts", "contact_delivery_resolutions", "dosage_forms",
-  "catalog_settings", "homepage_lead", "media_assets", "media_registry_state", "news_media_references", "news", "news_categories", "news_revisions", "news_ai_generations", "news_ai_revision_sources", "news_review_decisions", "news_scheduled_releases", "news_publication_events", "publication_attempts", "permissions", "product_categories", "product_images",
+  "catalog_settings", "homepage_lead", "media_assets", "media_registry_state", "news_media_references", "news", "news_categories", "news_revisions", "news_ai_generations", "news_ai_revision_sources", "news_review_decisions", "news_scheduled_releases", "news_breaking_placement", "news_author_profiles", "news_topics", "news_revision_topics", "news_public_search", "news_publication_events", "publication_attempts", "permissions", "product_categories", "product_images",
   "product_warnings", "products", "role_permissions", "roles", "public_account_decisions", "user_profiles",
   "user_roles", "users",
 ];
@@ -50,6 +50,15 @@ const releasePrefixInventory = new Set([...catalogPrefixInventory,
   "r:news_ai_revision_sources",
 ]);
 
+const schedulerPrefixInventory = new Set([...releasePrefixInventory, "r:news_scheduled_releases"]);
+const breakingPrefixInventory = new Set([...schedulerPrefixInventory, "r:news_breaking_placement"]);
+
+const authorPrefixInventory = new Set([...breakingPrefixInventory, "r:news_author_profiles"]);
+
+const topicPrefixInventory = new Set([...authorPrefixInventory, "r:news_topics", "r:news_revision_topics"]);
+
+const searchPrefixInventory = new Set([...topicPrefixInventory, "r:news_public_search"]);
+
 const baselineMigration = "20261001000000_baseline_existing_schema";
 const baselineInventory = new Set([
   ...["_prisma_migrations", "users", "roles", "permissions", "staff_profiles",
@@ -83,7 +92,12 @@ async function verifyHistory(client: Client, requireMigrated: boolean) {
        last==="20261231130000_catalog_visibility" ? catalogPrefixInventory :
        rows.length===50 && last==="20270101071000_ai_history_audit" ? releasePrefixInventory :
        rows.length===51 && last==="20270101080000_release_runtime_lockdown" ? releasePrefixInventory :
-       rows.length===52 && last==="20270101090000_news_scheduler_actor" ? releasePrefixInventory : null)
+       rows.length===52 && last==="20270101090000_news_scheduler_actor" ? releasePrefixInventory :
+       rows.length===53 && last==="20270101090100_news_scheduled_releases" ? schedulerPrefixInventory :
+       rows.length===54 && last==="20270101100000_news_breaking_placement" ? breakingPrefixInventory :
+       rows.length===55 && last==="20270101110000_news_author_profiles" ? authorPrefixInventory :
+       rows.length===56 && last==="20270101120000_news_topics" ? topicPrefixInventory :
+       rows.length===57 && last==="20270101130000_public_news_search" ? searchPrefixInventory : null)
     : null;
   if (folders.length === 0 || (rows.length !== folders.length && !prefixInventory)) {
     throw new Error("Expected the complete migration ledger for this checkout. Review partial or legacy targets separately.");

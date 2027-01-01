@@ -171,3 +171,22 @@ values without making requests to the staging host. Run
 `node --test apps/public-site/tests/vercelBrowserProxy.test.ts` from repo root
 for static route assertions; actual routing, origin protection and uploads
 require the separate hosted #24 rehearsal.
+
+### Author archives (#87) — staging promotion prerequisite
+
+Before promoting this task, extend only the existing private SSR service-auth
+Caddy listener GET/HEAD allowlist with the exact family
+`^/api/v1/public/news/authors(?:/[a-z0-9]+(?:-[a-z0-9]+)*(?:/profile)?)?$`.
+Keep the pinned host, Access JWT audience, method restriction, encoded-path
+rejection, and default deny intact. Retest active, unknown and deactivated
+profiles, sitemap, and forbidden admin/write methods. Do not widen the human
+OTP or browser API policy. This PR does not modify live Caddy or staging.
+
+### Topic archives (#92) — staging promotion prerequisite
+
+Extend only the existing private SSR service-auth Caddy listener GET/HEAD
+allowlist with `^/api/v1/public/news/topics(?:/(?:[a-z0-9]+(?:-[a-z0-9]+)*|eligibility/check))?$`.
+The eligibility check accepts at most ten exact validated slugs. This is a
+public-only no-store read family. Keep exact host, JWT audience, method/path
+validation and default deny; retest archive and denied write/internal paths.
+Do not change Access OTP or live Caddy with this code PR.

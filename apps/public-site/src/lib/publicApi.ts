@@ -3,6 +3,8 @@ import { cache } from "react";
 import { z } from "zod";
 import {
   dataResponseSchema,
+  newsAuthorSlugSchema, publicNewsAuthorSchema, publicNewsAuthorArchiveSchema, publicNewsAuthorListResponseSchema,
+  newsTopicSlugSchema, publicNewsTopicArchiveSchema, publicNewsTopicListResponseSchema, publicTopicEligibilityResponseSchema,
   newsCategoryDtoSchema,
   newsCategorySlugParamSchema,
   newsCategoryListResponseSchema,
@@ -19,7 +21,8 @@ import { publicApiRequest } from "./serverApiRequest";
 import { normalizeCatalogProductId, PUBLIC_CATALOG_TYPES } from "@/utils/product";
 
 /**
- * Server-only access to the public API. News retains its tagged Data Cache.
+ * Server-only access to the public API. News lists retain tagged caching;
+ * article detail reads current visibility on each request.
  * Catalog records are fetched fresh when visibility is on: losing a tag
  * invalidation must never resurrect a formerly eligible product or category.
  * The backend still revalidates tags after admin writes for compatibility.
@@ -93,6 +96,43 @@ export type ListQuery = {
 /** Comma-separated product types, e.g. "external" or "internal,external". */
 export type ProductTypeQuery = { type?: string };
 
+/** Author identity is a current editorial visibility decision, not cached
+ * article metadata. Fail closed on stale/deactivated profiles. */
+export const getPublicAuthorProfile = cache(async (slug: string) => {
+  if (!newsAuthorSlugSchema.safeParse(slug).success) return null;
+  const body = await publicGet(`/api/v1/public/news/authors/${encodeURIComponent(slug)}/profile`,
+    dataResponseSchema(publicNewsAuthorSchema), { tags:[PUBLIC_CACHE_TAGS.news],fresh:true,timeoutMs:5000 });
+  return body?.data ?? null;
+});
+
+export const getPublicAuthorArchive = cache(async (slug: string, page: number, pageSize: number) => {
+  if (!newsAuthorSlugSchema.safeParse(slug).success) return null;
+  return publicGet(`/api/v1/public/news/authors/${encodeURIComponent(slug)}`,
+    publicNewsAuthorArchiveSchema, { tags:[PUBLIC_CACHE_TAGS.news], query:{page,pageSize},fresh:true, timeoutMs:5000 });
+});
+
+export function getPublicAuthorProfilesPage(page: number, pageSize: number) {
+  return required(publicGet("/api/v1/public/news/authors", publicNewsAuthorListResponseSchema,
+    { tags:[PUBLIC_CACHE_TAGS.news], query:{page,pageSize},fresh:true,timeoutMs:5000 }),"public authors");
+}
+
+export const getPublicTopicArchive=cache(async(slug:string,page:number,pageSize:number)=>{
+  if(!newsTopicSlugSchema.safeParse(slug).success)return null;
+  return publicGet(`/api/v1/public/news/topics/${encodeURIComponent(slug)}`,publicNewsTopicArchiveSchema,
+    {tags:[PUBLIC_CACHE_TAGS.news],query:{page,pageSize},fresh:true,timeoutMs:5000});
+});
+export function getPublicTopicsPage(page:number,pageSize:number){
+  return required(publicGet("/api/v1/public/news/topics",publicNewsTopicListResponseSchema,
+    {tags:[PUBLIC_CACHE_TAGS.news],query:{page,pageSize},fresh:true,timeoutMs:5000}),"public topics");
+}
+/** Link eligibility is current editorial visibility, not cached tag text. */
+export const getActiveTopicSlugs=cache(async(slugs:string)=>{
+  if(!slugs)return [];
+  const result=await publicGet("/api/v1/public/news/topics/eligibility/check",publicTopicEligibilityResponseSchema,
+    {tags:[PUBLIC_CACHE_TAGS.news],query:{slugs},fresh:true,timeoutMs:5000});
+  return result?.data??[];
+});
+
 export function getPublicNewsPage(
   query: ListQuery & { sortBy?: "publishedAt" | "createdAt" },
 ) {
@@ -100,6 +140,8 @@ export function getPublicNewsPage(
     publicGet("/api/v1/public/news", newsListResponseSchema, {
       tags: [PUBLIC_CACHE_TAGS.news],
       query: { sortOrder: "desc", sortBy: "publishedAt", ...query },
+      // Search is a current live-revision projection; do not serve stale withdrawn matches.
+      ...(query.q?{fresh:true}:{}),
     }),
     "news list",
   );
@@ -145,7 +187,9 @@ export const getPublicNewsCategoryBySlug = cache(async (slug: string) => {
   return category?.status && category.deletedAt === null ? category : null;
 });
 
-/** Slug or legacy numeric id. Memoised per request (metadata + page share it). */
+/** Slug or legacy numeric id. Memoised only per request (metadata + page share
+ * it); never render a withdrawn article from a shared stale Next cache if
+ * the post-withdrawal invalidation endpoint is unavailable. */
 export const getPublicNewsArticle = cache(async (slugOrId: string) => {
   const numeric = /^\d+$/.test(slugOrId);
   const id = numeric ? normalizeNewsId(slugOrId) : null;
@@ -156,7 +200,7 @@ export const getPublicNewsArticle = cache(async (slugOrId: string) => {
     ? `/api/v1/public/news/${id}`
     : `/api/v1/public/news/slug/${encodeURIComponent(slugOrId)}`;
   const body = await publicGet(path, dataResponseSchema(newsDtoSchema), {
-    tags: [PUBLIC_CACHE_TAGS.news],
+    tags: [PUBLIC_CACHE_TAGS.news], fresh: true, timeoutMs: 5000,
   });
   return body?.data ?? null;
 });

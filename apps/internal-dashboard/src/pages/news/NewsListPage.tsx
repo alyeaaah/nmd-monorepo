@@ -284,6 +284,12 @@ export function NewsListPage() {
       render: (status: "DRAFT" | "PUBLISHED", news) => (
         <div className="grid gap-1">
           <span><Tag color={publicationColor(status)}>{status === "PUBLISHED" ? "Published" : "Not public"}</Tag></span>
+          {news.scheduledRelease?.state === "PENDING" ? <div className="grid gap-1 text-caption break-words">
+            <span><Tag>Pending release · r{news.scheduledRelease.version}</Tag></span>
+            <span>Editor: {news.scheduledRelease.approvingEditor ?? "Former editor"}</span>
+            <span>Decision: {news.scheduledRelease.approvedAt}</span>
+            <span>Release: {news.scheduledRelease.scheduledFor} ({news.scheduledRelease.sourceTimeZone})</span>
+          </div> : null}
           {news.reviewState ? <span className="text-xs break-words" aria-label="Review status">
             {newsReviewLabel[news.reviewState]}{news.revisionVersion ? ` · r${news.revisionVersion}` : ""}
           </span> : null}

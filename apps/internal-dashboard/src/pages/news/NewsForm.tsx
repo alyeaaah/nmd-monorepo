@@ -1,3 +1,6 @@
+import { NewsVideoFields } from "./NewsVideoFields";
+import { NewsTopicPicker } from "./NewsTopicPicker";
+import { NewsAuthorPicker } from "./NewsAuthorPicker";
 import { Button } from "@repo/ui/button";
 import {
   ArrowLeftOutlined,
@@ -22,6 +25,7 @@ import { ConfirmModal } from "../../components/confirm/ConfirmModal";
 import { NewsGalleryEditor } from "./NewsGalleryEditor";
 import { AiDraftPanel } from "./AiDraftPanel";
 import { unrelatedLocalEdits, type AiDraftField } from "./aiDraftState";
+import { NewsSchedulePanel, type ScheduleAction, type ScheduleStatus } from "./NewsSchedulePanel";
 import { NewsReviewSnapshotPanel } from "./NewsReviewSnapshotPanel";
 import { newsReviewLabel } from "./newsReviewSnapshot";
 import { MediaPicker } from "../../components/media/MediaPicker";
@@ -54,6 +58,9 @@ export type NewsReviewAction = "submit" | "return" | "approve";
 type NewsFormProps = {
   canReview?: boolean;
   onReview?: (action: NewsReviewAction, version: number, reason?: string, aiEvidenceReviewed?: boolean) => Promise<void>;
+  scheduleStatus?: ScheduleStatus;
+  onScheduleAction?: (action: ScheduleAction) => Promise<void>;
+  onScheduleRefresh?: (manual?: boolean) => Promise<void>;
   mode: "create" | "edit";
   title: string;
   initialNews?: NewsDto;
@@ -107,6 +114,9 @@ export function NewsForm({
   onWithdraw,
   canReview = false,
   onReview,
+  scheduleStatus,
+  onScheduleAction,
+  onScheduleRefresh,
   submitError,
   versionConflict = false,
   refreshError,
@@ -659,6 +669,16 @@ export function NewsForm({
           {displayedNews.reviewState === "SUBMITTED" && canReview ? <NewsReviewSnapshotPanel news={displayedNews} evidenceKey={evidenceKey} acknowledged={aiEvidenceReady} onAcknowledge={setAiEvidenceKey} /> : null}
           {needsRecovery ? <Text>Reload the current revision before reviewing it. The snapshot above remains the version you opened.</Text> : null}
           {formState.isDirty ? <Text>Save your edits before submitting or reviewing this revision.</Text> : null}
+          {scheduleStatus && onScheduleAction && onScheduleRefresh && authStatus === "authenticated" && can("news.view") ? (
+            <NewsSchedulePanel key={evidenceKey} news={displayedNews}
+              canSchedule={canReview && displayedNews.reviewState === "SUBMITTED" && !reviewDisabled &&
+                displayedNews.liveSnapshot !== undefined && !refreshError && initialNews?.reviewState === "SUBMITTED" &&
+                displayedNews.revisionVersion === initialNews.revisionVersion && publicationReadiness.ready}
+              canCancel={canReview && !reviewDisabled && !refreshError && displayedNews.reviewState === "APPROVED" &&
+                displayedNews.revisionVersion === initialNews?.revisionVersion}
+              busy={isSubmitting || reloading || aiWorking} aiEvidenceReviewed={aiEvidenceReady}
+              status={scheduleStatus} onAction={onScheduleAction} onRefresh={onScheduleRefresh} />
+          ) : null}
           {displayedNews.reviewState === "DRAFT" ? (
             <Button disabled={reviewDisabled}
               onClick={() => reviewRevision("submit")}>
@@ -926,12 +946,28 @@ export function NewsForm({
                   <Input aria-label="Author" {...errorAttributes("author", fieldState.error?.message)}
                     {...field}
                     value={field.value ?? ""}
-                    disabled={formDisabled}
+                    disabled={formDisabled||Boolean(formValues.authorProfileId)}
                     placeholder="Input author name"
                   />
                 </Form.Item>
               )}
             />
+            {authStatus === "authenticated" && user && can("news.view") ? <NewsAuthorPicker
+              userId={String(user.id)} disabled={formDisabled}
+              selectedId={formValues.authorProfileId} byline={formValues.author}
+              initialProfile={displayedNews?.authorProfile}
+              onSelect={profile=>{
+                setValue("authorProfileId",profile.id,{shouldDirty:true,shouldValidate:true});
+                setValue("author",profile.displayName,{shouldDirty:true,shouldValidate:true});
+              }}
+              onClear={()=>setValue("authorProfileId",null,{shouldDirty:true,shouldValidate:true})}
+            /> : null}
+            {authStatus === "authenticated" && user && can("news.view") ? <NewsTopicPicker
+              userId={String(user.id)} disabled={formDisabled} canManage={can("news.publish")}
+              selectedIds={formValues.topicIds??[]}
+              initialTopics={displayedNews?.topics?.flatMap((topic,index)=>displayedNews.topicIds?.[index]?[{...topic,id:displayedNews.topicIds[index]}]:[])}
+              onChange={ids=>setValue("topicIds",ids,{shouldDirty:true,shouldValidate:true})}
+            /> : null}
             <Controller
               control={control}
               name="thumbnailAltText"
@@ -1002,6 +1038,11 @@ export function NewsForm({
             </> : null}
 
             <SectionHeader title="Photo story" />
+            <NewsVideoFields value={formValues.video} cover={formValues.thumbnailUrl}
+              altText={formValues.thumbnailAltText} disabled={formDisabled}
+              canPick={canPickMedia&&!pendingUpload} onPick={()=>setCoverPickerOpen(true)}
+              onChange={video=>setValue("video",video,{shouldDirty:true,shouldValidate:true})}
+              reviewIssue={publicationError("video")}/>
             <NewsGalleryEditor form={form} disabled={formDisabled} canPickMedia={canPickMedia}
               showValidation={galleryAttempted || publishAttempted}
               serverIssues={apiError?.issues} serverMessage={apiError?.message} />

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import type { NewsListItemDto } from "@repo/shared-schema/v1";
+import { newsVideoPublishedSchema, type NewsListItemDto } from "@repo/shared-schema/v1";
 import {
   ArrowRightOutlined,
   UserOutlined,
@@ -10,13 +10,16 @@ import { NewsCard } from "@repo/ui/news-card";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { Suspense } from "react";
-import { getPublicNewsArticle, getPublicNewsPage } from "@/lib/publicApi";
+import { getPublicNewsArticle, getPublicNewsPage, getPublicAuthorProfile, getActiveTopicSlugs } from "@/lib/publicApi";
+import { topicPageHref } from "@/lib/topicPage";
+import { authorPageHref } from "@/lib/authorPage";
 import { imageResizerDimension } from "@repo/ui/utils/image";
 import { plainTextFromRichText, renderableArticleBody } from "@/lib/richText";
 import { IconLogoUrl } from "@repo/ui/assets/icons";
 import { PUBLICATION_LOCALE, SITE_NAME, absoluteUrl, jsonLd, publicImageUrl, socialImageUrl } from "@/lib/seo";
 import { DiscoveryArticleArrival } from "@/components/discovery/DiscoveryArticleLink";
 import { ShareArticleButton } from "./ShareArticleButton";
+import { ArticleVideo } from "./ArticleVideo";
 import { ArticleGallery } from "./ArticleGallery";
 import { newsHref, excerptFromArticle } from "@/lib/newsArchive";
 
@@ -25,8 +28,8 @@ type NewsDetailPageProps = {
 };
 
 // Catalog visibility in the shared layout is request-scoped. Do not
-// prerender article HTML with a stale navigation setting; news data still
-// uses its explicit tagged fetch cache and the live-revision visibility read.
+// prerender article HTML with stale navigation or article metadata. The
+// request-scoped detail fetch is fresh even if cache refresh failed.
 export const revalidate = 3600;
 
 function formatDate(value: string | null) {
@@ -136,7 +139,16 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
 
   if (!isPublicArticle(article)) notFound();
   const seo = articleSeo(article);
+  // The article data cache can retain an old author record. Link only after
+  // a fresh current-profile check succeeds; on outage leave the frozen byline.
+  const identity = article.publicAuthor ? await getPublicAuthorProfile(article.publicAuthor.slug).catch(()=>null) : null;
+  const authorHref = identity ? authorPageHref(identity.slug) : null;
+  const topicSlugs=[...new Set((article.topics??[]).map(topic=>topic.slug))].sort().slice(0,10);
+  const activeTopics=new Set(await getActiveTopicSlugs(topicSlugs.join(",")).catch(()=>[]));
   const contentHtml = renderableArticleBody(article.content);
+  const videoCandidate = newsVideoPublishedSchema.safeParse(article.video);
+  const video = videoCandidate.success && videoCandidate.data.poster.url === article.thumbnailUrl &&
+    videoCandidate.data.poster.altText === article.thumbnailAltText ? videoCandidate.data : null;
   // Only the approved public DTO is consumed. Preserve its array order and
   // avoid sending registry identities or invalid asset URLs to the browser.
   const gallery = (article.gallery ?? []).map(({ url, altText, caption, credit }) => {
@@ -172,7 +184,7 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
               </h1>
               {summary ? <p className="mt-4 break-words text-[18px] leading-relaxed text-[#617186]">{summary}</p> : null}
               <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-body-sm leading-relaxed text-[#617186]">
-                {author ? <span className="inline-flex min-w-0 items-center gap-2 break-words"><UserOutlined aria-hidden="true" /> By {author}</span> : null}
+                {author ? <span className="inline-flex min-w-0 items-center gap-2 break-words"><UserOutlined aria-hidden="true" /> By {authorHref ? <Link href={authorHref} className="rounded font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{author}</Link> : author}</span> : null}
                 <span>{article.publishedAt ? "Published" : "Article date"} <time dateTime={articleDate}>{formatDate(articleDate)}</time></span>
                 {updatedAt ? <span>Updated <time dateTime={updatedAt}>{formatDate(updatedAt)}</time></span> : null}
                 {categoryHref && category ? (
@@ -181,6 +193,7 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
                   </Link>
                 ) : null}
               </div>
+              {article.topics?.length?<ul aria-label="Story topics" className="mt-3 flex list-none flex-wrap gap-2 p-0">{article.topics.map(topic=><li key={topic.slug} className="rounded border border-slate-200 px-3 py-1 text-body-sm text-navy-500">{activeTopics.has(topic.slug)?<Link href={topicPageHref(topic.slug)} className="rounded font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{topic.name}</Link>:topic.name}</li>)}</ul>:null}
               {article.aiDisclosure?<aside aria-label="AI assistance disclosure" className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-body-sm text-navy-500">
                 <span className="font-semibold">{article.aiDisclosure.label}</span> · Drafting contribution by <Link className="font-semibold underline underline-offset-4" href="/authors/nmdc-ai-desk">{article.aiDisclosure.contributor}</Link>. A human editor reviewed and approved this article for publication.
               </aside>:null}
@@ -205,7 +218,7 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
                 </ol>
               </section>
             ) : null}
-            {cover ? (
+            {video ? <ArticleVideo key={article.id+":"+article.updatedAt} video={video} credit={article.thumbnailCredit}/> : cover ? (
               <figure className="m-0 mt-8 overflow-hidden rounded-xl">
                 <img alt={imageAlt}
                   className="block h-auto max-h-[520px] w-full max-w-full object-contain"

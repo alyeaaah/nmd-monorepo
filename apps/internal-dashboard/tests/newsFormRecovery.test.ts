@@ -115,3 +115,16 @@ test("gallery-only readiness uses edited placements and reports nested invalid f
   for(const name of ["altText","credit","caption"])assert.ok(issues.some(issue=>issue.path.join(".")==="gallery.0."+name));
   assert.throws(()=>toUpdateNewsRequest(incomplete), "serialization independently rejects incomplete explicit gallery");
 });
+
+test("author identity is explicit, with independent legacy and unlink states",()=>{
+  const legacy=valuesFromNews({...fixture("<p>Legacy</p>"),author:"Same Name"});
+  assert.equal(legacy.authorProfileId,undefined);
+  assert.equal(toUpdateNewsRequest(legacy,{expectedRevisionVersion:4}).authorProfileId,undefined);
+  const profile={id:"a22f05f3-22a0-4af2-8e6e-f16c06b3a334",slug:"same-name-two",displayName:"Same Name",bio:null,photoUrl:null,isPublic:true,version:0};
+  const linked=valuesFromNews({...fixture("<p>Linked</p>"),author:"Same Name",authorProfile:profile});
+  assert.equal(linked.authorProfileId,profile.id);
+  assert.equal(toUpdateNewsRequest(linked,{expectedRevisionVersion:4}).authorProfileId,profile.id);
+  const unlinked={...linked,authorProfileId:null,author:"Edited byline"};
+  const payload=toUpdateNewsRequest(unlinked,{expectedRevisionVersion:4});
+  assert.equal(payload.authorProfileId,null);assert.equal(payload.author,"Edited byline");
+});

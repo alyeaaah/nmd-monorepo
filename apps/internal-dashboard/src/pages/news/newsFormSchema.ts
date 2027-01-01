@@ -5,8 +5,12 @@ import {
   isMeaningfulCoverAltText,
   newsGalleryInputSchema,
   newsGalleryEntrySchema,
+  newsVideoDraftSchema,
+  newsVideoPublishedSchema,
   type NewsGalleryEntry,
   newsCategoryIdParamSchema,
+  newsAuthorIdSchema,
+  newsTopicIdsSchema,
   publishNewsRequestSchema,
   updateNewsRequestSchema,
   type NewsDto,
@@ -26,6 +30,8 @@ export const newsFormSchema = z.object({
   author: z
     .preprocess(nullishText, z.string().trim().max(120).nullable().optional())
     .transform((value) => value ?? null),
+  authorProfileId: newsAuthorIdSchema.nullable().optional(),
+  topicIds: newsTopicIdsSchema.optional(),
   thumbnailUrl: z
     .preprocess(nullishText, z.string().trim().nullable().optional())
     .transform((value) => value ?? null),
@@ -44,6 +50,7 @@ export const newsFormSchema = z.object({
     altText: z.string(), caption: z.string(), credit: z.string(),
   })).default([]),
   photoStory: z.boolean().default(false),
+  video: newsVideoDraftSchema.nullable().optional(),
   content: z
     .preprocess(nullishText, z.string().trim().nullable().optional())
     .transform((value) => value ?? null),
@@ -84,12 +91,15 @@ export function valuesFromNews(news?: NewsDto): NewsFormValues {
     categoryId: news.categoryId,
     title: news.title,
     author: news.author,
+    ...(news.authorProfile ? { authorProfileId: news.authorProfile.id } : {}),
+    ...(news.topicIds ? {topicIds:news.topicIds} : {}),
     thumbnailUrl: news.thumbnailUrl,
     thumbnailAltText: news.thumbnailAltText ?? null,
     thumbnailCredit: news.thumbnailCredit ?? null,
     thumbnailPublicId: news.thumbnailPublicId,
     gallery: (news.gallery ?? []).map(photo => ({ ...photo })),
     photoStory: Boolean(news.gallery?.length),
+    ...(news.video !== undefined ? {video:news.video} : {}),
     content: news.content === null ? null : decodeStoredRichText(news.content),
     metaDescription: news.metaDescription,
     // The already released note is not a new proposed correction.
@@ -167,6 +177,10 @@ export function assessPublishReadiness(
       const code = entity[0].toLowerCase() === "x" ? parseInt(entity.slice(1), 16) : Number(entity);
       return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : " ";
     }).replace(/&[a-z][a-z0-9]*;/gi, " ");
+  if (values.video) {
+    const video = newsVideoPublishedSchema.safeParse(withSelectedVideoPoster(values));
+    if (!video.success) issues.push(...video.error.issues.map(issue => ({...issue,path:["video",...issue.path]})));
+  }
   const gallery = options.gallery ?? values.gallery;
   const galleryIssues = galleryValidationIssues(gallery, values.photoStory);
   issues.push(...galleryIssues);
@@ -211,10 +225,24 @@ export function toPublishNewsRequest(
   });
 }
 
+/** The contract deliberately uses the same registered cover as the poster.
+ * Replacing the cover changes the next draft only; canceling the media picker
+ * never changes these fields. Incomplete draft metadata remains editable. */
+export function withSelectedVideoPoster(values: NewsFormValues) {
+  if (!values.video) return values.video;
+  const {poster: _previous, ...video} = values.video;
+  return {
+    ...video,
+    ...(values.thumbnailUrl && isMeaningfulCoverAltText(values.thumbnailAltText)
+      ? { poster: {url: values.thumbnailUrl, altText: values.thumbnailAltText!.trim()} } : {}),
+  };
+}
+
 function encodeNewsPayload(values: NewsFormValues, includeGallery = values.gallery.length > 0) {
   const { gallery, photoStory: _photoStory, ...article } = values;
   return {
     ...article,
+    ...(values.video !== undefined ? { video: withSelectedVideoPoster(values) } : {}),
     ...(includeGallery ? { gallery: orderedGallery(gallery) } : {}),
     content: values.content ? encodeURIComponent(values.content) : values.content,
     correctionNote: values.materialCorrection ? values.correctionNote : null,

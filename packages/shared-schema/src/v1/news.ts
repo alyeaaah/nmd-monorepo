@@ -7,6 +7,10 @@ import {
   newsCategoryOptionDtoSchema,
 } from "./news-categories";
 import { publicationStatusSchema } from "./products";
+import { newsAuthorIdSchema, publicNewsAuthorSchema, newsAuthorDtoSchema } from "./news-authors";
+
+import { newsTopicIdsSchema, publicNewsTopicSchema } from "./news-topics";
+import { newsVideoDraftSchema } from "./news-video";
 
 const MAX_NEWS_ID = "9223372036854775807";
 
@@ -70,6 +74,34 @@ export const newsGalleryInputSchema = newsGallerySchema.superRefine((entries, co
     });
   });
 });
+export const breakingPlacementVersionSchema = z.number().int().min(0).max(2147483646);
+export const breakingPlacementLabelSchema = z.string().trim().min(1).max(80)
+  .refine(value => !/[\u0000-\u001f\u007f]/.test(value), "Label must be a single line");
+export const breakingPlacementInputSchema = z.object({
+  newsId: newsIdParamSchema,
+  label: breakingPlacementLabelSchema,
+  startsAt: z.string().datetime({ offset: false }),
+  expiresAt: z.string().datetime({ offset: false }),
+}).strict();
+export const setBreakingPlacementSchema = breakingPlacementInputSchema.extend({
+  expectedVersion: breakingPlacementVersionSchema,
+}).strict().refine(value => Date.parse(value.startsAt) < Date.parse(value.expiresAt), {
+  path: ["expiresAt"], message: "Expiry must follow the start time",
+});
+export const clearBreakingPlacementSchema = z.object({ expectedVersion: breakingPlacementVersionSchema }).strict();
+export const breakingPlacementStateSchema = z.object({
+  version: z.number().int().nonnegative(),
+  placement: breakingPlacementInputSchema.nullable(),
+  updatedAt: isoDateStringSchema,
+}).strict();
+export const publicBreakingPlacementSchema = breakingPlacementInputSchema.extend({
+  title: z.string(),
+  slug: z.string().nullable(),
+}).strict();
+export type SetBreakingPlacementRequest = z.infer<typeof setBreakingPlacementSchema>;
+export type BreakingPlacementState = z.infer<typeof breakingPlacementStateSchema>;
+export type PublicBreakingPlacement = z.infer<typeof publicBreakingPlacementSchema>;
+
 export const newsRevisionTargetSchema = z.object({
   newsId: newsIdParamSchema,
   version: z.number().int().positive().max(2147483647),
@@ -88,6 +120,8 @@ export const newsScheduledReleaseSchema = newsReleaseScheduleSchema.extend({
   version: z.number().int().positive(),
   state: z.enum(["PENDING", "CANCELLED", "FAILED", "COMPLETED"]),
   attempts: z.number().int().nonnegative(),
+  approvingEditor: z.string().nullable(),
+  approvedAt: isoDateStringSchema,
   finishedAt: isoDateStringSchema.nullable(),
   resultCode: z.string().nullable(),
 }).strict();
@@ -125,6 +159,13 @@ export const newsListQuerySchema = z.object({
   sortOrder: z.enum(["asc", "desc"]).default("desc"),
 });
 
+// Public full-text search bounds offset and operator-controlled query work.
+export const PUBLIC_NEWS_SEARCH_MAX_PAGE=10_000;
+export const publicNewsListQuerySchema=newsListQuerySchema.refine(
+  value=>!value.q||value.page<=PUBLIC_NEWS_SEARCH_MAX_PAGE,
+  {path:["page"],message:"Search pages are limited to 10000"},
+);
+
 /** A descriptive alt cannot be blank or punctuation-only. Editors still
  * review whether its wording accurately describes the selected image. */
 export function isMeaningfulCoverAltText(value: string | null | undefined): boolean {
@@ -137,11 +178,14 @@ const newsBasePayloadSchema = z.object({
   categoryId: newsCategoryIdParamSchema.nullable().optional(),
   title: z.string().trim().min(1).max(255),
   author: z.string().trim().min(1).max(120).nullable().optional(),
+  authorProfileId: newsAuthorIdSchema.nullable().optional(),
+  topicIds: newsTopicIdsSchema.optional(),
   thumbnailUrl: z.string().trim().min(1).nullable().optional(),
   thumbnailPublicId: z.string().trim().min(1).nullable().optional(),
   thumbnailAltText: optionalCoverText,
   thumbnailCredit: optionalCoverText,
   gallery: newsGalleryInputSchema.optional(),
+  video: newsVideoDraftSchema.nullable().optional(),
   content: z.string().trim().min(1).nullable().optional(),
   metaDescription: z.string().trim().min(1).max(300).nullable().optional(),
   materialCorrection: z.boolean().optional(),
@@ -221,6 +265,9 @@ export const newsReviewSnapshotSchema = z.object({
   version: z.number().int().positive(),
   title: z.string(),
   author: z.string().nullable(),
+  authorProfile: newsAuthorDtoSchema.nullable().optional(),
+  topics: z.array(publicNewsTopicSchema).optional(),
+  topicIds: newsTopicIdsSchema.optional(),
   category: z.object({ id: z.string(), name: z.string() }).nullable(),
   thumbnailUrl: z.string().nullable(),
   thumbnailAltText: z.string().nullable(),
@@ -231,6 +278,7 @@ export const newsReviewSnapshotSchema = z.object({
   materialCorrection: z.boolean().optional(),
   correctionNote: z.string().nullable().optional(),
   gallery: newsGallerySchema,
+  video: newsVideoDraftSchema.nullable().optional(),
 });
 export type NewsReviewSnapshot = z.infer<typeof newsReviewSnapshotSchema>;
 
@@ -346,10 +394,15 @@ export const newsDtoSchema = z.object({
   category: newsCategoryDtoSchema.nullable(),
   title: z.string(),
   author: z.string().nullable(),
+  publicAuthor: publicNewsAuthorSchema.optional(),
+  authorProfile: newsAuthorDtoSchema.nullable().optional(),
+  topics: z.array(publicNewsTopicSchema).optional(),
+  topicIds: newsTopicIdsSchema.optional(),
   thumbnailUrl: z.string().nullable(),
   thumbnailAltText: z.string().nullable().optional(),
   thumbnailCredit: z.string().nullable().optional(),
   gallery: newsGallerySchema.optional(),
+  video: newsVideoDraftSchema.nullable().optional(),
   thumbnailPublicId: z.string().nullable(),
   content: z.string().nullable(),
   metaDescription: z.string().nullable(),
@@ -401,6 +454,8 @@ export function boundNewsExcerpt(text: string): string {
 }
 
 export const newsListItemDtoSchema = z.object({
+  /** Staff queue only; never emitted by public list projections. */
+  scheduledRelease: newsScheduledReleaseSchema.optional(),
   aiDisclosure:newsAiDisclosureSchema.optional(),
   id: z.string(),
   revisionVersion: z.number().int().positive().optional(),
@@ -409,6 +464,10 @@ export const newsListItemDtoSchema = z.object({
   category: newsCategoryOptionDtoSchema.nullable(),
   title: z.string(),
   author: z.string().nullable(),
+  publicAuthor: publicNewsAuthorSchema.optional(),
+  authorProfile: newsAuthorDtoSchema.nullable().optional(),
+  topics: z.array(publicNewsTopicSchema).optional(),
+  topicIds: newsTopicIdsSchema.optional(),
   excerpt: z.string().max(NEWS_EXCERPT_MAX_LENGTH),
   thumbnailUrl: z.string().nullable(),
   thumbnailAltText: z.string().nullable().optional(),
@@ -421,6 +480,20 @@ export const newsListItemDtoSchema = z.object({
   updatedAt: isoDateStringSchema,
   deletedAt: isoDateStringSchema.nullable(),
 });
+
+export const publicNewsAuthorArchiveSchema = z.object({
+  author: publicNewsAuthorSchema,
+  data: z.array(newsListItemDtoSchema),
+  meta: z.object({page:z.number().int().positive(),pageSize:z.number().int().positive(),total:z.number().int().nonnegative()}),
+}).strict();
+export type PublicNewsAuthorArchive = z.infer<typeof publicNewsAuthorArchiveSchema>;
+
+export const publicNewsTopicArchiveSchema = z.object({
+  topic:publicNewsTopicSchema,
+  data:z.array(newsListItemDtoSchema),
+  meta:z.object({page:z.number().int().positive(),pageSize:z.number().int().positive(),total:z.number().int().nonnegative()}),
+}).strict();
+export type PublicNewsTopicArchive=z.infer<typeof publicNewsTopicArchiveSchema>;
 
 export const newsListResponseSchema = z.object({
   data: z.array(newsListItemDtoSchema),
@@ -484,6 +557,44 @@ export const newsSuggestionApi = makeApi([
     response:dataResponseSchema(newsSuggestionAppliedSchema)},
   {method:"delete",path:"/api/v1/admin/news/:id/suggestions/:suggestionId",alias:"discardNewsSuggestion",
     parameters:[suggestionNewsIdParam,suggestionIdParam],response:dataResponseSchema(newsSuggestionDiscardedSchema)},
+]);
+
+export const newsSchedulingApi = makeApi([
+  {
+    method: "post",
+    path: "/api/v1/admin/news/:id/schedule",
+    alias: "approveScheduledNews",
+    parameters: [{ name: "body", type: "Body", schema: approveScheduledNewsSchema }],
+    response: dataResponseSchema(newsDtoSchema),
+  },
+  {
+    method: "get",
+    path: "/api/v1/admin/news/:id/schedule",
+    alias: "getNewsSchedule",
+    response: dataResponseSchema(newsScheduledReleaseSchema.nullable()),
+  },
+  {
+    method: "post",
+    path: "/api/v1/admin/news/:id/schedule/cancel",
+    alias: "cancelNewsSchedule",
+    parameters: [{ name: "body", type: "Body", schema: cancelNewsScheduleSchema }],
+    response: dataResponseSchema(newsScheduledReleaseSchema),
+  },
+]);
+
+export const newsBreakingPlacementApi = makeApi([
+  { method: "get", path: "/api/v1/admin/news/breaking", alias: "getBreakingPlacement",
+    response: dataResponseSchema(breakingPlacementStateSchema) },
+  { method: "put", path: "/api/v1/admin/news/breaking", alias: "setBreakingPlacement",
+    parameters: [{ name: "body", type: "Body", schema: setBreakingPlacementSchema }],
+    response: dataResponseSchema(breakingPlacementStateSchema) },
+  { method: "post", path: "/api/v1/admin/news/breaking/clear", alias: "clearBreakingPlacement",
+    parameters: [{ name: "body", type: "Body", schema: clearBreakingPlacementSchema }],
+    response: dataResponseSchema(breakingPlacementStateSchema) },
+]);
+export const publicBreakingPlacementApi = makeApi([
+  { method: "get", path: "/api/v1/public/news/breaking", alias: "getPublicBreakingPlacement",
+    response: dataResponseSchema(publicBreakingPlacementSchema.nullable()) },
 ]);
 
 export const newsApi = makeApi([
@@ -585,26 +696,7 @@ export const newsApi = makeApi([
   newsHistoryEndpoint,
   newsWithdrawalEndpoint,
   ...newsSuggestionApi,
-  {
-    method: "post",
-    path: "/api/v1/admin/news/:id/schedule",
-    alias: "approveScheduledNews",
-    parameters: [{ name: "body", type: "Body", schema: approveScheduledNewsSchema }],
-    response: dataResponseSchema(newsDtoSchema),
-  },
-  {
-    method: "get",
-    path: "/api/v1/admin/news/:id/schedule",
-    alias: "getNewsSchedule",
-    response: dataResponseSchema(newsScheduledReleaseSchema.nullable()),
-  },
-  {
-    method: "post",
-    path: "/api/v1/admin/news/:id/schedule/cancel",
-    alias: "cancelNewsSchedule",
-    parameters: [{ name: "body", type: "Body", schema: cancelNewsScheduleSchema }],
-    response: dataResponseSchema(newsScheduledReleaseSchema),
-  },
+  ...newsSchedulingApi,
 ]);
 
 export const publicNewsApi = makeApi([
@@ -618,7 +710,7 @@ export const publicNewsApi = makeApi([
     method: "get",
     path: "/api/v1/public/news",
     alias: "listPublicNews",
-    parameters: [{ name: "query", type: "Query", schema: newsListQuerySchema }],
+    parameters: [{ name: "query", type: "Query", schema: publicNewsListQuerySchema }],
     response: newsListResponseSchema,
   },
   {

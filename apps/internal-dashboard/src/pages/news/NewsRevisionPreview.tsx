@@ -8,6 +8,7 @@ import { useAuthSession } from "../../hooks/useAuth";
 import { toDashboardApiError } from "../../hooks/roles/apiError";
 import { RichContent } from "../../components/content/RichContent";
 import { safePreviewImageUrl } from "../../components/content/richContentHtml";
+import { NewsVideoPreview } from "./NewsVideoPreview";
 import { newsReviewLabel } from "./newsReviewSnapshot";
 
 type PreviewState =
@@ -32,6 +33,7 @@ function PreviewArticle({ revision }: { revision: NewsRevisionPreview }) {
         <p className="m-0 text-sm font-semibold text-brand-500">{revision.category?.name ?? "Uncategorized"}</p>
         <h1 className="m-0 break-words !text-2xl sm:!text-4xl font-display text-navy-500">{revision.title}</h1>
         <p className="m-0 text-sm break-words">{revision.author ?? "Byline not set"} · {newsReviewLabel[revision.reviewState]}</p>
+        {revision.topics?.length?<p className="m-0 text-sm break-words">Topics: {revision.topics.map(topic=>topic.name).join(", ")}</p>:null}
         <p className="m-0 text-xs text-slate-600">Saved {new Date(revision.updatedAt).toLocaleString()} · Revision {revision.version}</p>
         {revision.metaDescription ? <p className="m-0 text-base break-words">{revision.metaDescription}</p> : <p className="m-0 text-slate-500">No meta description</p>}
       </header>
@@ -54,6 +56,7 @@ function PreviewArticle({ revision }: { revision: NewsRevisionPreview }) {
           <figcaption className="mt-2 break-words text-sm text-slate-600">Credit: {revision.thumbnailCredit.trim()}</figcaption>
         ) : null}
       </figure>
+      {revision.video?<NewsVideoPreview key={revision.newsId+":"+revision.version} video={revision.video}/>:null}
       {revision.content?.trim() ? <RichContent value={revision.content} tone="navy" privatePreview /> :
         <p className="m-0 text-slate-600">No article content in this saved revision.</p>}
       {revision.gallery.length > 0 ? <section aria-label="Photo gallery" className="grid gap-3">

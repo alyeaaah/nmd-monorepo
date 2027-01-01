@@ -6,6 +6,8 @@ import { Button } from "@repo/ui";
 import { NewsApiHooks } from "../../hooks/news";
 import { newsReviewLabel } from "../news/newsReviewSnapshot";
 import { HomepageLeadPanel } from "./HomepageLeadPanel";
+import { BreakingPlacementPanel } from "./BreakingPlacementPanel";
+import { AuthorProfilesPanel } from "./AuthorProfilesPanel";
 import { useAuthSession } from "../../hooks/useAuth";
 import {
   DEFAULT_DASHBOARD_RANGE,
@@ -88,7 +90,7 @@ function NewsroomQueueCard({ queue, createdFrom, canEdit }: {
 
 /** Newsroom landing with editorial placement and read-only work queues. */
 export function DashboardOverviewPage() {
-  const { can } = useAuthSession();
+  const { can, user, status } = useAuthSession();
   const [searchParams, setSearchParams] = useSearchParams();
   const rangeParam = searchParams.get("range");
   const range = isDashboardRange(rangeParam) ? rangeParam : DEFAULT_DASHBOARD_RANGE;
@@ -125,6 +127,8 @@ export function DashboardOverviewPage() {
         )}
       </div>
       {can("news.view") ? <HomepageLeadPanel canPublish={can("news.publish")} /> : null}
+      {status === "authenticated" && user && can("news.view") && can("news.publish") ? <BreakingPlacementPanel key={user.id} userId={String(user.id)} /> : null}
+      {status === "authenticated" && user && can("news.view") && can("news.publish") ? <AuthorProfilesPanel key={user.id} userId={String(user.id)} /> : null}
       {queues.length ? (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
           {queues.map((queue) => <NewsroomQueueCard key={queue.key} queue={queue} createdFrom={createdFrom} canEdit={can("news.update")} />)}

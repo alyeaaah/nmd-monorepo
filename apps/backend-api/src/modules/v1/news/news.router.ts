@@ -1,7 +1,10 @@
+import { NewsTopicError } from "../news-topics/news-topics.service";
+import { NewsAuthorError } from "../news-authors/news-authors.service";
+import { breakingPlacementService, BreakingPlacementError, setBreakingNoStore } from "./news-breaking.service";
 import { createNewsSuggestionsRouter } from "./news-suggestions.router";
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
-import { newsHistoryQuerySchema, newsPreviewIdParamSchema, withdrawNewsRequestSchema, newsPreviewVersionParamSchema, newsRevisionTargetSchema, approveNewsRevisionSchema, returnNewsRevisionSchema, setHomepageLeadRequestSchema, cancelNewsScheduleSchema, approveScheduledNewsSchema } from "@repo/shared-schema";
+import { newsHistoryQuerySchema, newsPreviewIdParamSchema, withdrawNewsRequestSchema, newsPreviewVersionParamSchema, newsRevisionTargetSchema, approveNewsRevisionSchema, returnNewsRevisionSchema, setHomepageLeadRequestSchema, cancelNewsScheduleSchema, approveScheduledNewsSchema, setBreakingPlacementSchema, clearBreakingPlacementSchema } from "@repo/shared-schema";
 import { readCookie, SESSION_COOKIE, verifySession } from "../auth/session";
 import { MediaRegistryError } from "../media/media-registry.service";
 import { requirePermissions } from "../../../middlewares/require-auth";
@@ -57,12 +60,44 @@ async function findNewsOr404(id: string, res: Response) {
 }
 
 function handleNewsError(err: unknown, res: Response, next: NextFunction) {
-  if (err instanceof NewsServiceError || err instanceof MediaRegistryError) {
+  if (err instanceof NewsServiceError || err instanceof MediaRegistryError || err instanceof BreakingPlacementError || err instanceof NewsAuthorError || err instanceof NewsTopicError) {
     return res.status(err.status).json({ error: err.message });
   }
 
   return next(err);
 }
+
+newsRouter.get("/breaking", requirePermissions("news.view"), async (_req, res, next) => {
+  setBreakingNoStore(res);
+  try { return res.json({ data: await breakingPlacementService.get() }); }
+  catch (err) { return handleNewsError(err, res, next); }
+});
+
+newsRouter.put("/breaking", requirePermissions("news.publish"), async (req, res, next) => {
+  setBreakingNoStore(res);
+  try {
+    const session = interactiveSession(req);
+    if (!session) return res.status(403).json({ error: "An interactive staff session is required" });
+    const parsed = setBreakingPlacementSchema.safeParse(req.body);
+    if (!parsed.success) return validationError(res, parsed.error.issues);
+    const state = await breakingPlacementService.set(parsed.data, session);
+    refreshNews(req, res, () => {});
+    return res.json({ data: state });
+  } catch (err) { return handleNewsError(err, res, next); }
+});
+
+newsRouter.post("/breaking/clear", requirePermissions("news.publish"), async (req, res, next) => {
+  setBreakingNoStore(res);
+  try {
+    const session = interactiveSession(req);
+    if (!session) return res.status(403).json({ error: "An interactive staff session is required" });
+    const parsed = clearBreakingPlacementSchema.safeParse(req.body);
+    if (!parsed.success) return validationError(res, parsed.error.issues);
+    const state = await breakingPlacementService.clear(parsed.data.expectedVersion, session);
+    refreshNews(req, res, () => {});
+    return res.json({ data: state });
+  } catch (err) { return handleNewsError(err, res, next); }
+});
 
 newsRouter.get(
   "/lead",
@@ -295,6 +330,7 @@ newsRouter.get(
     try {
       const id = newsIdParamSchema.safeParse(req.params.id);
       if (!id.success) return validationError(res, id.error.issues);
+      res.setHeader("Cache-Control", "private, no-store, max-age=0");
       return res.json({ data: await newsService.getSchedule(BigInt(id.data)) });
     } catch (err) { return handleNewsError(err, res, next); }
   },

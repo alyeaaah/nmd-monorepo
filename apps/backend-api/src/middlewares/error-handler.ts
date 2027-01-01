@@ -59,15 +59,16 @@ export function errorHandler(
   // private editorial review feedback. Keep these requests out of raw logs.
   const privateEditorial = /^\/api\/v1\/admin\/news(?:\/|$|\?)/.test(req.originalUrl);
   const privateContact = /^\/api\/v1\/(?:public\/contact|internal\/contact-delivery|admin\/contact-delivery)(?:\/|$|\?)/.test(req.originalUrl);
-  const redactDetails = privateEditorial || privateContact;
+  const privateSearch = /^\/api\/v1\/public\/news(?:\?|$)/.test(req.originalUrl) && req.originalUrl.includes("?");
+  const redactDetails = privateEditorial || privateContact || privateSearch;
   console.error(
     JSON.stringify({
       level: "error",
       errorId,
       method: req.method,
-      path: privateContact ? "contact-delivery" : privateEditorial ? req.originalUrl.split("?")[0] : req.originalUrl,
+      path: privateContact ? "contact-delivery" : privateEditorial || privateSearch ? req.originalUrl.split("?")[0] : req.originalUrl,
       name: err instanceof Error ? err.name : typeof err,
-      message: privateContact ? "Contact request failed" : privateEditorial ? "Editorial request failed" : err instanceof Error ? err.message : String(err),
+      message: privateContact ? "Contact request failed" : privateEditorial ? "Editorial request failed" : privateSearch ? "Public news request failed" : err instanceof Error ? err.message : String(err),
       stack: !redactDetails && err instanceof Error ? err.stack : undefined,
     }),
   );

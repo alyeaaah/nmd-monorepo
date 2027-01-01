@@ -4,6 +4,7 @@
 @newsId = 1
 @newsCategoryId = 1
 @revisionVersion = 1
+@authorProfileId = replace-with-local-author-id
 
 ### List news (bounded plain-text excerpt, no content property)
 GET {{baseUrl}}/api/v1/admin/news?page=1&pageSize=20
@@ -319,3 +320,120 @@ Content-Type: application/json
   "version": 2,
   "scheduleId": "{{scheduleId}}"
 }
+
+### Get stored breaking placement (staff; version used for writes)
+GET {{baseUrl}}/api/v1/admin/news/breaking
+Cookie: dx_session={{sessionCookie}}
+
+### Set or replace; requires interactive publisher, exact version, and approved live article
+PUT {{baseUrl}}/api/v1/admin/news/breaking
+Content-Type: application/json
+Cookie: dx_session={{sessionCookie}}
+
+{
+  "newsId": "42",
+  "label": "Breaking",
+  "startsAt": "2030-01-01T00:00:00.000Z",
+  "expiresAt": "2030-01-01T01:00:00.000Z",
+  "expectedVersion": 0
+}
+
+### Clear with the version currently returned by GET (409 if superseded)
+POST {{baseUrl}}/api/v1/admin/news/breaking/clear
+Content-Type: application/json
+Cookie: dx_session={{sessionCookie}}
+
+{"expectedVersion":1}
+
+### Public active placement; null outside [start, expiry) or after withdrawal
+GET {{baseUrl}}/api/v1/public/news/breaking
+
+### Create a public author identity (publisher interactive session)
+POST {{baseUrl}}/api/v1/admin/news/authors
+Content-Type: application/json
+Cookie: dx_session={{sessionCookie}}
+
+{
+  "slug": "synthetic-reporter-one",
+  "displayName": "Synthetic Reporter",
+  "bio": "Editorial biography.",
+  "photoUrl": null,
+  "isPublic": true
+}
+
+### Explicit searchable profiles (staff session)
+GET {{baseUrl}}/api/v1/admin/news/authors?page=1&pageSize=20&status=public&q=Synthetic
+Cookie: dx_session={{sessionCookie}}
+
+### Update profile status, never slug (publisher, replace example id/version)
+PUT {{baseUrl}}/api/v1/admin/news/authors/{{authorProfileId}}
+Content-Type: application/json
+Cookie: dx_session={{sessionCookie}}
+
+{
+  "expectedVersion": 0,
+  "displayName": "Synthetic Reporter",
+  "bio": "Editorial biography.",
+  "photoUrl": null,
+  "isPublic": false
+}
+
+### Select the authorProfileId on a working news revision, or null for free text.
+PATCH {{baseUrl}}/api/v1/admin/news/{{newsId}}
+Content-Type: application/json
+Cookie: dx_session={{sessionCookie}}
+
+{"expectedRevisionVersion":{{revisionVersion}},"authorProfileId":"{{authorProfileId}}"}
+# Public article responds with publicAuthor only for approved live active link.
+
+### Active public author sitemap listing
+GET {{baseUrl}}/api/v1/public/news/authors?page=1&pageSize=100
+
+### Active public author and approved live story archive
+GET {{baseUrl}}/api/v1/public/news/authors/synthetic-reporter-one?page=1&pageSize=12
+
+### Current public profile for article byline eligibility (no-store)
+GET {{baseUrl}}/api/v1/public/news/authors/synthetic-reporter-one/profile
+
+### List active topics (staff)
+GET {{baseUrl}}/api/v1/admin/news/topics?status=active&page=1&pageSize=20
+Cookie: dx_session={{sessionCookie}}
+
+### Create normalized topic (publisher)
+POST {{baseUrl}}/api/v1/admin/news/topics
+Content-Type: application/json
+Cookie: dx_session={{sessionCookie}}
+
+{"slug":"urban-transport","name":"Urban transport","isActive":true}
+
+### Deactivate topic (publisher; does not mutate released tags)
+PUT {{baseUrl}}/api/v1/admin/news/topics/{{topicId}}
+Content-Type: application/json
+Cookie: dx_session={{sessionCookie}}
+
+{"expectedVersion":0,"name":"Urban transport","isActive":false}
+
+### Replace working revision topics; duplicates collapse, empty array clears
+PATCH {{baseUrl}}/api/v1/admin/news/{{newsId}}
+Content-Type: application/json
+Cookie: dx_session={{sessionCookie}}
+
+{"expectedRevisionVersion":{{revisionVersion}},"topicIds":["{{topicId}}"]}
+
+### Active topics for discovery (no-store)
+GET {{baseUrl}}/api/v1/public/news/topics?page=1&pageSize=100
+
+### Approved live stories for an active topic
+GET {{baseUrl}}/api/v1/public/news/topics/urban-transport?page=1&pageSize=12
+
+### Current active link eligibility for ten or fewer frozen tag slugs
+GET {{baseUrl}}/api/v1/public/news/topics/eligibility/check?slugs=urban-transport,another-topic
+
+### Public body search (approved live text only; no-store; terms AND-matched)
+GET {{baseUrl}}/api/v1/public/news?q=angkutan%20hijau&page=1&pageSize=20&sortBy=publishedAt&sortOrder=desc
+
+### Preserve category and pagination for a body term
+GET {{baseUrl}}/api/v1/public/news?q=caf%C3%A9&categoryId={{categoryId}}&page=2&pageSize=12
+
+### Rejected search page beyond 10000
+GET {{baseUrl}}/api/v1/public/news?q=angkutan&page=10001

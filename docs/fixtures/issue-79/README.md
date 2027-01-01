@@ -1,0 +1,7 @@
+# Issue #79 evidence (synthetic local-only)
+
+Fresh disposable 55 migrations + seed, release preflight and restricted runtime ACL smoke passed (exact author insert/update grants, RLS, no public Data API access). Type-check 5/5, CMS unit 95/95, Vite production build, isolated API author/review/withdrawal regression 4/4; backend broad 68 pass, 37 DB-gated skips, zero failures. Actual built CMS browser with local PostgreSQL/API: 9/9 checks passed (equal names distinct slugs, publisher-only manager, picker disambiguation, read-only linked byline, draft privacy, explicit unlink/free text, live approval profile, deactivation and hidden inactive picker). The [mobile picker screenshot](author-picker-mobile.png) uses synthetic identities. All provider traffic blocked.
+
+One initial API failure exposed Prisma writing default fields against the deliberately narrow author INSERT grant; the implementation now uses parameterized INSERT of exactly the allowed columns and PostgreSQL-generated defaults, without relaxing grants. A browser fixture textarea setter was corrected; final real journey passed. No staging/main/live data or hosted CI.
+
+Reproduce against an explicitly disposable loopback `issue79_*` DB, with 55 migrations and role seed (runtime distinct from owner), matching Vite origin 4185 and API port 8185, `NODE_ENV=test RBAC_TEST_DATABASE=1 CHROME_BIN=<local chromium> RUNNER_TEMP=<evidence path>`. Run `node apps/internal-dashboard/scripts/news-author-ui-smoke.mjs`. Fixture guard prevents hosted DB use.

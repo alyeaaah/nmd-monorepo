@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import sanitizeHtml from "sanitize-html";
-import { decodeStoredRichText, newsGalleryInputSchema, type NewsGalleryEntry, type EditorialMediaAsset, type EditorialMediaMetadata, type EditorialMediaPage, type EditorialMediaSearch } from "@repo/shared-schema";
+import { decodeStoredRichText, newsGalleryInputSchema, newsVideoPublishedSchema, type NewsGalleryEntry, type EditorialMediaAsset, type EditorialMediaMetadata, type EditorialMediaPage, type EditorialMediaSearch } from "@repo/shared-schema";
 import { prisma } from "../../../config/prisma";
 import { runInTransaction } from "../../../config/transaction";
 import { sanitizeRichText } from "../../../lib/rich-text";
@@ -102,6 +102,28 @@ export async function assertGalleryRevisionReady(tx: Client, newsId: bigint, ver
     }
     if (asset.status!=="ACTIVE" || !asset.verified || asset.resourceType!=="image") unavailable(asset);
   });
+}
+
+/** Video posters reuse the exact registered COVER reference. This avoids
+ * duplicate provider assets, untracked images and an incompatible placement
+ * enum during rollback. Drafts may be incomplete, but review fails closed. */
+export async function assertVideoRevisionReady(tx: Client, newsId: bigint, version: number,
+  raw: unknown, thumbnailUrl: string | null, thumbnailAltText: string | null) {
+  if (raw === null || raw === undefined) return;
+  const parsed = newsVideoPublishedSchema.safeParse(raw);
+  if (!parsed.success) throw new MediaRegistryError(400, "Video requires an approved identifier, poster, verified caption language and transcript");
+  const { poster } = parsed.data;
+  if (poster.url !== thumbnailUrl || poster.altText !== thumbnailAltText) {
+    throw new MediaRegistryError(400, "Video poster must match the revision cover image and alt text");
+  }
+  await lockRegistry(tx);
+  const ref = await tx.newsMediaReference.findFirst({
+    where: { newsId, version, placement: "COVER", ordinal: 0 }, include: { asset: true },
+  });
+  if (!ref?.asset || ref.sourceUrl !== poster.url || ref.asset.url !== poster.url ||
+      ref.asset.resourceType !== "image" || !ref.asset.verified || ref.asset.status !== "ACTIVE") {
+    throw new MediaRegistryError(409, "Video poster must be an active, verified editorial cover asset");
+  }
 }
 
 function unavailable(asset: MediaAsset): never {

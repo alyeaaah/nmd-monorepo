@@ -213,6 +213,7 @@ model News {
   liveRevision NewsRevision? @relation("LiveNewsRevision", fields: [id, liveRevisionVersion], references: [newsId, version], onDelete: NoAction, onUpdate: NoAction, map: "fk_news_live_revision")
   revisions NewsRevision[] @relation("NewsRevisions")
   homepageLead HomepageLead?
+  breakingPlacements NewsBreakingPlacement[]
 
   @@unique([id, liveRevisionVersion], map: "uq_news_live_revision")
   @@index([categoryId], map: "idx_news_category")
@@ -232,6 +233,18 @@ model HomepageLead {
   @@map("homepage_lead")
 }
 
+model NewsBreakingPlacement {
+  id Int @id @default(1)
+  version Int @default(0)
+  newsId BigInt? @map("news_id")
+  label String? @db.VarChar(80)
+  startsAt DateTime? @map("starts_at") @db.Timestamptz(6)
+  expiresAt DateTime? @map("expires_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(dbgenerated("clock_timestamp()")) @map("updated_at") @db.Timestamptz(6)
+  news News? @relation(fields: [newsId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@map("news_breaking_placement")
+}
+
 enum NewsRevisionStatus {
   DRAFT
   SUBMITTED
@@ -241,11 +254,64 @@ enum NewsRevisionStatus {
   @@map("news_revision_status")
 }
 
+model NewsAuthorProfile {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug        String   @unique @db.VarChar(100)
+  displayName String   @map("display_name") @db.VarChar(120)
+  bio         String?  @db.VarChar(2000)
+  photoUrl    String?  @map("photo_url")
+  isPublic    Boolean  @default(false) @map("is_public")
+  version     Int      @default(0)
+  createdAt   DateTime @default(dbgenerated("clock_timestamp()")) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(dbgenerated("clock_timestamp()")) @map("updated_at") @db.Timestamptz(6)
+  revisions   NewsRevision[]
+
+  @@index([displayName, id], map: "idx_news_author_profiles_display_name")
+  @@map("news_author_profiles")
+}
+
+model NewsTopic {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug           String   @unique @db.VarChar(80)
+  name           String   @db.VarChar(120)
+  normalizedName String   @unique @map("normalized_name") @db.VarChar(240)
+  isActive       Boolean  @default(true) @map("is_active")
+  version        Int      @default(0)
+  createdAt      DateTime @default(dbgenerated("clock_timestamp()")) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @default(dbgenerated("clock_timestamp()")) @map("updated_at") @db.Timestamptz(6)
+  assignments    NewsRevisionTopic[]
+
+  @@map("news_topics")
+}
+
+model NewsRevisionTopic {
+  newsId   BigInt @map("news_id")
+  version  Int
+  topicId  String @map("topic_id") @db.Uuid
+  name     String @db.VarChar(120)
+  slug     String @db.VarChar(80)
+  revision NewsRevision @relation(fields: [newsId, version], references: [newsId, version], onDelete: Restrict, onUpdate: NoAction, map: "fk_news_revision_topic_revision")
+  topic    NewsTopic @relation(fields: [topicId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "fk_news_revision_topic_topic")
+
+  @@id([newsId, version, topicId], map: "pk_news_revision_topics")
+  @@index([topicId, newsId, version], map: "idx_news_revision_topics_topic")
+  @@map("news_revision_topics")
+}
+
+model NewsPublicSearch {
+  newsId BigInt @id @map("news_id")
+  version Int
+  document Unsupported("tsvector")
+  revision NewsRevision @relation(fields:[newsId,version],references:[newsId,version],onDelete:Cascade,onUpdate:NoAction,map:"fk_news_public_search_revision")
+  @@map("news_public_search")
+}
+
 model NewsRevision {
   newsId             BigInt             @map("news_id")
   version            Int
   status             NewsRevisionStatus @default(DRAFT)
   baselineImport     Boolean            @default(false) @map("baseline_import")
+  authorProfileId    String?            @map("author_profile_id") @db.Uuid
   authorUserId       String?            @map("author_user_id") @db.Uuid
   categoryId         BigInt?            @map("category_id")
   title              String             @db.VarChar(255)
@@ -260,11 +326,13 @@ model NewsRevision {
   materialCorrection Boolean           @default(false) @map("material_correction")
   correctionNote     String?            @map("correction_note") @db.VarChar(2000)
   gallery            Json               @default("[]")
+  video              Json?
   createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime           @default(now()) @map("updated_at") @db.Timestamptz(6)
   news               News               @relation("NewsRevisions", fields: [newsId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "fk_news_revision_story")
   liveFor            News?              @relation("LiveNewsRevision")
   authorUser         User?              @relation(fields: [authorUserId], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "fk_news_revision_author")
+  authorProfile NewsAuthorProfile? @relation(fields: [authorProfileId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "fk_news_revision_author_profile")
   category           NewsCategory?      @relation(fields: [categoryId], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "fk_news_revision_category")
 
   decision           NewsReviewDecision?
@@ -274,7 +342,10 @@ model NewsRevision {
   baseAiGenerations NewsAiGeneration[] @relation("AiBaseRevision")
   acceptedAiGenerations NewsAiGeneration[] @relation("AiAcceptedRevision")
   aiSources NewsAiRevisionSource[]
+  topics NewsRevisionTopic[]
+  publicSearch NewsPublicSearch[]
 
+  @@index([authorProfileId], map: "idx_news_revision_author_profile")
   @@id([newsId, version], map: "pk_news_revisions")
   @@map("news_revisions")
 }

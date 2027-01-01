@@ -13,6 +13,8 @@ export function snapshotFromNews(news: NewsDto): NewsReviewSnapshot | null {
     version: news.revisionVersion,
     title: news.title,
     author: news.author,
+    ...(news.authorProfile !== undefined ? {authorProfile:news.authorProfile} : {}),
+    ...(news.topics !== undefined ? {topics:news.topics,topicIds:news.topicIds} : {}),
     category: news.category ? { id: news.category.id, name: news.category.name } : null,
     thumbnailUrl: news.thumbnailUrl,
     thumbnailAltText: news.thumbnailAltText ?? null,
@@ -22,6 +24,7 @@ export function snapshotFromNews(news: NewsDto): NewsReviewSnapshot | null {
     materialCorrection: news.materialCorrection ?? false,
     correctionNote: news.correctionNote ?? null,
     gallery: news.gallery ?? [],
+    video: news.video ?? null,
   };
 }
 
@@ -29,6 +32,8 @@ const storedContent = (value: string | null) => value === null ? null : decodeSt
 const fields = [
   { key: "title", label: "Title", get: (s: NewsReviewSnapshot) => s.title },
   { key: "author", label: "Byline", get: (s: NewsReviewSnapshot) => s.author },
+  { key: "topics", label: "Story topics", get: (s: NewsReviewSnapshot) => (s.topics??[]).map(topic=>topic.name).join(", ")||null },
+  { key: "authorProfile", label: "Author identity", get: (s: NewsReviewSnapshot) => s.authorProfile ? `/${s.authorProfile.slug}` : null },
   { key: "category", label: "Category", get: (s: NewsReviewSnapshot) => s.category ? `${s.category.name} (#${s.category.id})` : null },
   { key: "thumbnailUrl", label: "Cover image URL", get: (s: NewsReviewSnapshot) => s.thumbnailUrl },
   { key: "thumbnailAltText", label: "Cover alt text", get: (s: NewsReviewSnapshot) => s.thumbnailAltText },
@@ -37,6 +42,7 @@ const fields = [
   { key: "materialCorrection", label: "Material correction", get: (s: NewsReviewSnapshot) => s.materialCorrection ? "Yes" : "No" },
   { key: "correctionNote", label: "Public correction note", get: (s: NewsReviewSnapshot) => s.correctionNote ?? null },
   { key: "content", label: "Article content (saved markup)", get: (s: NewsReviewSnapshot) => storedContent(s.content) },
+  { key: "video", label: "Video metadata, captions and transcript", get: (s: NewsReviewSnapshot) => s.video ? JSON.stringify(s.video, null, 2) : null },
   { key: "gallery", label: "Photo gallery", get: (s: NewsReviewSnapshot) => s.gallery.length ? JSON.stringify(s.gallery, null, 2) : null },
 ] as const;
 
