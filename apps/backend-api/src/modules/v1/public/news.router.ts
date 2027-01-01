@@ -1,8 +1,8 @@
 import { readPublicBreakingPlacement, setBreakingNoStore } from "../news/news-breaking.service";
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
-import { newsSlugLookupSchema, newsAuthorSlugSchema, publicNewsAuthorListQuerySchema, newsTopicSlugSchema, publicNewsTopicListQuerySchema, publicTopicEligibilityQuerySchema } from "@repo/shared-schema";
-import { newsIdParamSchema, newsListQuerySchema } from "../news/news.schema";
+import { newsSlugLookupSchema, newsAuthorSlugSchema, publicNewsAuthorListQuerySchema, newsTopicSlugSchema, publicNewsTopicListQuerySchema, publicTopicEligibilityQuerySchema, publicNewsListQuerySchema } from "@repo/shared-schema";
+import { newsIdParamSchema } from "../news/news.schema";
 import {
   newsService,
   toNewsDto,
@@ -37,8 +37,11 @@ publicNewsRouter.get(
   "/",
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const parsed = newsListQuerySchema.safeParse(req.query);
+      const parsed = publicNewsListQuerySchema.safeParse(req.query);
       if (!parsed.success) return validationError(res, parsed.error.issues);
+      if(parsed.data.q){
+        setBreakingNoStore(res);
+      }
 
       // Return the approved list projection only. Never log full records or reader queries.
       const { news, total } = await newsService.findPublicPage(parsed.data);

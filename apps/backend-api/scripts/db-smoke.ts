@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 function requireCheck(condition:unknown,message:string):asserts condition {
   if(!condition)throw new Error(message);
 }
-const requiredRuntimeTables=["users","roles","permissions","user_profiles","user_roles","role_permissions","news","news_categories","product_categories","products","product_images","product_warnings","dosage_forms","contact-submissions","authz_state","news_revisions","news_review_decisions","news_scheduled_releases","news_breaking_placement","news_author_profiles","news_topics","news_revision_topics","news_publication_events","homepage_lead","media_assets","media_registry_state","news_media_references","catalog_settings","public_account_decisions","contact_deliveries","contact_delivery_attempts","contact_delivery_resolutions","publication_attempts","news_ai_generations","news_ai_revision_sources"];
+const requiredRuntimeTables=["users","roles","permissions","user_profiles","user_roles","role_permissions","news","news_categories","product_categories","products","product_images","product_warnings","dosage_forms","contact-submissions","authz_state","news_revisions","news_review_decisions","news_scheduled_releases","news_breaking_placement","news_author_profiles","news_topics","news_revision_topics","news_public_search","news_publication_events","homepage_lead","media_assets","media_registry_state","news_media_references","catalog_settings","public_account_decisions","contact_deliveries","contact_delivery_attempts","contact_delivery_resolutions","publication_attempts","news_ai_generations","news_ai_revision_sources"];
 
 async function main(){
   const directUrl=process.env.DIRECT_URL, runtimeUrl=process.env.DATABASE_URL, role=process.env.DB_RUNTIME_ROLE;
@@ -99,6 +99,18 @@ async function main(){
       const {rows:cols}=await direct.query<{name:string}>(`SELECT attname AS name FROM pg_attribute WHERE attrelid='public.news_topics'::regclass AND attnum>0 AND NOT attisdropped AND has_column_privilege($1,attrelid,attnum,$2) ORDER BY attname`,[role,permission]);
       requireCheck(cols.map(row=>row.name).join(",")===expectedColumns,"Topic definition column grants are not exact.");
     }
+    const {rows:[searchAcl]}=await direct.query("SELECT has_table_privilege($1,'public.news_public_search','SELECT') AS sel,has_table_privilege($1,'public.news_public_search','DELETE') AS del,has_table_privilege($1,'public.news_public_search','INSERT,UPDATE,TRUNCATE') AS broad",[role]);
+    requireCheck(searchAcl.sel&&searchAcl.del&&!searchAcl.broad,"Search projection ACLs missing or too broad.");
+    for(const [permission,expectedColumns] of [["INSERT","document,news_id,version"],["UPDATE","document,version"]] as const){
+      const {rows:cols}=await direct.query<{name:string}>(`SELECT attname AS name FROM pg_attribute WHERE attrelid='public.news_public_search'::regclass AND attnum>0 AND NOT attisdropped AND has_column_privilege($1,attrelid,attnum,$2) ORDER BY attname`,[role,permission]);
+      requireCheck(cols.map(row=>row.name).join(",")===expectedColumns,"Search projection column grants not exact.");
+    }
+    const {rows:[searchMismatch]}=await direct.query(`WITH eligible AS (
+      SELECT n.id,r.version FROM public.news n JOIN public.news_revisions r ON r.news_id=n.id AND r.version=n.live_revision_version
+      WHERE n.deleted_at IS NULL AND n.publication_status='PUBLISHED' AND r.status='APPROVED'
+    ) SELECT count(*)::int AS count FROM eligible e FULL JOIN public.news_public_search s
+      ON s.news_id=e.id AND s.version=e.version WHERE e.id IS NULL OR s.news_id IS NULL`);
+    requireCheck(searchMismatch.count===0,"Search projection does not match current approved versions.");
     const tag="__release_smoke_"+randomUUID().slice(0,16);
     // Real runtime, no commit. Verify both connection identity and that the API role can write/read.
     await runtime.query("BEGIN");

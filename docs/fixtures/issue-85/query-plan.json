@@ -1,0 +1,1 @@
+{"fixtureStories":5000,"matched":7,"indexedNodes":["Limit","Sort","Nested Loop","Nested Loop","Bitmap Heap Scan","idx_news_public_search_document","pk_news_revisions","news_pkey"],"scanNodes":["Limit","Sort","Hash Join","Seq Scan","Hash","Hash Join","Seq Scan","Hash","Seq Scan"],"indexedExecutionMs":0.117,"scanExecutionMs":4.545,"indexedBuffers":65,"scanBuffers":909}

@@ -298,6 +298,14 @@ model NewsRevisionTopic {
   @@map("news_revision_topics")
 }
 
+model NewsPublicSearch {
+  newsId BigInt @id @map("news_id")
+  version Int
+  document Unsupported("tsvector")
+  revision NewsRevision @relation(fields:[newsId,version],references:[newsId,version],onDelete:Cascade,onUpdate:NoAction,map:"fk_news_public_search_revision")
+  @@map("news_public_search")
+}
+
 model NewsRevision {
   newsId             BigInt             @map("news_id")
   version            Int
@@ -334,6 +342,7 @@ model NewsRevision {
   acceptedAiGenerations NewsAiGeneration[] @relation("AiAcceptedRevision")
   aiSources NewsAiRevisionSource[]
   topics NewsRevisionTopic[]
+  publicSearch NewsPublicSearch[]
 
   @@index([authorProfileId], map: "idx_news_revision_author_profile")
   @@id([newsId, version], map: "pk_news_revisions")
