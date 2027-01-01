@@ -74,10 +74,32 @@ export const newsRevisionTargetSchema = z.object({
   newsId: newsIdParamSchema,
   version: z.number().int().positive().max(2147483647),
 }).strict();
+export const newsReleaseScheduleSchema = z.object({
+  scheduledFor: z.string().datetime({ offset: false }),
+  sourceTimeZone: z.string().trim().min(1).max(100).refine(value => {
+    try { new Intl.DateTimeFormat("en", { timeZone: value }); return !/^[+-]/.test(value); }
+    catch { return false; }
+  }, "Expected an IANA time zone"),
+}).strict();
+export type NewsReleaseSchedule = z.infer<typeof newsReleaseScheduleSchema>;
+export const newsScheduledReleaseSchema = newsReleaseScheduleSchema.extend({
+  id: z.string().uuid(),
+  newsId: newsIdParamSchema,
+  version: z.number().int().positive(),
+  state: z.enum(["PENDING", "CANCELLED", "FAILED", "COMPLETED"]),
+  attempts: z.number().int().nonnegative(),
+  finishedAt: isoDateStringSchema.nullable(),
+  resultCode: z.string().nullable(),
+}).strict();
+export type NewsScheduledRelease = z.infer<typeof newsScheduledReleaseSchema>;
+export const cancelNewsScheduleSchema = newsRevisionTargetSchema.extend({
+  scheduleId: z.string().uuid(),
+}).strict();
 export const approveNewsRevisionSchema = newsRevisionTargetSchema.extend({
   /** Explicit acknowledgement by the authenticated reviewer; not authorization by itself. */
   aiEvidenceReviewed: z.literal(true).optional(),
 }).strict();
+export const approveScheduledNewsSchema = approveNewsRevisionSchema.extend({ schedule: newsReleaseScheduleSchema }).strict();
 export const returnNewsRevisionSchema = newsRevisionTargetSchema.extend({
   reason: z.string().trim().min(1).max(2000),
 });
@@ -276,7 +298,7 @@ export const newsPublicationEventSchema = z.object({
   id: newsPreviewIdParamSchema,
   version: z.number().int().positive(),
   kind: newsPublicationEventKindSchema,
-  actorKind: z.enum(["HUMAN_REVIEWER", "STAFF_ACCOUNT", "UNKNOWN"]),
+  actorKind: z.enum(["HUMAN_REVIEWER", "STAFF_ACCOUNT", "UNKNOWN", "SCHEDULER"]),
   actorId: z.string().uuid().nullable(),
   actorName: z.string().nullable(),
   feedback: z.string().nullable(),
@@ -563,6 +585,26 @@ export const newsApi = makeApi([
   newsHistoryEndpoint,
   newsWithdrawalEndpoint,
   ...newsSuggestionApi,
+  {
+    method: "post",
+    path: "/api/v1/admin/news/:id/schedule",
+    alias: "approveScheduledNews",
+    parameters: [{ name: "body", type: "Body", schema: approveScheduledNewsSchema }],
+    response: dataResponseSchema(newsDtoSchema),
+  },
+  {
+    method: "get",
+    path: "/api/v1/admin/news/:id/schedule",
+    alias: "getNewsSchedule",
+    response: dataResponseSchema(newsScheduledReleaseSchema.nullable()),
+  },
+  {
+    method: "post",
+    path: "/api/v1/admin/news/:id/schedule/cancel",
+    alias: "cancelNewsSchedule",
+    parameters: [{ name: "body", type: "Body", schema: cancelNewsScheduleSchema }],
+    response: dataResponseSchema(newsScheduledReleaseSchema),
+  },
 ]);
 
 export const publicNewsApi = makeApi([
