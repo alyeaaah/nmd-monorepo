@@ -29,6 +29,7 @@ const permissions = [
   ["news.delete", "news", "delete"],
   ["news.publish", "news", "publish"],
   ["news.upload", "news", "upload"],
+  ["news.generate", "news", "generate"],
   ["media_assets.view", "media_assets", "view"],
   ["media_assets.update", "media_assets", "update"],
   ["media_assets.delete", "media_assets", "delete"],
@@ -80,8 +81,16 @@ async function main() {
       FROM "roles"
       CROSS JOIN "permissions"
       WHERE "roles"."name" IN ('admin', 'superadmin')
-        AND "permissions"."code" <> 'news.publish'
+        AND "permissions"."code" NOT IN ('news.publish', 'news.generate')
         AND "permissions"."resource" NOT IN ('nmd_dashboard', 'nmd_profile', 'nmd_requests')
+      ON CONFLICT ("role_id", "permission_code") DO NOTHING
+    `);
+
+    // Generation is intentionally delegated only by superadmin; public signup
+    // and the retired NMD role never receive generation or publishing grants.
+    await client.query(`
+      INSERT INTO "role_permissions" ("role_id", "permission_code")
+      SELECT id, 'news.generate' FROM roles WHERE name='superadmin'
       ON CONFLICT ("role_id", "permission_code") DO NOTHING
     `);
 

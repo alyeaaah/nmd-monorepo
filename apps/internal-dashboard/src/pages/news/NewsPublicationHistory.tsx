@@ -100,6 +100,7 @@ export function NewsPublicationHistory({ id, revisionVersion, reviewState, onPre
                 </div>
                 <Button id={`news-history-preview-${event.id}`} variant="outline" size="sm" onClick={() => onPreview(event.version)}>Preview revision {event.version}</Button>
               </div>
+              {event.aiAssistance?.length?<p className="m-0 text-body-sm">AI-assisted revision · {event.aiAssistance.length} accepted generation record(s). {event.kind==="APPROVED"?(event.aiEvidenceReviewed?"Human source review acknowledged.":"Source acknowledgement not recorded."):""}</p>:null}
               {event.feedback ? <div className="mt-2 whitespace-pre-wrap break-words text-sm"><strong>Reviewer feedback:</strong> {event.feedback}</div> : null}
             </li>)}
           </ol>}

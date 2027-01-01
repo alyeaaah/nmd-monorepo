@@ -39,6 +39,7 @@ model PublicAccountDecision {
 
 model User {
   newsRevisions NewsRevision[]
+  newsAiGenerations NewsAiGeneration[]
   id                                 String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   email                              String             @unique(map: "IDX_users_email") @db.VarChar(255)
   name                               String             @db.VarChar(255)
@@ -269,9 +270,67 @@ model NewsRevision {
   publicationEvents  NewsPublicationEvent[]
   mediaReferencesIndexed Boolean @default(false) @map("media_references_indexed")
   mediaReferences NewsMediaReference[]
+  baseAiGenerations NewsAiGeneration[] @relation("AiBaseRevision")
+  acceptedAiGenerations NewsAiGeneration[] @relation("AiAcceptedRevision")
+  aiSources NewsAiRevisionSource[]
 
   @@id([newsId, version], map: "pk_news_revisions")
   @@map("news_revisions")
+}
+
+enum NewsAiGenerationOutcome {
+  PENDING
+  SUCCEEDED
+  FAILED
+  DISCARDED
+  EXPIRED
+  ACCEPTED
+
+  @@map("news_ai_generation_outcome")
+}
+
+model NewsAiGeneration {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  newsId BigInt @map("news_id")
+  baseVersion Int @map("base_version")
+  requesterId String? @map("requester_id") @db.Uuid
+  provider String @db.VarChar(64)
+  model String @db.VarChar(128)
+  templateVersion String @map("template_version") @db.VarChar(64)
+  requestId String @map("request_id") @db.VarChar(128)
+  outcome NewsAiGenerationOutcome @default(PENDING)
+  suggestion Json?
+  requestHash String? @map("request_hash") @db.VarChar(64)
+  reservedCostMicros BigInt @default(0) @map("reserved_cost_micros")
+  sourceEvidence Json? @map("source_evidence")
+  acceptedFields String[] @default([]) @map("accepted_fields")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  acceptedVersion Int? @map("accepted_version")
+  acceptedAt DateTime? @map("accepted_at") @db.Timestamptz(6)
+  requester User? @relation(fields: [requesterId], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "fk_news_ai_requester")
+  baseRevision NewsRevision @relation("AiBaseRevision", fields: [newsId, baseVersion], references: [newsId, version], onDelete: Restrict, onUpdate: NoAction, map: "fk_news_ai_base")
+  acceptedRevision NewsRevision? @relation("AiAcceptedRevision", fields: [newsId, acceptedVersion], references: [newsId, version], onDelete: Restrict, onUpdate: NoAction, map: "fk_news_ai_accepted")
+  revisionSources NewsAiRevisionSource[]
+
+  @@unique([newsId, id], map: "uq_news_ai_story_generation")
+  @@unique([requesterId, requestId], map: "uq_news_ai_request")
+  @@index([outcome, expiresAt], map: "idx_news_ai_expiry")
+  @@index([requesterId, createdAt], map: "idx_news_ai_requester_rate")
+  @@index([provider, createdAt], map: "idx_news_ai_provider_budget")
+  @@map("news_ai_generations")
+}
+
+model NewsAiRevisionSource {
+  newsId BigInt @map("news_id")
+  version Int
+  generationId String @map("generation_id") @db.Uuid
+  revision NewsRevision @relation(fields: [newsId, version], references: [newsId, version], onDelete: Cascade, onUpdate: NoAction, map: "fk_news_ai_source_revision")
+  generation NewsAiGeneration @relation(fields: [newsId, generationId], references: [newsId, id], onDelete: Restrict, onUpdate: NoAction, map: "fk_news_ai_source_generation")
+
+  @@id([newsId, version, generationId], map: "pk_news_ai_revision_sources")
+  @@index([newsId, generationId], map: "idx_news_ai_source_generation")
+  @@map("news_ai_revision_sources")
 }
 
 enum MediaAssetStatus {
@@ -354,6 +413,7 @@ model NewsReviewDecision {
   outcome   NewsReviewOutcome
   actorId   String            @map("actor_id") @db.Uuid
   reason    String?
+  aiEvidenceReviewed Boolean @default(false) @map("ai_evidence_reviewed")
   decidedAt DateTime          @default(now()) @map("decided_at") @db.Timestamptz(6)
   revision  NewsRevision      @relation(fields: [newsId, version], references: [newsId, version], onDelete: Restrict, onUpdate: NoAction, map: "fk_news_review_revision")
 

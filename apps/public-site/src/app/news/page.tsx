@@ -116,6 +116,7 @@ export default async function NewsPage({ searchParams }: NewsPageProps) {
             <div id="news-search-results" className="grid grid-cols-3 gap-6 max-lg:grid-cols-2 max-md:grid-cols-1">
               {newsResponse.data.map((article) => (
                 <NewsCard
+              aiAssisted={Boolean(article.aiDisclosure)}
                   date={formatDate(article.publishedAt ?? article.createdAt)}
                   excerpt={excerptFromArticle(article)}
                   href={newsHref(article)}
