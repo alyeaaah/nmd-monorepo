@@ -1,0 +1,27 @@
+name: nmdc-staging
+services:
+  backend:
+    container_name: nmdc-backend-staging
+    image: ${NMDC_IMAGE:?set trusted deployment image}
+    env_file:
+      - path: runtime.env
+        format: raw
+    ports:
+      - "127.0.0.1:4000:4000"
+    volumes:
+      - ./supabase-ca.crt:/run/nmdc/supabase-ca.crt:ro
+    user: "1000:1000"
+    mem_limit: 384m
+    cpus: "0.75"
+    pids_limit: 128
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=32m
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"

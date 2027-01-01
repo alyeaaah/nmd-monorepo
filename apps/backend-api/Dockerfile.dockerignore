@@ -1,0 +1,14 @@
+.git
+**/.git
+**/node_modules
+**/.pnpm-store
+**/.next
+**/.turbo
+**/dist
+**/coverage
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.tar.gz
