@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { Dropdown, type MenuProps } from "antd";
-import { CloseOutlined, DownOutlined, MenuOutlined, UserOutlined } from "@ant-design/icons";
+import { CloseOutlined, DownOutlined, MenuOutlined } from "@ant-design/icons";
 import { Button } from "./Button";
 
 /**
@@ -35,6 +35,7 @@ export interface TopNavbarItem {
 export interface TopNavbarUser {
   name: string;
   avatarUrl?: string;
+  staffAccess?: boolean;
 }
 
 export interface TopNavbarProps {
@@ -55,11 +56,11 @@ export interface TopNavbarProps {
   renderLink?: (item: TopNavbarItem, children: React.ReactNode) => React.ReactNode;
   /** Logged-in user info. */
   user?: TopNavbarUser;
-  /** Called when the user clicks "NMD Access". */
+  /** Called when the user clicks "Sign in". */
   onSignIn?: () => void;
-  /** Called when a logged-in user clicks "Profile" (navigates to the dashboard). */
+  /** Called when a logged-in user clicks their account or CMS entry point. */
   onPortalClick?: () => void;
-  /** Extra content rendered at the far right instead of the default NMD button. */
+  /** Extra content rendered at the far right instead of the default account button. */
   extra?: React.ReactNode;
   /** Optional app-specific content wrapper, for apps that own their page gutters. */
   renderContentWrapper?: (children: React.ReactNode) => React.ReactNode;
@@ -193,31 +194,23 @@ export function TopNavbar({
         </Button>
         {extra ?? (
           user ? (
-            <>
-              <button
-                className="ds-btn ds-btn-sm ds-btn-primary !h-9 !px-5 !text-[12px]"
-                type="button"
-                onClick={onPortalClick}
-              >
-                NMD Portal
-              </button>
-              <button
-                className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border border-white bg-white px-4 font-sans text-[12px] font-bold tracking-normal text-[#b92b26] shadow-[0_8px_18px_rgba(15,23,42,0.04)] transition-colors hover:bg-[#fff7f7]"
-                type="button"
-                onClick={onPortalClick}
-              >
-                <UserOutlined className="text-[14px]" />
-                <span>Profile</span>
-              </button>
-            </>
+            <Button
+              variant="primary" shape="round" size="sm"
+              className="!h-9 !px-5 !text-body-xs"
+              type="button"
+              onClick={onPortalClick}
+            >
+              {user.staffAccess ? "NMDC CMS" : "Account"}
+            </Button>
           ) : (
-            <button
-              className="ds-btn ds-btn-sm ds-btn-outline !h-9 !px-5 !text-[12px]"
+            <Button
+              variant="outline" shape="round" size="sm"
+              className="!h-9 !px-5 !text-body-xs"
               type="button"
               onClick={onSignIn}
             >
-              NMD Access
-            </button>
+              Sign in
+            </Button>
           )
         )}
       </div>

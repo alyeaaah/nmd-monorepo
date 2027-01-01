@@ -2,10 +2,8 @@ import React, { type ReactNode } from "react";
 import {
   DashboardOutlined,
   FolderOpenOutlined,
-  ProfileOutlined,
   ProductOutlined,
   ReadOutlined,
-  SolutionOutlined,
   SettingOutlined,
   TeamOutlined,
   UserSwitchOutlined,
@@ -30,17 +28,12 @@ import { NewsCategoryListPage } from "../pages/news-categories/NewsCategoryListP
 import { NewsCategoryCreatePage } from "../pages/news-categories/NewsCategoryCreatePage";
 import { NewsCategoryEditPage } from "../pages/news-categories/NewsCategoryEditPage";
 import { DashboardOverviewPage } from "../pages/dashboard/DashboardOverviewPage";
-import { HcpOverviewPage } from "../pages/nmd-overview/HcpOverviewPage";
-import { HcpProfilePage } from "../pages/nmd-profile/HcpProfilePage";
-import { HcpRequestListPage } from "../pages/nmd-requests/HcpRequestListPage";
-import { HcpRequestDetailPage } from "../pages/nmd-requests/HcpRequestDetailPage";
+import { PublicAccountReviewPage } from "../pages/public-accounts/PublicAccountReviewPage";
 import { CatalogSettingsPage } from "../pages/settings/CatalogSettingsPage";
 import { dashboardChildRouteItems } from "./dashboardRouteRegistry";
 
 export type DashboardRouteGroup =
   | "Admin Management"
-  | "NMD Access"
-  | "NMD Access Request"
   | "Product Management"
   | "News & Insight Management";
 
@@ -80,7 +73,7 @@ export type SidebarParent = {
 export type SidebarNode = SidebarLeaf | SidebarParent;
 
 export type SidebarSection = {
-  title: "Admin Management" | "Content Management" | "NMD Access";
+  title: "Admin Management" | "Content Management";
   nodes: SidebarNode[];
 };
 
@@ -105,22 +98,14 @@ export const dashboardRoutes = [
     element: <CatalogSettingsPage />,
   },
   {
-    path: "/nmd/overview",
-    label: "Overview",
-    title: "NMD Overview",
-    permission: "nmd_dashboard.view",
-    icon: <SolutionOutlined />,
-    group: "NMD Access",
-    element: <HcpOverviewPage />,
-  },
-  {
-    path: "/nmd/profile",
-    label: "Profile",
-    title: "NMD Profile",
-    permission: "nmd_profile.view",
-    icon: <ProfileOutlined />,
-    group: "NMD Access",
-    element: <HcpProfilePage />,
+    path: "/public-accounts",
+    label: "Public accounts",
+    title: "Public accounts",
+    permission: "dashboard.view",
+    adminOnly: true,
+    group: "Admin Management",
+    icon: <TeamOutlined />,
+    element: <PublicAccountReviewPage />,
   },
   {
     path: "/users",
@@ -139,15 +124,6 @@ export const dashboardRoutes = [
     icon: <UserSwitchOutlined />,
     group: "Admin Management",
     element: <RoleListPage />,
-  },
-  {
-    path: "/nmd-requests",
-    label: "NMD Access Request",
-    title: "NMD Access Request",
-    permission: "nmd_requests.view",
-    icon: <SolutionOutlined />,
-    group: "NMD Access Request",
-    element: <HcpRequestListPage />,
   },
   {
     path: "/products",
@@ -191,7 +167,6 @@ const childRouteElements: Record<
   (typeof dashboardChildRouteItems)[number]["path"],
   ReactNode
 > = {
-  "/nmd-requests/:id": <HcpRequestDetailPage />,
   "/users/create": <StaffCreatePage />,
   "/users/:id/edit": <StaffEditPage />,
   "/roles/create": <RoleCreatePage />,
@@ -251,6 +226,7 @@ export const dashboardSidebarSections: SidebarSection[] = [
           { type: "leaf", path: "/users" },
           { type: "leaf", path: "/roles" },
           { type: "leaf", path: "/settings" },
+          { type: "leaf", path: "/public-accounts" },
         ],
       },
       {
@@ -275,13 +251,6 @@ export const dashboardSidebarSections: SidebarSection[] = [
       },
     ],
   },
-  {
-    title: "NMD Access",
-    nodes: [
-      { type: "leaf", path: "/nmd/overview" },
-      { type: "leaf", path: "/nmd/profile" },
-    ],
-  },
 ];
 
 function resourceForPermission(permission: PermissionCode) {
@@ -292,7 +261,7 @@ function hasWriteAccessForRoute(
   route: DashboardRouteDefinition,
   canAccess: (permission: PermissionCode) => boolean,
 ) {
-  if (["/overview", "/news", "/users", "/roles", "/settings", "/products"].includes(route.path)) return true;
+  if (["/overview", "/news", "/users", "/roles", "/settings", "/public-accounts", "/products"].includes(route.path)) return true;
   const resource = resourceForPermission(route.permission);
   return (["create", "update", "delete"] as const).some((action) =>
     canAccess(`${resource}.${action}` as PermissionCode),
@@ -326,7 +295,7 @@ export function visibleDashboardSidebarSections(
         return (
           route &&
           (route.group !== "Product Management" || showProducts) &&
-          (route.path === "/settings" ? isAdministrator : canAccess(route.permission)) &&
+          (("adminOnly" in route && route.adminOnly) ? isAdministrator : canAccess(route.permission)) &&
           (!isManagementSection || hasWriteAccessForRoute(route, canAccess))
         );
       });
@@ -347,7 +316,7 @@ export function firstAccessibleDashboardPath(
       const leaves = node.type === "leaf" ? [node] : node.children;
       for (const leaf of leaves) {
         const route = routeByPath.get(leaf.path);
-        if (route && (route.path === "/settings" ? isAdministrator : canAccess(route.permission))) return route.path;
+        if (route && (("adminOnly" in route && route.adminOnly) ? isAdministrator : canAccess(route.permission))) return route.path;
       }
     }
   }
@@ -357,8 +326,6 @@ export function firstAccessibleDashboardPath(
 
 export const dashboardRouteGroups = [
   "Admin Management",
-  "NMD Access",
-  "NMD Access Request",
   "Product Management",
   "News & Insight Management",
 ] as const satisfies readonly DashboardRouteGroup[];

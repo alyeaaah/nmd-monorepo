@@ -1,5 +1,5 @@
 import { enableCatalogForTest } from "./catalog-setting.fixtures";
-import { nmdVerificationGatedPermissions } from "@repo/shared-schema";
+import { isRetiredNmdPermission } from "@repo/shared-schema";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
@@ -9,12 +9,11 @@ import { prisma } from "../src/config/prisma";
 import { fixtureRole, fixtureUser } from "./rbac.fixtures";
 import {
   permissionAssignmentSchema,
-  permissionCatalogue,
   permissionCodes,
 } from "@repo/shared-schema";
 import type { Role } from "../src/generated/prisma/client";
 import { resolveAuthContextForUserId } from "../src/middlewares/require-auth";
-import { DEFAULT_NMD_PERMISSIONS } from "../src/modules/v1/roles/roles.service";
+
 
 const roleWithPermissions = {
   rolePermissions: true,
@@ -72,7 +71,8 @@ test(
       const suffix = randomUUID().slice(0, 8);
       const adminRole = await loadRole("admin");
       const superAdminRole = await loadRoleWithPermissions("superadmin");
-      const defaultRole = await loadRole("nmd_access");
+      const defaultRole = await loadRole("nmd_access"); // historical fixture only
+      const neutralRole = await fixtureRole(`no_grants_${suffix}`, []);
       const viewerRole = await fixtureRole(`viewer_${suffix}`, [
         "products.view",
       ]);
@@ -296,16 +296,20 @@ test(
           SELECT code FROM permissions ORDER BY code
         `;
           assert.deepEqual(
-            rows.map((row) => row.code),
-            [...permissionCodes].sort(),
+            rows.map((row) => row.code).filter(code => !isRetiredNmdPermission(code)),
+            permissionCodes.filter(code => !isRetiredNmdPermission(code)).sort(),
+          );
+          assert.ok(
+            rows.every(row => permissionCodes.includes(row.code as any)),
+            "stored historical grants are known; fresh seed need not recreate retired codes"
           );
           assert.equal(superAdminRole.isSystem, true);
           assert.equal(superAdminRole.isActive, true);
           assert.deepEqual(
             superAdminRole.rolePermissions
-              .map((grant) => grant.permissionCode)
+              .map((grant) => grant.permissionCode).filter(code => !isRetiredNmdPermission(code))
               .sort(),
-            permissionCodes.filter((code) => code !== "news.publish").sort(),
+            permissionCodes.filter((code) => code !== "news.publish" && !isRetiredNmdPermission(code)).sort(),
           );
           assert.equal(
             permissionAssignmentSchema.safeParse(["products.update"]).success,
@@ -355,7 +359,7 @@ test(
       );
 
       await t.test(
-        "missing identities fail closed and new public users receive only NMD access",
+        "missing identities and historical professional accounts fail closed",
         async () => {
           assert.equal((await request("/api/v1/users")).status, 401);
           assert.equal(
@@ -375,21 +379,73 @@ test(
             },
           });
           const context = await resolveAuthContextForUserId(publicUser.id);
-          assert.deepEqual(context?.roleNames, ["nmd_access"]);
-          // Content grants wait for an approved professional-access request.
-          const gated = new Set<string>(nmdVerificationGatedPermissions);
-          assert.deepEqual(
-            context?.permissions,
-            [...DEFAULT_NMD_PERMISSIONS].filter((code) => !gated.has(code)).sort(),
-          );
-          assert.deepEqual(
-            context?.pendingVerificationPermissions,
-            [...DEFAULT_NMD_PERMISSIONS].filter((code) => gated.has(code)).sort(),
-          );
+          assert.deepEqual(context?.roleNames, []);
+          assert.deepEqual(context?.permissions, []);
+          assert.deepEqual(context?.pendingVerificationPermissions, []);
           assert.equal(context?.user.profile, null);
           assert.equal(context?.permissions.includes("products.view"), false);
         },
       );
+
+      await t.test("professional retirement preserves rows, staff access and rejects every legacy route", async () => {
+        const { user: normal, token: staffToken } = await fixtureUser([viewerRole]);
+        const { user: mixed, token: mixedToken } = await fixtureUser([viewerRole, defaultRole], "active", {nmdVerified:true});
+        const { user: disabled, token: disabledToken } = await fixtureUser([viewerRole, defaultRole], "inactive", {nmdVerified:true});
+        const { user: waiting, token: waitingToken } = await fixtureUser([viewerRole, defaultRole], "waiting");
+        const { user: noGrant, token: emptyToken } = await fixtureUser([]);
+        const professional = await prisma.user.create({data: {
+          email: `${randomUUID()}@example.invalid`, name: "Legacy professional only", authProvider:"credentials",
+          emailVerifiedAt: new Date(), roles:{ create:{roleId:defaultRole.id} },
+          profile:{ create:{hasStaffProfile:false, hasHcpProfile:true, verificationStatus:"verified", professionalTitle:"Synthetic title", licenseNumber:"TEST-ONLY", verifiedAt:new Date()} }
+        }});
+        const { signSession } = await import("../src/modules/v1/auth/session");
+        const professionalToken=signSession(professional);
+        const ids=[normal.id,mixed.id,disabled.id,waiting.id,noGrant.id,professional.id];
+        async function snapshot() {
+          return prisma.user.findMany({where:{id:{in:ids}},orderBy:{id:"asc"},include:{
+            profile:true,roles:{orderBy:{roleId:"asc"},include:{role:{include:{rolePermissions:{orderBy:{permissionCode:"asc"}}}}}}
+          }});
+        }
+        const before=await snapshot();
+        for (const [token,expected,expectedRoles] of [
+          [staffToken,["products.view"],[viewerRole.name]],
+          [mixedToken,["products.view"],[viewerRole.name]],
+          [disabledToken,[],[]],[waitingToken,[],[]],[emptyToken,[],[]],[professionalToken,[],[]],
+        ] as const) {
+          const me=await request("/api/v1/auth/me",token);
+          assert.equal(me.status,200);
+          assert.deepEqual(me.body.data.permissions,expected);
+          assert.deepEqual(me.body.data.roles,expectedRoles);
+          assert.equal(me.body.data.nmdVerificationStatus,null);
+          assert.equal((await request("/api/v1/admin/products",token)).status,expected.length?200:403);
+          for (const [path,method] of [
+            ["/api/v1/nmd/profile","GET"],["/api/v1/nmd/profile","PUT"],["/api/v1/nmd/profile","PATCH"],
+            ["/api/v1/admin/nmd-requests","GET"],["/api/v1/admin/nmd-requests/counter","GET"],
+            ["/api/v1/admin/nmd-requests/1","GET"],["/api/v1/admin/nmd-requests/1/decision","PATCH"],
+          ]) {
+            const direct=await fetch(base+path,{method,headers:{Authorization:`Bearer ${token}`}});
+            assert.equal(direct.status,404,path);
+          }
+        }
+        for(const path of ["/api/v1/nmd/profile","/api/v1/admin/nmd-requests/counter"]) {
+          assert.equal((await fetch(base+path)).status,404);
+          assert.equal((await fetch(base+path,{headers:{Authorization:`Bearer ${superAdminActorToken}`}})).status,404);
+        }
+        assert.deepEqual(await snapshot(),before,"all identity, staff/profile, invitation, professional history and role rows are unchanged");
+        const catalogue=await request("/api/v1/permissions",superAdminActorToken);
+        assert.equal(catalogue.status,200);
+        assert.ok(catalogue.body.data.flatMap((row:any)=>row.codes).every((code:string)=>!isRetiredNmdPermission(code)));
+        const options=await request("/api/v1/admin/staff/roles/options?includeInactive=true",superAdminActorToken);
+        assert.equal(options.status,200);
+        assert.ok(!options.body.data.some((row:any)=>row.name==="nmd_access"));
+        assert.equal((await request("/api/v1/roles?q=nmd_access",superAdminActorToken)).body.data.length,0);
+        assert.equal((await request("/api/v1/roles",superAdminActorToken,"POST",{name:`legacy_grant_${suffix}`,label:"Rejected retired grant",permissions:["nmd_profile.view"]})).status,400);
+        assert.equal((await request("/api/v1/users",superAdminActorToken,"POST",{name:"No implicit role",email:`${randomUUID()}@example.invalid`})).status,400);
+        assert.equal((await request(`/api/v1/users/${mixed.id}/roles`,superAdminActorToken,"PUT",{roles:["nmd_access"]})).status,400);
+        assert.equal((await request(`/api/v1/users/${mixed.id}/roles`,superAdminActorToken,"PUT",{roles:[viewerRole.name]})).status,200);
+        assert.equal(await prisma.userRole.count({where:{userId:mixed.id,roleId:defaultRole.id}}),1,"ordinary staff edit preserves historical role");
+        assert.equal((await request("/api/v1/admin/products",mixedToken)).status,200);
+      });
 
       await t.test("viewer, editor, multiple and inactive roles", async () => {
         assert.equal(
@@ -444,7 +500,7 @@ test(
       });
 
       await t.test(
-        "removed or disabled staff keep only NMD-scope grants with an existing token",
+        "removed or disabled staff retain no effective grants with an existing token",
         async () => {
           const { user: removed, token: removedToken } = await fixtureUser([
             superAdminRole,
@@ -474,14 +530,8 @@ test(
           assert.ok(context);
           assert.equal(context.staffEligible, false);
           assert.ok(!context.roleNames.includes("superadmin"));
-          assert.ok(
-            context.permissions.every(
-              (code) =>
-                permissionCatalogue[
-                  code.split(".")[0] as keyof typeof permissionCatalogue
-                ].parentGroup === "nmd-dashboard",
-            ),
-          );
+          assert.deepEqual(context.permissions, []);
+          assert.deepEqual(context.roleNames, []);
           assert.equal(
             (await request("/api/v1/auth/me", removedToken)).status,
             200,
@@ -747,7 +797,7 @@ test(
           assert.equal(listed.body.data[0].name, "superadmin");
           assert.equal(
             listed.body.data[0].permissions.length,
-            permissionCodes.filter((code) => code !== "news.publish").length,
+            permissionCodes.filter((code) => code !== "news.publish" && !isRetiredNmdPermission(code)).length,
           );
           assert.equal(
             (
@@ -756,7 +806,7 @@ test(
                 adminTokenA,
                 "PUT",
                 {
-                  roles: ["nmd_access", "superadmin"],
+                  roles: [neutralRole.name, "superadmin"],
                 },
               )
             ).status,
@@ -811,7 +861,7 @@ test(
                 superAdminToken,
                 "PUT",
                 {
-                  roles: ["nmd_access", "superadmin"],
+                  roles: [neutralRole.name, "superadmin"],
                 },
               )
             ).status,
@@ -824,7 +874,7 @@ test(
                 superAdminToken,
                 "PUT",
                 {
-                  roles: ["nmd_access"],
+                  roles: [neutralRole.name],
                 },
               )
             ).status,
@@ -848,7 +898,7 @@ test(
                 superAdminToken,
                 "PUT",
                 {
-                  roles: ["nmd_access"],
+                  roles: [neutralRole.name],
                 },
               )
             ).status,
@@ -861,7 +911,7 @@ test(
                 superAdminToken,
                 "PUT",
                 {
-                  roles: ["nmd_access"],
+                  roles: [neutralRole.name],
                 },
               )
             ).status,
@@ -885,7 +935,7 @@ test(
                 adminTokenA,
                 "PUT",
                 {
-                  roles: ["nmd_access"],
+                  roles: [neutralRole.name],
                 },
               )
             ).status,
@@ -901,13 +951,13 @@ test(
               `/api/v1/users/${adminA.id}/roles`,
               superAdminActorToken,
               "PUT",
-              { roles: ["nmd_access"] },
+              { roles: [neutralRole.name] },
             ),
             request(
               `/api/v1/users/${adminB.id}/roles`,
               superAdminActorToken,
               "PUT",
-              { roles: ["nmd_access"] },
+              { roles: [neutralRole.name] },
             ),
           ]);
           assert.deepEqual(

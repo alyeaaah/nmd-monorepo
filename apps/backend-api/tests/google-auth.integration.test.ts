@@ -50,6 +50,23 @@ test(
       await prisma.$disconnect();
     });
 
+    await t.test("new public identities never acquire CMS or retired professional roles", async () => {
+      const email=`${randomUUID()}@example.invalid`;
+      mockGooglePayload({sub:randomUUID(),email,email_verified:true});
+      const created=await authService.googleAuth({idToken:"fixture"});
+      assert.deepEqual(created.user.roles,[]);
+      assert.deepEqual(created.user.permissions,[]);
+      assert.equal(await prisma.userRole.count({where:{userId:created.user.id}}),0);
+      const passwordEmail=`${randomUUID()}@example.invalid`;
+      await authService.register({email:passwordEmail,name:"Public fixture",password:"SyntheticPassword123"}).catch(()=>undefined);
+      const publicUser=await prisma.user.findUniqueOrThrow({where:{email:passwordEmail}});
+      assert.equal(await prisma.userRole.count({where:{userId:publicUser.id}}),0);
+      await prisma.user.update({where:{id:publicUser.id},data:{emailVerifiedAt:new Date()}});
+      const login=await authService.login({email:passwordEmail,password:"SyntheticPassword123"});
+      assert.deepEqual(login.user.permissions,[]);
+      assert.deepEqual(login.user.roles,[]);
+    });
+
     await t.test("rejects a Google identity whose email is unverified", async () => {
       mockGooglePayload({
         sub: randomUUID(),

@@ -2,8 +2,6 @@ import type { PermissionCode } from "@repo/shared-schema/v1/permissions";
 
 export type DashboardRouteGroup =
   | "Admin Management"
-  | "NMD Access"
-  | "NMD Access Request"
   | "Product Management"
   | "News & Insight Management";
 
@@ -39,7 +37,7 @@ export type SidebarParent = {
 export type SidebarNode = SidebarLeaf | SidebarParent;
 
 export type SidebarSection = {
-  title: "Admin Management" | "Content Management" | "NMD Access";
+  title: "Admin Management" | "Content Management";
   nodes: SidebarNode[];
 };
 
@@ -60,18 +58,12 @@ export const dashboardRouteItems = [
     adminOnly: true,
   },
   {
-    path: "/nmd/overview",
-    label: "Overview",
-    title: "NMD Overview",
-    permission: "nmd_dashboard.view",
-    group: "NMD Access",
-  },
-  {
-    path: "/nmd/profile",
-    label: "Profile",
-    title: "NMD Profile",
-    permission: "nmd_profile.view",
-    group: "NMD Access",
+    path: "/public-accounts",
+    label: "Public accounts",
+    title: "Public accounts",
+    permission: "dashboard.view",
+    adminOnly: true,
+    group: "Admin Management",
   },
   {
     path: "/users",
@@ -86,13 +78,6 @@ export const dashboardRouteItems = [
     title: "Role Management",
     permission: "roles.view",
     group: "Admin Management",
-  },
-  {
-    path: "/nmd-requests",
-    label: "NMD Access Request",
-    title: "NMD Access Request",
-    permission: "nmd_requests.view",
-    group: "NMD Access Request",
   },
   {
     path: "/products",
@@ -125,12 +110,6 @@ export const dashboardRouteItems = [
 ] as const satisfies readonly DashboardRouteItem[];
 
 export const dashboardChildRouteItems = [
-  {
-    path: "/nmd-requests/:id",
-    parentPath: "/nmd-requests",
-    title: "NMD Access Request Detail",
-    permissions: ["nmd_requests.view"],
-  },
   {
     path: "/users/create",
     parentPath: "/users",
@@ -244,6 +223,7 @@ export const dashboardSidebarSections: SidebarSection[] = [
           { type: "leaf", path: "/users" },
           { type: "leaf", path: "/roles" },
           { type: "leaf", path: "/settings" },
+          { type: "leaf", path: "/public-accounts" },
         ],
       },
       {
@@ -266,13 +246,6 @@ export const dashboardSidebarSections: SidebarSection[] = [
       },
     ],
   },
-  {
-    title: "NMD Access",
-    nodes: [
-      { type: "leaf", path: "/nmd/overview" },
-      { type: "leaf", path: "/nmd/profile" },
-    ],
-  },
 ];
 
 function resourceForPermission(permission: PermissionCode) {
@@ -283,7 +256,7 @@ function hasWriteAccessForRoute(
   route: DashboardRouteItem,
   canAccess: (permission: PermissionCode) => boolean,
 ) {
-  if (["/overview", "/news", "/users", "/roles", "/settings", "/products"].includes(route.path)) return true;
+  if (["/overview", "/news", "/users", "/roles", "/settings", "/public-accounts", "/products"].includes(route.path)) return true;
   const resource = resourceForPermission(route.permission);
   return (["create", "update", "delete"] as const).some((action) =>
     canAccess(`${resource}.${action}` as PermissionCode),
@@ -317,7 +290,7 @@ export function visibleDashboardSidebarSections(
         return (
           route &&
           (route.group !== "Product Management" || showProducts) &&
-          (route.path === "/settings" ? isAdministrator : canAccess(route.permission)) &&
+          (("adminOnly" in route && route.adminOnly) ? isAdministrator : canAccess(route.permission)) &&
           (!isManagementSection || hasWriteAccessForRoute(route, canAccess))
         );
       });
@@ -338,7 +311,7 @@ export function firstAccessibleDashboardPath(
       const leaves = node.type === "leaf" ? [node] : node.children;
       for (const leaf of leaves) {
         const route = routeByPath.get(leaf.path);
-        if (route && (route.path === "/settings" ? isAdministrator : canAccess(route.permission))) return route.path;
+        if (route && (("adminOnly" in route && route.adminOnly) ? isAdministrator : canAccess(route.permission))) return route.path;
       }
     }
   }
@@ -348,8 +321,6 @@ export function firstAccessibleDashboardPath(
 
 export const dashboardRouteGroups = [
   "Admin Management",
-  "NMD Access",
-  "NMD Access Request",
   "Product Management",
   "News & Insight Management",
 ] as const satisfies readonly DashboardRouteGroup[];

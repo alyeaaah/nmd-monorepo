@@ -11,11 +11,6 @@ const permissions = [
   ["roles.create", "roles", "create"],
   ["roles.update", "roles", "update"],
   ["roles.delete", "roles", "delete"],
-  ["nmd_requests.view", "nmd_requests", "view"],
-  ["nmd_requests.update", "nmd_requests", "update"],
-  ["nmd_dashboard.view", "nmd_dashboard", "view"],
-  ["nmd_profile.view", "nmd_profile", "view"],
-  ["nmd_profile.update", "nmd_profile", "update"],
   ["products.view", "products", "view"],
   ["products.create", "products", "create"],
   ["products.update", "products", "update"],
@@ -53,7 +48,7 @@ async function main() {
     await client.query("BEGIN");
     await client.query(`
       INSERT INTO "roles" ("name", "label", "is_active", "is_system")
-      VALUES ('admin', 'Admin', TRUE, TRUE), ('nmd_access', 'NMD Access', TRUE, TRUE)
+      VALUES ('admin', 'Admin', TRUE, TRUE)
       ON CONFLICT ("name") DO UPDATE SET "is_system" = TRUE
     `);
 
@@ -86,20 +81,7 @@ async function main() {
       CROSS JOIN "permissions"
       WHERE "roles"."name" IN ('admin', 'superadmin')
         AND "permissions"."code" <> 'news.publish'
-      ON CONFLICT ("role_id", "permission_code") DO NOTHING
-    `);
-
-    await client.query(`
-      INSERT INTO "role_permissions" ("role_id", "permission_code")
-      SELECT "roles"."id", "permissions"."code"
-      FROM "roles"
-      CROSS JOIN "permissions"
-      WHERE "roles"."name" = 'nmd_access'
-        AND "permissions"."code" IN (
-          'nmd_dashboard.view',
-          'nmd_profile.view',
-          'nmd_profile.update'
-        )
+        AND "permissions"."resource" NOT IN ('nmd_dashboard', 'nmd_profile', 'nmd_requests')
       ON CONFLICT ("role_id", "permission_code") DO NOTHING
     `);
 

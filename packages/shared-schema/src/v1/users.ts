@@ -41,7 +41,7 @@ export const createUserRequestSchema = z.object({
     .transform((value) => value.toLowerCase()),
   name: z.string().trim().min(1).max(255),
   avatarUrl: z.string().url().optional(),
-  roles: z.array(roleNameSchema).min(1).optional(),
+  roles: z.array(roleNameSchema).min(1),
   phone: staffPhoneSchema,
   staffStatus: staffStatusSchema.optional(),
 });

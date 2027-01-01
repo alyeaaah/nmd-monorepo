@@ -1,3 +1,5 @@
+// Historical professional contract; its API routes were retired in #69.
+// Retained for archive/rollback and synthetic service tests, not live clients.
 import { makeApi } from "@zodios/core";
 import { z } from "zod";
 import { dataResponseSchema, isoDateStringSchema } from "../common";

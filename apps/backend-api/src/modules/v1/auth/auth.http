@@ -40,3 +40,18 @@ Content-Type: application/json
 ### Me
 GET {{baseUrl}}/api/v1/auth/me
 Authorization: Bearer {{authToken}}
+
+### Approved public account (pending/rejected receive 403; /me still gives status)
+GET {{baseUrl}}/api/v1/auth/public-account
+Authorization: Bearer {{authToken}}
+
+### Review public signup queue (interactive administrator only)
+GET {{baseUrl}}/api/v1/admin/public-accounts?status=PENDING&page=1
+Authorization: Bearer {{authToken}}
+
+### Approve a verified public signup (replace id; interactive administrator only)
+POST {{baseUrl}}/api/v1/admin/public-accounts/00000000-0000-4000-8000-000000000000/decision
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{"status":"APPROVED"}
