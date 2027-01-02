@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { imageResizerDimension } from "@repo/ui/utils/image";
+import { ReaderEmptyState } from "./ReaderEmptyState";
 import { ShareArticleButton } from "@/app/news/[slug]/ShareArticleButton";
 
 export function ReaderThumbnail({
@@ -23,12 +24,13 @@ export function ReaderThumbnail({
   lead?: boolean;
 }) {
   const [failed, setFailed] = useState<string | null>(null);
+  const hasImage = Boolean(imageUrl && failed !== imageUrl);
   return (
     <div className="relative min-w-0">
       <div
         className={`relative grid w-full place-items-center overflow-hidden rounded-2xl bg-reader-surface text-caption text-reader-muted ${compact ? "aspect-square sm:aspect-[4/3]" : responsiveCompact ? "aspect-square sm:aspect-[16/10]" : lead ? "aspect-[16/9]" : "aspect-[16/10]"} ${url ? (compact ? "[mask-image:linear-gradient(black,black),url(/brand/reader-notch.svg)] [mask-size:100%_100%,59px_59px] [mask-position:center,bottom_right] [mask-repeat:no-repeat] [mask-composite:exclude]" : "[mask-image:linear-gradient(black,black),url(/brand/reader-notch.svg)] [mask-size:100%_100%,68px_68px] [mask-position:center,bottom_right] [mask-repeat:no-repeat] [mask-composite:exclude]") : ""} ${url && responsiveCompact ? "max-sm:[mask-size:100%_100%,59px_59px]" : ""}`}
       >
-        {imageUrl && failed !== imageUrl ? (
+        {imageUrl && hasImage ? (
           <img
             src={imageResizerDimension(
               imageUrl,
@@ -41,10 +43,24 @@ export function ReaderThumbnail({
             decoding="async"
             className="absolute inset-0 h-full w-full object-cover"
           />
-        ) : (
-          <span aria-hidden="true">Gambar belum tersedia</span>
-        )}
+        ) : null}
       </div>
+      {!hasImage && (
+        <div
+          className={`pointer-events-none absolute inset-0 ${compact ? "bottom-12" : responsiveCompact ? "max-sm:bottom-12" : ""}`}
+        >
+          <ReaderEmptyState
+            compact
+            icon="image"
+            kind={imageUrl ? "unavailable" : "empty"}
+            title="Gambar belum tersedia"
+            description={
+              failed === imageUrl && alt?.trim() ? alt.trim() : undefined
+            }
+            className={`!border-0 !bg-transparent !p-2 ${compact ? "[&>span]:hidden" : responsiveCompact ? "max-sm:[&>span]:hidden" : ""}`}
+          />
+        </div>
+      )}
       {url && (
         <div className="absolute bottom-0 right-0">
           <ShareArticleButton

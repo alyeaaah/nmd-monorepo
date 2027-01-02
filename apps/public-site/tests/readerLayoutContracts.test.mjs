@@ -19,7 +19,7 @@ test("reader share notch is a reusable transparent mask and share control remain
   assert.match(source, /mask-composite:exclude/);
   assert.match(source, /mask-size:100%_100%,68px_68px/);
   assert.match(source, /mask-size:100%_100%,59px_59px/);
-  assert.match(source, /<\/div>\s*\{url\s*&&\s*\(?\s*<div[^>]*>\s*<ShareArticleButton/);
+  assert.match(source, /<\/div>\s*\{!hasImage\s*&&[\s\S]*?<\/div>\s*\)\}\s*\{url\s*&&\s*\(?\s*<div[^>]*>\s*<ShareArticleButton/);
 });
 test("public footer contains entry to sign in and active rubrics, not the anonymous masthead", async () => {
   const footer = await file("../src/components/landing/SiteFooter.tsx");

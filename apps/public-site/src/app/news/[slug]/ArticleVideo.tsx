@@ -1,5 +1,6 @@
 "use client";
 
+import { ReaderEmptyState } from "@/components/ReaderEmptyState";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Button } from "@repo/ui/button";
@@ -38,7 +39,7 @@ export function ArticleVideo({video,credit}:{video:NewsVideoPublished;credit?:st
           allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin"
           onLoad={()=>setState(current=>current==="loading"?"opened":current)}
           onError={()=>setState("unavailable")}/>:
-          posterFailed?<div role="img" aria-label={video.poster.altText} className="absolute inset-0 grid place-items-center p-4 text-body-sm text-reader-text">Video poster unavailable</div>:
+          posterFailed?<div className="absolute inset-0" role="img" aria-label={video.poster.altText}><ReaderEmptyState compact icon="video" kind="unavailable" title="Poster video tidak tersedia"/></div>:
           <img src={video.poster.url} alt={video.poster.altText} className="absolute inset-0 h-full w-full object-contain" onError={()=>setPosterFailed(true)}/>}
       </div>
       {credit?.trim()?<figcaption className="break-words text-body-sm text-reader-muted">Credit: {credit.trim()}</figcaption>:null}

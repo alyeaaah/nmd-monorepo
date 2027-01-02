@@ -72,8 +72,8 @@ try {
   const news=await page("/news?q=cleanup-outage");
   const products=await page("/products?q=cleanup-outage");
   const detail=await page("/products/9701");
-  check(root.response.ok && root.html.includes("News is temporarily unavailable"),"homepage shows real outage, not invented article");
-  check(news.response.ok && news.html.includes("News is temporarily unavailable"),"archive shows real outage");
+  check(root.response.ok && root.html.includes("Berita terbaru sementara tidak tersedia"),"homepage shows real outage, not invented article");
+  check(news.response.ok && news.html.includes("Berita sementara tidak tersedia"),"archive shows real outage");
   check(!root.html.includes("Synthetic homepage lead") && !news.html.includes("Synthetic homepage lead"),"no fixture article when API unavailable");
   check(!products.html.includes("Synthetic internal catalog item") && !detail.html.includes("Synthetic internal catalog item"),"no fake product fallback during outage");
   check(outages>5,"actual server queries reached disabled API");
