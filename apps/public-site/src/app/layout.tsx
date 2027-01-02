@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import { Inter, Manrope, Poppins, Raleway } from "next/font/google";
 import "@repo/ui/styles.css";
 import "./globals.css";
@@ -61,10 +62,12 @@ export default async function RootLayout({
   const showProducts = await getCatalogVisibility();
   return (
     <html
-      lang="en"
+      lang="id"
+      suppressHydrationWarning
       className={`${poppins.variable} ${raleway.variable} ${manrope.variable} ${inter.variable}`}
     >
       <head>
+        <Script src="/theme-init.js" strategy="beforeInteractive" />
         <link rel="alternate" type="application/rss+xml" title={SITE_NAME} href="/feed.xml" />
         <link rel="icon" type="image/png" href="/favicon-96x96.png" sizes="96x96" />
         <link rel="shortcut icon" href="/favicon.ico" />
@@ -72,7 +75,7 @@ export default async function RootLayout({
         <meta name="apple-mobile-web-app-title" content="NMDC Feed" />
         <link rel="manifest" href="/site.webmanifest" />
       </head>
-      <body style={{ fontFamily: "var(--font-poppins), sans-serif" }}>
+      <body style={{ fontFamily: "var(--font-inter), sans-serif" }}>
         <Providers showProducts={showProducts}>
           <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[100] focus:rounded focus:bg-white focus:px-4 focus:py-3 focus:font-semibold focus:text-navy-500 focus:outline focus:outline-2 focus:outline-offset-2">
             Skip to main content
