@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { TopNavbar } from "@repo/ui";
-import { IconLogo } from "@repo/ui/assets/icons";
+import { BrandMark } from "@/components/BrandMark";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { clientEnv } from "@/config/env";
 import { dashboardUrlForReturnPath } from "@/app/auth/login/returnPath";
@@ -17,6 +17,7 @@ export function SiteNavbar({ showProducts = false }: { showProducts?: boolean })
 
   return (
     <TopNavbar
+      className="!border-neutral-200 !bg-white [&_nav]:!text-neutral-900 [&_a[aria-current=page]_span]:!text-brand-600 [&_button[aria-controls=mobile-primary-navigation]]:!h-11 [&_button[aria-controls=mobile-primary-navigation]]:!w-11"
       publicUrl={clientEnv.PUBLIC_URL}
       items={[
         { key: "/", href: "/", label: "Home" },
@@ -29,7 +30,7 @@ export function SiteNavbar({ showProducts = false }: { showProducts?: boolean })
       ]}
       logo={
         <a href="/" className="inline-flex w-auto items-center" aria-label="NMDC Feed home">
-          <IconLogo className="!max-h-12 w-auto object-contain" height={"100%"} />
+          <BrandMark />
         </a>
       }
       activeKey={pathname ?? "/"}
@@ -54,7 +55,7 @@ export function SiteNavbar({ showProducts = false }: { showProducts?: boolean })
       }}
       user={viewer ?? undefined}
       renderContentWrapper={(children) => (
-        <LayoutWrapper className="flex min-h-16 items-center justify-between gap-6 py-0 max-lg:h-auto max-lg:flex-wrap max-lg:py-3.5">
+        <LayoutWrapper className="flex min-h-16 items-center justify-between gap-2 py-0 sm:gap-6 max-lg:h-auto max-lg:flex-wrap max-lg:py-2">
           {children}
         </LayoutWrapper>
       )}

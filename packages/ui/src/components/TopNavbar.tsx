@@ -41,6 +41,8 @@ export interface TopNavbarUser {
 export interface TopNavbarProps {
   /** Brand/logo slot kept generic so each app can pass its own router link. */
   logo?: React.ReactNode;
+  /** Optional app-specific header treatment. */
+  className?: string;
   /** Nav items to render in the top menu. */
   items?: TopNavbarItem[];
   /**
@@ -68,6 +70,7 @@ export interface TopNavbarProps {
 
 export function TopNavbar({
   logo,
+  className = "",
   items,
   publicUrl,
   activeKey,
@@ -244,7 +247,7 @@ export function TopNavbar({
   );
 
   return (
-    <header className="sticky top-0 z-20 border-b border-[#17304d14] bg-[#f2f2f2]">
+    <header className={`sticky top-0 z-20 border-b border-[#17304d14] bg-[#f2f2f2] ${className}`}>
       {renderContentWrapper ? (
         renderContentWrapper(content)
       ) : (

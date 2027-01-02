@@ -4,9 +4,9 @@ import { ShareAltOutlined } from "@ant-design/icons";
 import { Button } from "@repo/ui/button";
 import { useRef, useState } from "react";
 
-type Props = { title: string; url: string };
+type Props = { title: string; url: string; compact?: boolean; align?: "left" | "right" };
 
-export function ShareArticleButton({ title, url }: Props) {
+export function ShareArticleButton({ title, url, compact = false, align = "right" }: Props) {
   const inFlight = useRef(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<"idle" | "copied" | "manual">("idle");
@@ -39,34 +39,38 @@ export function ShareArticleButton({ title, url }: Props) {
   }
 
   return (
-    <div className="mt-4 grid min-w-0 gap-2">
-      <div>
-        <Button
-          variant="outline"
-          icon={<ShareAltOutlined aria-hidden="true" />}
-          aria-label="Share article"
-          aria-disabled={busy}
-          aria-busy={busy}
-          onClick={() => void share()}
-          className="min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-        >
-          Share article
-        </Button>
+    <div className={compact ? "relative" : "grid min-w-0 gap-2"}>
+      <Button
+        variant={compact ? "text" : "primary"}
+        size="lg"
+        shape="default"
+        icon={<ShareAltOutlined aria-hidden="true" />}
+        aria-label={compact ? `Share: ${title}` : "Share article"}
+        aria-disabled={busy}
+        aria-busy={busy}
+        onClick={() => void share()}
+        className={compact
+          ? "!h-11 !w-11 !min-w-11 !rounded-xl !border-0 !bg-neutral-900 !px-0 !text-white ring-4 ring-white hover:!bg-brand-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4"
+          : "!h-11 !rounded-xl !px-4 !text-body-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"}
+      >
+        {compact ? null : "Share article"}
+      </Button>
+      <div className={compact && result !== "idle" ? `absolute bottom-14 ${align === "left" ? "left-0" : "right-0"} z-20 w-48 max-w-[calc(100vw-3rem)] rounded-lg border border-neutral-200 bg-white p-3 shadow-lg` : compact ? "sr-only" : "min-w-0"}>
+        <span role="status" className="text-body-sm text-neutral-800">
+          {result === "copied" ? "Article link copied." : result === "manual" ? "Copy the link manually below." : ""}
+        </span>
+        {result === "manual" && (
+          <label className="grid min-w-0 max-w-full gap-1 text-body-sm text-neutral-900">
+            Canonical article URL
+            <input
+              readOnly
+              value={url}
+              onFocus={(event) => event.currentTarget.select()}
+              className="w-full min-w-0 max-w-full rounded border border-neutral-300 px-2 py-2 focus-visible:outline focus-visible:outline-2"
+            />
+          </label>
+        )}
       </div>
-      <span role="status" className="text-sm text-navy-500">
-        {result === "copied" ? "Article link copied." : result === "manual" ? "Copy the link manually below." : ""}
-      </span>
-      {result === "manual" && (
-        <label className="grid min-w-0 max-w-full gap-1 text-sm text-navy-500">
-          Canonical article URL
-          <input
-            readOnly
-            value={url}
-            onFocus={(event) => event.currentTarget.select()}
-            className="w-full min-w-0 max-w-full rounded border border-slate-300 px-3 py-2 focus-visible:outline focus-visible:outline-2"
-          />
-        </label>
-      )}
     </div>
   );
 }

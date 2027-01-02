@@ -50,12 +50,12 @@ export function NewsSearchBox({ defaultValue = "", categoryId, resultTotal = nul
   }
 
   return (
-    <label className="relative block w-[260px] max-w-full">
-      <SearchOutlined aria-hidden="true" className="absolute left-4 top-1/2 -translate-y-1/2 text-[#8b9bb0]" />
+    <label className="relative block w-full sm:w-80">
+      <SearchOutlined aria-hidden="true" className="absolute left-4 top-1/2 -translate-y-1/2 text-neutral-500" />
       <input
-        className="h-11 w-full rounded-full border border-[#dbe5ee] bg-white pl-11 pr-4 text-[12px] font-semibold text-[#15314e] outline-none placeholder:text-[#9ba8b7] focus-visible:ring-2 focus-visible:ring-[#15314e]"
+        className="h-11 w-full rounded-full border border-neutral-300 bg-white pl-11 pr-4 text-body-md font-inter text-neutral-900 outline-none placeholder:text-neutral-500 focus-visible:ring-2 focus-visible:ring-brand-600"
         name="q" data-search-ready={ready} aria-label="Search news and insights" maxLength={SEARCH_MAX_LENGTH}
-        onChange={event => handleEdit(event.target.value)} placeholder="Search news & insight" type="search" value={value}
+        onChange={event => handleEdit(event.target.value)} placeholder="Search news" type="search" value={value}
       />
     </label>
   );
