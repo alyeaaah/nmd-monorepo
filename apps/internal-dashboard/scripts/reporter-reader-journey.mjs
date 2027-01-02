@@ -732,7 +732,7 @@ try {
   check(
     await evaluate(
       reader,
-      `[...document.querySelectorAll('a')].some(a=>a.getAttribute('href')===${JSON.stringify(canonical)}&&a.getAttribute("aria-label")===${JSON.stringify("Read more: " + original)})`,
+      `[...document.querySelectorAll('a')].some(a=>a.getAttribute('href')===${JSON.stringify(canonical)}&&a.getAttribute("aria-label")===${JSON.stringify("Baca: " + original)})`,
     ),
     "section article link visible",
   );
@@ -740,13 +740,13 @@ try {
   check(
     await evaluate(
       reader,
-      `location.search.includes("categoryId=")&&[...document.querySelectorAll("a")].some(a=>a.getAttribute("href")===${JSON.stringify(canonical)}&&a.getAttribute("aria-label")===${JSON.stringify("Read more: " + original)})`,
+      `location.search.includes("categoryId=")&&[...document.querySelectorAll("a")].some(a=>a.getAttribute("href")===${JSON.stringify(canonical)}&&a.getAttribute("aria-label")===${JSON.stringify("Baca: " + original)})`,
     ),
     "filtered search retains category and article link",
   );
   await evaluate(
     reader,
-    `(()=>{const link=[...document.querySelectorAll("a")].find(a=>a.getAttribute("href")===${JSON.stringify(canonical)}&&a.getAttribute("aria-label")===${JSON.stringify("Read more: " + original)}); if(!link)throw Error("accessible news link missing");setTimeout(()=>link.click(),0);return true;})()`,
+    `(()=>{const link=[...document.querySelectorAll("a")].find(a=>a.getAttribute("href")===${JSON.stringify(canonical)}&&a.getAttribute("aria-label")===${JSON.stringify("Baca: " + original)}); if(!link)throw Error("accessible news link missing");setTimeout(()=>link.click(),0);return true;})()`,
   );
   await until(
     () =>
