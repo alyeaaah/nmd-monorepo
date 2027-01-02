@@ -8,6 +8,20 @@ module.exports = {
   theme: {
     extend: {
       colors: {
+        reader: {
+          background: "var(--reader-background)",
+          surface: "var(--reader-surface)",
+          text: "var(--reader-text)",
+          muted: "var(--reader-muted)",
+          border: "var(--reader-border)",
+          accent: "var(--reader-accent)",
+          "accent-wash": "var(--reader-accent-wash)",
+          secondary: "var(--reader-secondary)",
+          "secondary-wash": "var(--reader-secondary-wash)",
+          "on-secondary": "var(--reader-on-secondary)",
+          focus: "var(--reader-focus)",
+          footer: "var(--reader-footer)",
+        },
         brand: {
           50: "#FFF5EF",
           100: "#FDE7DC",
@@ -54,13 +68,14 @@ module.exports = {
         inter: ["var(--font-inter)", "Inter", "sans-serif"],
       },
       fontSize: {
-        "heading-1": ["64px", { lineHeight: "76px", fontWeight: "700" }],
-        "heading-2": ["48px", { lineHeight: "58px", fontWeight: "700" }],
-        "heading-3": ["36px", { lineHeight: "44px", fontWeight: "600" }],
-        "heading-4": ["28px", { lineHeight: "36px", fontWeight: "600" }],
-        "heading-5": ["24px", { lineHeight: "32px", fontWeight: "500" }],
-        "heading-6": ["20px", { lineHeight: "28px", fontWeight: "500" }],
-        "heading-7": ["18px", { lineHeight: "22px", fontWeight: "500" }],
+        display: ["48px", { lineHeight: "58px", fontWeight: "800" }],
+        "heading-1": ["36px", { lineHeight: "44px", fontWeight: "800" }],
+        "heading-2": ["28px", { lineHeight: "36px", fontWeight: "700" }],
+        "heading-3": ["24px", { lineHeight: "32px", fontWeight: "700" }],
+        "heading-4": ["20px", { lineHeight: "28px", fontWeight: "700" }],
+        "heading-5": ["18px", { lineHeight: "22px", fontWeight: "700" }],
+        "heading-6": ["16px", { lineHeight: "24px", fontWeight: "600" }],
+        "heading-7": ["14px", { lineHeight: "20px", fontWeight: "600" }],
         "body-lg": ["18px", { lineHeight: "28px", fontWeight: "400" }],
         "body-md": ["16px", { lineHeight: "24px", fontWeight: "400" }],
         "body-sm": ["14px", { lineHeight: "20px", fontWeight: "400" }],
