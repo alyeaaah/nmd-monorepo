@@ -19,7 +19,7 @@ export function SiteNavbar({ showProducts = false }: { showProducts?: boolean })
 
   return (
     <TopNavbar
-      className="!border-neutral-200 !bg-white [&_nav]:!text-neutral-900 [&_a[aria-current=page]_span]:!text-brand-600 [&_button[aria-controls=mobile-primary-navigation]]:!h-11 [&_button[aria-controls=mobile-primary-navigation]]:!w-11"
+      className="!border-reader-border !bg-reader-background [&_nav]:!text-reader-text [&_a[aria-current=page]_span]:!text-reader-accent [&_button[aria-controls=mobile-primary-navigation]]:!h-11 [&_button[aria-controls=mobile-primary-navigation]]:!w-11 [&_#mobile-primary-navigation]:!border-reader-border [&_#mobile-primary-navigation]:!bg-reader-background [&_#mobile-primary-navigation_a]:!text-reader-text"
       publicUrl={clientEnv.PUBLIC_URL}
       items={[
         { key: "/", href: "/", label: "Home" },
@@ -63,13 +63,18 @@ export function SiteNavbar({ showProducts = false }: { showProducts?: boolean })
             shape="circle"
             size="sm"
             className="!h-11 !w-11 !min-w-11 !border-reader-border !bg-reader-surface !text-reader-text"
-            aria-label={resolvedTheme === "dark" ? "Aktifkan mode terang" : "Aktifkan mode malam"}
+            aria-label={resolvedTheme === null ? "Ubah tema tampilan" : resolvedTheme === "dark" ? "Aktifkan mode terang" : "Aktifkan mode malam"}
             aria-pressed={resolvedTheme === "dark"}
             title={preference === "system" ? "Tema mengikuti perangkat" : "Ubah tema"}
-            onClick={() => setPreference(resolvedTheme === "dark" ? "light" : "dark")}
+            onClick={() => setPreference(resolvedTheme === null ? (document.documentElement.classList.contains("dark") ? "light" : "dark") : resolvedTheme === "dark" ? "light" : "dark")}
           >
-            <span aria-hidden="true">{resolvedTheme === "dark" ? "☀" : "☾"}</span>
+            <span aria-hidden="true">{resolvedTheme === null ? "◐" : resolvedTheme === "dark" ? "☀" : "☾"}</span>
           </Button>
+          {preference !== "system" ? (
+            <Button variant="text" size="sm" className="!h-9 !px-3 !text-body-xs !text-reader-text" aria-label="Gunakan tema perangkat" onClick={() => setPreference("system")}>
+              Otomatis
+            </Button>
+          ) : null}
           {viewer ? (
             <Button variant="primary" shape="round" size="sm" className="!h-9 !px-5 !text-body-xs" onClick={() => {
               if (viewer.staffAccess) window.location.href = dashboardUrlForReturnPath(null, clientEnv.DASHBOARD_URL);
