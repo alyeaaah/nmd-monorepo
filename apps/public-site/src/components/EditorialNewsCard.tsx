@@ -23,6 +23,7 @@ export function EditorialNewsCard({
   };
   return (
     <article
+      data-reader-reveal={featured ? undefined : ""}
       className={`min-w-0 border-b border-reader-border pb-4 ${featured ? "flex flex-col gap-5 md:grid md:grid-cols-2 md:items-center" : props.compact ? "grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-3" : mobileCompact ? "grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3 sm:flex sm:flex-col" : "flex flex-col gap-3"}`}
     >
       <div>
