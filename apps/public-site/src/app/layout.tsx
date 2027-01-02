@@ -75,7 +75,7 @@ export default async function RootLayout({
         <meta name="apple-mobile-web-app-title" content="NMDC Feed" />
         <link rel="manifest" href="/site.webmanifest" />
       </head>
-      <body style={{ fontFamily: "var(--font-inter), sans-serif" }}>
+      <body>
         <Providers showProducts={showProducts}>
           <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[100] focus:rounded focus:bg-white focus:px-4 focus:py-3 focus:font-semibold focus:text-navy-500 focus:outline focus:outline-2 focus:outline-offset-2">
             Skip to main content
