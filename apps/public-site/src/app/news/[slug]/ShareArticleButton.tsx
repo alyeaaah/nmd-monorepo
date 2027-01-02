@@ -18,9 +18,7 @@ export function ShareArticleButton({
   title,
   url,
   compact = false,
-  small = false,
   responsiveSmall = false,
-  visual = false,
   align = "right",
 }: Props) {
   const inFlight = useRef(false);
