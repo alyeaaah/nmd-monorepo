@@ -35,16 +35,16 @@ function PhotoFrame({ photo, failed, onError }: {
   }, [onError]);
 
   return (
-    <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-slate-100">
+    <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-reader-surface">
       {!photo.url || failed ? (
-        <div className="absolute inset-0 grid place-content-center gap-1 overflow-auto p-4 text-center text-sm text-[#15314e]">
+        <div className="absolute inset-0 grid place-content-center gap-1 overflow-auto p-4 text-center text-body-sm text-reader-text">
           <span className="font-semibold">Photo unavailable</span>
           <span className="break-words [overflow-wrap:anywhere]">{photo.altText}</span>
         </div>
       ) : (
         <>
           {!loaded ? (
-            <span aria-hidden="true" className="absolute inset-0 grid place-items-center text-sm text-[#617186]">Loading photo…</span>
+            <span aria-hidden="true" className="absolute inset-0 grid place-items-center text-body-sm text-reader-muted">Loading photo…</span>
           ) : null}
           {/* The DTO has no intrinsic dimensions. Reserve a responsive display
               frame and contain the actual image, without inventing its size. */}
@@ -98,14 +98,14 @@ export function ArticleGallery({ photos }: { photos: PublicGalleryPhoto[] }) {
 
   return (
     <section aria-labelledby={heading} className="mt-8 min-w-0 max-w-full !animate-none" onKeyDown={handleKeys}>
-      <h2 id={heading} className="mb-3 mt-0 text-lg font-semibold text-[#15314e]">Photo gallery</h2>
+      <h2 id={heading} className="mb-3 mt-0 text-lg font-semibold text-reader-text">Photo gallery</h2>
       {/* Keep controls above potentially long captions so the current photo
           remains close to the focused control on a narrow screen. */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         {count > 1 ? (
           <Button type="button" variant="outline" size="md" className={controlStyle} aria-label="Previous photo" aria-disabled={position === 0} onClick={() => move(-1)}>Previous</Button>
         ) : null}
-        <p role="status" aria-atomic="true" className="m-0 text-sm font-medium text-[#15314e]">Photo {position + 1} of {count}</p>
+        <p role="status" aria-atomic="true" className="m-0 text-body-sm font-medium text-reader-text">Photo {position + 1} of {count}</p>
         {count > 1 ? (
           <Button type="button" variant="outline" size="md" className={controlStyle} aria-label="Next photo" aria-disabled={position === count - 1} onClick={() => move(1)}>Next</Button>
         ) : null}
@@ -117,9 +117,9 @@ export function ArticleGallery({ photos }: { photos: PublicGalleryPhoto[] }) {
           failed={failed.has(position)}
           onError={markFailed}
         />
-        <figcaption className="mt-2 min-w-0 break-words text-sm leading-relaxed text-[#15314e] [overflow-wrap:anywhere]">
+        <figcaption className="mt-2 min-w-0 break-words text-body-sm leading-relaxed text-reader-text [overflow-wrap:anywhere]">
           <p className="m-0 whitespace-pre-wrap">{photo.caption}</p>
-          <p className="mb-0 mt-1 text-[#617186]">Credit: {photo.credit}</p>
+          <p className="mb-0 mt-1 text-reader-muted">Credit: {photo.credit}</p>
         </figcaption>
       </figure>
     </section>

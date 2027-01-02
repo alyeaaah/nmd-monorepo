@@ -75,6 +75,7 @@ test("home reader colors use semantic night surfaces and preserve the shared CMS
   const shared = await readFile(new URL("../../../packages/ui/src/components/NewsCard.tsx", import.meta.url), "utf8");
   assert.match(home, /bg-white dark:bg-reader-background/);
   assert.match(home, /dark:bg-reader-surface/);
-  assert.match(editorial, /readerTheme/);
+  assert.match(editorial, /text-reader-text/);
+  assert.match(editorial, /ReaderThumbnail/);
   assert.match(shared, /readerTheme = false/);
 });

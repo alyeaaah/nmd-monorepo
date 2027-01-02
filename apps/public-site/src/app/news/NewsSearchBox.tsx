@@ -5,6 +5,7 @@ import { SEARCH_MAX_LENGTH } from "@/lib/listParams";
 import { discoveryTracker } from "@/lib/discovery-client";
 import { editedNewsQueryHref, newsPageHref } from "@/lib/newsSearch";
 import { useRouter, useSearchParams } from "next/navigation";
+import { Button } from "@repo/ui/button";
 import { SearchOutlined } from "@ant-design/icons";
 import { startNavigationProgress } from "@/components/NavigationProgress";
 
@@ -50,13 +51,16 @@ export function NewsSearchBox({ defaultValue = "", categoryId, resultTotal = nul
   }
 
   return (
-    <label className="relative block w-full sm:w-80">
-      <SearchOutlined aria-hidden="true" className="absolute left-4 top-1/2 -translate-y-1/2 text-neutral-500" />
+    <form className="flex w-full max-w-xl items-center gap-2" role="search" onSubmit={(event)=>{event.preventDefault();if(pending.current!==null)clearTimeout(pending.current);pending.current=null;const href=editedNewsQueryHref(value,defaultValue,categoryId);if(href){discoveryTracker.beginSearch(href);startNavigationProgress();startTransition(()=>router.push(href));}}}>
+    <label className="relative block min-w-0 flex-1">
+      <SearchOutlined aria-hidden="true" className="absolute left-4 top-1/2 -translate-y-1/2 text-reader-muted" />
       <input
-        className="h-11 w-full rounded-full border border-neutral-300 bg-white pl-11 pr-4 text-body-md font-inter text-neutral-900 outline-none placeholder:text-neutral-500 focus-visible:ring-2 focus-visible:ring-brand-600"
-        name="q" data-search-ready={ready} aria-label="Search news and insights" maxLength={SEARCH_MAX_LENGTH}
-        onChange={event => handleEdit(event.target.value)} placeholder="Search news" type="search" value={value}
+        className="h-11 w-full rounded-full border border-reader-border bg-reader-background pl-11 pr-4 text-body-md font-inter text-reader-text outline-none placeholder:text-reader-muted focus-visible:ring-2 focus-visible:ring-reader-focus"
+        name="q" data-search-ready={ready} aria-label="Cari berita dan wawasan" maxLength={SEARCH_MAX_LENGTH}
+        onChange={event => handleEdit(event.target.value)} placeholder="Cari berita" type="search" value={value}
       />
     </label>
+    <Button type="submit" variant="primary" className="!h-11 !rounded-lg !px-4">Cari</Button>
+    </form>
   );
 }

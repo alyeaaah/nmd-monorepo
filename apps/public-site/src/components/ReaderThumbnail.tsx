@@ -1,0 +1,63 @@
+"use client";
+import { useState } from "react";
+import { imageResizerDimension } from "@repo/ui/utils/image";
+import { ShareArticleButton } from "@/app/news/[slug]/ShareArticleButton";
+
+export function ReaderThumbnail({
+  imageUrl,
+  alt,
+  title,
+  url,
+  compact = false,
+  responsiveCompact = false,
+  visual = false,
+  lead = false,
+}: {
+  imageUrl?: string;
+  alt?: string | null;
+  title: string;
+  url?: string;
+  compact?: boolean;
+  responsiveCompact?: boolean;
+  visual?: boolean;
+  lead?: boolean;
+}) {
+  const [failed, setFailed] = useState<string | null>(null);
+  return (
+    <div className="relative min-w-0">
+      <div
+        className={`relative grid w-full place-items-center overflow-hidden rounded-2xl bg-reader-surface text-caption text-reader-muted ${compact ? "aspect-square sm:aspect-[4/3]" : responsiveCompact ? "aspect-square sm:aspect-[16/10]" : lead ? "aspect-[16/9]" : "aspect-[16/10]"} ${url ? (compact ? "[mask-image:linear-gradient(black,black),url(/brand/reader-notch.svg)] [mask-size:100%_100%,59px_59px] [mask-position:center,bottom_right] [mask-repeat:no-repeat] [mask-composite:exclude]" : "[mask-image:linear-gradient(black,black),url(/brand/reader-notch.svg)] [mask-size:100%_100%,68px_68px] [mask-position:center,bottom_right] [mask-repeat:no-repeat] [mask-composite:exclude]") : ""} ${url && responsiveCompact ? "max-sm:[mask-size:100%_100%,59px_59px]" : ""}`}
+      >
+        {imageUrl && failed !== imageUrl ? (
+          <img
+            src={imageResizerDimension(
+              imageUrl,
+              lead ? 1200 : compact ? 480 : 720,
+              "w",
+            )}
+            onError={() => setFailed(imageUrl)}
+            alt={alt?.trim() ?? ""}
+            loading={lead ? "eager" : "lazy"}
+            decoding="async"
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+        ) : (
+          <span aria-hidden="true">Gambar belum tersedia</span>
+        )}
+      </div>
+      {url && (
+        <div className="absolute bottom-0 right-0">
+          <ShareArticleButton
+            title={title}
+            url={url}
+            compact
+            small={compact}
+            responsiveSmall={responsiveCompact}
+            align={compact ? "left" : "right"}
+            visual={visual}
+          />
+        </div>
+      )}
+    </div>
+  );
+}

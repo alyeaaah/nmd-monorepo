@@ -1,3 +1,4 @@
+import { getReaderRubrics, loadRubricHighlights, loadVisualStories } from "@/lib/readerRubrics";
 import { HomeHero } from "./home-hero";
 import { getPublicHomepageLead, getPublicNewsPage, getPublicProductsPage } from "@/lib/publicApi";
 import { loadHomepageNews, loadOptionalProducts } from "@/lib/homepage";
@@ -20,12 +21,15 @@ export const revalidate = 3600;
 
 export default async function HomePage() {
   const showProducts = await getCatalogVisibility();
-  const [products, news] = await Promise.all([
+  const [products, news, rubrics, visual] = await Promise.all([
     loadOptionalProducts(showProducts, getHomepageProducts),
     loadHomepageNews({
       getLead: getPublicHomepageLead,
       getFeed: async () => (await getPublicNewsPage({ page: 1, pageSize: 4, sortBy: "publishedAt" })).data,
     }),
+    getReaderRubrics(),
+    loadVisualStories(),
   ]);
-  return <HomeHero products={products ?? undefined} newsState={news.state} lead={news.lead} news={news.latest} showProducts={showProducts} productsUnavailable={showProducts && products === null} />;
+  const highlights = await loadRubricHighlights(rubrics ?? []);
+  return <HomeHero highlights={highlights} rubricsAvailable={rubrics!==null} visual={visual} products={products ?? undefined} newsState={news.state} lead={news.lead} news={news.latest} showProducts={showProducts} productsUnavailable={showProducts && products === null} />;
 }

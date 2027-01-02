@@ -26,10 +26,12 @@ function applyReaderTheme(preference: ReaderThemePreference, systemDark: boolean
 
 // Site-wide providers stay minimal: antd is still needed by the shared navbar.
 // React Query/Zodios only load on /auth/* (see app/auth/layout.tsx).
+const RubricsContext = createContext<import("@/lib/readerRubrics").ReaderRubric[]>([]);
+export const useReaderRubrics = () => useContext(RubricsContext);
 const CatalogVisibility = createContext(false);
 export const useCatalogVisibility = () => useContext(CatalogVisibility);
 
-export function Providers({ children, showProducts }: { children: React.ReactNode; showProducts: boolean }) {
+export function Providers({ children, showProducts, rubrics = [] }: { children: React.ReactNode; showProducts: boolean; rubrics?: import("@/lib/readerRubrics").ReaderRubric[] }) {
   const [preference, setPreferenceState] = useState<ReaderThemePreference>("system");
   const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark" | null>(null);
   const preferenceRef = useRef<ReaderThemePreference>("system");
@@ -77,7 +79,7 @@ export function Providers({ children, showProducts }: { children: React.ReactNod
   return (
     <AntdRegistry>
       <ConfigProvider theme={antdTheme}><ReaderThemeContext.Provider value={{ preference, resolvedTheme, setPreference }}>
-        <CatalogVisibility.Provider value={showProducts}>{children}</CatalogVisibility.Provider>
+        <CatalogVisibility.Provider value={showProducts}><RubricsContext.Provider value={rubrics}>{children}</RubricsContext.Provider></CatalogVisibility.Provider>
       </ReaderThemeContext.Provider></ConfigProvider>
     </AntdRegistry>
   );
