@@ -41,7 +41,7 @@ try{
  await until(()=>evaluate(s,`document.body.innerText.includes(${JSON.stringify(f.last.title)})`),"page 2 story");
  check(await evaluate(s,`!document.body.innerText.includes(${JSON.stringify(f.first.title)})`),"page 2 distinct story");
  check(await evaluate(s,'document.querySelector("link[rel=canonical]")?.href.endsWith("?page=2")'),"canonical page 2");
- check((await html("/authors/"+f.empty.slug)).body.includes("No published stories by this author yet."),"empty active archive");
+ check((await html("/authors/"+f.empty.slug)).body.includes("Belum ada artikel"),"empty active archive");
  check((await html("/authors/"+f.inactive.slug)).status===404,"inactive profile 404");
  check((await html("/authors/unknown-"+f.author.slug)).status===404,"unknown profile 404");
  const pageBody=(await html(path)).body;
@@ -50,7 +50,7 @@ try{
  await until(()=>evaluate(s,`Array.from(document.querySelectorAll("a[href]")).some(a=>a.getAttribute("href")===${JSON.stringify(path)}&&a.textContent===${JSON.stringify(f.author.displayName)})`),"article byline link");
  check(true,"approved article links current author");await screen(s,"author-byline-mobile");
  const map1=(await html("/sitemap.xml")).body;check(map1.includes(path)&&!map1.includes("/authors/"+f.inactive.slug),"sitemap only active authors");
- await mutate("withdraw");const page2=(await html(path+"?page=2")).body;check(page2.includes("No published stories on this page.")&&!page2.includes(f.last.title),"withdrawal removed from page 2");
+ await mutate("withdraw");const page2=(await html(path+"?page=2")).body;check(page2.includes("Belum ada artikel pada halaman ini")&&!page2.includes(f.last.title),"withdrawal removed from page 2");
  await mutate("deactivate");check((await html(path)).status===404,"deactivated author page is 404 immediately");
  const after=(await html(article)).body;check(after.includes(f.author.displayName)&&!after.includes('href="'+path+'"'),"after deactivation cached article keeps text-only byline");
  check(!(await html("/sitemap.xml")).body.includes(path),"sitemap removes inactive identity");

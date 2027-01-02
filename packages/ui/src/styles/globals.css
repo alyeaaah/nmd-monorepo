@@ -1,7 +1,7 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&family=Poppins:wght@300;400;500;600;700;800;900&family=Raleway:wght@400;500;600;700;800;900&display=swap");
-
 /**
  * Minimal shared base styles. Apps import this before their app-level CSS.
+ * Font loading is app-owned: the reader self-hosts via next/font; the
+ * dashboard retains its existing font import in its own index.css.
  */
 :root {
   color-scheme: light;

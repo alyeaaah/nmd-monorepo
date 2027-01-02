@@ -164,7 +164,7 @@ try {
   await until(async()=> (await current(desktop))?.loaded,"second image loaded");
   check((await current(desktop)).alt==="Second scene","second asset loads progressively");
   await key(desktop,"ArrowRight",39);
-  await until(async()=> (await current(desktop))?.text.includes("Photo unavailable"),"broken asset fallback");
+  await until(async()=> (await current(desktop))?.text.includes("Foto tidak tersedia"),"broken asset fallback");
   c=await current(desktop);
   check(c.position==="Photo 3 of 3"&&c.next==="true"&&c.previous==="false"&&c.text.includes("Broken scene")&&c.text.includes("Caption Broken scene")&&c.text.includes("Credit: Synthetic photographer"),"last broken asset fallback retains metadata and controls");
   check(await ev(desktop,'document.querySelector("article").innerText.includes("Reader body stays readable.")'),"broken asset does not block story");
@@ -189,7 +189,7 @@ try {
     check(await ev(mobile,`(()=>{const g=${gallery};const box=g.getBoundingClientRect();return box.right<=${width}&&box.left>=0&&g.scrollWidth<=g.clientWidth+1&&document.documentElement.scrollWidth<=${width}})()`),width+"px gallery reflow");
   }
   await navigate(desktop,"/news/legacy-gallery-invalid-url");await show(desktop);
-  check((await current(desktop)).text.includes("Photo unavailable")&&(await current(desktop)).text.includes("Legacy gallery caption")&&!requests.some(r=>r.url.includes("gallery-60-invalid")),"unsafe legacy asset fallback, no request to credentials URL");
+  check((await current(desktop)).text.includes("Foto tidak tersedia")&&(await current(desktop)).text.includes("Legacy gallery caption")&&!requests.some(r=>r.url.includes("gallery-60-invalid")),"unsafe legacy asset fallback, no request to credentials URL");
   await shotGallery(desktop,"unsafe-legacy-fallback");
 
   // Exercise real draft/approval separation and real Next cache tag refresh.
@@ -212,7 +212,7 @@ try {
   await until(async()=> {const r=await fetch(base+multi.path);return r.ok&&(await r.text()).includes(hidden.altText);},"published reordered cache");
   check((await request(livePath)).body.data.gallery.map(p=>p.altText).join(",")==="Broken scene,UNPUBLISHED_ONLY_60,First scene","only exact approved reorder changes public API");
   await navigate(desktop,multi.path);await show(desktop);
-  await until(async()=> (await current(desktop))?.text.includes("Photo unavailable"),"reordered first fallback");
+  await until(async()=> (await current(desktop))?.text.includes("Foto tidak tersedia"),"reordered first fallback");
   check((await current(desktop)).position==="Photo 1 of 3"&&(await current(desktop)).text.includes("Broken scene"),"reader displays newly approved order from first position");
   await focus(desktop,"Next photo");await key(desktop,"Enter",13);
   await until(async()=> (await current(desktop))?.loaded,"newly approved photo loads");

@@ -4,9 +4,9 @@ import { ShareAltOutlined } from "@ant-design/icons";
 import { Button } from "@repo/ui/button";
 import { useRef, useState } from "react";
 
-type Props = { title: string; url: string; compact?: boolean; align?: "left" | "right" };
+type Props = { title: string; url: string; compact?: boolean; small?: boolean; responsiveSmall?: boolean; visual?: boolean; align?: "left" | "right" };
 
-export function ShareArticleButton({ title, url, compact = false, align = "right" }: Props) {
+export function ShareArticleButton({ title, url, compact = false, small = false, responsiveSmall = false, visual = false, align = "right" }: Props) {
   const inFlight = useRef(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<"idle" | "copied" | "manual">("idle");
@@ -45,28 +45,28 @@ export function ShareArticleButton({ title, url, compact = false, align = "right
         size="lg"
         shape="default"
         icon={<ShareAltOutlined aria-hidden="true" />}
-        aria-label={compact ? `Share: ${title}` : "Share article"}
+        aria-label={compact ? `Bagikan: ${title}` : "Bagikan artikel"}
         aria-disabled={busy}
         aria-busy={busy}
         onClick={() => void share()}
         className={compact
-          ? "!h-11 !w-11 !min-w-11 !rounded-xl !border-0 !bg-neutral-900 !px-0 !text-white ring-4 ring-white hover:!bg-brand-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4"
+          ? `!h-11 !w-11 !min-w-11 !rounded-xl !border-0 !px-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-reader-focus focus-visible:outline-offset-2 ${small?"!bg-transparent [&_svg]:rounded-lg [&_svg]:bg-neutral-900 [&_svg]:p-2 [&_svg]:!h-8 [&_svg]:!w-8 !text-white":"!bg-neutral-900 !text-white"} ${responsiveSmall?"max-sm:!bg-transparent max-sm:[&_svg]:rounded-lg max-sm:[&_svg]:bg-neutral-900 max-sm:[&_svg]:p-2 max-sm:[&_svg]:!h-8 max-sm:[&_svg]:!w-8":""} ${visual?"!bg-reader-text dark:!bg-white dark:!text-reader-on-secondary":""}`
           : "!h-11 !rounded-xl !px-4 !text-body-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"}
       >
-        {compact ? null : "Share article"}
+        {compact ? null : "Bagikan artikel"}
       </Button>
-      <div className={compact && result !== "idle" ? `absolute bottom-14 ${align === "left" ? "left-0" : "right-0"} z-20 w-48 max-w-[calc(100vw-3rem)] rounded-lg border border-neutral-200 bg-white p-3 shadow-lg` : compact ? "sr-only" : "min-w-0"}>
-        <span role="status" className="text-body-sm text-neutral-800">
-          {result === "copied" ? "Article link copied." : result === "manual" ? "Copy the link manually below." : ""}
+      <div className={compact && result !== "idle" ? `absolute bottom-14 ${align === "left" ? "left-0" : "right-0"} ${responsiveSmall && align !== "left" ? "max-sm:left-0 max-sm:right-auto" : ""} z-20 w-48 max-w-[calc(100vw-3rem)] rounded-lg border border-neutral-200 bg-white dark:border-reader-border dark:bg-reader-surface p-3 shadow-lg` : compact ? "sr-only" : "min-w-0"}>
+        <span role="status" className="text-body-sm text-neutral-800 dark:text-reader-text">
+          {result === "copied" ? "Tautan artikel disalin." : result === "manual" ? "Salin tautan secara manual di bawah." : ""}
         </span>
         {result === "manual" && (
-          <label className="grid min-w-0 max-w-full gap-1 text-body-sm text-neutral-900">
-            Canonical article URL
+          <label className="grid min-w-0 max-w-full gap-1 text-body-sm text-neutral-900 dark:text-reader-text">
+            URL artikel
             <input
               readOnly
               value={url}
               onFocus={(event) => event.currentTarget.select()}
-              className="w-full min-w-0 max-w-full rounded border border-neutral-300 px-2 py-2 focus-visible:outline focus-visible:outline-2"
+              className="w-full min-w-0 max-w-full rounded border border-neutral-300 dark:border-reader-border dark:bg-reader-surface px-2 py-2 focus-visible:outline focus-visible:outline-2"
             />
           </label>
         )}
