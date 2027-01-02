@@ -134,7 +134,7 @@ export const getActiveTopicSlugs=cache(async(slugs:string)=>{
 });
 
 export function getPublicNewsPage(
-  query: ListQuery & { sortBy?: "publishedAt" | "createdAt" },
+  query: ListQuery & { sortBy?: "publishedAt" | "createdAt"; mediaFormat?: "gallery" },
 ) {
   return required(
     publicGet("/api/v1/public/news", newsListResponseSchema, {

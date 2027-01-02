@@ -82,6 +82,7 @@ const publicListSelect = { ...listStorySelect, liveRevision: { select: listRevis
 type ListStory = Prisma.NewsGetPayload<{ select: typeof listStorySelect }>;
 type ListRevision = Prisma.NewsRevisionGetPayload<{ select: typeof listRevisionSelect }>;
 export type NewsListRow = ListStory & Omit<ListRevision, "version" | "status" | "excerpt" | "_count" | "authorProfile" | "topics"> & {
+  hasGallery?: boolean;
   excerpt: string; revisionVersion?: number; reviewState?: NewsReviewState;
   aiDisclosure?: typeof newsAiDisclosure;
   scheduledRelease?: NewsScheduledRelease;
@@ -239,16 +240,31 @@ function newsWhere(query: NewsListQuery) {
 
 // Search only the approved live revision: neither the separate working draft
 // nor a mutable news-row summary may leak through public search.
-function publicNewsWhere(query: NewsListQuery) {
-  const { q: _q, categoryId: category, ...identity } = query;
+type PublicListQuery = NewsListQuery & { mediaFormat?: "gallery" };
+
+function publicNewsWhere(query: PublicListQuery) {
+  const { q: _q, categoryId: category, mediaFormat, ...identity } = query;
   return {
     ...newsWhere(identity),
     publicationStatus: "PUBLISHED",
     liveRevision: { is: {
       status: "APPROVED",
       ...(category !== undefined ? { categoryId: categoryId(category) } : {}),
+      ...(mediaFormat === "gallery" ? { gallery: { not: [] } } : {}),
     } },
   } satisfies Prisma.NewsWhereInput;
+}
+
+// The revision migration constrains gallery JSON with jsonb_typeof(gallery) = 'array'.
+// A single bounded identity query returns only IDs, never photo metadata or draft data.
+async function publicGalleryIds(tx: Prisma.TransactionClient, ids: bigint[]) {
+  if (!ids.length) return new Set<bigint>();
+  const matching = await tx.news.findMany({
+    where: { id: { in: ids }, deletedAt: null, publicationStatus: "PUBLISHED",
+      liveRevision: { is: { status: "APPROVED", gallery: { not: [] } } } },
+    select: { id: true },
+  });
+  return new Set(matching.map(row => row.id));
 }
 
 function newsOrderBy(query: NewsListQuery) {
@@ -366,6 +382,7 @@ export function toNewsDto(news: NewsModel): NewsDto {
 
 export function toNewsListItemDto(news: NewsListRow): NewsListItemDto {
   return {
+    ...(news.hasGallery !== undefined ? { hasGallery: news.hasGallery } : {}),
     id: newsId(news.id) ?? "",
     ...(news.aiDisclosure?{aiDisclosure:news.aiDisclosure}:{}),
     ...(news.revisionVersion !== undefined ? { revisionVersion: news.revisionVersion } : {}),
@@ -692,14 +709,16 @@ export const newsService = {
       `;
       const rows=await tx.news.findMany({where:{id:{in:ids}},select:publicListSelect});
       const byId=new Map(rows.flatMap(row=>{const item=publicListStory(row);return item?[[row.id,item] as const]:[];}));
-      return {news:ids.flatMap(id=>{const item=byId.get(id);return item?[item]:[];}),total:Number(total)};
+      const galleryIds = await publicGalleryIds(tx, ids);
+      return {news:ids.flatMap(id=>{const item=byId.get(id);return item?[{...item,hasGallery:galleryIds.has(id)}]:[];}),total:Number(total)};
     },{isolationLevel:"RepeatableRead"});
   },
 
   async findPublicPage(
-    query: NewsListQuery = DEFAULT_NEWS_LIST_QUERY,
+    query: PublicListQuery = DEFAULT_NEWS_LIST_QUERY,
   ): Promise<{ news: NewsListRow[]; total: number }> {
     const normalizedQuery = { ...DEFAULT_NEWS_LIST_QUERY, ...query };
+    if(normalizedQuery.q && normalizedQuery.mediaFormat) throw new NewsServiceError(400,"Search and media format cannot be combined");
     if(normalizedQuery.q)return newsService.findPublicSearchPage(normalizedQuery);
     const where = publicNewsWhere(normalizedQuery);
 
@@ -716,7 +735,10 @@ export const newsService = {
         take: normalizedQuery.pageSize,
       });
       const total = await tx.news.count({ where });
-      return { news: news.map(publicListStory).filter((story) => story !== null), total };
+      const rows = news.map(publicListStory).filter((story) => story !== null);
+      // Bounded identity-only query: never fetch gallery JSON into the list payload.
+      const galleryIds = normalizedQuery.mediaFormat === "gallery" ? new Set(rows.map(row=>row.id)) : await publicGalleryIds(tx, rows.map(row=>row.id));
+      return { news: rows.map(row=>({...row,hasGallery:galleryIds.has(row.id)})), total };
     }, { isolationLevel: "RepeatableRead" });
   },
 

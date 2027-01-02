@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { SearchOutlined } from "@ant-design/icons";
 import { Button, TopNavbar } from "@repo/ui";
-import { useReaderTheme } from "@/app/providers";
+import { useReaderTheme, useReaderRubrics } from "@/app/providers";
 import { BrandMark } from "@/components/BrandMark";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { clientEnv } from "@/config/env";
@@ -19,32 +20,33 @@ export function SiteNavbar({
   const router = useRouter();
   const pathname = usePathname();
   const viewer = useViewer();
+  const rubrics = useReaderRubrics();
   const { preference, resolvedTheme, setPreference } = useReaderTheme();
 
   return (
+    <>
     <TopNavbar
-      className="!border-reader-border !bg-reader-background [&_nav]:!text-reader-text [&_a[aria-current=page]_span]:!text-reader-accent [&_button[aria-controls=mobile-primary-navigation]]:!h-11 [&_button[aria-controls=mobile-primary-navigation]]:!w-11 [&_#mobile-primary-navigation]:!border-reader-border [&_#mobile-primary-navigation]:!bg-reader-background [&_#mobile-primary-navigation_a]:!text-reader-text [&_#mobile-primary-navigation_a_span]:!text-reader-text"
+      className="!border-reader-border !bg-reader-background [&_nav]:!text-reader-text [&_a[aria-current=page]_span]:!text-reader-accent [&_button[aria-controls=mobile-primary-navigation]]:!h-11 [&_button[aria-controls=mobile-primary-navigation]]:!w-11 [&_button[aria-controls=mobile-primary-navigation]]:absolute [&_button[aria-controls=mobile-primary-navigation]]:left-5 [&_button[aria-controls=mobile-primary-navigation]]:!border-reader-border [&_button[aria-controls=mobile-primary-navigation]]:!bg-reader-surface [&_button[aria-controls=mobile-primary-navigation]]:!text-reader-text [&_#mobile-primary-navigation]:!border-reader-border [&_#mobile-primary-navigation]:!bg-reader-background [&_#mobile-primary-navigation_a]:!text-reader-text [&_#mobile-primary-navigation_a_span]:!text-reader-text"
       publicUrl={clientEnv.PUBLIC_URL}
       items={[
-        { key: "/", href: "/", label: "Home" },
-        { key: "/news", href: "/news", label: "News & Insights" },
+        { key: "/", href: "/", label: "Beranda" },
+        { key: "/news", href: "/news", label: "Semua berita" },
         ...(showProducts
-          ? [{ key: "/products", href: "/products", label: "Products" }]
+          ? [{ key: "/products", href: "/products", label: "Produk" }]
           : []),
-        { key: "/about", href: "/about", label: "About" },
+        { key: "/about", href: "/about", label: "Tentang kami" },
         {
           key: "/about/editorial",
           href: "/about/editorial",
-          label: "Editorial Standards",
+          label: "Standar editorial",
         },
-        { key: "/contact", href: "/contact", label: "Contact" },
-        { key: "/auth/login", href: "/auth/login", label: "Staff sign in" },
+        { key: "/contact", href: "/contact", label: "Kontak" },
       ]}
       logo={
         <a
           href="/"
           className="inline-flex w-auto items-center"
-          aria-label="NMDC Feed home"
+          aria-label="Beranda NMDC Feed"
         >
           <BrandMark />
         </a>
@@ -85,6 +87,7 @@ export function SiteNavbar({
       user={viewer ?? undefined}
       extra={
         <div className="inline-flex items-center gap-2">
+          <Link href="/news" aria-label="Cari berita" className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-reader-border text-reader-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-reader-focus"><SearchOutlined aria-hidden="true" /></Link>
           <Button
             variant="outline"
             shape="circle"
@@ -147,24 +150,17 @@ export function SiteNavbar({
             >
               {viewer.staffAccess ? "NMDC CMS" : "Account"}
             </Button>
-          ) : (
-            <Button
-              variant="outline"
-              shape="round"
-              size="sm"
-              className="!h-9 !px-5 !text-body-xs"
-              onClick={() => router.push("/auth/login")}
-            >
-              Masuk
-            </Button>
-          )}
+          ) : null}
         </div>
       }
       renderContentWrapper={(children) => (
-        <LayoutWrapper className="flex min-h-16 items-center justify-between gap-2 py-0 sm:gap-6 max-lg:h-auto max-lg:flex-wrap max-lg:py-2">
+        <LayoutWrapper className="relative grid min-h-16 grid-cols-[1fr_auto_1fr] items-center gap-2 py-2 [&>div:first-of-type]:col-start-2 [&>div:first-of-type]:row-start-1 [&>div:last-child]:col-start-3 [&>div:last-child]:row-start-1 [&>div:last-child]:justify-self-end [&>nav]:!hidden">
+          <span className="hidden text-caption text-reader-muted lg:inline">MEDIA &amp; BERITA</span>
           {children}
         </LayoutWrapper>
       )}
     />
+    {rubrics.length>0 && <nav aria-label="Rubrik" className="border-b border-reader-border bg-reader-background"><LayoutWrapper className="flex max-w-full gap-5 overflow-x-auto py-1"><Link href="/news" className="inline-flex min-h-11 shrink-0 items-center font-semibold text-reader-accent">Semua rubrik</Link>{rubrics.map(rubric => <Link key={rubric.id} href={`/section/${rubric.slug}`} aria-current={pathname===`/section/${rubric.slug}`?"page":undefined} className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap text-body-sm font-semibold text-reader-text aria-[current=page]:rounded-md aria-[current=page]:bg-reader-text aria-[current=page]:px-3 aria-[current=page]:text-reader-background focus-visible:outline focus-visible:outline-reader-focus">{rubric.name}</Link>)}</LayoutWrapper></nav>}
+    </>
   );
 }

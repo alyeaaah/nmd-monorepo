@@ -9,6 +9,7 @@ export type NewsCardProps = {
   href?: string;
   imageUrl?: string;
   imageAlt?: string | null;
+  imageCredit?: string | null;
   aiAssisted?: boolean;
   compact?: boolean;
   thumbnailAction?: ReactNode;

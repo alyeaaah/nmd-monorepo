@@ -161,9 +161,13 @@ export const newsListQuerySchema = z.object({
 
 // Public full-text search bounds offset and operator-controlled query work.
 export const PUBLIC_NEWS_SEARCH_MAX_PAGE=10_000;
-export const publicNewsListQuerySchema=newsListQuerySchema.refine(
-  value=>!value.q||value.page<=PUBLIC_NEWS_SEARCH_MAX_PAGE,
-  {path:["page"],message:"Search pages are limited to 10000"},
+export const publicNewsListQuerySchema = newsListQuerySchema.extend({
+  mediaFormat: z.enum(["gallery"]).optional(),
+}).refine(value => !value.q || !value.mediaFormat, {
+  path: ["mediaFormat"], message: "Search and media format cannot be combined",
+}).refine(
+  value => (!value.q && !value.mediaFormat) || value.page <= PUBLIC_NEWS_SEARCH_MAX_PAGE,
+  {path:["page"],message:"Search and visual format pages are limited to 10000"},
 );
 
 /** A descriptive alt cannot be blank or punctuation-only. Editors still
@@ -454,6 +458,8 @@ export function boundNewsExcerpt(text: string): string {
 }
 
 export const newsListItemDtoSchema = z.object({
+  /** Only from the approved public live revision; ordinary covers are not galleries. */
+  hasGallery: z.boolean().optional(),
   /** Staff queue only; never emitted by public list projections. */
   scheduledRelease: newsScheduledReleaseSchema.optional(),
   aiDisclosure:newsAiDisclosureSchema.optional(),
