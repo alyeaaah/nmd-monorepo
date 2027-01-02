@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { ConfigProvider } from "antd";
 import { AntdRegistry } from "@ant-design/nextjs-registry";
 import { antdTheme } from "@repo/ui/theme";
@@ -32,6 +32,7 @@ export const useCatalogVisibility = () => useContext(CatalogVisibility);
 export function Providers({ children, showProducts }: { children: React.ReactNode; showProducts: boolean }) {
   const [preference, setPreferenceState] = useState<ReaderThemePreference>("system");
   const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">("light");
+  const preferenceRef = useRef<ReaderThemePreference>("system");
   useEffect(() => {
     let saved: ReaderThemePreference = "system";
     try {
@@ -40,11 +41,12 @@ export function Providers({ children, showProducts }: { children: React.ReactNod
     } catch {
       // Storage may be disabled; the system preference still works.
     }
+    preferenceRef.current = saved;
     setPreferenceState(saved);
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     setResolvedTheme(applyReaderTheme(saved, media.matches));
     const updateSystemTheme = () => {
-      if (saved === "system") setResolvedTheme(applyReaderTheme("system", media.matches));
+      if (preferenceRef.current === "system") setResolvedTheme(applyReaderTheme("system", media.matches));
     };
     media.addEventListener("change", updateSystemTheme);
     return () => media.removeEventListener("change", updateSystemTheme);
@@ -56,6 +58,7 @@ export function Providers({ children, showProducts }: { children: React.ReactNod
     } catch {
       // Keep the in-memory choice for this page when storage is unavailable.
     }
+    preferenceRef.current = next;
     setPreferenceState(next);
     setResolvedTheme(applyReaderTheme(next, window.matchMedia("(prefers-color-scheme: dark)").matches));
   };
