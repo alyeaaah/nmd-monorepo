@@ -15,7 +15,8 @@ test("reader share notch is a reusable transparent mask and share control remain
   const source = await file("../src/components/ReaderThumbnail.tsx");
   const mask = await file("../public/brand/reader-notch.svg");
   assert.match(mask, /viewBox="0 0 68 68"/);
-  assert.match(mask, /Q68 12 56 12 H24 Q12 12 12 24 V56 Q12 68 0 68/);
+  assert.match(mask, /Q68 12 56 12 H30 Q12 12 12 30 V56 Q12 68 0 68/);
+  assert.match(source, /hasImage \? "bg-transparent" : "bg-reader-surface"/);
   assert.match(source, /mask-composite:exclude/);
   assert.match(source, /mask-size:100%_100%,68px_68px/);
   assert.match(source, /mask-size:100%_100%,59px_59px/);
