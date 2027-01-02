@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { imageResizerDimension } from "@repo/ui/utils/image";
 import { ReaderEmptyState } from "./ReaderEmptyState";
 import { ShareArticleButton } from "@/app/news/[slug]/ShareArticleButton";
@@ -24,6 +24,13 @@ export function ReaderThumbnail({
   lead?: boolean;
 }) {
   const [failed, setFailed] = useState<string | null>(null);
+  const imageRef = useRef<HTMLImageElement>(null);
+  // A failed request can complete before the client attaches onError.
+  useEffect(() => {
+    const image = imageRef.current;
+    if (imageUrl && image?.complete && image.naturalWidth === 0)
+      setFailed(imageUrl);
+  }, [imageUrl]);
   const hasImage = Boolean(imageUrl && failed !== imageUrl);
   return (
     <div className="relative min-w-0">
@@ -32,6 +39,7 @@ export function ReaderThumbnail({
       >
         {imageUrl && hasImage ? (
           <img
+            ref={imageRef}
             src={imageResizerDimension(
               imageUrl,
               lead ? 1200 : compact ? 480 : 720,
@@ -57,7 +65,7 @@ export function ReaderThumbnail({
             description={
               failed === imageUrl && alt?.trim() ? alt.trim() : undefined
             }
-            className={`!border-0 !bg-transparent !p-2 ${compact ? "[&>span]:hidden" : responsiveCompact ? "max-sm:[&>span]:hidden" : ""}`}
+            className={`!border-0 !bg-transparent !p-2 ${compact ? "[&>span]:hidden" : responsiveCompact ? "max-sm:[&>span]:hidden" : ""} ${failed === imageUrl && alt?.trim() ? (compact ? "[&>p:last-child]:sr-only" : responsiveCompact ? "max-sm:[&>p:last-child]:sr-only" : "") : ""}`}
           />
         </div>
       )}
