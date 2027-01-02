@@ -12,6 +12,12 @@ import { dashboardUrlForReturnPath } from "@/app/auth/login/returnPath";
 import { useViewer } from "@/hooks/useViewer";
 import { startNavigationProgress } from "@/components/NavigationProgress";
 
+const READER_THEME_OPTIONS = [
+  { value: "light", label: "Terang" },
+  { value: "dark", label: "Gelap" },
+  { value: "system", label: "Otomatis" },
+] as const;
+
 export function SiteNavbar({
   showProducts = false,
 }: {
@@ -21,7 +27,11 @@ export function SiteNavbar({
   const pathname = usePathname();
   const viewer = useViewer();
   const rubrics = useReaderRubrics();
-  const { preference, resolvedTheme, setPreference } = useReaderTheme();
+  const { preference, setPreference } = useReaderTheme();
+  const visibleRubrics = rubrics.slice(0, 8);
+  const accountHref = viewer?.staffAccess
+    ? dashboardUrlForReturnPath(null, clientEnv.DASHBOARD_URL)
+    : "/auth/login";
 
   return (
     <>
@@ -41,6 +51,9 @@ export function SiteNavbar({
           label: "Standar editorial",
         },
         { key: "/contact", href: "/contact", label: "Kontak" },
+        ...(viewer
+          ? [{ key: "reader-account", href: accountHref, label: viewer.staffAccess ? "NMDC CMS" : "Account" }]
+          : []),
       ]}
       logo={
         <a
@@ -58,7 +71,8 @@ export function SiteNavbar({
           pathname === (item.href ?? item.key) ? "page" : undefined;
         // Catalog and home visits must request a new SSR visibility snapshot,
         // not a previously prefetched or visited client-router payload.
-        return item.key === "/products" ||
+        return item.key === "reader-account" ||
+          item.key === "/products" ||
           item.key === "/" ||
           pathname.startsWith("/products") ? (
           <a href={href} aria-current={current}>
@@ -88,57 +102,34 @@ export function SiteNavbar({
       extra={
         <div className="inline-flex items-center gap-2">
           <Link href="/news" aria-label="Cari berita" className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-reader-border text-reader-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-reader-focus"><SearchOutlined aria-hidden="true" /></Link>
-          <Button
-            variant="outline"
-            shape="circle"
-            size="sm"
-            className="!h-11 !w-11 !min-w-11 !border-reader-border !bg-reader-surface !text-reader-text"
-            aria-label="Mode malam"
-            aria-pressed={resolvedTheme === "dark"}
-            title={
-              preference === "system"
-                ? "Mode malam mengikuti tema perangkat"
-                : resolvedTheme === "dark"
-                  ? "Mode malam aktif"
-                  : "Mode malam nonaktif"
-            }
-            onClick={() =>
-              setPreference(
-                resolvedTheme === null
-                  ? document.documentElement.classList.contains("dark")
-                    ? "light"
-                    : "dark"
-                  : resolvedTheme === "dark"
-                    ? "light"
-                    : "dark",
-              )
-            }
+          <div
+            role="group"
+            aria-label="Tema tampilan"
+            className="absolute bottom-2 left-1/2 inline-flex -translate-x-1/2 items-center gap-0.5 rounded-full border border-reader-border bg-reader-surface p-1 lg:static lg:translate-x-0"
           >
-            <span aria-hidden="true">
-              {resolvedTheme === null
-                ? "◐"
-                : resolvedTheme === "dark"
-                  ? "☀"
-                  : "☾"}
-            </span>
-          </Button>
-          {preference !== "system" ? (
-            <Button
-              variant="text"
-              size="sm"
-              className="!h-9 !px-3 !text-body-xs !text-reader-text"
-              aria-label="Gunakan tema perangkat"
-              onClick={() => setPreference("system")}
-            >
-              Otomatis
-            </Button>
-          ) : null}
+            {READER_THEME_OPTIONS.map((option) => (
+              <Button
+                key={option.value}
+                variant="text"
+                size="sm"
+                className={`!h-11 !min-w-11 !rounded-full !px-2.5 !text-body-xs !font-semibold focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-reader-focus focus-visible:!outline-offset-1 ${
+                  preference === option.value
+                    ? "!bg-reader-text !text-reader-background"
+                    : "!bg-transparent !text-reader-text hover:!bg-reader-background"
+                }`}
+                aria-pressed={preference === option.value}
+                onClick={() => setPreference(option.value)}
+              >
+                {option.label}
+              </Button>
+            ))}
+          </div>
           {viewer ? (
             <Button
               variant="primary"
               shape="round"
               size="sm"
-              className="!h-9 !px-5 !text-body-xs"
+              className="!h-9 !px-5 !text-body-xs max-[1080px]:!hidden"
               onClick={() => {
                 if (viewer.staffAccess)
                   window.location.href = dashboardUrlForReturnPath(
@@ -154,13 +145,33 @@ export function SiteNavbar({
         </div>
       }
       renderContentWrapper={(children) => (
-        <LayoutWrapper className="relative grid min-h-16 grid-cols-[1fr_auto_1fr] items-center gap-2 py-2 [&>div:first-of-type]:col-start-2 [&>div:first-of-type]:row-start-1 [&>div:last-child]:col-start-3 [&>div:last-child]:row-start-1 [&>div:last-child]:justify-self-end [&>nav]:!hidden">
+        <LayoutWrapper className="relative grid min-h-16 grid-cols-[1fr_auto_1fr] items-center gap-2 py-2 max-lg:pb-[4.25rem] [&>div:first-of-type]:col-start-2 [&>div:first-of-type]:row-start-1 [&>div:last-child]:col-start-3 [&>div:last-child]:row-start-1 [&>div:last-child]:justify-self-end [&>nav]:!hidden">
           <span className="hidden text-caption text-reader-muted lg:inline">MEDIA &amp; BERITA</span>
           {children}
         </LayoutWrapper>
       )}
     />
-    {rubrics.length>0 && <nav aria-label="Rubrik" className="border-b border-reader-border bg-reader-background"><LayoutWrapper className="flex max-w-full gap-5 overflow-x-auto py-1"><Link href="/news" className="inline-flex min-h-11 shrink-0 items-center font-semibold text-reader-accent">Semua rubrik</Link>{rubrics.map(rubric => <Link key={rubric.id} href={`/section/${rubric.slug}`} aria-current={pathname===`/section/${rubric.slug}`?"page":undefined} className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap text-body-sm font-semibold text-reader-text aria-[current=page]:rounded-md aria-[current=page]:bg-reader-text aria-[current=page]:px-3 aria-[current=page]:text-reader-background focus-visible:outline focus-visible:outline-reader-focus">{rubric.name}</Link>)}</LayoutWrapper></nav>}
+    {rubrics.length > 0 && (
+      <nav aria-label="Rubrik" className="border-b border-reader-border bg-reader-background">
+        <LayoutWrapper className="max-w-full overflow-x-auto py-1">
+          <div className="flex w-max min-w-full justify-center gap-5 px-1">
+            <Link href="/news" className="inline-flex min-h-11 shrink-0 items-center font-semibold text-reader-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-reader-focus">
+              Semua rubrik
+            </Link>
+            {visibleRubrics.map((rubric) => (
+              <Link
+                key={rubric.id}
+                href={`/section/${rubric.slug}`}
+                aria-current={pathname === `/section/${rubric.slug}` ? "page" : undefined}
+                className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap text-body-sm font-semibold text-reader-text aria-[current=page]:rounded-md aria-[current=page]:bg-reader-text aria-[current=page]:px-3 aria-[current=page]:text-reader-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-reader-focus"
+              >
+                {rubric.name}
+              </Link>
+            ))}
+          </div>
+        </LayoutWrapper>
+      </nav>
+    )}
     </>
   );
 }
