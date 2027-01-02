@@ -4,6 +4,7 @@
 // CHROME_BIN and RUNNER_TEMP. No live credentials or provider traffic.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { createServer } from "node:http";
 import { openSync, closeSync } from "node:fs";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -49,6 +50,44 @@ const backend = spawn(
   ],
   { stdio: ["ignore", "inherit", "inherit"], detached: true },
 );
+// Deny-only browser transport; no forwarding, resolving or upstream socket.
+// All three approved HTTP fixture origins bypass explicitly, not all loopback.
+const denied = new Map();
+function countDenied(method, target) {
+  const key = method + " " + target;
+  denied.set(key, (denied.get(key) ?? 0) + 1);
+}
+const denyProxy = createServer((req, res) => {
+  countDenied(req.method, req.url);
+  res.writeHead(403, { "Content-Type": "text/plain", Connection: "close" });
+  res.end("Fixture proxy denied upstream request");
+});
+denyProxy.on("connect", (req, socket) => {
+  countDenied("CONNECT", req.url);
+  socket.end(
+    "HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n",
+  );
+});
+denyProxy.on("upgrade", (req, socket) => {
+  countDenied("UPGRADE", req.url);
+  socket.destroy();
+});
+denyProxy.on("clientError", (_, socket) => socket.destroy());
+async function bindLocal(server) {
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  return server.address().port;
+}
+const proxyPort = await bindLocal(denyProxy);
+let canaryHits = 0;
+const canary = createServer((req, res) => {
+  canaryHits++;
+  res.end("unexpected bypass");
+});
+const canaryPort = await bindLocal(canary);
+const proxyBypassList = "<-loopback>;" + [api, base, publicBase].join(";");
 const chrome = spawn(
   process.env.CHROME_BIN || "/usr/bin/google-chrome-stable",
   [
@@ -56,6 +95,12 @@ const chrome = spawn(
     "--no-sandbox",
     "--disable-dev-shm-usage",
     "--disable-gpu",
+    "--disable-quic",
+    "--disable-background-networking",
+    "--dns-prefetch-disable",
+    "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+    "--proxy-server=http://127.0.0.1:" + proxyPort,
+    "--proxy-bypass-list=" + proxyBypassList,
     "--remote-debugging-port=9293",
     `--user-data-dir=${profile}`,
     "about:blank",
@@ -67,6 +112,22 @@ let ws,
   publicApp,
   publicBuild,
   cleaned = false;
+const lifecycle = [];
+const record = (event, fields = {}) =>
+  lifecycle.push({
+    sequence: lifecycle.length + 1,
+    at: Date.now(),
+    event,
+    ...fields,
+  });
+const routeClass = (u) => {
+  if (typeof u !== "string") return undefined;
+  if (u.startsWith(api + "/")) return "api";
+  if (u.startsWith(base + "/")) return "cms";
+  if (u.startsWith(publicBase + "/")) return "public";
+  if (u.startsWith("https://assets.fixture.invalid/")) return "fixture-asset";
+  return "blocked-outbound";
+};
 const pending = new Map(),
   exceptions = [],
   unexpectedDialogs = [],
@@ -159,12 +220,11 @@ async function openSession(cookies, width = 1400, height = 950) {
     { width, height, deviceScaleFactor: 1, mobile: false },
     sessionId,
   );
-  // No outbound provider calls. Intercept clipboard in the fixture only to
-  // exercise the selectable recovery fallback independently of host grants.
-  await cdp("Fetch.enable", { patterns: [{ urlPattern: "*" }] }, sessionId);
+  // The deny-only proxy confines ordinary browser requests. Only the synthetic
+  // fixture image is intercepted; no CDP continue of ordinary navigation/XHR.
   await cdp(
-    "Network.setBlockedURLs",
-    { urls: ["http://localhost:*"] },
+    "Fetch.enable",
+    { patterns: [{ urlPattern: "https://assets.fixture.invalid/*" }] },
     sessionId,
   );
 
@@ -280,6 +340,13 @@ async function cleanup() {
         process.kill(-child.pid, "SIGTERM");
       } catch {}
   await sleep(500);
+  denyProxy.closeAllConnections();
+  canary.closeAllConnections();
+  await Promise.all(
+    [denyProxy, canary].map(
+      (server) => new Promise((resolve) => server.close(resolve)),
+    ),
+  );
   await rm(profile, { recursive: true, force: true });
 }
 const terminate = () => {
@@ -314,18 +381,49 @@ try {
       .split("\n")[0]
       .replace(/https?:\/\/[^\s]+/g, "[url]")
       .slice(0, 200);
-  function eventCall(kind, promise, networkId, sessionId) {
-    void promise.catch((error) => {
-      protocolErrors.push({
-        kind,
-        networkId,
-        sessionId,
-        error: safeMessage(error.message),
-      });
-    });
+  function eventCall(kind, promise, networkId, sessionId, interceptionId) {
+    const fields = { kind, networkId, sessionId, interceptionId };
+    record("command-sent", fields);
+    void promise.then(
+      () => record("command-ok", fields),
+      (error) => {
+        record("command-error", {
+          ...fields,
+          error: safeMessage(error.message),
+        });
+        protocolErrors.push({
+          kind,
+          networkId,
+          sessionId,
+          error: safeMessage(error.message),
+        });
+      },
+    );
   }
   ws.addEventListener("message", (event) => {
     const msg = JSON.parse(event.data);
+    if (
+      [
+        "Network.requestWillBeSent",
+        "Network.loadingFailed",
+        "Network.loadingFinished",
+        "Network.responseReceived",
+      ].includes(msg.method)
+    ) {
+      const p = msg.params;
+      record(msg.method, {
+        sessionId: msg.sessionId,
+        networkId: p.requestId,
+        cdpTime: p.timestamp,
+        routeClass: routeClass(p.request?.url ?? p.response?.url),
+        resourceType: p.type,
+        canceled: p.canceled,
+        blockedReason: p.blockedReason,
+        errorText: safeMessage(p.errorText),
+        status: p.response?.status,
+        redirect: !!p.redirectResponse,
+      });
+    }
     if (
       msg.method === "Network.loadingFailed" &&
       msg.params.canceled === true
@@ -338,16 +436,15 @@ try {
         requestId,
         networkId,
       } = msg.params;
-      if (
-        [api, base, publicBase].some((origin) => url.startsWith(origin + "/"))
-      ) {
-        eventCall(
-          "continue",
-          cdp("Fetch.continueRequest", { requestId }, msg.sessionId),
-          networkId,
-          msg.sessionId,
-        );
-      } else if (url.startsWith("https://assets.fixture.invalid/")) {
+      record("Fetch.requestPaused", {
+        sessionId: msg.sessionId,
+        networkId,
+        interceptionId: requestId,
+        routeClass: routeClass(url),
+        resourceType: msg.params.resourceType,
+        redirectedRequestId: msg.params.redirectedRequestId,
+      });
+      if (url.startsWith("https://assets.fixture.invalid/")) {
         eventCall(
           "fulfill_fixture",
           cdp(
@@ -362,8 +459,15 @@ try {
           ),
           networkId,
           msg.sessionId,
+          requestId,
         );
       } else {
+        protocolErrors.push({
+          kind: "unexpected_fetch_pause",
+          networkId,
+          sessionId: msg.sessionId,
+          error: "Unexpected non-fixture Fetch pause",
+        });
         eventCall(
           "block_outbound",
           cdp(
@@ -373,6 +477,7 @@ try {
           ),
           networkId,
           msg.sessionId,
+          requestId,
         );
       }
     }
@@ -447,6 +552,64 @@ try {
     60000,
   );
   check(true, "actual production public build and isolated services started");
+
+  const probe = await openSession([]);
+  const probes = [
+    ["GET", "http://proxy-test.invalid/blocked"],
+    ["GET", "http://192.0.2.1/blocked"],
+    ["GET", "http://127.0.0.1:" + canaryPort + "/blocked"],
+    ["GET", "http://localhost:" + canaryPort + "/blocked"],
+    ["CONNECT", "https://proxy-test.invalid/blocked"],
+  ];
+  for (const [method, url] of probes) {
+    // CONNECT proxy sees authority; normal HTTP sees absolute URL.
+    const k =
+      method +
+      " " +
+      (method === "CONNECT" ? new URL(url).hostname + ":443" : url);
+    const before = denied.get(k) ?? 0;
+    await cdp("Page.navigate", { url }, probe);
+    await until(
+      () => (denied.get(k) ?? 0) > before,
+      "deny proxy saw " + method + " probe",
+      5000,
+    );
+    check(
+      canaryHits === 0,
+      "deny-only proxy blocks " + method + " non-allowlisted browser target",
+    );
+  }
+  for (const origin of [api, base, publicBase]) {
+    const path =
+      origin === api ? "/__journey23" : origin === base ? "/dashboard/" : "/";
+    await navigate(probe, origin + path);
+    check(
+      (await evaluate(probe, "location.origin")) === origin,
+      "approved fixture origin reached " + origin,
+    );
+    check(
+      !denied.has("GET " + origin + path),
+      "approved fixture origin bypasses deny proxy",
+    );
+  }
+  const pixelProbe = "https://assets.fixture.invalid/proxy-preflight.png";
+  await navigate(probe, pixelProbe);
+  await until(
+    () => evaluate(probe, "document.querySelector('img')?.naturalWidth>0"),
+    "fulfilled synthetic image loaded",
+    5000,
+  );
+  check(
+    !denied.has("CONNECT assets.fixture.invalid:443"),
+    "synthetic image fulfilled without CONNECT",
+  );
+  check(
+    canaryHits === 0,
+    "browser transport preflight: zero unapproved loopback hits",
+  );
+  console.log(
+    "PASS transport preflight: actual browser deny-only proxy and exact fixture allowlist",
+  );
 
   const f = await state(),
     reporterCookies = await login(f.credentials[0]),
@@ -975,9 +1138,17 @@ try {
       unexpectedProtocol.length === 0,
     "no unexpected beforeunload dialogs, runtime or uncorrelated protocol errors",
   );
+  check(canaryHits === 0, "unapproved loopback canary remained untouched");
   console.log("PASS complete isolated reporter-to-reader journey");
 } finally {
-  await cleanup();
-  process.removeListener("SIGTERM", terminate);
-  process.removeListener("SIGINT", terminate);
+  try {
+    await writeFile(
+      join(output, "cdp-lifecycle.jsonl"),
+      lifecycle.map((x) => JSON.stringify(x)).join("\n") + "\n",
+    );
+  } finally {
+    await cleanup();
+    process.removeListener("SIGTERM", terminate);
+    process.removeListener("SIGINT", terminate);
+  }
 }
