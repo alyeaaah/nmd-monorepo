@@ -62,7 +62,7 @@ module.exports = {
         },
       },
       fontFamily: {
-        sans: ["var(--font-poppins)", "Poppins", "sans-serif"],
+        sans: ["var(--font-inter)", "Inter", "sans-serif"],
         display: ["var(--font-raleway)", "Raleway", "sans-serif"],
         manrope: ["var(--font-manrope)", "Manrope", "sans-serif"],
         inter: ["var(--font-inter)", "Inter", "sans-serif"],
