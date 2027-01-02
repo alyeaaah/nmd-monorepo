@@ -286,3 +286,79 @@ main section article:focus-within {
 @media (prefers-reduced-motion: reduce) {
   html, body { scroll-behavior: auto; }
 }
+
+/* Reader thumbnail cutout: use one geometric clip, never XOR two raster masks.
+ * Fractional CSS pixels/DPR otherwise leave visible photo-colored seams along
+ * the exposed bottom/right edges. Existing 16px outer rounding stays separate.
+ * Polygon fallback samples each shoulder quadratic in 12 intervals and the
+ * 20/22/24px circular bend in 16 intervals (maximum sagitta < 0.03 CSS px).
+ * Browsers with shape() render the same exact curves directly. */
+.reader-notch-clip {
+  --reader-notch-edge: calc(var(--reader-notch-size) - var(--reader-notch-shoulder));
+  --reader-notch-inner: calc(var(--reader-notch-edge) - var(--reader-notch-radius));
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% calc(100% - var(--reader-notch-size)),
+    calc(100% - var(--reader-notch-shoulder) * 0.00694444) calc(100% - var(--reader-notch-size) + var(--reader-notch-shoulder) * 0.15972222),
+    calc(100% - var(--reader-notch-shoulder) * 0.02777778) calc(100% - var(--reader-notch-size) + var(--reader-notch-shoulder) * 0.30555556),
+    calc(100% - var(--reader-notch-shoulder) * 0.0625) calc(100% - var(--reader-notch-size) + var(--reader-notch-shoulder) * 0.4375),
+    calc(100% - var(--reader-notch-shoulder) * 0.11111111) calc(100% - var(--reader-notch-size) + var(--reader-notch-shoulder) * 0.55555556),
+    calc(100% - var(--reader-notch-shoulder) * 0.17361111) calc(100% - var(--reader-notch-size) + var(--reader-notch-shoulder) * 0.65972222),
+    calc(100% - var(--reader-notch-shoulder) * 0.25) calc(100% - var(--reader-notch-size) + var(--reader-notch-shoulder) * 0.75),
+    calc(100% - var(--reader-notch-shoulder) * 0.34027778) calc(100% - var(--reader-notch-size) + var(--reader-notch-shoulder) * 0.82638889),
+    calc(100% - var(--reader-notch-shoulder) * 0.44444444) calc(100% - var(--reader-notch-size) + var(--reader-notch-shoulder) * 0.88888889),
+    calc(100% - var(--reader-notch-shoulder) * 0.5625) calc(100% - var(--reader-notch-size) + var(--reader-notch-shoulder) * 0.9375),
+    calc(100% - var(--reader-notch-shoulder) * 0.69444444) calc(100% - var(--reader-notch-size) + var(--reader-notch-shoulder) * 0.97222222),
+    calc(100% - var(--reader-notch-shoulder) * 0.84027778) calc(100% - var(--reader-notch-size) + var(--reader-notch-shoulder) * 0.99305556),
+    calc(100% - var(--reader-notch-shoulder) * 1) calc(100% - var(--reader-notch-size) + var(--reader-notch-shoulder) * 1),
+    calc(100% - var(--reader-notch-inner)) calc(100% - var(--reader-notch-edge)),
+    calc(100% - var(--reader-notch-inner) - var(--reader-notch-radius) * 0.09801714) calc(100% - var(--reader-notch-inner) - var(--reader-notch-radius) * 0.99518473),
+    calc(100% - var(--reader-notch-inner) - var(--reader-notch-radius) * 0.19509032) calc(100% - var(--reader-notch-inner) - var(--reader-notch-radius) * 0.98078528),
+    calc(100% - var(--reader-notch-inner) - var(--reader-notch-radius) * 0.29028468) calc(100% - var(--reader-notch-inner) - var(--reader-notch-radius) * 0.95694034),
+    calc(100% - var(--reader-notch-inner) - var(--reader-notch-radius) * 0.38268343) calc(100% - var(--reader-notch-inner) - var(--reader-notch-radius) * 0.92387953),
+    calc(100% - var(--reader-notch-inner) - var(--reader-notch-radius) * 0.47139674) calc(100% - var(--reader-notch-inner) - var(--reader-notch-radius) * 0.88192126),
+    calc(100% - var(--reader-notch-inner) - var(--reader-notch-radius) * 0.55557023) calc(100% - var(--reader-notch-inner) - var(--reader-notch-radius) * 0.83146961),
+    calc(100% - var(--reader-notch-inner) - var(--reader-notch-radius) * 0.63439328) calc(100% - var(--reader-notch-inner) - var(--reader-notch-radius) * 0.77301045),
+    calc(100% - var(--reader-notch-inner) - var(--reader-notch-radius) * 0.70710678) calc(100% - var(--reader-notch-inner) - var(--reader-notch-radius) * 0.70710678),
+    calc(100% - var(--reader-notch-inner) - var(--reader-notch-radius) * 0.77301045) calc(100% - var(--reader-notch-inner) - var(--reader-notch-radius) * 0.63439328),
+    calc(100% - var(--reader-notch-inner) - var(--reader-notch-radius) * 0.83146961) calc(100% - var(--reader-notch-inner) - var(--reader-notch-radius) * 0.55557023),
+    calc(100% - var(--reader-notch-inner) - var(--reader-notch-radius) * 0.88192126) calc(100% - var(--reader-notch-inner) - var(--reader-notch-radius) * 0.47139674),
+    calc(100% - var(--reader-notch-inner) - var(--reader-notch-radius) * 0.92387953) calc(100% - var(--reader-notch-inner) - var(--reader-notch-radius) * 0.38268343),
+    calc(100% - var(--reader-notch-inner) - var(--reader-notch-radius) * 0.95694034) calc(100% - var(--reader-notch-inner) - var(--reader-notch-radius) * 0.29028468),
+    calc(100% - var(--reader-notch-inner) - var(--reader-notch-radius) * 0.98078528) calc(100% - var(--reader-notch-inner) - var(--reader-notch-radius) * 0.19509032),
+    calc(100% - var(--reader-notch-inner) - var(--reader-notch-radius) * 0.99518473) calc(100% - var(--reader-notch-inner) - var(--reader-notch-radius) * 0.09801714),
+    calc(100% - var(--reader-notch-inner) - var(--reader-notch-radius) * 1) calc(100% - var(--reader-notch-inner) - var(--reader-notch-radius) * 0),
+    calc(100% - var(--reader-notch-edge)) calc(100% - var(--reader-notch-shoulder)),
+    calc(100% - var(--reader-notch-size) + var(--reader-notch-shoulder) * 0.99305556) calc(100% - var(--reader-notch-shoulder) * 0.84027778),
+    calc(100% - var(--reader-notch-size) + var(--reader-notch-shoulder) * 0.97222222) calc(100% - var(--reader-notch-shoulder) * 0.69444444),
+    calc(100% - var(--reader-notch-size) + var(--reader-notch-shoulder) * 0.9375) calc(100% - var(--reader-notch-shoulder) * 0.5625),
+    calc(100% - var(--reader-notch-size) + var(--reader-notch-shoulder) * 0.88888889) calc(100% - var(--reader-notch-shoulder) * 0.44444444),
+    calc(100% - var(--reader-notch-size) + var(--reader-notch-shoulder) * 0.82638889) calc(100% - var(--reader-notch-shoulder) * 0.34027778),
+    calc(100% - var(--reader-notch-size) + var(--reader-notch-shoulder) * 0.75) calc(100% - var(--reader-notch-shoulder) * 0.25),
+    calc(100% - var(--reader-notch-size) + var(--reader-notch-shoulder) * 0.65972222) calc(100% - var(--reader-notch-shoulder) * 0.17361111),
+    calc(100% - var(--reader-notch-size) + var(--reader-notch-shoulder) * 0.55555556) calc(100% - var(--reader-notch-shoulder) * 0.11111111),
+    calc(100% - var(--reader-notch-size) + var(--reader-notch-shoulder) * 0.4375) calc(100% - var(--reader-notch-shoulder) * 0.0625),
+    calc(100% - var(--reader-notch-size) + var(--reader-notch-shoulder) * 0.30555556) calc(100% - var(--reader-notch-shoulder) * 0.02777778),
+    calc(100% - var(--reader-notch-size) + var(--reader-notch-shoulder) * 0.15972222) calc(100% - var(--reader-notch-shoulder) * 0.00694444),
+    calc(100% - var(--reader-notch-size) + var(--reader-notch-shoulder) * 0) calc(100% - var(--reader-notch-shoulder) * 0),
+    0 100%
+  );
+}
+
+@supports (clip-path: shape(from 0 0, line to 100% 100%, close)) {
+  .reader-notch-clip {
+    clip-path: shape(
+      from 0 0,
+      line to 100% 0,
+      line to 100% calc(100% - var(--reader-notch-size)),
+      curve to calc(100% - var(--reader-notch-shoulder)) calc(100% - var(--reader-notch-edge)) with 100% calc(100% - var(--reader-notch-edge)),
+      line to calc(100% - var(--reader-notch-inner)) calc(100% - var(--reader-notch-edge)),
+      arc to calc(100% - var(--reader-notch-edge)) calc(100% - var(--reader-notch-inner)) of var(--reader-notch-radius) ccw,
+      line to calc(100% - var(--reader-notch-edge)) calc(100% - var(--reader-notch-shoulder)),
+      curve to calc(100% - var(--reader-notch-size)) 100% with calc(100% - var(--reader-notch-edge)) 100%,
+      line to 0 100%,
+      close
+    );
+  }
+}
