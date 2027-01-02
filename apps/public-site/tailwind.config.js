@@ -123,6 +123,7 @@ module.exports = {
       borderRadius: {
         DEFAULT: "8px",
         lg: "12px",
+        xl: "16px",
       },
     },
   },
