@@ -1,8 +1,11 @@
+import type { ReactNode } from "react";
+
 export type SiteFooterProps = {
   className?: string;
   baseUrl?: string;
   privacyNoticeHref?: string;
   logoSrc?: string;
+  logo?: ReactNode;
   showProducts?: boolean;
 };
 
@@ -12,14 +15,14 @@ const columns = (showProducts: boolean) => [
   { title: "Legal", links: [["Privacy Notice", "/privacy-notice"], ["Cookie Notice", "/cookie-notice"], ["Terms and Conditions", "/terms-of-use"], ["Accessibility", "/accessibility"]] },
 ];
 
-export function SiteFooter({ className = "", baseUrl = "", privacyNoticeHref = "/privacy-notice", logoSrc, showProducts = true }: SiteFooterProps) {
+export function SiteFooter({ className = "", baseUrl = "", privacyNoticeHref = "/privacy-notice", logoSrc, logo, showProducts = true }: SiteFooterProps) {
   const root = baseUrl.replace(/\/$/, "");
   return (
     <footer role="contentinfo" className={`bg-[#061f35] text-white/70 ${className}`}>
       <h2 className="sr-only">Site information</h2>
       <div className="mx-auto grid w-full max-w-[1240px] gap-12 px-5 py-16 sm:px-8 lg:grid-cols-[1fr_2fr] lg:px-10">
         <div>
-          <a href={`${root}/`} aria-label="NMDC Feed home" className="inline-flex">{logoSrc ? <img src={logoSrc} alt="NMDC Feed logo" className="h-12 w-auto rounded bg-white px-2" /> : <strong className="text-white">NMDC Feed</strong>}</a>
+          <a href={`${root}/`} aria-label="NMDC Feed home" className="inline-flex">{logo ?? (logoSrc ? <img src={logoSrc} alt="NMDC Feed logo" className="h-12 w-auto rounded bg-white px-2" /> : <strong className="text-white">NMDC Feed</strong>)}</a>
           <p className="mt-5 max-w-[300px]">Discover published news, information, and insights.</p>
           <a className="font-semibold text-white" href={`${root}/contact`}>Get in touch</a>
         </div>

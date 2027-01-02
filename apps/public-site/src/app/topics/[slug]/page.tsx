@@ -7,7 +7,7 @@ import { TOPIC_PAGE_SIZE, MAX_TOPIC_PAGE, topicPageHref, normalizeTopicPage } fr
 import { excerptFromArticle, formatDate, newsHref, paginationPages } from "@/lib/newsArchive";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
-import { NewsCard } from "@repo/ui/news-card";
+import { EditorialNewsCard as NewsCard } from "@/components/EditorialNewsCard";
 
 export const revalidate=0;
 type Props={params:{slug:string};searchParams?:{page?:string|string[]}};

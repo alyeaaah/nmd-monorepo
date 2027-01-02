@@ -10,28 +10,37 @@ export type NewsCardProps = {
   imageUrl?: string;
   imageAlt?: string | null;
   aiAssisted?: boolean;
+  compact?: boolean;
+  thumbnailAction?: ReactNode;
   renderLink?: (props:{href:string;className:string;"aria-label":string;children:ReactNode})=>ReactNode;
 };
 
-export function NewsCard({ tag, date, title, excerpt, href = "#news", imageUrl, imageAlt, aiAssisted, renderLink }: NewsCardProps) {
-  const resolvedImage = imageUrl ? imageResizerDimension(imageUrl, 300, "w") : null;
-  const linkProps={href,className:"ds-btn-link font-inter font-semibold text-[14.5px] leading-[24.65px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2","aria-label":`Read more: ${title}`,children:"Read More"};
+export function NewsCard({ tag, date, title, excerpt, href = "#news", imageUrl, imageAlt, aiAssisted, compact = false, thumbnailAction, renderLink }: NewsCardProps) {
+  const resolvedImage = imageUrl ? imageResizerDimension(imageUrl, compact ? 480 : 720, "w") : null;
+  const linkProps = {
+    href,
+    className: "block rounded underline-offset-4 hover:text-brand-600 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2",
+    "aria-label": `Read more: ${title}`,
+    children: title,
+  };
   return (
-    <article className="min-w-0 overflow-hidden rounded-lg border border-[#17304d1a] bg-white shadow-[0_16px_38px_rgba(23,48,77,0.07)]">
-      {resolvedImage ? (
-        <img loading="lazy" decoding="async" src={resolvedImage} alt={imageAlt?.trim() || ""} className="w-full h-auto aspect-video object-cover" />
-      ) : (
-        <div aria-hidden="true" className="grid aspect-video w-full place-items-center bg-[#e8eef3] text-sm font-medium text-[#64748b]">No image available</div>
-      )}
-      <div className="p-4">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 text-[11px] text-[#526276]">
-          <span className="border border-[#64748b] rounded-lg px-[7px] py-1 break-words uppercase font-manrope font-bold text-[11.5px] leading-[19.55px] tracking-[1.84px]">{tag}</span>
-          <time className="font-inter text-[15px]">{date}</time>
+    <article className={`min-w-0 border-b border-neutral-200 pb-5 ${compact ? "grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-3 sm:gap-4" : "flex flex-col gap-3"}`}>
+      <div className="relative min-w-0">
+        {resolvedImage ? (
+          <img loading="lazy" decoding="async" src={resolvedImage} alt={imageAlt?.trim() || ""} className={`block w-full rounded-xl object-cover ${compact ? "aspect-square sm:aspect-[4/3]" : "aspect-[16/10]"}`} />
+        ) : (
+          <div aria-hidden="true" className={`grid w-full place-items-center rounded-xl bg-neutral-100 px-2 text-center text-caption text-neutral-600 ${compact ? "aspect-square sm:aspect-[4/3]" : "aspect-[16/10]"}`}>No image available</div>
+        )}
+        {thumbnailAction ? <div className="absolute bottom-0 right-0">{thumbnailAction}</div> : null}
+      </div>
+      <div className="min-w-0">
+        <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-inter text-caption text-neutral-600">
+          <span className="break-words font-semibold text-brand-600">{tag}</span>
+          <time>{date}</time>
+          {aiAssisted ? <span className="font-semibold text-neutral-800">AI-assisted</span> : null}
         </div>
-        {aiAssisted?<p className="mb-2 text-caption font-semibold text-navy-500">AI-assisted</p>:null}
-        <h3 className="break-words font-manrope font-bold text-[20px] leading-[28px] text-[#071a2b]">{title}</h3>
-        <p className="mt-2 mb-3.5 font-inter font-normal text-[15px] leading-[24.38px] text-gray-captionGray line-clamp-4 text-ellipsis">{excerpt}</p>
-        {renderLink ? renderLink(linkProps) : <a {...linkProps} />}
+        <h3 className={`m-0 break-words font-manrope font-bold text-neutral-900 ${compact ? "text-heading-7" : "text-heading-6"}`}>{renderLink ? renderLink(linkProps) : <a {...linkProps} />}</h3>
+        <p className={`mb-0 mt-2 break-words font-inter text-body-sm text-neutral-600 ${compact ? "line-clamp-2" : "line-clamp-3"}`}>{excerpt}</p>
       </div>
     </article>
   );

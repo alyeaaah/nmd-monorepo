@@ -105,10 +105,10 @@ export function BreakingNewsBanner() {
   }, []);
 
   return <div aria-live="polite" aria-atomic="true">
-    {visible ? <aside aria-label="Breaking news" className="bg-navy-500 text-white">
+    {visible ? <aside aria-label="Breaking news" className="bg-neutral-900 text-white">
       <LayoutWrapper className="min-w-0 py-3">
         <Link ref={link} href={breakingStoryHref(visible)} className="flex min-w-0 flex-col gap-1 rounded font-semibold text-white underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:flex-row sm:items-baseline sm:gap-3">
-          <span className="break-words text-caption uppercase tracking-wider">{visible.label}</span>
+          <span className="break-words text-caption font-semibold uppercase tracking-wider text-brand-300">{visible.label}</span>
           <span className="min-w-0 break-words text-body-md">{visible.title}</span>
         </Link>
       </LayoutWrapper>
