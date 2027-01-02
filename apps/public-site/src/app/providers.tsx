@@ -8,7 +8,7 @@ import { antdTheme } from "@repo/ui/theme";
 export type ReaderThemePreference = "system" | "light" | "dark";
 type ReaderThemeContextValue = {
   preference: ReaderThemePreference;
-  resolvedTheme: "light" | "dark";
+  resolvedTheme: "light" | "dark" | null;
   setPreference: (preference: ReaderThemePreference) => void;
 };
 const ReaderThemeContext = createContext<ReaderThemeContextValue | null>(null);
@@ -31,7 +31,7 @@ export const useCatalogVisibility = () => useContext(CatalogVisibility);
 
 export function Providers({ children, showProducts }: { children: React.ReactNode; showProducts: boolean }) {
   const [preference, setPreferenceState] = useState<ReaderThemePreference>("system");
-  const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">("light");
+  const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark" | null>(null);
   const preferenceRef = useRef<ReaderThemePreference>("system");
   useEffect(() => {
     let saved: ReaderThemePreference = "system";
