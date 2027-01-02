@@ -45,3 +45,7 @@ vendor/
 
 # Synthetic catalog acceptance logs and screenshots
 .catalog-matrix-evidence/
+
+# TasteSkill local design studies and screenshots
+.taste-skill/
+**/.taste-skill/
