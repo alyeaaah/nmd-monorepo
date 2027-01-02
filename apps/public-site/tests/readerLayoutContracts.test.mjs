@@ -11,24 +11,18 @@ test("rubric discovery requests bounded list results, not per-article details", 
   assert.match(source, /item\.hasGallery\s*===\s*true/);
   assert.doesNotMatch(source, /getPublicNewsArticle/);
 });
-test("reader share notch is a reusable transparent mask and share control remains outside artwork", async () => {
+test("reader share notch uses a single transparent clip without raster mask seams", async () => {
   const source = await file("../src/components/ReaderThumbnail.tsx");
-  const mask = await file("../public/brand/reader-notch.svg");
-  assert.match(mask, /viewBox="0 0 68 68"/);
-  assert.match(mask, /Q68 12 56 12 H34 A22 22 0 0 0 12 34 V56 Q12 68 0 68/);
-  const large = await file("../public/brand/reader-notch-large.svg");
-  const small = await file("../public/brand/reader-notch-small.svg");
-  assert.match(large, /viewBox="0 0 68 68"/);
-  assert.match(large, /Q68 12 56 12 H36 A24 24 0 0 0 12 36 V56 Q12 68 0 68/);
-  assert.match(small, /viewBox="0 0 59 59"/);
-  assert.match(small, /Q59 10\.411765 48\.588235 10\.411765 H30\.411765 A20 20 0 0 0 10\.411765 30\.411765 V48\.588235 Q10\.411765 59 0 59/);
-  assert.match(source, /compact \? "\[mask-image:linear-gradient\(black,black\),url\(\/brand\/reader-notch-small\.svg\)\]/);
-  assert.match(source, /: lead \? "\[mask-image:linear-gradient\(black,black\),url\(\/brand\/reader-notch-large\.svg\)\]/);
-  assert.match(source, /max-sm:\[mask-image:linear-gradient\(black,black\),url\(\/brand\/reader-notch-small\.svg\)\]/);
+  const css = await file("../src/app/globals.css");
+  assert.match(source, /compact \? "\[--reader-notch-size:59px\] \[--reader-notch-shoulder:10\.411765px\] \[--reader-notch-radius:20px\]/);
+  assert.match(source, /: lead \? "\[--reader-notch-size:68px\] \[--reader-notch-shoulder:12px\] \[--reader-notch-radius:24px\]/);
+  assert.match(source, /: "\[--reader-notch-size:68px\] \[--reader-notch-shoulder:12px\] \[--reader-notch-radius:22px\]/);
+  assert.match(source, /max-sm:\[--reader-notch-size:59px\] max-sm:\[--reader-notch-shoulder:10\.411765px\] max-sm:\[--reader-notch-radius:20px\]/);
   assert.match(source, /hasImage \? "bg-transparent" : "bg-reader-surface"/);
-  assert.match(source, /mask-composite:exclude/);
-  assert.match(source, /mask-size:100%_100%,68px_68px/);
-  assert.match(source, /mask-size:100%_100%,59px_59px/);
+  assert.doesNotMatch(source, /mask-image|mask-composite|mask-size|mask-position/);
+  assert.match(css, /\.reader-notch-clip \{[\s\S]*?clip-path: polygon\(/);
+  assert.match(css, /@supports \(clip-path: shape\(from 0 0, line to 100% 100%, close\)\) \{/);
+  assert.match(css, /arc to calc\(100% - var\(--reader-notch-edge\)\) calc\(100% - var\(--reader-notch-inner\)\) of var\(--reader-notch-radius\) ccw/);
   assert.match(source, /<\/div>\s*\{!hasImage\s*&&[\s\S]*?<\/div>\s*\)\}\s*\{url\s*&&\s*\(?\s*<div[^>]*>\s*<ShareArticleButton/);
 });
 test("public footer contains entry to sign in and active rubrics, not the anonymous masthead", async () => {
