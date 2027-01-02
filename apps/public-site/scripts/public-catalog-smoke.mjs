@@ -132,7 +132,7 @@ try{
   const detail=await get("/products/"+items[0]);
   check(detail.status===200&&detail.html.includes(`href="${site}/products/${items[0]}"`)&&detail.html.includes('property="og:title"')&&detail.html.includes("General product description 1")&&noClinical(detail.html),"detail canonical/social metadata and no clinical data");
   for(const id of [...unavailable,"9223372036854775808","bad","0"]){const r=await get("/products/"+id);check(r.status===404&&/noindex/.test(r.html),"invalid or ineligible detail 404 "+id)}
-  const noResults=await get("/products?q=not-a-real-item");check(noResults.status===200&&noResults.html.includes("No published products found")&&noResults.html.includes("Clear filters"),"empty search with clear filters");
+  const noResults=await get("/products?q=not-a-real-item");check(noResults.status===200&&noResults.html.includes("Tidak ada hasil")&&noResults.html.includes("Hapus filter"),"empty search with clear filters");
   const excessive=await get("/products?q=Fixture+General&categoryId="+categoryA+"&page=999");check(excessive.status===200&&excessive.url.includes("page=2"),"out-of-range page redirects to last matching page");
   const xml=await get("/sitemap.xml");check([...items,external].every(id=>xml.html.includes(site+"/products/"+id+"</loc>"))&&!unavailable.some(id=>xml.html.includes(site+"/products/"+id+"</loc>")),"sitemap lists exactly eligible product URLs");
   // Deliberately warm prior detail then change through allowed API while
@@ -146,14 +146,14 @@ try{
   assert.equal(deactivated.status,200,JSON.stringify(deactivated.body));
   check((await get("/products/"+items[0])).status===404,"warm product detail disappears when its category deactivates");
   const hiddenCategory=await get("/products?categoryId="+categoryA);
-  check(hiddenCategory.html.includes("Selected category is not available")&&hiddenCategory.html.includes("No published products found"),"deactivated category cannot expose cached filter results");
+  check(hiddenCategory.html.includes("Selected category is not available")&&hiddenCategory.html.includes("Tidak ada hasil"),"deactivated category cannot expose cached filter results");
   check(!(await get("/sitemap.xml")).html.includes(site+"/products/"+items[0]+"</loc>"),"deactivated category products removed from warm sitemap");
   const on=await request("/api/v1/admin/product-categories/"+categoryA,"PATCH",{status:true,expectedUpdatedAt:deactivated.body.data.updatedAt},token);
   assert.equal(on.status,200);check((await get("/products/"+items[0])).html.includes("Fixture Renamed General"),"reactivated category restores current product");
   await fault({productFault:true});
   const outage=await get("/products");check(outage.status===200&&outage.html.includes("Products are temporarily unavailable")&&!outage.html.includes("Fixture External Only"),"local listing outage no stale results");
   const outageDetail=await get("/products/"+items[0]);check(outageDetail.status===200&&outageDetail.html.includes("Product temporarily unavailable")&&/noindex/.test(outageDetail.html)&&!outageDetail.html.includes("Fixture Renamed General"),"detail outage no stale metadata or content");
-  const outageHome=await get("/");check(outageHome.html.includes("Synthetic Catalog Reader News")&&outageHome.html.includes("Product catalog temporarily unavailable"),"catalog outage leaves homepage news usable");
+  const outageHome=await get("/");check(outageHome.html.includes("Synthetic Catalog Reader News")&&outageHome.html.includes("Katalog sementara tidak tersedia"),"catalog outage leaves homepage news usable");
   const outageXML=await get("/sitemap.xml");check(!outageXML.html.includes(site+"/products/"+items[0])&&outageXML.html.includes("synthetic-catalog-reader-news"),"product outage omits stale sitemap detail URLs");
   await nav(desktop,site+"/products");await until(()=>has(desktop,"Products are temporarily unavailable"),"list retry UI");await shot(desktop,"catalog-error","#portfolio");
   await fault({categoryFault:true});
@@ -164,7 +164,7 @@ try{
   // An already-loaded home link must not reuse a warmed client-router route.
   await nav(desktop,site+"/");await until(()=>has(desktop,"Fixture External Only"),"warm home");
   await toggle(token,false);
-  const before=await info();await click(desktop,'header a[href="/products"]');await waitRoute(desktop,"/products");await until(()=>has(desktop,"Page not found"),"warm link rechecks OFF");
+  const before=await info();await click(desktop,'header a[href="/products"]');await waitRoute(desktop,"/products");await until(()=>has(desktop,"Artikel tidak tersedia"),"warm link rechecks OFF");
   check((await info()).productReads===before.productReads&&(await info()).categoryReads===before.categoryReads,"warm client catalog link makes zero data reads after OFF");
   const warmHistory=await cdp("Page.getNavigationHistory",{},desktop);
   await cdp("Page.navigateToHistoryEntry",{entryId:warmHistory.entries[warmHistory.currentIndex-1].id},desktop);

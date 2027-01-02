@@ -1,23 +1,8 @@
-import Link from "next/link";
-import { Button } from "antd";
 import type { Metadata } from "next";
-import { NotFoundPage } from "@repo/ui/not-found";
-
-export const metadata: Metadata = {
-  title: "Page Not Found | NMDC Feed",
-  robots: { index: false },
-};
-
+import { ReaderEmptyState } from "@/components/ReaderEmptyState";
+import LayoutWrapper from "@/components/LayoutWrapper";
+import { SiteFooter } from "@/components/landing/SiteFooter";
+export const metadata: Metadata = {title:"Artikel atau halaman tidak tersedia | NMDC Feed",robots:{index:false}};
 export default function PublicNotFoundPage() {
-  return (
-    <NotFoundPage
-      title="Page not found"
-      description="The page you are looking for does not exist or may have been moved."
-      action={
-        <Link href="/" passHref>
-          <Button type="primary">Back to home</Button>
-        </Link>
-      }
-    />
-  );
+  return <><LayoutWrapper className="py-12"><h1 className="sr-only">Artikel tidak tersedia</h1><ReaderEmptyState kind="missing" title="Artikel tidak tersedia" description="Artikel mungkin belum terbit atau ditarik, atau halaman tidak ditemukan." action={{href:"/",label:"Kembali ke beranda"}}/></LayoutWrapper><SiteFooter/></>;
 }

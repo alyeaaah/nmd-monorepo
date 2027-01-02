@@ -1,4 +1,5 @@
 import { PUBLIC_NEWS_SEARCH_MAX_PAGE } from "@repo/shared-schema";
+import { ReaderEmptyState } from "@/components/ReaderEmptyState";
 import type { Metadata } from "next";
 import { listIdParam, listSearchParam } from "@/lib/listParams";
 import Link from "next/link";
@@ -102,17 +103,14 @@ export default async function NewsPage({ searchParams }: NewsPageProps) {
                 </Link>
               ))}
             </nav>
-            {!categoriesResponse && <p role="alert" className="text-body-sm text-reader-text">Rubrik berita are temporarily unavailable. <a className="underline" href={pageHref({ q, categoryId, page })}>Coba lagi</a>.</p>}
+            {!categoriesResponse && <ReaderEmptyState kind="unavailable" title="Rubrik sementara tidak tersedia" description="Hasil berita yang tersedia tetap dapat dibaca." action={{href:pageHref({q,categoryId,page}),label:"Coba lagi"}}/>}
           </div>
 
           <h2 className="mb-2 text-heading-5 font-semibold text-reader-text">Berita terbit</h2>
-          {newsResponse && <p role="status" aria-live="polite" aria-atomic="true" className="mb-5 text-body-sm text-reader-muted">{newsResponse.meta.total} {newsResponse.meta.total === 1 ? "story" : "stories"} found.</p>}
+          {newsResponse && <p role="status" aria-live="polite" aria-atomic="true" className="mb-5 text-body-sm text-reader-muted">{newsResponse.meta.total} berita ditemukan.</p>}
           {q && rawTotalPages>PUBLIC_NEWS_SEARCH_MAX_PAGE?<p role="status" className="mb-3 text-caption">Search pagination is limited to the first {PUBLIC_NEWS_SEARCH_MAX_PAGE * PAGE_SIZE} matches. Refine the search to find more specific stories.</p>:null}
           {!newsResponse ? (
-            <div role="alert" className="rounded-2xl border border-reader-border bg-reader-background p-6 text-reader-text">
-              <p>Berita sementara tidak tersedia. Coba lagi nanti.</p>
-              <a className="mt-4 inline-flex min-h-10 items-center font-semibold underline focus-visible:outline focus-visible:outline-2" href={pageHref({ q, categoryId, page })}>Coba lagi</a>
-            </div>
+            <ReaderEmptyState kind="unavailable" icon="search" title="Berita sementara tidak tersedia" description="Coba lagi tanpa kehilangan kata kunci atau filter." action={{href:pageHref({q,categoryId,page}),label:"Coba lagi"}}/>
           ) : newsResponse.data.length > 0 ? (
             <div id="news-search-results" className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {newsResponse.data.map((article) => (
@@ -130,10 +128,7 @@ export default async function NewsPage({ searchParams }: NewsPageProps) {
               ))}
             </div>
           ) : (
-            <div className="rounded-2xl border border-reader-border bg-reader-background p-8 text-center text-reader-muted">
-              <p>No published news found.</p>
-              {(q || categoryId || page > 1) && <Link href="/news" className="mt-4 inline-flex min-h-10 items-center font-semibold text-reader-text underline focus-visible:outline focus-visible:outline-2">Clear filters</Link>}
-            </div>
+            <ReaderEmptyState icon="search" title={q||categoryId||page>1?"Tidak ada hasil":"Belum ada berita terbaru"} description={q||categoryId||page>1?"Coba kata kunci lain atau hapus filter.":"Berita yang baru terbit akan muncul di sini."} action={q||categoryId||page>1?{href:"/news",label:"Hapus filter"}:undefined}/>
           )}
 
           {newsResponse && totalPages > 1 ? (

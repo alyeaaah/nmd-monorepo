@@ -1,3 +1,4 @@
+import { ReaderEmptyState } from "@/components/ReaderEmptyState";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -39,10 +40,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 const pageLink = "inline-flex min-h-10 min-w-10 items-center justify-center rounded-md border border-reader-border bg-reader-background px-3 text-body-sm font-semibold text-reader-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#061f35]";
 
 function Outage({ href }: { href: string }) {
-  return <div role="alert" className="rounded-2xl border border-reader-border bg-reader-background p-8 text-center text-reader-text">
-    <p>Berita sementara tidak tersedia. Coba lagi nanti.</p>
-    <a className={`${pageLink} mt-4`} href={href}>Coba lagi</a>
-  </div>;
+  return <ReaderEmptyState kind="unavailable" title="Berita rubrik sementara tidak tersedia" description="Coba lagi untuk memuat berita." action={{href,label:"Coba lagi"}}/>;
 }
 
 export default async function SectionPage({ params, searchParams }: Props) {
@@ -84,9 +82,7 @@ export default async function SectionPage({ params, searchParams }: Props) {
               renderLink={props=><DiscoveryArticleLink {...props} source="section" />}
             /></div>)}
           </div>
-        ) : <div className="rounded-2xl border border-reader-border bg-reader-background p-8 text-center text-reader-muted">
-          {page > 1 ? <><p>Tidak ada berita di halaman ini.</p><Link className={`${pageLink} mt-4`} href={sectionPageHref(section.slug)}>Kembali ke halaman pertama</Link></> : <p>Belum ada berita di rubrik ini.</p>}
-        </div>}
+        ) : <ReaderEmptyState title={page>1?"Belum ada artikel pada halaman ini":`Belum ada berita ${section.name}`} description="Artikel yang terbit akan tampil di rubrik ini." action={page>1?{href:sectionPageHref(section.slug),label:"Kembali ke halaman pertama"}:{href:"/news",label:"Jelajahi rubrik lain"}}/>}
         {response && totalPages > 1 && <nav aria-label="Section pagination" className="mt-8 flex flex-wrap items-center justify-center gap-2">
           {current > 1 && <Link className={pageLink} rel="prev" href={sectionPageHref(section.slug, Math.min(current - 1, totalPages))}>Sebelumnya</Link>}
           {pages.map(candidate => <Link key={candidate} aria-label={`Page ${candidate}`} aria-current={candidate === current ? "page" : undefined} className={`${pageLink} ${candidate === current ? "!bg-reader-secondary !text-reader-on-secondary" : ""}`} href={sectionPageHref(section.slug, candidate)}>{candidate}</Link>)}

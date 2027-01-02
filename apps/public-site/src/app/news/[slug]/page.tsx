@@ -1,3 +1,7 @@
+import { ReaderEmptyState } from "@/components/ReaderEmptyState";
+import { ReaderAdSlot } from "@/components/ReaderAdSlot";
+import { readerAdPreviewEnabled } from "@/lib/readerAdPreview";
+import { splitSanitizedArticleForAd } from "@/lib/articleAdBoundary";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -69,7 +73,9 @@ function articleSeo(article: NewsArticle) {
 }
 
 export async function generateMetadata({ params }: NewsDetailPageProps): Promise<Metadata> {
-  const article = await getPublicNewsArticle(params.slug);
+  let article: NewsArticle | null;
+  try { article = await getPublicNewsArticle(params.slug); }
+  catch { return {title:"Artikel sementara tidak tersedia | NMDC Feed",description:"Layanan berita sementara tidak tersedia.",robots:{index:false,follow:false},openGraph:null,twitter:null,alternates:null}; }
   if (!isPublicArticle(article)) {
     return {
       title: "Article Not Found | NMDC Feed",
@@ -145,6 +151,7 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
   const topicSlugs=[...new Set((article.topics??[]).map(topic=>topic.slug))].sort().slice(0,10);
   const activeTopics=new Set(await getActiveTopicSlugs(topicSlugs.join(",")).catch(()=>[]));
   const contentHtml = renderableArticleBody(article.content);
+  const adBoundary = readerAdPreviewEnabled() ? splitSanitizedArticleForAd(contentHtml) : null;
   const videoCandidate = newsVideoPublishedSchema.safeParse(article.video);
   const video = videoCandidate.success && videoCandidate.data.poster.url === article.thumbnailUrl &&
     videoCandidate.data.poster.altText === article.thumbnailAltText ? videoCandidate.data : null;
@@ -232,17 +239,17 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
             ) : null}
 
             {contentHtml ? (
-              <div className="news-detail-content mt-8 min-w-0 max-w-full"
-                dangerouslySetInnerHTML={{ __html: contentHtml }} />
+              adBoundary ? <div className="mt-8 min-w-0 max-w-full"><div className="news-detail-content" dangerouslySetInnerHTML={{__html:adBoundary.lede}}/><ReaderAdSlot placement="article-after-lede" preview/><div className="news-detail-content" dangerouslySetInnerHTML={{__html:adBoundary.remainder}}/></div> : <div className="news-detail-content mt-8 min-w-0 max-w-full" dangerouslySetInnerHTML={{ __html: contentHtml }} />
             ) : null}
             {gallery.length ? <ArticleGallery key={`${article.id}:${article.updatedAt}`} photos={gallery} /> : null}
           </article>
 
           {/* Streams in after the article: never blocks the main content. */}
-          <Suspense fallback={null}>
+          <Suspense fallback={<ReaderEmptyState kind="loading" title="Memuat berita terkait"/>}>
             <RelatedNews
               articleId={article.id}
               categoryId={article.categoryId ?? undefined}
+              categoryHref={categoryHref ?? "/news"}
             />
           </Suspense>
           </div>
@@ -255,10 +262,11 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
 
 async function RelatedNews({
   articleId,
-  categoryId,
+  categoryId, categoryHref,
 }: {
   articleId: string;
   categoryId?: string;
+  categoryHref: string;
 }) {
   const related = await getPublicNewsPage({ page: 1, pageSize: 4, categoryId })
     .then((response) => {
@@ -269,8 +277,7 @@ async function RelatedNews({
         return true;
       }).slice(0, 3);
     })
-    .catch(() => [] as NewsListItemDto[]);
-  if (related.length === 0) return null;
+    .catch(() => null);
 
   return (
     <section data-motion="none" className="min-w-0 lg:border-l lg:border-reader-border lg:pl-6" aria-labelledby="related-articles-title">
@@ -285,7 +292,7 @@ async function RelatedNews({
           Semua berita <ArrowRightOutlined />
         </Link>
       </div>
-      <div className="grid grid-cols-1 gap-4">
+      {!related ? <ReaderEmptyState kind="unavailable" title="Berita terkait sementara tidak tersedia" description="Berita utama tetap bisa dibaca." action={{href:categoryHref,label:"Kembali ke rubrik"}}/> : related.length===0 ? <ReaderEmptyState title="Belum ada artikel terkait" description="Kami akan menampilkan artikel relevan di sini." action={{href:categoryHref,label:"Kembali ke rubrik"}}/> : <div className="grid grid-cols-1 gap-4">
         {related.map((item) => (
           <NewsCard
               aiAssisted={Boolean(item.aiDisclosure)}
@@ -299,7 +306,7 @@ async function RelatedNews({
             title={item.title}
           />
         ))}
-      </div>
+      </div>}
     </section>
   );
 }

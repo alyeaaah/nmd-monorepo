@@ -47,7 +47,7 @@ try{
  await until(()=>evaluate(s,`document.body.innerText.includes(${JSON.stringify(f.first.title)})`),"page 1 stories");
  check(true,"Back preserves archive page");
 
- check((await html("/topics/"+f.empty.slug)).body.includes("No published stories on this topic yet."),"empty active archive");
+ check((await html("/topics/"+f.empty.slug)).body.includes("Belum ada artikel"),"empty active archive");
  check((await html("/topics/"+f.inactive.slug)).status===404,"inactive topic 404");
  check((await html("/topics/unknown-"+f.topic.slug)).status===404,"unknown topic 404");
  const pageBody=(await html(path)).body;
@@ -56,7 +56,7 @@ try{
  await until(()=>evaluate(s,`Array.from(document.querySelectorAll("a[href]")).some(a=>a.getAttribute("href")===${JSON.stringify(path)}&&a.textContent===${JSON.stringify(f.topic.name)})`),"article topic link");
  check(true,"approved article links active topic");await screen(s,"topic-link-mobile");
  const map1=(await html("/sitemap.xml")).body;check(map1.includes(path)&&map1.includes("/topics/"+f.overlap.slug)&&!map1.includes("/topics/"+f.inactive.slug),"sitemap only active topics");
- await mutate("withdraw");const page2=(await html(path+"?page=2")).body;check(page2.includes("No published stories on this page.")&&!page2.includes(f.last.title),"withdrawal removed from page 2");
+ await mutate("withdraw");const page2=(await html(path+"?page=2")).body;check(page2.includes("Belum ada artikel pada halaman ini")&&!page2.includes(f.last.title),"withdrawal removed from page 2");
  await mutate("deactivate");check((await html(path)).status===404,"deactivated topic page is 404 immediately");
  const after=(await html(article)).body;check(after.includes(f.topic.name)&&!after.includes('href="'+path+'"'),"after deactivation cached article keeps text-only topic label");
  check(after.includes('href="/topics/'+f.overlap.slug+'"'),"other active topic remains linked");

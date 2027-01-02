@@ -1,5 +1,6 @@
 "use client";
 
+import { ReaderEmptyState } from "@/components/ReaderEmptyState";
 import { Button } from "@repo/ui/button";
 
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
@@ -37,10 +38,7 @@ function PhotoFrame({ photo, failed, onError }: {
   return (
     <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-reader-surface">
       {!photo.url || failed ? (
-        <div className="absolute inset-0 grid place-content-center gap-1 overflow-auto p-4 text-center text-body-sm text-reader-text">
-          <span className="font-semibold">Photo unavailable</span>
-          <span className="break-words [overflow-wrap:anywhere]">{photo.altText}</span>
-        </div>
+        <div className="absolute inset-0 overflow-auto"><ReaderEmptyState compact kind="unavailable" icon="image" title="Foto tidak tersedia" description={photo.altText}/></div>
       ) : (
         <>
           {!loaded ? (

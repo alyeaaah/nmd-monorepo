@@ -202,7 +202,7 @@ async function diagnoseReaderA11yBefore() {
   console.log("BASELINE_REDUCED_MOTION",JSON.stringify(await evaluate(`({scrollBehavior:getComputedStyle(document.documentElement).scrollBehavior,width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth})`)));
   await screenshot("issue-46-before-mobile");
   const outage=await fetch(baseUrl+"/news?q=synthetic%20reader%20outage");
-  console.log("BASELINE_ARCHIVE_OUTAGE",outage.status,(await outage.text()).includes("News is temporarily unavailable"));
+  console.log("BASELINE_ARCHIVE_OUTAGE",outage.status,(await outage.text()).includes("Berita sementara tidak tersedia"));
 }
 
 async function verifyReaderA11y() {
@@ -329,7 +329,7 @@ async function verifyReaderA11y() {
   }
   await setViewport(1440,900);
   await navigate("/news?q=synthetic%20reader%20outage");
-  check(await evaluate(`document.querySelector('main [role=alert]')?.innerText.includes("News is temporarily unavailable")&&!!document.querySelector('main [role=alert] a')`),"archive outage exposes actionable alert instead of generic 500");
+  check(await evaluate(`document.querySelector('main [role=alert]')?.innerText.includes("Berita sementara tidak tersedia")&&!!document.querySelector('main [role=alert] a')`),"archive outage exposes actionable alert instead of generic 500");
   await readerAxSnapshot("outage");
   await tabTo('main [role=alert] a',"archive retry link");
   await screenshot("issue-46-outage");
@@ -839,12 +839,12 @@ async function verifySectionRoutes() {
   const legacy = await html("/news?categoryId=9201", 200);
   check(JSON.stringify(articles(legacy)) === JSON.stringify(sectionCardHrefs(1, 9)), "legacy numeric category filter still works");
   const empty = await html("/section/synthetic-empty-section", 200);
-  check(empty.includes("No published news in this section yet.") && articles(empty).length === 0, "active empty section renders explicit empty state");
+  check(empty.includes("Belum ada berita") && articles(empty).length === 0, "active empty section renders explicit empty state");
   for (const slug of ["synthetic-inactive-section", "synthetic-deleted-section", "unknown-section"]) await html(`/section/${slug}`, 404);
   const lookupOutage = await html("/section/synthetic-lookup-outage", 200);
-  check(lookupOutage.includes("Section temporarily unavailable") && !lookupOutage.includes("No published news in this section yet."), "lookup outage is not reported as missing or empty");
+  check(lookupOutage.includes("Rubrik sementara tidak tersedia") && !lookupOutage.includes("Belum ada berita"), "lookup outage is not reported as missing or empty");
   const feedOutage = await html("/section/synthetic-feed-outage", 200);
-  check(feedOutage.includes("News is temporarily unavailable.") && !feedOutage.includes("No published news in this section yet."), "feed outage is distinct from empty section");
+  check(feedOutage.includes("Berita rubrik sementara tidak tersedia") && !feedOutage.includes("Belum ada berita"), "feed outage is distinct from empty section");
 }
 
 async function verifySectionBrowser() {
@@ -884,10 +884,10 @@ async function verifySectionBrowser() {
   await waitFor(async () => await evaluate('location.pathname + location.search') === sectionPath && await exact(1, 9), "keyboard Previous navigation");
   check(await exact(1, 9), "Enter on Previous opens page 1");
   await navigate("/section/synthetic-empty-section");
-  check(await evaluate('document.querySelector("main").innerText.includes("No published news in this section yet.")'), "browser renders active empty state");
+  check(await evaluate('document.querySelector("main").innerText.includes("Belum ada berita")'), "browser renders active empty state");
   await screenshot("issue-8-section-empty");
   await navigate("/section/synthetic-feed-outage");
-  check(await evaluate('document.querySelector("main [role=alert]")?.innerText.includes("News is temporarily unavailable.")'), "browser renders feed outage independently of empty state");
+  check(await evaluate('document.querySelector("main [role=alert]")?.innerText.includes("Berita rubrik sementara tidak tersedia")'), "browser renders feed outage independently of empty state");
   await screenshot("issue-8-section-outage");
 }
 
@@ -940,11 +940,11 @@ async function verifyNewsSearchBrowser() {
   check(await evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'), "filtered page fits mobile width");
   await screenshot("issue-9-filtered-mobile");
   await navigate("/news?q=impossible-fixture-phrase&categoryId=9201&page=2");
-  check(await evaluate('document.querySelector("main").innerText.includes("No published news found.")'), "empty search has explicit empty state");
+  check(await evaluate('document.querySelector("main").innerText.includes("Tidak ada hasil")'), "empty search has explicit empty state");
   await screenshot("issue-9-empty-search");
-  await evaluate(`Array.from(document.querySelectorAll('main a[href="/news"]')).find(a=>a.innerText.trim()==='Clear filters').click()`);
+  await evaluate(`Array.from(document.querySelectorAll('main a[href="/news"]')).find(a=>a.innerText.trim()==='Hapus filter').click()`);
   await waitFor(() => route(null,null,1), "clear filters restores all news");
-  check(await sameAfterDebounce(null,null,1), "Clear filters resets query, category and page");
+  check(await sameAfterDebounce(null,null,1), "Hapus filter resets query, category and page");
 }
 
 async function verifyArticleReadingBrowser() {
@@ -1423,12 +1423,12 @@ async function verifyDiscoveryBrowser(disabled=false) {
     check(count("search_completed")===searches&&count("search_empty")===empty&&count("article_open","search")===opens,label);
   };
   // The synthetic adapter is injected but requires explicit consent.
-  await edit("private-consent-off-73");await waitSearch("private-consent-off-73","No published news found.");
+  await edit("private-consent-off-73");await waitSearch("private-consent-off-73","Tidak ada hasil");
   await delay(200);assertCounts(0,0,0,"no events while consent is absent");
   await evaluate("window.__NMDC_DISCOVERY_TEST__.consent=true");
   await edit("private-empty-health-73");
   assertCounts(0,0,0,"typing alone does not emit a search");
-  await waitSearch("private-empty-health-73","No published news found.");
+  await waitSearch("private-empty-health-73","Tidak ada hasil");
   if(!disabled)await waitFor(()=>count("search_completed")===1&&count("search_empty")===1,"empty search measured");
   await edit("sum");
   await edit("summary"); // two input edits before one committed result
@@ -1482,17 +1482,17 @@ async function verifyDiscoveryBrowser(disabled=false) {
   await navigate("/news");
   await evaluate("window.__NMDC_DISCOVERY_TEST__.consent=true");
   await edit("synthetic reader outage");
-  await waitSearch("synthetic reader outage","News is temporarily unavailable.");
+  await waitSearch("synthetic reader outage","Berita sementara tidak tersedia");
   assertCounts(expected,disabled?0:1,disabled?0:1,"API outage is not an empty or completed search");
 
   // Exclude any signed-in session conservatively; then preview/token URLs.
   await cdp("Network.setCookie",{name:"dx_signed_in",value:"1",url:baseUrl,path:"/"});
-  await edit("private-staff-search-73");await waitSearch("private-staff-search-73","No published news found.");
+  await edit("private-staff-search-73");await waitSearch("private-staff-search-73","Tidak ada hasil");
   assertCounts(expected,disabled?0:1,disabled?0:1,"signed-in/staff traffic excluded");
   await cdp("Network.deleteCookies",{name:"dx_signed_in",url:baseUrl});
   await navigate("/news?preview=1");
   await evaluate("window.__NMDC_DISCOVERY_TEST__.consent=true");
-  await edit("private-preview-73");await waitSearch("private-preview-73","No published news found.");
+  await edit("private-preview-73");await waitSearch("private-preview-73","Tidak ada hasil");
   assertCounts(expected,disabled?0:1,disabled?0:1,"preview traffic excluded");
   const serialized=JSON.stringify(discoveryEvents);
   check(!/private-|summary|https?:|categoryId|referrer|token|userId|searchId/i.test(serialized),"all captured payloads contain only allowlisted event types and source");

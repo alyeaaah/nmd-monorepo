@@ -1,3 +1,4 @@
+import { ReaderEmptyState } from "@/components/ReaderEmptyState";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getCatalogVisibility } from "@/lib/catalogVisibility";
@@ -180,10 +181,7 @@ export default async function ProductsPage({
                 ))}
               </div>
             ) : (
-              <div role="status" className="mt-8 rounded-2xl border border-[#d9e2ea] bg-white p-8 text-center text-[#52708d]">
-                <p>No published products found.</p>
-                {(q || categoryId) && <a className="mt-3 inline-block underline" href={pageHref({})}>Clear filters</a>}
-              </div>
+              <ReaderEmptyState className="mt-8" title={q||categoryId?"Tidak ada hasil":"Belum ada produk"} description={q||categoryId?"Coba kata kunci lain atau hapus filter.":"Katalog hanya tampil jika ada produk publik."} action={q||categoryId?{href:pageHref({}),label:"Hapus filter"}:{href:"/news",label:"Kembali ke berita"}}/>
             )}
 
             {productsResponse && totalPages > 1 ? (
