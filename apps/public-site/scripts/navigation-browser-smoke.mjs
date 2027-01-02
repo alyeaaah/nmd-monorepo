@@ -191,7 +191,7 @@ async function diagnoseReaderA11yBefore() {
   await navigate("/news?q=accessibility%20card");
   await waitFor(()=>evaluate(`document.querySelector("#news-search-results article h3")?.textContent.includes("Synthetic accessibility card")`),"baseline fixture");
   const before=await readerAxSnapshot("before");
-  console.log("BASELINE",JSON.stringify(await evaluate(`({skip:!!document.querySelector('a[href="#main-content"]'),headings:[...document.querySelectorAll('main h1,main h2,main h3')].map(x=>[x.tagName,x.innerText]),card:[...document.querySelectorAll('#news-search-results article a')].map(x=>[x.innerText,x.getAttribute('aria-label')]),alt:document.querySelector('#news-search-results article img')?.alt,categoryNav:!!document.querySelector('nav[aria-label="News categories"]')})`)));
+  console.log("BASELINE",JSON.stringify(await evaluate(`({skip:!!document.querySelector('a[href="#main-content"]'),headings:[...document.querySelectorAll('main h1,main h2,main h3')].map(x=>[x.tagName,x.innerText]),card:[...document.querySelectorAll('#news-search-results article a')].map(x=>[x.innerText,x.getAttribute('aria-label')]),alt:document.querySelector('#news-search-results article img')?.alt,categoryNav:!!document.querySelector('nav[aria-label="Rubrik berita"]')})`)));
   console.log("BASELINE_AX_CARD",JSON.stringify(before.filter(n=>n.role==="link"&&n.name==="Read More")));
   await evaluate(`document.querySelector("#news-search-results").scrollIntoView({block:"center"})`);
   await delay(1000);
@@ -254,17 +254,17 @@ async function verifyReaderA11y() {
       check(await evaluate(`document.activeElement?.getAttribute("aria-controls")==="mobile-primary-navigation" && document.activeElement.getAttribute("aria-expanded")==="false"`),"Escape closes menu and returns focus");
       await pressEnter();
       await tabTo('#mobile-primary-navigation a[href="/news"]',"mobile news navigation");
-    }else await tabTo('header nav[aria-label="Primary navigation"] a[href="/news"]',"desktop news navigation");
+    }else await tabTo('header a[aria-label="Cari berita"]',"desktop news navigation");
     await pressEnter();await waitPath("/news");
     await waitFor(async()=>await evaluate(`!!document.querySelector('input[type="search"][name=q]')`),"archive loaded");
     await tabTo('input[type="search"][name=q]',mode+" search box");
     await type("accessibility card");
     await waitFor(async()=>await evaluate(`new URL(location.href).searchParams.get("q")==="accessibility card" && document.querySelector('#news-search-results a[href="${target}"]')!==null`),mode+" debounced search");
-    await tabTo('nav[aria-label="News categories"] a[href*="categoryId=9201"]',mode+" section filter");
+    await tabTo('nav[aria-label="Rubrik berita"] a[href*="categoryId=9201"]',mode+" section filter");
     await pressEnter();
-    await waitFor(async()=>await evaluate(`new URL(location.href).searchParams.get("categoryId")==="9201" && new URL(location.href).searchParams.get("q")==="accessibility card" && document.querySelector('nav[aria-label="News categories"] a[aria-current="true"]')?.getAttribute("href")?.includes("categoryId=9201")`),mode+" filtered search");
+    await waitFor(async()=>await evaluate(`new URL(location.href).searchParams.get("categoryId")==="9201" && new URL(location.href).searchParams.get("q")==="accessibility card" && document.querySelector('nav[aria-label="Rubrik berita"] a[aria-current="true"]')?.getAttribute("href")?.includes("categoryId=9201")`),mode+" filtered search");
     let tree=await readerAxSnapshot("archive-"+mode);
-    check(hasAx(tree,"navigation","News categories")&&hasAx(tree,"searchbox","Search news and insights")&&hasAx(tree,"heading","Published stories")&&hasAx(tree,"link","Read more: Synthetic accessibility card")&&hasAx(tree,"image","Synthetic cover showing a news illustration")&&tree.some(n=>n.role==="status"),mode+" AX tree has named controls, result heading, status and approved alt");
+    check(hasAx(tree,"navigation","Rubrik berita")&&hasAx(tree,"searchbox","Cari berita dan wawasan")&&hasAx(tree,"heading","Berita terbit")&&hasAx(tree,"link","Baca: Synthetic accessibility card")&&hasAx(tree,"image","Synthetic cover showing a news illustration")&&tree.some(n=>n.role==="status"),mode+" AX tree has named controls, result heading, status and approved alt");
     await tabTo('#news-search-results '+cardSelector,mode+" article card");
     await screenshot("issue-46-after-card-"+mode);
     await pressEnter();await waitPath(target);
@@ -275,13 +275,13 @@ async function verifyReaderA11y() {
     await pressEnter();await waitPath(target);
     await waitFor(async()=>await evaluate(`document.querySelector("#article-headline")?.innerText==="Synthetic accessibility card"`),"section article");
     await evaluate(`Object.defineProperty(navigator,"share",{configurable:true,value:undefined});Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async()=>{throw new Error("Synthetic denied")}}})`);
-    await tabTo('article button[aria-label="Share article"]',mode+" share");
+    await tabTo('article button[aria-label="Bagikan artikel"]',mode+" share");
     await pressEnter();
-    await waitFor(async()=>await evaluate(`document.querySelector('article [role="status"]').innerText.includes("Copy the link manually")`),"share fallback");
+    await waitFor(async()=>await evaluate(`document.querySelector('article [role="status"]').innerText.includes("Salin tautan secara manual")`),"share fallback");
     await tabTo('article input[readonly]',mode+" selectable canonical URL");
     check(await evaluate(`document.activeElement.selectionStart===0 && document.activeElement.selectionEnd===document.activeElement.value.length && document.activeElement.value===${JSON.stringify(baseUrl+target)}`),mode+" canonical link fallback is keyboard-selectable");
     tree=await readerAxSnapshot("article-"+mode);
-    check(hasAx(tree,"heading","Synthetic accessibility card")&&hasAx(tree,"button","Share article")&&hasAx(tree,"textbox","Canonical article URL")&&tree.some(n=>n.role==="status"),mode+" AX article heading, share, live fallback and labelled input");
+    check(hasAx(tree,"heading","Synthetic accessibility card")&&hasAx(tree,"button","Bagikan artikel")&&hasAx(tree,"textbox","URL artikel")&&tree.some(n=>n.role==="status"),mode+" AX article heading, share, live fallback and labelled input");
     check(await evaluate(`document.querySelector('article figure img')?.alt==="Synthetic cover showing a news illustration" && document.querySelectorAll('article h1').length===1`),mode+" meaningful article cover alt and one headline");
     await screenshot("issue-46-share-"+mode);
     await tabTo('article a[href^="/contact?topic=correction"]',mode+" correction link");
@@ -374,7 +374,7 @@ async function verifyNumericSlugBrowser() {
     check(await evaluate(`JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent).url===${JSON.stringify(baseUrl+canonical)}`),path+" JSON-LD uses same article URL");
     check(await evaluate(`new URL([...document.querySelectorAll("article a")].find(a=>a.textContent.trim()==="Suggest a correction").href).searchParams.get("articleUrl")===${JSON.stringify(baseUrl+canonical)}`),path+" correction link uses same article URL");
     await evaluate(`window.slugShare=[];Object.defineProperty(navigator,"share",{configurable:true,value:async payload=>window.slugShare.push(payload)})`);
-    await evaluate(`document.querySelector('article button[aria-label="Share article"]').click()`);
+    await evaluate(`document.querySelector('article button[aria-label="Bagikan artikel"]').click()`);
     await waitFor(async()=>await evaluate(`window.slugShare?.length===1`),"share "+path);
     check(await evaluate(`window.slugShare[0].url===${JSON.stringify(baseUrl+canonical)}`),path+" share sends canonical story URL");
     if(path===links[0]){
@@ -811,9 +811,9 @@ async function verifyCorrectedArticleBrowser() {
   await setViewport(360,800);
   await delay(250);
   check(await evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'),"corrected headlines and descriptions fit mobile width");
-  await evaluate(`document.querySelector('nav[aria-label=Breadcrumb] a[href="/news"]').focus()`);
+  await evaluate(`document.querySelector('nav[aria-label="Jejak halaman"] a[href="/news"]').focus()`);
   let focused=false;
-  for(let i=0;i<8&&!focused;i++){await key("Tab",9);focused=await evaluate('document.activeElement===document.querySelector("article button[aria-label=\\"Share article\\"]")');}
+  for(let i=0;i<8&&!focused;i++){await key("Tab",9);focused=await evaluate('document.activeElement===document.querySelector("article button[aria-label=\\"Bagikan artikel\\"]")');}
   check(focused,"keyboard reaches share on corrected article");
   await screenshot("issue-17-corrected-mobile");
 }
@@ -855,7 +855,7 @@ async function verifySectionBrowser() {
   await waitFor(() => exact(10, 11), "section page 2 cards");
   check(await evaluate('document.querySelector("main h1")?.innerText.trim()') === "Synthetic Section", "page 2 directly renders section heading");
   check(await exact(10, 11), "browser page 2 displays only the two live section stories");
-  check(await evaluate(`Array.from(document.querySelectorAll('#section-stories article')).every(card => card.innerText.includes('No image available') && !card.querySelector('img'))`), "thumbnail-less section cards render a local no-image fallback");
+  check(await evaluate(`Array.from(document.querySelectorAll('#section-stories article')).every(card => card.innerText.includes('Gambar belum tersedia') && !card.querySelector('img'))`), "thumbnail-less section cards render a local no-image fallback");
   check(await evaluate(`document.querySelector('nav[aria-label="Section pagination"] [aria-current="page"]')?.innerText.trim()`) === "2", "pagination selects page 2");
   await screenshot("issue-8-section-desktop");
   await evaluate(`(() => {
@@ -907,7 +907,7 @@ async function verifyNewsSearchBrowser() {
   check(await sameAfterDebounce("summary","9201",2), "bookmarked filtered page 2 survives the 400ms debounce");
   check(await exact(10,11), "page 2 lists only the two remaining live summary matches");
   check(await evaluate(`document.querySelector('nav[aria-label="News pagination"] [aria-current="page"]')?.innerText.trim()`) === "2", "search pagination exposes current page");
-  check(await evaluate(`Boolean(document.querySelector('nav[aria-label="News pagination"] span[aria-label="Next page"][aria-disabled="true"]')) && !document.querySelector('nav[aria-label="News pagination"] a[aria-label="Next page"]')`), "last-page next control is noninteractive");
+  check(await evaluate(`Boolean(document.querySelector('nav[aria-label="News pagination"] span[aria-label="Berikutnya page"][aria-disabled="true"]')) && !document.querySelector('nav[aria-label="News pagination"] a[aria-label="Berikutnya page"]')`), "last-page next control is noninteractive");
   await screenshot("issue-9-filtered-page-2");
   await cdp("Page.reload", { ignoreCache: true });
   await waitFor(async () => await evaluate("performance.getEntriesByType('navigation')[0]?.type === 'reload' && document.readyState === 'complete'") && await exact(10,11), "reloaded page 2");
@@ -915,14 +915,14 @@ async function verifyNewsSearchBrowser() {
   await evaluate(`document.querySelector('nav[aria-label="News pagination"] a[rel="prev"]').click()`);
   await waitFor(async () => await route("summary","9201",1) && await exact(1,9), "filtered previous page");
   check(await sameAfterDebounce("summary","9201",1), "Previous preserves search and category");
-  check(await evaluate(`Boolean(document.querySelector('nav[aria-label="News pagination"] span[aria-label="Previous page"][aria-disabled="true"]')) && !document.querySelector('nav[aria-label="News pagination"] a[aria-label="Previous page"]')`), "first-page previous control is noninteractive");
+  check(await evaluate(`Boolean(document.querySelector('nav[aria-label="News pagination"] span[aria-label="Sebelumnya page"][aria-disabled="true"]')) && !document.querySelector('nav[aria-label="News pagination"] a[aria-label="Sebelumnya page"]')`), "first-page previous control is noninteractive");
   await evaluate("history.back()");
   await waitFor(async () => await route("summary","9201",2) && await exact(10,11), "Back restores page 2");
   check(await sameAfterDebounce("summary","9201",2), "browser Back restores filtered page 2 and does not reset it");
   // Re-selecting the already active category is not a genuine filter edit.
-  await evaluate(`document.querySelector('[aria-label="News categories"] a[aria-current="true"]').click()`);
+  await evaluate(`document.querySelector('[aria-label="Rubrik berita"] a[aria-current="true"]').click()`);
   check(await sameAfterDebounce("summary","9201",2), "reselecting active category leaves the current page intact");
-  await evaluate(`Array.from(document.querySelectorAll('[aria-label="News categories"] a')).find(a=>a.innerText.trim().toLowerCase()==='synthetic sibling section').click()`);
+  await evaluate(`Array.from(document.querySelectorAll('[aria-label="Rubrik berita"] a')).find(a=>a.innerText.trim().toLowerCase()==='synthetic sibling section').click()`);
   await waitFor(() => route("summary","9204",1), "new category resets page");
   check(await sameAfterDebounce("summary","9204",1), "genuine category edit resets the page and preserves query");
   await evaluate("history.back()");
@@ -966,7 +966,7 @@ async function verifyArticleReadingBrowser() {
   await waitFor(()=>evaluate('document.querySelector("#article-headline")?.innerText==="Synthetic accessible rich article"'),"rich article");
   await waitFor(()=>evaluate('!!document.querySelector("#related-articles-title")'),"independently loaded related stories");
   check(await evaluate('document.querySelectorAll("main").length===1&&document.querySelectorAll("main h1").length===1&&document.querySelector(".news-detail-content h2")?.textContent==="Body introduction"&&document.querySelector(".news-detail-content h3")?.textContent==="Details"'),"editor h1/h2 become semantically subordinate h2/h3");
-  check(await evaluate(`document.querySelector("article header")?.innerText.includes("A genuine synthetic article summary.") && document.querySelector("article header")?.innerText.includes("By Synthetic reporter") && document.querySelector("article header a[href='/section/synthetic-section']")?.textContent.includes("Synthetic Section")`),"summary, byline and permanent section link present");
+  check(await evaluate(`document.querySelector("article header")?.innerText.includes("A genuine synthetic article summary.") && document.querySelector("article header")?.innerText.includes("Oleh Synthetic reporter") && document.querySelector("article header a[href='/section/synthetic-section']")?.textContent.includes("Synthetic Section")`),"summary, byline and permanent section link present");
   check(await evaluate(`[...document.querySelectorAll("article header time")].map(t=>t.dateTime).join("|")==="2026-12-27T10:00:00.000Z|2026-12-31T10:00:00.000Z"`),"publication and update times machine readable");
   check(await evaluate(`document.querySelector("article figure img")?.alt==="Synthetic article cover"&&!document.querySelector("article figure figcaption")`),"lead image uses alt and omits nonexistent credit");
   check(await evaluate(`document.querySelector(".news-detail-content ul li")?.innerText==="First bullet"&&document.querySelector(".news-detail-content ol li")?.innerText==="Step one"&&document.querySelector(".news-table-scroll table caption")?.innerText==="Evidence table"&&document.querySelector(".news-table-scroll th")?.getAttribute("scope")==="col"`),"rich lists and semantic table survive sanitizer");
@@ -991,11 +991,11 @@ async function verifyArticleReadingBrowser() {
   await navigate("/news/synthetic-related-outage-article");
   await waitFor(()=>evaluate('document.querySelector("#article-headline")?.innerText==="Synthetic article with unavailable related stories"'),"related API outage article");
   await delay(200);
-  check(await evaluate(`document.querySelector(".news-detail-content")?.innerText.includes("Body survives optional related outage.")&&!document.querySelector("#related-articles-title")&&!document.querySelector("article figure")&&!document.querySelector("article header").innerText.includes("By NMDC Feed")`),"failed optional related query does not blank article or invent author/cover");
+  check(await evaluate(`document.querySelector(".news-detail-content")?.innerText.includes("Body survives optional related outage.")&&document.querySelector("#related-articles-title").closest("section").querySelector('[data-reader-state="unavailable"]')&&!document.querySelector("article figure")&&!document.querySelector("article header").innerText.includes("Oleh NMDC Feed")`),"failed optional related query does not blank article or invent author/cover");
   await navigate("/news/synthetic-related-empty-article");
   await waitFor(()=>evaluate('document.querySelector("#article-headline")?.innerText==="Synthetic article with no related stories"'),"no related items");
   await delay(200);
-  check(await evaluate('!document.querySelector("#related-articles-title")&&document.querySelector(".news-detail-content")?.innerText.includes("No optional related stories.")'),"empty optional related section omitted");
+  check(await evaluate(`document.querySelector("#related-articles-title").closest("section").querySelector('[data-reader-state="empty"]')&&document.querySelector(".news-detail-content")?.innerText.includes("No optional related stories.")`),"empty related state shown without inventing content");
   await navigate("/news/synthetic-section-story-01");
   await waitFor(()=>evaluate('!!document.querySelector("#related-articles-title")'),"related list includes current source row");
   check(await evaluate(`[...document.querySelectorAll("#related-articles-title ~ div article a,section[aria-labelledby=related-articles-title] article a")].every(a=>a.getAttribute("href")!=="/news/synthetic-section-story-01")`),"related list excludes current story when it appears in API feed");
@@ -1030,14 +1030,14 @@ async function verifyEditorialUiBrowser() {
     await waitFor(() => evaluate('!!document.querySelector("#lead-story-title a") && document.querySelectorAll("#news article").length===3'), "editorial lead and latest");
     await waitFor(() => evaluate('document.querySelector("main article img")?.naturalWidth>0'), "synthetic thumbnail");
     check(await evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'), "homepage fits "+width);
-    check(await evaluate(`document.querySelectorAll("main article button[aria-label^='Share:']").length===4`), "one share per published story "+width);
-    check(await evaluate(`[...document.querySelectorAll("main article button[aria-label^='Share:']")].every(b=>b.getBoundingClientRect().width>=44&&b.getBoundingClientRect().height>=44)`), "44px thumbnail actions "+width);
-    check(await evaluate('document.querySelector("#news article:last-child").textContent.includes("No image available")'), "missing-thumbnail fallback "+width);
+    check(await evaluate(`document.querySelectorAll("article[aria-labelledby=lead-story-title] button[aria-label^='Bagikan:'], #news article button[aria-label^='Bagikan:']").length===4`), "one share per published story "+width);
+    check(await evaluate(`[...document.querySelectorAll("article[aria-labelledby=lead-story-title] button[aria-label^='Bagikan:'], #news article button[aria-label^='Bagikan:']")].every(b=>b.getBoundingClientRect().width>=44&&b.getBoundingClientRect().height>=44)`), "44px thumbnail actions "+width);
+    check(await evaluate('document.querySelector("#news article:last-child").textContent.includes("Gambar belum tersedia")'), "missing-thumbnail fallback "+width);
     await screenshot("editorial-home-"+width);
   }
   await setViewport(390, 844);
   await navigate("/");
-  const label = 'button[aria-label="Share: Synthetic homepage lead"]';
+  const label = 'button[aria-label="Bagikan: Synthetic homepage lead"]';
   await evaluate(`(() => {
     window.shared = [];
     Object.defineProperty(navigator, "share", { configurable: true, value: async p=>window.shared.push(p) });
@@ -1054,8 +1054,11 @@ async function verifyEditorialUiBrowser() {
   check(await evaluate('document.querySelector("main article input[readonly]").value')===baseUrl+"/news/synthetic-homepage-lead","card manual share canonical URL");
   check(await evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'),"manual share fits phone");
   await navigate("/");
-  // Exercise the real homepage GET form; archive search remains unchanged.
-  await evaluate('document.querySelector("form[role=search] input").value="Synthetic"; document.querySelector("form[role=search]").requestSubmit()');
+  // Exercise the replacement masthead search entry and real archive search input.
+  await evaluate(`document.querySelector('header a[aria-label="Cari berita"]').click()`);
+  await waitFor(()=>evaluate('location.pathname==="/news" && !!document.querySelector("input[data-search-ready=true]")'),"masthead search opens ready archive");
+  await evaluate('document.querySelector("input[name=q]").focus()');
+  await cdp("Input.insertText", { text: "Synthetic" });
   await waitFor(()=>evaluate('location.pathname==="/news"&&new URLSearchParams(location.search).get("q")==="Synthetic"'),"homepage search navigates");
   await waitFor(()=>evaluate('!!document.querySelector("#news-search-results article")'),"archive search results");
   check(await evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'),"archive fits phone");
@@ -1064,7 +1067,7 @@ async function verifyEditorialUiBrowser() {
   await screenshot("editorial-archive-1440");
   await setViewport(390,844);
   await navigate("/news/synthetic-homepage-lead");
-  check(await evaluate(`!!document.querySelector("button[aria-label='Share article']")`),"article preserves share action");
+  check(await evaluate(`!!document.querySelector("button[aria-label='Bagikan artikel']")`),"article preserves share action");
   check(await evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'),"article fits phone");
   await screenshot("editorial-article-390");
   await setViewport(1440,900);
@@ -1073,7 +1076,7 @@ async function verifyEditorialUiBrowser() {
 }
 
 async function verifyArticleShareBrowser() {
-  const button = 'article button[aria-label="Share article"]';
+  const button = 'article button[aria-label="Bagikan artikel"]';
   const canonical = new URL("/news/synthetic-homepage-lead", baseUrl).href;
   const expectPayload = { title: "Synthetic homepage lead", url: canonical };
   const status = 'article [role="status"]';
@@ -1104,7 +1107,7 @@ async function verifyArticleShareBrowser() {
   await ready();
   check(await evaluate('document.querySelector("link[rel=canonical]").href') === canonical, "historic ID resolves to slug canonical metadata");
   await stub('payload => { window.shareCalls.push(payload); return new Promise(resolve => { window.finishShare = resolve; }); }', clipboard);
-  await evaluate('document.querySelector("nav[aria-label=Breadcrumb] a[href=\'/news\']").focus()');
+  await evaluate(`document.querySelector('nav[aria-label="Jejak halaman"] a[href="/news"]').focus()`);
   let focused = false;
   for (let i = 0; i < 8 && !focused; i++) {
     await key("Tab", 9);
@@ -1133,7 +1136,7 @@ async function verifyArticleShareBrowser() {
   await waitFor(() => evaluate("window.copyCalls.length===1"), "failed native share falls back to clipboard");
   await settled();
   check(await evaluate("window.copyCalls[0]") === canonical, "non-cancellation error copies only the canonical URL");
-  check(await evaluate(`document.querySelector('${status}').textContent`) === "Article link copied.", "copy success announced in status live region");
+  check(await evaluate(`document.querySelector('${status}').textContent`) === "Tautan artikel disalin.", "copy success announced in status live region");
 
   // A different loopback origin simulates a preview deployment without touching a real site.
   const preview = new URL(baseUrl); preview.hostname = "localhost";
@@ -1145,7 +1148,7 @@ async function verifyArticleShareBrowser() {
   await waitFor(() => evaluate("window.copyCalls.length===1"), "unsupported share uses clipboard");
   await settled();
   check(await evaluate("window.copyCalls[0]") === canonical, "alternate preview host never appears in shared URL");
-  check(await evaluate(`document.querySelector('${status}').textContent`) === "Article link copied.", "clipboard-only share announces successful copy");
+  check(await evaluate(`document.querySelector('${status}').textContent`) === "Tautan artikel disalin.", "clipboard-only share announces successful copy");
 
   await setViewport(360, 800);
   await stub("undefined", '{ writeText: async url => { window.copyCalls.push(url); throw new DOMException("Denied","NotAllowedError"); } }');
@@ -1153,7 +1156,7 @@ async function verifyArticleShareBrowser() {
   await waitFor(() => evaluate(`!!document.querySelector('${field}')`), "manual fallback displayed");
   await settled();
   check(await evaluate(`document.querySelector('${field}').value`) === canonical, "denied clipboard reveals exact canonical link");
-  check(await evaluate(`document.querySelector('${status}').textContent`) === "Copy the link manually below.", "manual instructions announced without false copy success");
+  check(await evaluate(`document.querySelector('${status}').textContent`) === "Salin tautan secara manual di bawah.", "manual instructions announced without false copy success");
   await key("Tab",9);
   check(await evaluate(`document.activeElement===document.querySelector('${field}') && document.activeElement.selectionStart===0 && document.activeElement.selectionEnd===document.activeElement.value.length`), "Tab reaches and selects readonly fallback URL");
   check(await evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'), "manual link and share control fit at 360px");
@@ -1274,7 +1277,7 @@ async function verifyLegacyRouteBrowser() {
   await key("Escape",27);
   await setViewport(1440,900);
   await delay(200);
-  check(await evaluate(`Array.from(document.querySelectorAll('header nav[aria-label="Primary navigation"] a')).some(a=>new URL(a.href).pathname==="/products")`)===enabled,"catalog desktop navigation follows route state");
+  check(await evaluate(`Array.from(document.querySelectorAll('footer a')).some(a=>a.getBoundingClientRect().width>0&&new URL(a.href).pathname==="/products")`)===enabled,"catalog desktop navigation follows route state");
   if (enabled) {
     await navigate("/products/9702");
     await waitFor(()=>evaluate('document.querySelector("h1")?.innerText==="Synthetic external catalog item"'),"enabled external product");
@@ -1443,7 +1446,7 @@ async function verifyDiscoveryBrowser(disabled=false) {
   assertCounts(expected,disabled?0:1,0,"direct SSR/API request does not emit browser analytics");
   const firstPageLinks=await evaluate('Array.from(document.querySelectorAll("#news-search-results article a"),a=>a.getAttribute("href"))');
   // Pagination and Back do not create a new search.
-  await evaluate('document.querySelector(\'[aria-label="News pagination"] a[aria-label="Next page"]\').click()');
+  await evaluate('document.querySelector(\'[aria-label="News pagination"] a[aria-label="Berikutnya page"]\').click()');
   await waitFor(()=>evaluate('new URL(location.href).searchParams.get("page")==="2"'),"page two");
   await evaluate("history.back()");
   await waitFor(async()=>await evaluate('new URL(location.href).searchParams.get("page")===null')&&JSON.stringify(await evaluate('Array.from(document.querySelectorAll("#news-search-results article a"),a=>a.getAttribute("href"))'))===JSON.stringify(firstPageLinks),"Back to first page");
@@ -1621,32 +1624,42 @@ async function main() {
     await navigate("/about");
 
     const desktop = await evaluate(`(() => {
-      const nav = document.querySelector('header nav[aria-label="Primary navigation"]');
-      const anchors = [...nav.querySelectorAll('a')].map((a) => ({
+      const visible = node => Boolean(node?.getBoundingClientRect().width && node?.getBoundingClientRect().height && getComputedStyle(node).visibility !== "hidden");
+      const links = selector => [...document.querySelectorAll(selector)].filter(visible).map(a => ({
         label: a.innerText.trim().replace(/\\s+/g, " "),
         path: new URL(a.href).pathname,
       }));
       return {
-        visible: getComputedStyle(nav).display !== "none",
-        anchors,
-        productsInFooter: [...document.querySelectorAll("footer a")].some((a) => a.innerText.trim() === "Products"),
+        legacyHidden: !visible(document.querySelector('header nav[aria-label="Primary navigation"]')),
+        mastheadHome: visible(document.querySelector('header a[aria-label="Beranda NMDC Feed"][href="/"]')),
+        mastheadSearch: visible(document.querySelector('header a[aria-label="Cari berita"][href="/news"]')),
+        rubricNav: visible(document.querySelector('nav[aria-label="Rubrik"]')),
+        rubrics: links('nav[aria-label="Rubrik"] a'),
+        footer: links('footer a'),
+        loginInHeader: [...document.querySelectorAll('header a[href="/auth/login"], header button')].some(node=>visible(node)&&(node.getAttribute("href")==="/auth/login"||/^(Masuk|Sign in)$/i.test(node.innerText.trim()))),
       };
     })()`);
-    check(desktop.visible, "desktop primary navigation is visible at 1440px");
+    check(desktop.legacyHidden && desktop.mastheadHome && desktop.mastheadSearch && desktop.rubricNav, "desktop visible masthead and rubric navigation replace legacy menu");
     const expected = [
-      ["/", "Home"],
-      ["/news", "News & Insights"],
-      ["/about", "About"],
-      ["/about/editorial", "Editorial Standards"],
-      ["/contact", "Contact"],
-      ["/auth/login", "Staff sign in"],
+      ["/", "Beranda"],
+      ["/news", "Semua berita"],
+      ["/about", "Tentang kami"],
+      ["/about/editorial", "Standar editorial"],
+      ["/contact", "Kontak"],
+      ["/auth/login", "Masuk"],
     ];
     for (const [path, label] of expected) {
-      check(desktop.anchors.some((link) => link.path === path && link.label === label), `desktop link ${label} points to ${path}`);
+      check(desktop.footer.some((link) => link.path === path && link.label === label), `desktop footer link ${label} points to ${path}`);
+    }
+    check(!desktop.loginInHeader, "anonymous sign-in entry belongs in footer");
+    const activeRubrics = (await (await fetch(apiOrigin + "/api/v1/public/news-categories")).json()).data;
+    check(desktop.rubrics.some(link=>link.path==="/news"&&link.label==="Semua rubrik"), "rubric navigation links to full archive");
+    for (const rubric of activeRubrics) {
+      check(desktop.rubrics.some(link=>link.path===`/section/${rubric.slug}`&&link.label===rubric.name), `active rubric is linked: ${rubric.name}`);
     }
     const catalogEnabled = process.env.NEXT_PUBLIC_TEST_SHOW_PRODUCTS === "1";
-    check(desktop.anchors.some((link) => link.label === "Products" && link.path === "/products") === catalogEnabled && desktop.productsInFooter === catalogEnabled,
-      "desktop nav and footer catalog links follow configured visibility");
+    check(desktop.footer.some(link=>link.path==="/products"&&link.label==="Produk") === catalogEnabled,
+      "visible desktop footer catalog link follows configured visibility");
     await screenshot("issue-5-desktop");
 
     await setViewport(390, 844);
@@ -1660,6 +1673,11 @@ async function main() {
     await evaluate('document.querySelector(\'button[aria-controls="mobile-primary-navigation"]\').click()');
     check(await evaluate('document.querySelector(\'button[aria-controls="mobile-primary-navigation"]\').getAttribute("aria-expanded")') === "true", "menu opens on click");
     check(await evaluate('getComputedStyle(document.querySelector("#mobile-primary-navigation")).display !== "none"'), "mobile navigation is visible when open");
+    for (const [path, label] of expected.filter(([path])=>path!=="/auth/login")) {
+      check(await evaluate(`[...document.querySelectorAll("#mobile-primary-navigation a")].some(a=>new URL(a.href).pathname===${JSON.stringify(path)}&&a.innerText.trim()===${JSON.stringify(label)})`), `mobile menu links ${label} to ${path}`);
+    }
+    check(await evaluate(`[...document.querySelectorAll("footer a")].some(a=>new URL(a.href).pathname==="/auth/login"&&a.innerText.trim()==="Masuk")`),"mobile footer preserves sign-in entry");
+    check(await evaluate(`[...document.querySelectorAll("#mobile-primary-navigation a")].some(a=>new URL(a.href).pathname==="/products")`)===catalogEnabled, "mobile menu follows catalog visibility");
     await screenshot("issue-5-mobile-open");
 
     await evaluate('document.querySelector(\'button[aria-controls="mobile-primary-navigation"]\').focus()');
@@ -1754,7 +1772,7 @@ async function main() {
     check(await evaluate('Boolean(document.querySelector("#lead-story-title a")?.getAttribute("href"))'), "mobile lead remains a link");
     await evaluate("document.activeElement?.blur()");
     let mobileLeadFocused = false;
-    for (let i = 0; i < 16 && !mobileLeadFocused; i += 1) {
+    for (let i = 0; i < 40 && !mobileLeadFocused; i += 1) {
       await key("Tab", 9);
       mobileLeadFocused = await evaluate("document.activeElement === document.querySelector('#lead-story-title a')");
     }

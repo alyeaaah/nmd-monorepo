@@ -206,11 +206,25 @@ try{
   await nav(admin,dashboard+"/dashboard/product-categories");await until(()=>has(admin,"Catalog unavailable"),"admin direct category route OFF");
   await nav(reporter,dashboard+"/dashboard/products");await until(()=>has(reporter,"Forbidden"),"reporter direct product forbidden OFF");
   // Previously loaded home catalog link must navigate to fresh OFF response.
-  await click(reader,'header a[href="/products"]');await until(()=>has(reader,"Page not found"),"warm catalog link 404 OFF");
+  const warmAnchor='footer a[href="/products"]';
+  await cdp("Page.bringToFront",{},reader);
+  await evaluate(reader,`document.querySelector(${JSON.stringify(warmAnchor)}).scrollIntoView({block:"center",inline:"nearest",behavior:"instant"})`);
+  let warmLinkPoint;
+  await until(async()=>Boolean(warmLinkPoint=await evaluate(reader,`(()=>{const a=document.querySelector(${JSON.stringify(warmAnchor)});if(!a)return null;const r=a.getBoundingClientRect(),style=getComputedStyle(a),x=r.left+r.width/2,y=r.top+r.height/2;return r.width>0&&r.height>0&&style.visibility==="visible"&&style.display!=="none"&&x>=0&&x<innerWidth&&y>=0&&y<innerHeight&&a.contains(document.elementFromPoint(x,y))?{x,y}:null})()`)),"visible warm footer link to settle");
+  check(warmLinkPoint,"warm catalog footer link is visibly actionable");
+  await evaluate(reader,`document.addEventListener("click",e=>{const a=e.target.closest("a");if(a?.getAttribute("href")==="/products"){sessionStorage.setItem("visibleCatalogClick",JSON.stringify({trusted:e.isTrusted,href:a.getAttribute("href"),tag:a.tagName}))}},{capture:true});true`);
+  check(await evaluate(reader,`(()=>{const a=document.querySelector(${JSON.stringify(warmAnchor)});a.focus({preventScroll:true});return document.activeElement===a})()`),"visible footer anchor keyboard focused");
+  await cdp("Input.dispatchKeyEvent",{type:"keyDown",key:"Enter",code:"Enter",windowsVirtualKeyCode:13,text:"\r",unmodifiedText:"\r"},reader);
+  await cdp("Input.dispatchKeyEvent",{type:"keyUp",key:"Enter",code:"Enter",windowsVirtualKeyCode:13},reader);
+  await until(()=>evaluate(reader,`location.pathname==="/products" && Boolean(document.querySelector('main [data-reader-state="missing"]')?.innerText.includes("Artikel tidak tersedia"))`),"warm catalog link localized 404 OFF");
+  const clickRecord=await evaluate(reader,'JSON.parse(sessionStorage.getItem("visibleCatalogClick")||"null")');
+  check(clickRecord?.trusted===true&&clickRecord.href==="/products"&&clickRecord.tag==="A","visible footer keyboard generated a trusted real anchor click");
+  const warmOffResponse=await fetch(site+"/products",{redirect:"manual"});const warmOffHtml=await warmOffResponse.text();
+  check(warmOffResponse.status===404 && /noindex/.test(warmOffHtml) && warmOffHtml.includes("Artikel tidak tersedia") && !warmOffHtml.includes("Matrix approved general product") && !warmOffHtml.includes("MATRIX_PRIVATE"),"warm catalog OFF HTTP404 and no private or eligible product payload");
   const warm=await cdp("Page.getNavigationHistory",{},reader);
   await cdp("Page.navigateToHistoryEntry",{entryId:warm.entries[warm.currentIndex-1].id},reader);
   await until(async()=>await has(reader,original.title)&&!await has(reader,"Matrix approved general product"),"warm Back reload hidden home");
-  check(!await evaluate(reader,`!!document.querySelector('header a[href="/products"]')`),"warm Back removes catalog shell");
+  check(!await evaluate(reader,`!!document.querySelector('header a[href="/products"],footer a[href="/products"]')`),"warm Back removes catalog shell");
   await publicState(reader,ids,false,original);await shot(reader,"reader-off");
   await fault({});
   const newsSign=await sign("news-image",tokens.reporter);await upload(newsSign);
