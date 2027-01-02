@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { TopNavbar } from "@repo/ui";
+import { Button, TopNavbar } from "@repo/ui";
+import { useReaderTheme } from "@/app/providers";
 import { BrandMark } from "@/components/BrandMark";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { clientEnv } from "@/config/env";
@@ -14,6 +15,7 @@ export function SiteNavbar({ showProducts = false }: { showProducts?: boolean })
   const router = useRouter();
   const pathname = usePathname();
   const viewer = useViewer();
+  const { preference, resolvedTheme, setPreference } = useReaderTheme();
 
   return (
     <TopNavbar
@@ -54,6 +56,34 @@ export function SiteNavbar({ showProducts = false }: { showProducts?: boolean })
         else router.push("/auth/login");
       }}
       user={viewer ?? undefined}
+      extra={
+        <div className="inline-flex items-center gap-2">
+          <Button
+            variant="outline"
+            shape="circle"
+            size="sm"
+            className="!h-11 !w-11 !min-w-11 !border-reader-border !bg-reader-surface !text-reader-text"
+            aria-label={resolvedTheme === "dark" ? "Aktifkan mode terang" : "Aktifkan mode malam"}
+            aria-pressed={resolvedTheme === "dark"}
+            title={preference === "system" ? "Tema mengikuti perangkat" : "Ubah tema"}
+            onClick={() => setPreference(resolvedTheme === "dark" ? "light" : "dark")}
+          >
+            <span aria-hidden="true">{resolvedTheme === "dark" ? "☀" : "☾"}</span>
+          </Button>
+          {viewer ? (
+            <Button variant="primary" shape="round" size="sm" className="!h-9 !px-5 !text-body-xs" onClick={() => {
+              if (viewer.staffAccess) window.location.href = dashboardUrlForReturnPath(null, clientEnv.DASHBOARD_URL);
+              else router.push("/auth/login");
+            }}>
+              {viewer.staffAccess ? "NMDC CMS" : "Account"}
+            </Button>
+          ) : (
+            <Button variant="outline" shape="round" size="sm" className="!h-9 !px-5 !text-body-xs" onClick={() => router.push("/auth/login")}>
+              Masuk
+            </Button>
+          )}
+        </div>
+      }
       renderContentWrapper={(children) => (
         <LayoutWrapper className="flex min-h-16 items-center justify-between gap-2 py-0 sm:gap-6 max-lg:h-auto max-lg:flex-wrap max-lg:py-2">
           {children}
