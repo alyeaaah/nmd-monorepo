@@ -35,7 +35,7 @@ export function ReaderThumbnail({
   return (
     <div className="relative min-w-0">
       <div
-        className={`relative grid w-full place-items-center overflow-hidden rounded-2xl bg-reader-surface text-caption text-reader-muted ${compact ? "aspect-square sm:aspect-[4/3]" : responsiveCompact ? "aspect-square sm:aspect-[16/10]" : lead ? "aspect-[16/9]" : "aspect-[16/10]"} ${url ? (compact ? "[mask-image:linear-gradient(black,black),url(/brand/reader-notch.svg)] [mask-size:100%_100%,59px_59px] [mask-position:center,bottom_right] [mask-repeat:no-repeat] [mask-composite:exclude]" : "[mask-image:linear-gradient(black,black),url(/brand/reader-notch.svg)] [mask-size:100%_100%,68px_68px] [mask-position:center,bottom_right] [mask-repeat:no-repeat] [mask-composite:exclude]") : ""} ${url && responsiveCompact ? "max-sm:[mask-size:100%_100%,59px_59px]" : ""}`}
+        className={`relative grid w-full place-items-center overflow-hidden rounded-2xl ${hasImage ? "bg-transparent" : "bg-reader-surface"} text-caption text-reader-muted ${compact ? "aspect-square sm:aspect-[4/3]" : responsiveCompact ? "aspect-square sm:aspect-[16/10]" : lead ? "aspect-[16/9]" : "aspect-[16/10]"} ${url ? (compact ? "[mask-image:linear-gradient(black,black),url(/brand/reader-notch.svg)] [mask-size:100%_100%,59px_59px] [mask-position:center,bottom_right] [mask-repeat:no-repeat] [mask-composite:exclude]" : "[mask-image:linear-gradient(black,black),url(/brand/reader-notch.svg)] [mask-size:100%_100%,68px_68px] [mask-position:center,bottom_right] [mask-repeat:no-repeat] [mask-composite:exclude]") : ""} ${url && responsiveCompact ? "max-sm:[mask-size:100%_100%,59px_59px]" : ""}`}
       >
         {imageUrl && hasImage ? (
           <img
