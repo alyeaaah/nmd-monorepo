@@ -81,7 +81,7 @@ export function ScrollReveal() {
   const pathname = usePathname();
 
   useEffect(() => {
-    const sections = Array.from(document.querySelectorAll(sectionSelector));
+    const sections = Array.from(document.querySelectorAll(sectionSelector)).filter(section => section.getAttribute("data-motion") !== "none");
 
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       sections.forEach(revealSection);

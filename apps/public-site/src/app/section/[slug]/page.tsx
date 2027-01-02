@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { DiscoveryArticleLink } from "@/components/discovery/DiscoveryArticleLink";
-import { NewsCard } from "@repo/ui/news-card";
+import { EditorialNewsCard as NewsCard } from "@/components/EditorialNewsCard";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { getPublicNewsCategoryBySlug, getPublicNewsPage } from "@/lib/publicApi";

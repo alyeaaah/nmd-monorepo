@@ -93,7 +93,7 @@ try {
   const restored=await page("/");
   check(restored.response.ok && restored.html.includes("Synthetic homepage lead"),"approved story restored");
   const archive=await page("/news");
-  check(archive.response.ok && archive.html.includes("News, stories, and insights.") && archive.html.includes("Discover published news, stories, and insights on NMDC Feed.") && !archive.html.includes("News, health information"),"neutral news heading and metadata");
+  check(archive.response.ok && archive.html.includes("Latest news") && archive.html.includes("Discover published news, stories, and insights on NMDC Feed.") && !archive.html.includes("News, health information"),"neutral news heading and metadata");
   const cover=await page("/news/synthetic-article-with-thumbnail");
   check(cover.response.ok && cover.html.includes("/fixtures/upload/") && cover.html.includes("cover.png"),"live fixture article preserves uploaded media URL");
   const image=await fetch(api+"/fixtures/upload/v1/cover.png");

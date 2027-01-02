@@ -50,6 +50,14 @@ const stories = [
     createdAt: "2026-12-26T10:00:00.000Z", updatedAt: "2026-12-27T10:00:00.000Z", deletedAt: null,
   },
 ];
+// Opt-in visual fixture: existing synthetic content, with both image and
+// missing-image variants. No reference artwork or external requests.
+if (process.env.EDITORIAL_UI_FIXTURE === "1") {
+  for (const story of stories.slice(0, 3)) {
+    story.thumbnailUrl = "http://127.0.0.1:8081/fixtures/article-cover.svg";
+    story.thumbnailAltText = "Synthetic test cover";
+  }
+}
 // Keep the lead/latest no-thumbnail fixtures unchanged. This one is available
 // only by detail lookup so its image cannot change homepage selection/counts.
 const imageStory = {
@@ -215,7 +223,7 @@ const server = createServer(async (request, response) => {
     return;
   }
 
-  if (/^\/fixtures\/upload\/(?:c_fill,w_(?:300|1200)\/)?v1\/cover\.png$/.test(path)) {
+  if (/^\/fixtures\/upload\/(?:c_fill,w_(?:300|480|720|1200)\/)?v1\/cover\.png$/.test(path)) {
     response.setHeader("content-type", "image/png");
     response.writeHead(200).end(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j0WQAAAAASUVORK5CYII=", "base64"));
     return;

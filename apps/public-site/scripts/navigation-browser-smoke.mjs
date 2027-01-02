@@ -1022,6 +1022,56 @@ async function verifyBoundedExcerptsBrowser() {
   console.log("Bounded excerpt browser verification complete.");
 }
 
+async function verifyEditorialUiBrowser() {
+  await cdp("Network.setBlockedURLs", { urls: ["https://*"] });
+  for (const [width, height] of [[320, 780], [390, 844], [768, 1024], [1440, 900]]) {
+    await setViewport(width, height);
+    await navigate("/");
+    await waitFor(() => evaluate('!!document.querySelector("#lead-story-title a") && document.querySelectorAll("#news article").length===3'), "editorial lead and latest");
+    await waitFor(() => evaluate('document.querySelector("main article img")?.naturalWidth>0'), "synthetic thumbnail");
+    check(await evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'), "homepage fits "+width);
+    check(await evaluate(`document.querySelectorAll("main article button[aria-label^='Share:']").length===4`), "one share per published story "+width);
+    check(await evaluate(`[...document.querySelectorAll("main article button[aria-label^='Share:']")].every(b=>b.getBoundingClientRect().width>=44&&b.getBoundingClientRect().height>=44)`), "44px thumbnail actions "+width);
+    check(await evaluate('document.querySelector("#news article:last-child").textContent.includes("No image available")'), "missing-thumbnail fallback "+width);
+    await screenshot("editorial-home-"+width);
+  }
+  await setViewport(390, 844);
+  await navigate("/");
+  const label = 'button[aria-label="Share: Synthetic homepage lead"]';
+  await evaluate(`(() => {
+    window.shared = [];
+    Object.defineProperty(navigator, "share", { configurable: true, value: async p=>window.shared.push(p) });
+    document.querySelector(${JSON.stringify(label)}).click();
+  })()`);
+  await waitFor(() => evaluate("window.shared.length===1"), "lead native share invoked");
+  check(await evaluate("window.shared[0].url")===baseUrl+"/news/synthetic-homepage-lead", "thumbnail shares canonical article URL");
+  await evaluate(`(() => {
+    Object.defineProperty(navigator,"share",{configurable:true,value:undefined});
+    Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async()=>{throw Error("denied")}}});
+    document.querySelector(${JSON.stringify(label)}).click();
+  })()`);
+  await waitFor(()=>evaluate('!!document.querySelector("main article input[readonly]")'),"manual thumbnail share");
+  check(await evaluate('document.querySelector("main article input[readonly]").value')===baseUrl+"/news/synthetic-homepage-lead","card manual share canonical URL");
+  check(await evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'),"manual share fits phone");
+  await navigate("/");
+  // Exercise the real homepage GET form; archive search remains unchanged.
+  await evaluate('document.querySelector("form[role=search] input").value="Synthetic"; document.querySelector("form[role=search]").requestSubmit()');
+  await waitFor(()=>evaluate('location.pathname==="/news"&&new URLSearchParams(location.search).get("q")==="Synthetic"'),"homepage search navigates");
+  await waitFor(()=>evaluate('!!document.querySelector("#news-search-results article")'),"archive search results");
+  check(await evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'),"archive fits phone");
+  await screenshot("editorial-archive-390");
+  await setViewport(1440,900);
+  await screenshot("editorial-archive-1440");
+  await setViewport(390,844);
+  await navigate("/news/synthetic-homepage-lead");
+  check(await evaluate(`!!document.querySelector("button[aria-label='Share article']")`),"article preserves share action");
+  check(await evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'),"article fits phone");
+  await screenshot("editorial-article-390");
+  await setViewport(1440,900);
+  await screenshot("editorial-article-1440");
+  check(!pageExceptions.some(e=>e.source==="runtime"),"no uncaught browser errors");
+}
+
 async function verifyArticleShareBrowser() {
   const button = 'article button[aria-label="Share article"]';
   const canonical = new URL("/news/synthetic-homepage-lead", baseUrl).href;
@@ -1484,7 +1534,7 @@ async function main() {
       }
       return;
     }
-    if (!process.argv.includes("--verify-excerpts-only")) {
+    if (!process.argv.includes("--verify-excerpts-only") && !process.argv.includes("--verify-editorial-ui")) {
     if (process.argv.includes("--verify-sitemap-only")) { await verifySitemapContract(); return; }
     if (!process.argv.includes("--verify-professional-retirement") && !process.argv.includes("--verify-discovery-only") && !process.argv.includes("--verify-discovery-disabled") && !process.argv.includes("--verify-route-map-only") && !process.argv.includes("--verify-contact-only") && !process.argv.includes("--verify-policy-only") && !process.argv.includes("--verify-numeric-slugs-only") && !process.argv.includes("--diagnose-reader-a11y-before") && !process.argv.includes("--verify-reader-a11y")) {
       await verifyArticleMetadata();
@@ -1535,6 +1585,7 @@ async function main() {
       check(!pageExceptions.some(e=>e.source==="runtime"),"no uncaught browser runtime errors during discovery");
       return;
     }
+    if (process.argv.includes("--verify-editorial-ui")) { await verifyEditorialUiBrowser(); return; }
     if (process.argv.includes("--verify-search-only")) { await verifyNewsSearchBrowser(); return; }
     if (process.argv.includes("--diagnose-reader-a11y-before")) { await diagnoseReaderA11yBefore(); return; }
     if (process.argv.includes("--verify-reader-a11y")) { await verifyReaderA11y(); return; }

@@ -6,7 +6,7 @@ import {
   ArrowRightOutlined,
   UserOutlined,
 } from "@ant-design/icons";
-import { NewsCard } from "@repo/ui/news-card";
+import { EditorialNewsCard as NewsCard } from "@/components/EditorialNewsCard";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { Suspense } from "react";
@@ -15,7 +15,6 @@ import { topicPageHref } from "@/lib/topicPage";
 import { authorPageHref } from "@/lib/authorPage";
 import { imageResizerDimension } from "@repo/ui/utils/image";
 import { plainTextFromRichText, renderableArticleBody } from "@/lib/richText";
-import { IconLogoUrl } from "@repo/ui/assets/icons";
 import { PUBLICATION_LOCALE, SITE_NAME, absoluteUrl, jsonLd, publicImageUrl, socialImageUrl } from "@/lib/seo";
 import { DiscoveryArticleArrival } from "@/components/discovery/DiscoveryArticleLink";
 import { ShareArticleButton } from "./ShareArticleButton";
@@ -129,7 +128,7 @@ function newsArticleJsonLd(seo: ReturnType<typeof articleSeo>) {
       "@type": "Organization",
       name: SITE_NAME,
       url: absoluteUrl("/"),
-      logo: { "@type": "ImageObject", url: absoluteUrl(IconLogoUrl) },
+      logo: { "@type": "ImageObject", url: absoluteUrl("/brand/nmdc-feed.jpeg") },
     },
   };
 }
@@ -165,54 +164,56 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
     : `/news?categoryId=${encodeURIComponent(category.id)}`);
 
   return (
-    <div className="overflow-hidden bg-white">
+    <div className="bg-white text-neutral-900">
       <DiscoveryArticleArrival href={newsHref(article)} />
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(newsArticleJsonLd(seo))} />
-      <LayoutWrapper className="py-9 pb-[80px]">
-          <nav aria-label="Breadcrumb" className="mb-7 flex min-w-0 flex-wrap items-center gap-2 font-sans text-[13px] font-medium leading-none tracking-normal text-[#8b9bb0]">
+      <LayoutWrapper className="py-6 pb-12 sm:py-10 sm:pb-16">
+          <nav aria-label="Breadcrumb" className="mb-5 flex min-w-0 flex-wrap items-center gap-2 font-inter text-caption font-medium text-neutral-600">
             <Link href="/">Home</Link>
             <span>&gt;</span>
             <Link href="/news">News & Insights</Link>
             <span>&gt;</span>
-            <span aria-current="page" className="min-w-0 break-words text-[#c8322b]">{article.title}</span>
+            <span aria-current="page" className="min-w-0 break-words text-brand-600">{article.title}</span>
           </nav>
 
           <article aria-labelledby="article-headline" className="mx-auto min-w-0 max-w-[850px]">
             <header>
-              <h1 id="article-headline" className="m-0 break-words font-display text-[30px] font-semibold leading-tight tracking-[-0.69px] text-[#15314e] sm:text-[38.4px]">
+              <h1 id="article-headline" className="m-0 break-words font-manrope text-heading-4 sm:text-heading-3 lg:text-heading-2 font-bold text-neutral-900">
                 {article.title}
               </h1>
-              {summary ? <p className="mt-4 break-words text-[18px] leading-relaxed text-[#617186]">{summary}</p> : null}
-              <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-body-sm leading-relaxed text-[#617186]">
+              {summary ? <p className="mt-4 break-words font-inter text-body-lg text-neutral-600">{summary}</p> : null}
+              <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-body-sm leading-relaxed text-neutral-600">
                 {author ? <span className="inline-flex min-w-0 items-center gap-2 break-words"><UserOutlined aria-hidden="true" /> By {authorHref ? <Link href={authorHref} className="rounded font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{author}</Link> : author}</span> : null}
                 <span>{article.publishedAt ? "Published" : "Article date"} <time dateTime={articleDate}>{formatDate(articleDate)}</time></span>
                 {updatedAt ? <span>Updated <time dateTime={updatedAt}>{formatDate(updatedAt)}</time></span> : null}
                 {categoryHref && category ? (
-                  <Link href={categoryHref} className="rounded border border-[#d9e2ea] px-3 py-1 font-semibold text-navy-500 underline hover:text-brand-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+                  <Link href={categoryHref} className="rounded border border-neutral-200 px-3 py-1 font-semibold text-neutral-900 underline hover:text-brand-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                     {category.name}
                   </Link>
                 ) : null}
               </div>
-              {article.topics?.length?<ul aria-label="Story topics" className="mt-3 flex list-none flex-wrap gap-2 p-0">{article.topics.map(topic=><li key={topic.slug} className="rounded border border-slate-200 px-3 py-1 text-body-sm text-navy-500">{activeTopics.has(topic.slug)?<Link href={topicPageHref(topic.slug)} className="rounded font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{topic.name}</Link>:topic.name}</li>)}</ul>:null}
-              {article.aiDisclosure?<aside aria-label="AI assistance disclosure" className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-body-sm text-navy-500">
+              {article.topics?.length?<ul aria-label="Story topics" className="mt-3 flex list-none flex-wrap gap-2 p-0">{article.topics.map(topic=><li key={topic.slug} className="rounded border border-slate-200 px-3 py-1 text-body-sm text-neutral-900">{activeTopics.has(topic.slug)?<Link href={topicPageHref(topic.slug)} className="rounded font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{topic.name}</Link>:topic.name}</li>)}</ul>:null}
+              {article.aiDisclosure?<aside aria-label="AI assistance disclosure" className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-body-sm text-neutral-900">
                 <span className="font-semibold">{article.aiDisclosure.label}</span> · Drafting contribution by <Link className="font-semibold underline underline-offset-4" href="/authors/nmdc-ai-desk">{article.aiDisclosure.contributor}</Link>. A human editor reviewed and approved this article for publication.
               </aside>:null}
+              <div className="mt-4 flex flex-wrap items-start gap-x-5 gap-y-2">
               <ShareArticleButton title={seo.title} url={seo.url} />
               <Link href={`/contact?topic=correction&articleUrl=${encodeURIComponent(seo.url)}#contact-form`}
-                className="mt-4 inline-block text-sm font-semibold text-navy-500 underline underline-offset-4 focus-visible:outline focus-visible:outline-2">
+                className="inline-flex min-h-11 items-center text-body-sm font-semibold text-neutral-900 underline underline-offset-4 focus-visible:outline focus-visible:outline-2">
                 Suggest a correction
               </Link>
+              </div>
             </header>
 
             {/* Editorial corrections are important information; do not hide them behind scroll-reveal animation. */}
             {corrections.length ? (
-              <section aria-labelledby="article-corrections" className="mt-6 grid gap-3 rounded-lg border border-[#d9e2ea] bg-[#f6f8fb] p-4 !animate-none">
-                <h2 id="article-corrections" className="m-0 !text-[18px] font-semibold text-[#15314e]">Correction{corrections.length > 1 ? "s" : ""}</h2>
+              <section aria-labelledby="article-corrections" className="mt-6 grid gap-3 rounded-lg border border-neutral-200 bg-neutral-50 p-4 !animate-none">
+                <h2 id="article-corrections" className="m-0 text-heading-7 font-semibold text-neutral-900">Correction{corrections.length > 1 ? "s" : ""}</h2>
                 <ol className="m-0 grid list-none gap-3 p-0">
                   {corrections.map((correction, index) => (
-                    <li key={`${correction.publishedAt}-${index}`} className="min-w-0 border-t border-[#d9e2ea] pt-3 first:border-t-0 first:pt-0 !animate-none">
-                      <time className="text-sm font-semibold text-[#617186]" dateTime={correction.publishedAt}>{formatDate(correction.publishedAt)}</time>
-                      <p className="mb-0 mt-1 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-[#15314e]">{correction.note}</p>
+                    <li key={`${correction.publishedAt}-${index}`} className="min-w-0 border-t border-neutral-200 pt-3 first:border-t-0 first:pt-0 !animate-none">
+                      <time className="text-sm font-semibold text-neutral-600" dateTime={correction.publishedAt}>{formatDate(correction.publishedAt)}</time>
+                      <p className="mb-0 mt-1 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-neutral-900">{correction.note}</p>
                     </li>
                   ))}
                 </ol>
@@ -224,7 +225,7 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
                   className="block h-auto max-h-[520px] w-full max-w-full object-contain"
                   src={cover} />
                 {article.thumbnailCredit?.trim() ? (
-                  <figcaption className="mt-2 break-words [overflow-wrap:anywhere] text-sm leading-relaxed text-[#617186] !animate-none">Credit: {article.thumbnailCredit.trim()}</figcaption>
+                  <figcaption className="mt-2 break-words [overflow-wrap:anywhere] text-sm leading-relaxed text-neutral-600 !animate-none">Credit: {article.thumbnailCredit.trim()}</figcaption>
                 ) : null}
               </figure>
             ) : null}
@@ -270,19 +271,19 @@ async function RelatedNews({
   if (related.length === 0) return null;
 
   return (
-    <section className="mt-[86px]" aria-labelledby="related-articles-title">
-      <div className="mb-6 flex items-center justify-between gap-8">
-        <h2 id="related-articles-title" className="m-0 text-heading-3 text-[28px] font-normal text-gray-darkCharcoal">
+    <section data-motion="none" className="mt-12 sm:mt-16" aria-labelledby="related-articles-title">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <h2 id="related-articles-title" className="m-0 font-manrope text-heading-4 font-bold text-gray-darkCharcoal">
           Related Articles
         </h2>
         <Link
-          className="inline-flex items-center gap-2 text-[13.5px] font-inter font-semibold text-[#18a9c6]"
+          className="inline-flex items-center gap-2 text-body-sm font-inter font-semibold text-brand-600"
           href="/news"
         >
-          All updates <ArrowRightOutlined />
+          All news <ArrowRightOutlined />
         </Link>
       </div>
-      <div className="grid grid-cols-3 gap-6 max-lg:grid-cols-1">
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {related.map((item) => (
           <NewsCard
               aiAssisted={Boolean(item.aiDisclosure)}
