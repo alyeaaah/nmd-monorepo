@@ -58,3 +58,25 @@ Record the reviewer, approval date, policy revision and verified deployment
 configuration in the release checklist. Re-review affected notices whenever
 the data flow, vendors, sponsorship or tracking changes. Do not substitute
 invented company details, contact addresses or a blanket no-tracking claim.
+
+
+## NMDC Feed public reader design system
+
+The public reader uses semantic Tailwind utilities backed by theme variables in `apps/public-site/src/app/globals.css`. Light mode is the default. The `.dark` class sets night mode. Components should use `reader-background`, `reader-surface`, `reader-text`, `reader-muted`, `reader-border`, `reader-accent`, `reader-accent-wash`, `reader-secondary`, `reader-secondary-wash`, `reader-on-secondary`, `reader-focus`, and `reader-footer` rather than repeating color values.
+
+| Role | Light | Night |
+| --- | --- | --- |
+| Background / text | #FFFFFF / #141414 | #141414 / #F5F5F5 |
+| Surface | #F5F5F5 | #222222 |
+| Muted / border | #525252 / #E5E5E5 | #B8B8B8 / #383838 |
+| Accent action | #B83B24 | #F28B72 |
+| Accent wash | #FFF5EF | #35221E |
+| Secondary / on-secondary | #0F766E / #FFFFFF | #5EEAD4 / #0B302B |
+| Secondary wash | #E6F5F2 | #183A36 |
+| Footer | #141414 | #35221E |
+
+Use dark text on the bright secondary wash and the dark on-secondary color over the night teal. Normal text needs 4.5:1 contrast; large text and essential UI need 3:1. Brand logo coral (#E35436) is for the mark, not small text.
+
+Typography uses Manrope ExtraBold for display 48/58 and H1 36/44, Raleway Bold for H2 28/36 and H3 24/32, Manrope Bold for H4/H5, and Inter for body text. Use the named `text-display`, `text-heading-*`, `text-body-*`, `text-caption`, and `text-overline` utilities. Keep heading semantics independent from their visual token.
+
+Theme preference is local to this browser. With no saved choice it follows `prefers-color-scheme`; the pre-paint script applies the saved/system value before rendering. Theme changes must tolerate disabled local storage and avoid writing server/user records. Verify system light/dark, explicit opposite choice, reload, and the reset to system behavior.

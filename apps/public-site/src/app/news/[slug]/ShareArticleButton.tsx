@@ -50,23 +50,23 @@ export function ShareArticleButton({ title, url, compact = false, align = "right
         aria-busy={busy}
         onClick={() => void share()}
         className={compact
-          ? "!h-11 !w-11 !min-w-11 !rounded-xl !border-0 !bg-neutral-900 !px-0 !text-white ring-4 ring-white hover:!bg-brand-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4"
+          ? "!h-11 !w-11 !min-w-11 !rounded-xl !border-0 !bg-neutral-900 !px-0 !text-white ring-4 ring-white dark:ring-reader-background hover:!bg-brand-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4"
           : "!h-11 !rounded-xl !px-4 !text-body-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"}
       >
         {compact ? null : "Share article"}
       </Button>
-      <div className={compact && result !== "idle" ? `absolute bottom-14 ${align === "left" ? "left-0" : "right-0"} z-20 w-48 max-w-[calc(100vw-3rem)] rounded-lg border border-neutral-200 bg-white p-3 shadow-lg` : compact ? "sr-only" : "min-w-0"}>
-        <span role="status" className="text-body-sm text-neutral-800">
+      <div className={compact && result !== "idle" ? `absolute bottom-14 ${align === "left" ? "left-0" : "right-0"} z-20 w-48 max-w-[calc(100vw-3rem)] rounded-lg border border-neutral-200 bg-white dark:border-reader-border dark:bg-reader-surface p-3 shadow-lg` : compact ? "sr-only" : "min-w-0"}>
+        <span role="status" className="text-body-sm text-neutral-800 dark:text-reader-text">
           {result === "copied" ? "Article link copied." : result === "manual" ? "Copy the link manually below." : ""}
         </span>
         {result === "manual" && (
-          <label className="grid min-w-0 max-w-full gap-1 text-body-sm text-neutral-900">
+          <label className="grid min-w-0 max-w-full gap-1 text-body-sm text-neutral-900 dark:text-reader-text">
             Canonical article URL
             <input
               readOnly
               value={url}
               onFocus={(event) => event.currentTarget.select()}
-              className="w-full min-w-0 max-w-full rounded border border-neutral-300 px-2 py-2 focus-visible:outline focus-visible:outline-2"
+              className="w-full min-w-0 max-w-full rounded border border-neutral-300 dark:border-reader-border dark:bg-reader-surface px-2 py-2 focus-visible:outline focus-visible:outline-2"
             />
           </label>
         )}

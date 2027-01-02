@@ -7,6 +7,7 @@ export function EditorialNewsCard(props: NewsCardProps) {
   return (
     <NewsCard
       {...props}
+      readerTheme
       thumbnailAction={props.href ? (
         <ShareArticleButton title={props.title} url={absoluteUrl(props.href)} compact align={props.compact ? "left" : "right"} />
       ) : undefined}

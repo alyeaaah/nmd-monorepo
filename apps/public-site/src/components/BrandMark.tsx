@@ -1,10 +1,31 @@
-/** The supplied NMDC Feed wordmark is square with generous white space.
- * Keep the original image unchanged; frame the wordmark at reading size. */
-export function BrandMark() {
+/** The supplied NMDC master mark, combined with its coral .FEED lockup. */
+export function BrandMark({ inverse = false }: { inverse?: boolean }) {
   return (
-    <span className="relative inline-flex h-12 w-32 shrink-0 overflow-hidden rounded bg-white">
-      <img src="/brand/nmdc-feed.jpeg" width={160} height={160} alt="NMDC Feed logo"
-        className="!absolute !left-1/2 !top-1/2 !h-40 !w-40 !max-w-none -translate-x-1/2 -translate-y-1/2" />
+    <span
+      className="inline-flex w-32 shrink-0 items-center sm:w-36"
+      role="img"
+      aria-label="NMDC Feed"
+    >
+      {!inverse && (
+        <img
+          src="/brand/nmdc-feed-light.svg"
+          alt=""
+          aria-hidden="true"
+          width={736}
+          height={246}
+          className="block h-auto w-full dark:hidden"
+        />
+      )}
+      <img
+        src="/brand/nmdc-feed-night.svg"
+        alt=""
+        aria-hidden="true"
+        width={736}
+        height={246}
+        className={
+          inverse ? "block h-auto w-full" : "hidden h-auto w-full dark:block"
+        }
+      />
     </span>
   );
 }
